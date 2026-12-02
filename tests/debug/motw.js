@@ -1,4 +1,4 @@
-// Verifica se downloads recebem a "Mark of the Web" (Zone.Identifier) no Windows.
+// Verifies whether downloads receive the "Mark of the Web" (Zone.Identifier) on Windows.
 const os = require('os'); const fs = require('fs'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-motw-${process.pid}`);
 require('../../main/main.js');
@@ -11,13 +11,13 @@ app.whenReady().then(async () => {
   await sleep(3000);
   const g = webContents.fromId(await wc.executeJavaScript('active().wv.getWebContentsId()'));
   const done = new Promise((r) => g.session.once('will-download', (_e, item) => item.once('done', () => r(item.getSavePath()))));
-  g.downloadURL('https://httpbin.org/response-headers?Content-Disposition=attachment%3B%20filename%3Dkona-motw-teste.txt');
+  g.downloadURL('https://httpbin.org/response-headers?Content-Disposition=attachment%3B%20filename%3Dkona-motw-test.txt');
   const file = await done;
   await sleep(1000);
-  let zone = '(sem Zone.Identifier)';
-  try { zone = fs.readFileSync(file + ':Zone.Identifier', 'utf8').replace(/\r?\n/g, ' | '); } catch { /* sem marca */ }
-  console.log('R arquivo:', file);
-  console.log('R marca:', zone);
+  let zone = '(no Zone.Identifier)';
+  try { zone = fs.readFileSync(file + ':Zone.Identifier', 'utf8').replace(/\r?\n/g, ' | '); } catch { /* no mark */ }
+  console.log('R file:', file);
+  console.log('R mark:', zone);
   fs.rmSync(file, { force: true });
   app.exit(0);
 });

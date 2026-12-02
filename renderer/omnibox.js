@@ -17,7 +17,7 @@ const browseHistory = {
   save() {
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
-      try { localStorage.setItem(profileKey('history'), JSON.stringify(this.data)); } catch { /* cheio: ignora */ }
+      try { localStorage.setItem(profileKey('history'), JSON.stringify(this.data)); } catch { /* full: ignore */ }
     }, 250);
   },
   addSearch(q) {

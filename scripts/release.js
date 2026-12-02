@@ -29,7 +29,7 @@ const version = arg || `${a}.${b}.${c + 1}`;
 const tag = `v${version}`;
 if (sh('git', ['tag', '--list', tag]).trim() || sh('git', ['ls-remote', '--tags', 'origin', tag]).trim()) fail(`Version ${tag} already exists.`);
 
-console.log(`Publicando o Kona ${version} (antes: ${pkg.version})…`);
+console.log(`Publishing Kona ${version} (was: ${pkg.version})…`);
 if (version !== pkg.version) {
   fs.writeFileSync(PKG, fs.readFileSync(PKG, 'utf8').replace(/"version": "[^"]+"/, `"version": "${version}"`));
   sh('git', ['commit', '-q', '-am', `Release ${tag}`]);

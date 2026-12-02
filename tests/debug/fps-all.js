@@ -53,7 +53,7 @@ app.whenReady().then(async () => {
   w.maximize(); await sleep(800);
   const d = screen.getDisplayMatching(w.getBounds());
   HZ = Math.round(d.displayFrequency) || 60; BUDGET = 1000 / HZ;
-  console.log(`R monitor ${HZ} Hz · escala ${d.scaleFactor} · janela ${w.getBounds().width}×${w.getBounds().height} · GPU ${JSON.stringify(app.getGPUFeatureStatus().gpu_compositing)}`);
+  console.log(`R monitor ${HZ} Hz · scale ${d.scaleFactor} · window ${w.getBounds().width}×${w.getBounds().height} · GPU ${JSON.stringify(app.getGPUFeatureStatus().gpu_compositing)}`);
   wc.setAudioMuted(true);
   const js = (c) => wc.executeJavaScript(c, true);
   await js("setLanguage('en'); 0");
@@ -65,7 +65,7 @@ app.whenReady().then(async () => {
   const type = async (text) => { for (const ch of text) { wc.sendInputEvent({ type: 'keyDown', keyCode: ch }); wc.sendInputEvent({ type: 'char', keyCode: ch }); wc.sendInputEvent({ type: 'keyUp', keyCode: ch }); await sleep(70); } };
   const pos = (sel, i = 0) => js(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]; })()`);
   const mouse = async (sel, i = 0, button = 'left') => {
-    const p = await pos(sel, i); if (!p) throw new Error('sem ' + sel);
+    const p = await pos(sel, i); if (!p) throw new Error('missing ' + sel);
     const [x, y] = p; wc.sendInputEvent({ type: 'mouseMove', x, y });
     wc.sendInputEvent({ type: 'mouseDown', x, y, button, clickCount: 1 }); wc.sendInputEvent({ type: 'mouseUp', x, y, button, clickCount: 1 });
   };
@@ -82,10 +82,10 @@ app.whenReady().then(async () => {
       const st = stats(await p);
       const g = grade(st);
       results.push({ scene, name, g, ...st });
-      console.log(`R ${{ PASS: '✓', WARN: '!', FAIL: '✗' }[g]} [${scene}] ${name} — ${st.fps} fps · p95 ${st.p95} ms · pior ${st.max} ms · ${st.jank} perdido(s)${st.causes.length ? ' · ' + st.causes.join('; ') : ''}`);
+      console.log(`R ${{ PASS: '✓', WARN: '!', FAIL: '✗' }[g]} [${scene}] ${name} — ${st.fps} fps · p95 ${st.p95} ms · worst ${st.max} ms · ${st.jank} dropped${st.causes.length ? ' · ' + st.causes.join('; ') : ''}`);
     } catch (e) {
       results.push({ scene, name, g: 'FAIL', err: e.message });
-      console.log(`R ✗ [${scene}] ${name} — erro: ${e.message}`);
+      console.log(`R ✗ [${scene}] ${name} — error: ${e.message}`);
     }
     await sleep(350);
   }
@@ -216,7 +216,7 @@ app.whenReady().then(async () => {
   }
 
   // New windows: measured inside the window that opened
-  scene = 'janelas';
+  scene = 'windows';
   await perf('private mode (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
   await perf('leave private mode (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
   for (const [name, mods] of [['new window (Ctrl+N)', ['control']]]) {
@@ -227,13 +227,13 @@ app.whenReady().then(async () => {
     while (!(nw = BrowserWindow.getAllWindows().find((x) => !before.has(x))) && Date.now() - t0 < 5000) await sleep(20);
     if (!nw) { results.push({ scene, name, g: 'FAIL', err: 'didn’t open' }); console.log(`R ✗ [${scene}] ${name} — didn’t open`); continue; }
     while (nw.webContents.isLoading()) await sleep(20);
-    await perf(name + ': primeiros quadros', async () => {}, 1200, nw.webContents);
+    await perf(name + ': first frames', async () => {}, 1200, nw.webContents);
     nw.close(); await sleep(1200);
   }
 
   const bad = results.filter((r) => r.g !== 'PASS');
   console.log(`R ── ${results.length} interactions · ${results.filter((r) => r.g === 'PASS').length} ✓ · ${results.filter((r) => r.g === 'WARN').length} ! · ${results.filter((r) => r.g === 'FAIL').length} ✗`);
-  for (const r of bad) console.log(`R    ${r.g} [${r.scene}] ${r.name}: ${r.err || `${r.fps} fps, ${r.jank} perdido(s), pior ${r.max} ms`}`);
+  for (const r of bad) console.log(`R    ${r.g} [${r.scene}] ${r.name}: ${r.err || `${r.fps} fps, ${r.jank} dropped, worst ${r.max} ms`}`);
   fs.writeFileSync(path.join(OUT, 'fps.json'), JSON.stringify({ hz: HZ, results }, null, 2));
   app.exit(0);
 });

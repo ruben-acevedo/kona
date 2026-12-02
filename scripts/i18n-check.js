@@ -70,9 +70,9 @@ for (const lang of LANGS) {
   const miss = [...keys.keys()].filter((k) => typeof dict[k] !== 'string' || !dict[k]);
   const unused = Object.keys(dict).filter((k) => !keys.has(k));
   missing += miss.length;
-  console.log(`${lang}: ${keys.size - miss.length}/${keys.size} traduzidas${unused.length ? ` · ${unused.length} sem uso` : ''}`);
-  for (const k of miss.slice(0, 400)) console.log(`   falta: ${JSON.stringify(k)}  (${[...keys.get(k)].join(', ')})`);
-  if (args.includes('--unused')) for (const k of unused) console.log(`   sem uso: ${JSON.stringify(k)}`);
+  console.log(`${lang}: ${keys.size - miss.length}/${keys.size} translated${unused.length ? ` · ${unused.length} unused` : ''}`);
+  for (const k of miss.slice(0, 400)) console.log(`   missing: ${JSON.stringify(k)}  (${[...keys.get(k)].join(', ')})`);
+  if (args.includes('--unused')) for (const k of unused) console.log(`   unused: ${JSON.stringify(k)}`);
 }
 if (loose.length) { console.log(`\nTexts outside t() (${loose.length}):`); for (const l of loose) console.log(`   ${l}`); }
 process.exitCode = missing ? 1 : 0;

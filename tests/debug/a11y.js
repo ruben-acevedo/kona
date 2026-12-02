@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
     wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
     await sleep(120);
   };
-  const focused = () => js("(() => { const a = document.activeElement; return a ? a.tagName.toLowerCase() + (a.id ? '#' + a.id : '') + (a.className && typeof a.className === 'string' ? '.' + a.className.trim().split(/\\s+/).join('.') : '') : 'nada'; })()");
+  const focused = () => js("(() => { const a = document.activeElement; return a ? a.tagName.toLowerCase() + (a.id ? '#' + a.id : '') + (a.className && typeof a.className === 'string' ? '.' + a.className.trim().split(/\\s+/).join('.') : '') : 'none'; })()");
   const shot = async (name) => fs.writeFileSync(path.join(OUT, `${name}.png`), (await wc.capturePage()).toPNG());
 
   await js(`settings.sounds = true; setLanguage('pt-BR'); navigate(active(), '${base}/um'); 0`); await sleep(1500);

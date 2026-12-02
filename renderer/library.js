@@ -32,7 +32,6 @@ const readJSON = (key) => { try { return JSON.parse(localStorage.getItem(key)); 
 const writeJSON = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
 const sameUrl = (a, b) => a.replace(/\/$/, '') === b.replace(/\/$/, '');
 /* ───────────── Favorites ─────────────
-/* ───────────── Favoritos ─────────────
    Tree: each item is a favorite { id, title, url } or a folder { id, title, folder: true, children: [] }.
    The old lists (without folders) are already a valid tree. */
 const bookmarks = {

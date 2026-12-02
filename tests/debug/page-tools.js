@@ -1,5 +1,5 @@
-// K1: buscar na página (Ctrl+F, Enter, Shift+Enter, Esc), zoom por site (Ctrl+= / Ctrl+- / Ctrl+0,
-// indicador na barra, outra aba do mesmo site) e reabrir aba fechada (Ctrl+Shift+T).
+// K1: find in page (Ctrl+F, Enter, Shift+Enter, Esc), per-site zoom (Ctrl+= / Ctrl+- / Ctrl+0,
+// bar indicator, another tab on the same site), and reopen closed tab (Ctrl+Shift+T).
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-tools-${process.pid}`);
 require('../../main/main.js');
@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   let wc; while (!(wc = BrowserWindow.getAllWindows()[0]?.webContents)) await sleep(50);
   await sleep(3500);
-  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C erro:', e.message); });
+  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C error:', e.message); });
   const js = (c) => wc.executeJavaScript(c);
   const log = (...a) => console.log('R', ...a);
   const shot = async (name) => { await sleep(300); fs.writeFileSync(path.join(OUT, name), (await wc.capturePage()).toPNG()); };
@@ -27,12 +27,12 @@ app.whenReady().then(async () => {
   const g = await guestFor(base + '/a'); await sleep(1200);
   g.focus();
 
-  // buscar na página (o atalho vem de dentro da página)
+  // find in page (shortcut triggered from inside the page)
   await press(g, 'F', ['control']);
-  log('Ctrl+F abre:', await js(`document.querySelector('#find-bar').classList.contains('show') && document.activeElement.id`));
+  log('Ctrl+F opens:', await js(`document.querySelector('#find-bar').classList.contains('show') && document.activeElement.id`));
   for (const ch of 'pineapple') { wc.sendInputEvent({ type: 'char', keyCode: ch }); await sleep(20); }
   await sleep(600);
-  log('contagem:', await js(`document.querySelector('#fb-count').textContent`));
+  log('count:', await js(`document.querySelector('#fb-count').textContent`));
   await press(wc, 'Return'); await press(wc, 'Return');
   log('Enter, Enter:', await js(`document.querySelector('#fb-count').textContent`));
   await press(wc, 'Return', ['shift']);
@@ -40,35 +40,35 @@ app.whenReady().then(async () => {
   await shot('find.png');
   for (const ch of 'xyz') { wc.sendInputEvent({ type: 'char', keyCode: ch }); await sleep(20); }
   await sleep(500);
-  log('sem resultado:', await js(`document.querySelector('#fb-count').textContent + ' · vermelho: ' + document.querySelector('#find-bar').classList.contains('none')`));
+  log('no match:', await js(`document.querySelector('#fb-count').textContent + ' · red: ' + document.querySelector('#find-bar').classList.contains('none')`));
   await press(wc, 'Escape');
-  log('Esc fecha:', await js(`!document.querySelector('#find-bar').classList.contains('show')`));
+  log('Esc closes:', await js(`!document.querySelector('#find-bar').classList.contains('show')`));
 
-  // zoom por site
+  // per-site zoom
   g.focus();
   await press(g, '=', ['control']); await sleep(400);
-  log('Ctrl+= :', g.getZoomFactor(), '· bar:', await js(`(() => { const z = document.querySelector('#tabs .tab.active .zoomind'); return z.hidden ? 'escondido' : z.textContent; })()`), '· guardado:', await js(`JSON.stringify(settings.siteZoom)`));
+  log('Ctrl+= :', g.getZoomFactor(), '· bar:', await js(`(() => { const z = document.querySelector('#tabs .tab.active .zoomind'); return z.hidden ? 'hidden' : z.textContent; })()`), '· saved:', await js(`JSON.stringify(settings.siteZoom)`));
   await press(g, '=', ['control']); await sleep(300);
-  log('Ctrl+= de novo:', g.getZoomFactor());
+  log('Ctrl+= again:', g.getZoomFactor());
   await shot('zoom.png');
   await js(`newTab(${JSON.stringify(base + '/b')}); 0`);
   const g2 = await guestFor(base + '/b'); await sleep(1500);
-  log('outra aba do mesmo site abre com:', g2.getZoomFactor());
+  log('another tab on the same site opens at:', g2.getZoomFactor());
   g2.focus();
   await press(g2, '0', ['control']); await sleep(400);
-  log('Ctrl+0:', g2.getZoomFactor(), '· primeira aba também:', g.getZoomFactor(), '· bar:', await js(`document.querySelector('#tabs .tab.active .zoomind').hidden ? 'escondido' : 'visible'`), '· guardado:', await js(`JSON.stringify(settings.siteZoom)`));
+  log('Ctrl+0:', g2.getZoomFactor(), '· first tab too:', g.getZoomFactor(), '· bar:', await js(`document.querySelector('#tabs .tab.active .zoomind').hidden ? 'hidden' : 'visible'`), '· saved:', await js(`JSON.stringify(settings.siteZoom)`));
   await press(g2, '-', ['control']); await sleep(300);
   log('Ctrl+- :', g2.getZoomFactor());
   await press(g2, '0', ['control']);
 
-  // reabrir aba fechada
+  // reopen closed tab
   const before = await js(`tabs.map((t) => t.url.replace(${JSON.stringify(base)}, '')).join(', ')`);
   await press(g2, 'W', ['control']); await sleep(500);
   const mid = await js(`tabs.map((t) => t.url.replace(${JSON.stringify(base)}, '')).join(', ')`);
   await press(wc, 'T', ['control', 'shift']); await sleep(800);
-  log('reabrir aba fechada:', before, '→ (Ctrl+W)', mid, '→ (Ctrl+Shift+T)', await js(`tabs.map((t) => t.url.replace(${JSON.stringify(base)}, '')).join(', ') + ' · ativa: ' + active().url.replace(${JSON.stringify(base)}, '')`));
+  log('reopen closed tab:', before, '→ (Ctrl+W)', mid, '→ (Ctrl+Shift+T)', await js(`tabs.map((t) => t.url.replace(${JSON.stringify(base)}, '')).join(', ') + ' · active: ' + active().url.replace(${JSON.stringify(base)}, '')`));
   await press(wc, 'T', ['control', 'shift']); await sleep(500);
-  log('sem mais abas para reabrir:', await js(`document.querySelector('#toast').textContent`));
+  log('no more tabs to reopen:', await js(`document.querySelector('#toast').textContent`));
   server.close();
   app.exit(0);
 });

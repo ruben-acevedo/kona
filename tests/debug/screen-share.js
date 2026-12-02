@@ -21,14 +21,14 @@ document.getElementById('s').onclick = async () => {
 </script></body>`;
 const server = http.createServer((_q, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); });
 let mainErrors = 0;
-process.on('uncaughtException', (e) => { mainErrors++; console.log('R ERRO NO PROCESSO PRINCIPAL:', e.message); });
+process.on('uncaughtException', (e) => { mainErrors++; console.log('R MAIN PROCESS ERROR:', e.message); });
 app.whenReady().then(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/`;
   let win; while (!(win = BrowserWindow.getAllWindows()[0])) await sleep(50);
   const wc = win.webContents;
   await sleep(3000);
-  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C erro:', e.message); });
+  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C error:', e.message); });
   const js = (c) => wc.executeJavaScript(c);
   const log = (...a) => console.log('R', ...a);
   const until = async (c, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(c)) return true; await sleep(200); } return false; };
@@ -93,11 +93,11 @@ app.whenReady().then(async () => {
   await js(`window.__sfxLog.length = 0; document.querySelector('#share-grid .share-item').click(); 0`); await sleep(200);
   await js(`document.querySelector('#share-go').click(); 0`);
   await sleep(1500);
-  log('compartilhando:', await out(), '· bar:', await js(`document.querySelector('#share-bar').classList.contains('show') ? document.querySelector('#share-bar').innerText.replace(/\\s+/g, ' ') : 'hidden'`), '· sounds:', await sounds());
+  log('sharing:', await out(), '· bar:', await js(`document.querySelector('#share-bar').classList.contains('show') ? document.querySelector('#share-bar').innerText.replace(/\\s+/g, ' ') : 'hidden'`), '· sounds:', await sounds());
   await capture('sharing.png');
   await js(`document.querySelector('#share-bar [data-stop]').click(); 0`); await sleep(1200);
   log('Stop sharing → page:', await out(), '· bar:', await js(`document.querySelector('#share-bar').classList.contains('show') ? 'visible' : 'hidden'`), '· sounds:', await sounds());
-  log('erros no processo principal:', mainErrors);
+  log('main process errors:', mainErrors);
   server.close();
   app.exit(0);
 });

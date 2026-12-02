@@ -9,7 +9,7 @@
 //   npm run windows                 → opens the app on Windows
 //   npm run test:windows            → runs the native test suite on Windows
 //                                     (report in tests/output-windows/report.md)
-//   npm run test:windows -- --net   → inclui sites reais
+//   npm run test:windows -- --net   → includes real sites
 //   npm run test:windows -- --only=configuracoes → only some suites (per-feature test; only the cold pass)
 //   node scripts/windows.js --run=tests/debug/x.js → runs a standalone (diagnostic) script on Windows' Electron
 const { execFileSync, spawn, spawnSync } = require('child_process');
@@ -68,7 +68,7 @@ function runTests() {
   const only = (args.find((a) => a.startsWith('--only=')) || '').slice(7);
   require('../tests/suites').checkOnly(only);
   for (const pass of only ? ['cold'] : ['cold', 'warm']) {
-    console.log(`\n━━━ Windows · passada “${pass}” ━━━`);
+    console.log(`\n━━━ Windows · pass “${pass}” ━━━`);
     const env = {
       ...process.env,
       KONA_TEST_PASS: pass,

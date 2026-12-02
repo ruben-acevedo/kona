@@ -45,7 +45,7 @@ app.whenReady().then(async () => {
   await pick(w1, idx); await sleep(500);
   log('   went to the tab:', await js(w1, 'active().url.slice(-5)'), '· tabs before/after:', nBefore, await js(w1, 'tabs.length'));
 
-  // favoritos
+  // favorites
   await js(w1, `bookmarks.add('${base}/fav', 'Minha Página Favorita'); newTab(); 0`); await sleep(500);
   await type(w1, 'minha pág'); await sleep(300);
   log('"minha pág" →', await rows(w1));
@@ -67,7 +67,7 @@ app.whenReady().then(async () => {
   log('   window 2 came to the front:', w2.isFocused(), '· its active tab:', await js(w2, 'active().url.slice(-6)'));
   w1.focus(); await sleep(300);
 
-  // Pesquisar no YouTube: atalho + Tab
+  // Search YouTube: shortcut + Tab
   await type(w1, 'yt'); await sleep(300);
   log('"yt" →', await rows(w1));
   await key(w1, 'Tab'); await sleep(300);
@@ -85,7 +85,7 @@ app.whenReady().then(async () => {
   await type(w1, 'Brasil'); await sleep(200);
   log('"w " (space) → chip:', await chip(w1), '· address:', await js(w1, 'omnibox.items[0]?.url'));
   await blur(w1);
-  // @abas
+  // @tabs (@abas alias)
   await type(w1, '@abas'); await key(w1, 'Tab'); await sleep(200);
   await type(w1, 'alp'); await sleep(300);
   log('"@abas" + Tab + "alp" → chip:', await chip(w1), '· list:', await rows(w1));
@@ -96,8 +96,8 @@ app.whenReady().then(async () => {
   await js(w1, `(() => { const r = [...document.querySelectorAll('#ss-list .ss-row')].pop(); const set = (f, v) => { const i = r.querySelector('[data-f=' + f + ']'); i.value = v; i.dispatchEvent(new InputEvent('input', { bubbles: true })); }; set('name', 'Local'); set('keyword', 'lc'); set('url', '${base}/search?q=%s'); return 0; })()`);
   fs.writeFileSync(path.join(OUT, 'sheet.png'), (await w1.webContents.capturePage()).toPNG());
   await js(w1, "document.querySelector('#ss-save').click(); 0"); await sleep(300);
-  await type(w1, 'lc'); await key(w1, 'Tab'); await type(w1, 'teste'); await sleep(300);
+  await type(w1, 'lc'); await key(w1, 'Tab'); await type(w1, 'test'); await sleep(300);
   log('new shortcut "lc" → chip:', await chip(w1), '· address:', await js(w1, 'omnibox.items[0]?.url'));
-  log('capturas em:', OUT);
+  log('screenshots in:', OUT);
   server.close(); app.exit(0);
 });

@@ -1,5 +1,5 @@
-// L6: modo leitura — ícone só em artigos, abrir (botão e Ctrl+Shift+R), painel Aa (tamanho, fonte,
-// fundo), ouvir (inicia e para logo), Esc fecha, "Use Reader automatically" no site.
+// L6: reader mode — icon only on articles, open (button and Ctrl+Shift+R), Aa panel (size, font,
+// background), listen (starts and stops right away), Esc closes, "Use Reader automatically" on the site.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-reader-${process.pid}`);
 require('../../main/main.js');
@@ -18,47 +18,47 @@ app.whenReady().then(async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   let wc; while (!(wc = BrowserWindow.getAllWindows()[0]?.webContents)) await sleep(50);
   await sleep(3500);
-  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C erro:', e.message); });
+  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C error:', e.message); });
   const js = (c) => wc.executeJavaScript(c);
   const log = (...a) => console.log('R', ...a);
-  // a janela do teste pode estar atrás de outras: o Windows para de redesenhá-la; traz para a frente antes da captura
+  // the test window may be behind others: Windows stops repainting it; bring to front before capturing
   const shot = async (n) => { BrowserWindow.getAllWindows()[0].focus(); await sleep(700); fs.writeFileSync(path.join(OUT, n), (await wc.capturePage()).toPNG()); };
   const until = async (c, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(c)) return true; await sleep(150); } return false; };
-  const btn = () => js(`(() => { const b = document.querySelector('#tabs .tab.active .readerbtn'); return b.hidden ? 'escondido' : (b.classList.contains('on') ? 'ligado' : 'visible'); })()`);
+  const btn = () => js(`(() => { const b = document.querySelector('#tabs .tab.active .readerbtn'); return b.hidden ? 'hidden' : (b.classList.contains('on') ? 'on' : 'visible'); })()`);
   await js(`settings.sounds = false; navigate(active(), ${JSON.stringify(base + '/home')}); 0`);
   await sleep(2500);
-  log('página que não é artigo, ícone:', await btn());
+  log('non-article page, icon:', await btn());
   await js(`navigate(active(), ${JSON.stringify(base + '/article')}); 0`);
-  log('artigo, ícone aparece:', await until(`!document.querySelector('#tabs .tab.active .readerbtn').hidden`));
+  log('article, icon appears:', await until(`!document.querySelector('#tabs .tab.active .readerbtn').hidden`));
   await shot('available.png');
   await js(`document.querySelector('#tabs .tab.active .readerbtn').click(); 0`);
   await until(`active().reader?.active === true`);
   const g = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL().startsWith(base + '/article'));
-  log('leitor aberto:', await g.executeJavaScript(`!!document.querySelector('kona-reader')`), '· icon:', await btn(), '· Aa:', await js(`!document.querySelector('#tabs .tab.active .aabtn').hidden`));
+  log('reader open:', await g.executeJavaScript(`!!document.querySelector('kona-reader')`), '· icon:', await btn(), '· Aa:', await js(`!document.querySelector('#tabs .tab.active .aabtn').hidden`));
   await shot('reader.png');
-  // painel Aa
+  // Aa panel
   await js(`document.querySelector('#tabs .tab.active .aabtn').click(); 0`); await sleep(600);
-  log('painel:', await js(`[...document.querySelectorAll('#reader-pop .rp-font')].map((b) => b.textContent.trim()).join(', ') + ' · fundos: ' + [...document.querySelectorAll('#reader-pop .rp-theme')].map((b) => b.title).join(', ')`));
+  log('panel:', await js(`[...document.querySelectorAll('#reader-pop .rp-font')].map((b) => b.textContent.trim()).join(', ') + ' · backgrounds: ' + [...document.querySelectorAll('#reader-pop .rp-theme')].map((b) => b.title).join(', ')`));
   await shot('options.png');
   await js(`document.querySelector('#reader-pop [data-theme-r="sepia"]').click(); 0`); await sleep(300);
   await js(`document.querySelector('#reader-pop [data-font="georgia"]').click(); 0`); await sleep(300);
   await js(`document.querySelector('#reader-pop [data-size="1"]').click(); 0`); await sleep(400);
-  log('ajustes guardados:', await js(`JSON.stringify(settings.reader)`));
+  log('saved settings:', await js(`JSON.stringify(settings.reader)`));
   await shot('sepia.png');
-  // ouvir (inicia e para logo)
+  // listen (starts and stops right away)
   await js(`document.querySelector('#reader-pop [data-speech]').click(); 0`); await sleep(1200);
-  log('ouvir:', JSON.stringify(await js(`api.reader.speech(active().wv.getWebContentsId(), 'status')`)), '· button:', await js(`document.querySelector('#reader-pop [data-speech]')?.textContent.trim()`));
+  log('listen:', JSON.stringify(await js(`api.reader.speech(active().wv.getWebContentsId(), 'status')`)), '· button:', await js(`document.querySelector('#reader-pop [data-speech]')?.textContent.trim()`));
   await js(`api.reader.speech(active().wv.getWebContentsId(), 'stop'); closeReaderPop(); 0`); await sleep(300);
-  // Esc na página fecha
+  // Esc on the page closes
   g.focus(); g.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); g.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
-  log('Esc fecha:', await until(`active().reader?.active === false`), '· camada removida:', !(await g.executeJavaScript(`!!document.querySelector('kona-reader')`)));
-  // Ctrl+Shift+R abre e fecha
+  log('Esc closes:', await until(`active().reader?.active === false`), '· layer removed:', !(await g.executeJavaScript(`!!document.querySelector('kona-reader')`)));
+  // Ctrl+Shift+R opens and closes
   g.focus(); g.sendInputEvent({ type: 'keyDown', keyCode: 'R', modifiers: ['control', 'shift'] }); g.sendInputEvent({ type: 'keyUp', keyCode: 'R', modifiers: ['control', 'shift'] });
-  log('Ctrl+Shift+R abre:', await until(`active().reader?.active === true`));
+  log('Ctrl+Shift+R opens:', await until(`active().reader?.active === true`));
   await js(`toggleReader(); 0`); await sleep(500);
-  // automático no site
+  // automatic on site
   await js(`settings.readerAuto = { '127.0.0.1': true }; saveSettings(); active().wv.reload(); 0`);
-  log('"Use Reader automatically": abre sozinho ao carregar:', await until(`active().reader?.active === true`, 10000));
+  log('"Use Reader automatically": opens automatically on load:', await until(`active().reader?.active === true`, 10000));
   server.close();
   app.exit(0);
 });

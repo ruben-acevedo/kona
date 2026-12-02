@@ -1122,7 +1122,7 @@ body.win-fullscreen #winctl { display: none; }
 .tab .snd:hover { background: var(--glass-hover); color: var(--text); }
 .tab.audible .snd { color: var(--accent-text); }
 
-/* ───────────── Modo leitura ───────────── */
+/* ───────────── Reader mode ───────────── */
 .tab .readerbtn, .tab .aabtn { display: grid; place-items: center; height: 24px; border-radius: 999px; color: var(--text-2); flex: none; }
 .tab .readerbtn { width: 26px; } .tab .readerbtn .ic { width: 16px; height: 16px; }
 .tab .readerbtn:hover, .tab .aabtn:hover { background: var(--glass-hover); color: var(--text); }

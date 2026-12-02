@@ -38,7 +38,7 @@ app.whenReady().then(async () => {
   ws = await waitWins(2);
   check(ws.length === 2, 'profile already open: doesn’t open another window');
 
-  // 3) favoritos separados
+  // 3) separate favorites
   await js(w2, `bookmarks.add('https://example.com/work', 'Work site'); 0`); await sleep(800);
   check(!(await js(w1, `JSON.stringify(bookmarks.list).includes('example.com/work')`)), 'profile 2’s favorite doesn’t show in profile 1’s window');
 

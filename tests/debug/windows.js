@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   await js(w1, `active().wv.loadURL('${base}/c'); 0`); await sleep(1000);
   await js(w1, 'active().wv.goBack(); 0'); await sleep(1000);
   await js(w1, `newTab('${base}/x', false); newTab('${base}/y', false); 0`); await sleep(1500);
-  log('window 1:', await tabsOf(w1), '· principal:', await js(w1, 'library.primary'));
+  log('window 1:', await tabsOf(w1), '· primary:', await js(w1, 'library.primary'));
 
   // 1) Ctrl+N
   await js(w1, "shortcut('n'); 0");
@@ -63,7 +63,7 @@ app.whenReady().then(async () => {
   for (let y = r2.y; y < r2.y + 300; y += 20) { mv('mouseMove', r2.x + 40, y); await sleep(16); }
   log('   label visible outside the bar:', await js(w2, "!!document.querySelector('#tab-ghost')"));
   mv('mouseUp', r2.x + 40, r2.y + 300);
-  await sleep(2500); log('   todas as janelas:', JSON.stringify(BrowserWindow.getAllWindows().map((w) => [w.id, w.webContents.getURL().slice(-60), w.getBounds(), w.isVisible()])));
+  await sleep(2500); log('   all windows:', JSON.stringify(BrowserWindow.getAllWindows().map((w) => [w.id, w.webContents.getURL().slice(-60), w.getBounds(), w.isVisible()])));
   ws = await waitWins(4); const w4 = ws.find((w) => ![w1, w2, w3].includes(w));
   log('   window 1:', await tabsOf(w1), '· window 3:', await tabsOf(w3)); log('drop outside the bar → windows:', ws.length, '· window 2:', await tabsOf(w2), '· new window:', w4 && await tabsOf(w4));
 
@@ -76,7 +76,7 @@ app.whenReady().then(async () => {
     log('drop /z on window 2’s bar → window 4:', await tabsOf(w4), '· window 2:', await tabsOf(w2), '· windows:', wins().length);
   }
 
-  // 6) favoritos sincronizados
+  // 6) synced favorites
   await js(w1, `bookmarks.add('${base}/fav', 'Fav'); 0`); await sleep(600);
   log('windows before the favorites:', wins().length, '· window 2 alive:', !w2.isDestroyed());
   log('favorite from window 1 shows in window 2:', await js(w2, `!!bookmarks.find('${base}/fav')`));

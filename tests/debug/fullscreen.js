@@ -24,10 +24,10 @@ app.whenReady().then(async () => {
   let g; for (let i = 0; i < 60 && !g; i++) { g = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL() === url); await sleep(100); }
   await sleep(1200);
   const state = async () => ({
-    janela: win.isFullScreen(),
-    barra: await js(`(() => { const t = document.querySelector('#toolbar'); const r = t.getBoundingClientRect(); return getComputedStyle(t).display !== 'none' && r.bottom > 1; })()`),
-    pagina: await js(`(() => { const r = active().wv.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','); })()`),
-    tela: win.getBounds().width + 'x' + win.getBounds().height,
+    window: win.isFullScreen(),
+    toolbar: await js(`(() => { const t = document.querySelector('#toolbar'); const r = t.getBoundingClientRect(); return getComputedStyle(t).display !== 'none' && r.bottom > 1; })()`),
+    page: await js(`(() => { const r = active().wv.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','); })()`),
+    screen: win.getBounds().width + 'x' + win.getBounds().height,
   });
   log('before:', JSON.stringify(await state()));
   // real click on the button (fullscreen request requires user gesture)

@@ -75,4 +75,4 @@ const kona = { name: 'Kona', license: 'MIT', url: 'https://github.com/ruben-acev
 const electron = { name: 'Electron', license: 'MIT', url: 'https://github.com/electron/electron', text: fs.readFileSync(path.join(ROOT, 'node_modules/electron/dist/LICENSE'), 'utf8').trim() };
 
 fs.writeFileSync(OUT, `${JSON.stringify({ kona, electron, packages, data }, null, 1)}\n`);
-console.log(`assets/licenses.json: ${packages.length} pacotes, ${data.length} fontes de dados`);
+console.log(`assets/licenses.json: ${packages.length} packages, ${data.length} data sources`);

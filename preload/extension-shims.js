@@ -15,8 +15,8 @@ function shim() {
   const b = globalThis.browser;
   if (b && b !== c && !Object.isFrozen(b)) {
     // the complete versions (chrome.tabs that sees Kona's tabs etc.) apply to `browser` too
-    for (const k of Object.keys(c)) if (b[k] !== c[k]) { try { b[k] = c[k]; } catch { /* somente leitura */ } }
-    if (!b.commands) { try { b.commands = commands; } catch { /* somente leitura */ } }
+    for (const k of Object.keys(c)) if (b[k] !== c[k]) { try { b[k] = c[k]; } catch { /* read-only */ } }
+    if (!b.commands) { try { b.commands = commands; } catch { /* read-only */ } }
   }
 }
 

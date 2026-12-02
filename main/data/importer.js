@@ -51,7 +51,7 @@ function sources() {
   return out;
 }
 
-/* ───────────── Favoritos ───────────── */
+/* ───────────── Favorites ───────────── */
 let seq = 0;
 const nid = () => `i${Date.now().toString(36)}${(seq++).toString(36)}`;
 function convert(node) {

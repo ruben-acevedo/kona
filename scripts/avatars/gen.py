@@ -199,9 +199,9 @@ def prism():
       <path d="M50 38 L41.5 38 L50 78 Z" fill="#fff" fill-opacity=".22"/>'''
     return svg(p, d, body)
 
-ITEMS = [('Abacaxi de óculos', pine_glasses()), ('Border collie', collie()), ('Jogador de futebol', footballer()),
-         ('Jogador de basquete', baller()), ('Girassol', sunflower()), ('Pessoa', person()),
-         ('Órbita', orbit()), ('Ondas', waves()), ('Prisma', prism())]
+ITEMS = [('Pineapple with sunglasses', pine_glasses()), ('Border collie', collie()), ('Soccer player', footballer()),
+         ('Basketball player', baller()), ('Sunflower', sunflower()), ('Person', person()),
+         ('Orbit', orbit()), ('Waves', waves()), ('Prism', prism())]
 
 if __name__ == '__main__':
     os.makedirs(os.path.join(OUT, 'svg'), exist_ok=True)
@@ -210,7 +210,7 @@ if __name__ == '__main__':
     cards = ''.join(f'''<figure><div class="big">{s}</div>
       <div class="sizes"><span class="s40">{s}</span><span class="s24">{s}</span><span class="s24 light">{s}</span></div>
       <figcaption>{n}</figcaption></figure>''' for n, s in ITEMS)
-    open(os.path.join(OUT, 'preview.html'), 'w').write(f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+    open(os.path.join(OUT, 'preview.html'), 'w').write(f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <style>body{{margin:0;padding:28px;background:#1c1c1e;color:#f5f5f7;font:14px system-ui,sans-serif}}
 .grid{{display:grid;grid-template-columns:repeat(5,1fr);gap:22px}} figure{{margin:0;text-align:center}}
 .big svg{{width:128px;height:128px;border-radius:50%;display:block;margin:0 auto}}

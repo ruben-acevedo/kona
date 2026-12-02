@@ -1,11 +1,11 @@
-// L2: um PDF abre na aba (leitor do Chromium) em vez de ser baixado.
+// L2: a PDF opens in the tab (Chromium viewer) instead of being downloaded.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pdf-${process.pid}`);
 require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'pdf'); fs.mkdirSync(OUT, { recursive: true });
-// PDF mínimo de uma página com um texto
+// Minimal single-page PDF with text
 function makePdf(text) {
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
@@ -28,8 +28,8 @@ app.whenReady().then(async () => {
   const js = (c) => wc.executeJavaScript(c);
   await js(`settings.sounds = false; navigate(active(), ${JSON.stringify(url)}); 0`);
   await sleep(4000);
-  console.log('R aba:', await js(`active().url + ' · título: ' + active().title`));
-  console.log('R downloads iniciados:', await js(`downloadsList.items.length`));
+  console.log('R tab:', await js(`active().url + ' · title: ' + active().title`));
+  console.log('R downloads started:', await js(`downloadsList.items.length`));
   fs.writeFileSync(path.join(OUT, 'pdf.png'), (await wc.capturePage()).toPNG());
   server.close();
   app.exit(0);

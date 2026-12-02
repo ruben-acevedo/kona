@@ -83,7 +83,7 @@ WHITE = [(0, '#ffffff'), (1, '#d4d8e6')]
 def collie():
     return dog('bc', ('#2a2350', '#46337a'), [(0, '#45414f'), (1, '#16141b')], [(0, '#3a3644'), (1, '#121016')], WHITE, '#7a4a24')
 
-def caramelo():
+def caramel():
     return dog('dc', ('#3a1f12', '#7a3f1c'), [(0, '#f0b264'), (1, '#c0702c')], [(0, '#d98f45'), (1, '#9a5420')],
                [(0, '#fff1dc'), (1, '#f2cfa0')], '#4a2a12', blaze=False)
 
@@ -233,14 +233,15 @@ def sakura():
 
 # ───────────── People (skin tones) ─────────────
 TONES = {  # skin, woman's hair, man's hair, smile
-    'claro': ([(0, '#fde3cf'), (1, '#ecbc9a')], [(0, '#f2cd73'), (1, '#b8862e')], [(0, '#b0703a'), (1, '#6b3d1c')], '#a5473a'),
-    'medio': ([(0, '#f2c49c'), (1, '#d5976a')], [(0, '#6b3b22'), (1, '#2b160c')], [(0, '#3d2a1c'), (1, '#1d130c')], '#a5473a'),
-    'moreno': ([(0, '#c98a5c'), (1, '#9a5f36')], [(0, '#3a2418'), (1, '#140c08')], [(0, '#2a1d14'), (1, '#0d0906')], '#5a2418'),
-    'escuro': ([(0, '#8a5a3c'), (1, '#5a3622')], [(0, '#2a1a12'), (1, '#0a0605')], [(0, '#1d140e'), (1, '#060403')], '#2a0f08'),
+    'light': ([(0, '#fde3cf'), (1, '#ecbc9a')], [(0, '#f2cd73'), (1, '#b8862e')], [(0, '#b0703a'), (1, '#6b3d1c')], '#a5473a'),
+    'medium': ([(0, '#f2c49c'), (1, '#d5976a')], [(0, '#6b3b22'), (1, '#2b160c')], [(0, '#3d2a1c'), (1, '#1d130c')], '#a5473a'),
+    'tan': ([(0, '#c98a5c'), (1, '#9a5f36')], [(0, '#3a2418'), (1, '#140c08')], [(0, '#2a1d14'), (1, '#0d0906')], '#5a2418'),
+    'dark': ([(0, '#8a5a3c'), (1, '#5a3622')], [(0, '#2a1a12'), (1, '#0a0605')], [(0, '#1d140e'), (1, '#060403')], '#2a0f08'),
 }
+TONE_PREFIX = {'light': 'cl', 'medium': 'me', 'tan': 'mo', 'dark': 'es'}
 
 def woman(tone):
-    p = 'w' + tone[:2]
+    p = 'w' + TONE_PREFIX[tone]
     skin, hair, _, smile = TONES[tone]
     bd, br = bg(p, '#3a1530', '#6e2a5a')
     d = [bd, lg(f'{p}hair', hair), lg(f'{p}skin', skin), lg(f'{p}top', [(0, '#ff9a86'), (1, '#e0506d')])]
@@ -258,7 +259,7 @@ def woman(tone):
     return svg(p, d, b)
 
 def man(tone):
-    p = 'm' + tone[:2]
+    p = 'm' + TONE_PREFIX[tone]
     skin, _, hair, _ = TONES[tone]
     bd, br = bg(p, '#122a4a', '#25507c')
     d = [bd, lg(f'{p}skin', skin), lg(f'{p}shirt', [(0, '#4fd6c2'), (1, '#1f7f8f')]), lg(f'{p}hair', hair)]
@@ -415,20 +416,20 @@ def handheld():
     return svg(p, d, b)
 
 GROUPS = [
-    ('Abacaxi', [('Abacaxi de óculos', pine_glasses), ('Abacaxi com fone', pine_headphones), ('Abacaxi de chapéu', pine_hat), ('Abacaxi dormindo', pine_sleep)]),
-    ('Cachorro', [('Border collie', collie), ('Vira-lata caramelo', caramelo), ('Pug', pug), ('Husky', husky)]),
-    ('Gato', [('Gato laranja', cat_orange), ('Gato preto', cat_black), ('Siamês', cat_siamese), ('Gato cinza', cat_grey)]),
-    ('Futebol', [('Brasil', fb_brazil), ('Branco', fb_white), ('Preto', fb_black), ('Verde', fb_green)]),
-    ('Flores', [('Girassol', sunflower), ('Tulipa', tulip), ('Rosa', rose), ('Cerejeira', sakura)]),
-    ('Mulher', [(t, (lambda t=t: woman(t))) for t in ('medio', 'claro', 'moreno', 'escuro')]),
-    ('Homem', [(t, (lambda t=t: man(t))) for t in ('medio', 'claro', 'moreno', 'escuro')]),
-    ('Halloween', [('Morcego', bat), ('Abóbora', pumpkin), ('Fantasma', ghost), ('Caveira', skull)]),
-    ('Música', [('Guitarra', guitar), ('Microfone', microphone), ('Piano', piano), ('Bateria', drum)]),
-    ('Games', [('Controle', gamepad), ('Fliperama', arcade), ('Headset', headset), ('Portátil', handheld)]),
+    ('Pineapples', [('Pineapple with sunglasses', pine_glasses), ('Pineapple with headphones', pine_headphones), ('Pineapple with a sun hat', pine_hat), ('Sleeping pineapple', pine_sleep)]),
+    ('Dogs', [('Border collie', collie), ('Caramel mutt', caramel), ('Pug', pug), ('Husky', husky)]),
+    ('Cats', [('Orange cat', cat_orange), ('Black cat', cat_black), ('Siamese cat', cat_siamese), ('Grey cat', cat_grey)]),
+    ('Soccer', [('Brazil', fb_brazil), ('White', fb_white), ('Black', fb_black), ('Green', fb_green)]),
+    ('Flowers', [('Sunflower', sunflower), ('Tulip', tulip), ('Rose', rose), ('Cherry blossom', sakura)]),
+    ('Women', [(t, (lambda t=t: woman(t))) for t in ('medium', 'light', 'tan', 'dark')]),
+    ('Men', [(t, (lambda t=t: man(t))) for t in ('medium', 'light', 'tan', 'dark')]),
+    ('Halloween', [('Bat', bat), ('Pumpkin', pumpkin), ('Ghost', ghost), ('Skull', skull)]),
+    ('Music', [('Guitar', guitar), ('Microphone', microphone), ('Piano', piano), ('Drum', drum)]),
+    ('Games', [('Controller', gamepad), ('Arcade stick', arcade), ('Headset', headset), ('Handheld', handheld)]),
 ]
 
 def raven():
-    """A raven à la Edgar Allan Poe: perched on an old book, crescent moon in the background."""
+    """A raven in the style of Edgar Allan Poe: perched on an old book, crescent moon in the background."""
     p = 'hr'
     bd, br = bg(p, '#24163c', '#4a2c6e')
     d = [bd, lg(f'{p}body', [(0, '#3d3756'), (1, '#0c0a14')], 1, 1), lg(f'{p}wing', [(0, '#2a2540'), (1, '#07060c')]),

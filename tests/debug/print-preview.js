@@ -26,8 +26,8 @@ app.whenReady().then(async () => {
   let w; while (!(w = BrowserWindow.getAllWindows()[0])) await sleep(50);
   await sleep(3000);
   const js = (c) => w.webContents.executeJavaScript(c);
-  await js(`settings.sounds = false; setLanguage('pt-BR'); navigate(active(), '${base}/relatorio'); 0`); await sleep(2000);
-  const state = () => js("({ open: document.querySelector('#print-sheet').classList.contains('show'), count: document.querySelector('#pr-count').textContent, erro: document.querySelector('#pr-error').hidden ? '' : document.querySelector('#pr-error').textContent, botao: document.querySelector('#pr-go').textContent + (document.querySelector('#pr-go').disabled ? ' (disabled)' : ''), destino: document.querySelector('#pr-dest').selectedOptions[0]?.textContent })");
+  await js(`settings.sounds = false; setLanguage('pt-BR'); navigate(active(), '${base}/report'); 0`); await sleep(2000);
+  const state = () => js("({ open: document.querySelector('#print-sheet').classList.contains('show'), count: document.querySelector('#pr-count').textContent, error: document.querySelector('#pr-error').hidden ? '' : document.querySelector('#pr-error').textContent, button: document.querySelector('#pr-go').textContent + (document.querySelector('#pr-go').disabled ? ' (disabled)' : ''), destination: document.querySelector('#pr-dest').selectedOptions[0]?.textContent })");
   const set = (id, v) => js(`(() => { const e = document.querySelector('${id}'); if (e.type === 'checkbox') e.checked = ${JSON.stringify(v)}; else e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event(e.tagName === 'INPUT' && e.type !== 'checkbox' ? 'input' : 'change', { bubbles: true })); return 0; })()`);
 
   await js("shortcut('p'); 0"); await sleep(3500);
@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
   fs.writeFileSync(path.join(OUT, 'preview.png'), (await w.webContents.capturePage()).toPNG());
 
   await set('#pr-dest', '__pdf__'); await sleep(300);
-  log('Save as PDF → button:', (await state()).botao, '· printer fields hidden:', await js("document.querySelector('#pr-copies').closest('.pr-row').hidden"));
+  log('Save as PDF → button:', (await state()).button, '· printer fields hidden:', await js("document.querySelector('#pr-copies').closest('.pr-row').hidden"));
   const portrait = (await state()).count;
   await set('#pr-layout', 'landscape'); await sleep(2500);
   const box = () => js("document.querySelector('#pr-preview webview').getURL()").then((u) => {

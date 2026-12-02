@@ -1,4 +1,4 @@
-// Ctrl+Shift+N (entrar/sair do modo privado) perde 1 quadro: o que acontece no quadro longo.
+// Ctrl+Shift+N (entering/exiting private mode) drops 1 frame: what happens in the long frame.
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pvj-${process.pid}`);
 const { app, BrowserWindow } = require('electron');
@@ -23,7 +23,7 @@ app.whenReady().then(async () => {
   for (let i = 0; i < 6; i++) {
     const p = js(M); await sleep(40);
     wc.sendInputEvent({ type: 'keyDown', keyCode: 'N', modifiers: ['control', 'shift'] }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'N', modifiers: ['control', 'shift'] });
-    console.log('R', i % 2 ? 'sair ' : 'entrar', JSON.stringify(await p));
+    console.log('R', i % 2 ? 'exit ' : 'enter', JSON.stringify(await p));
     await sleep(800);
   }
   app.exit(0);

@@ -91,8 +91,8 @@ function grade(st, stress = false) {
   if (st.jank <= 2 && st.max <= BUDGET * 4) return 'WARN';
   return 'FAIL';
 }
-const fmt = (st) => `${st.fps} fps · p95 ${st.p95} ms · pior ${st.max} ms · ${st.jank} quadro(s) perdido(s)`
-  + (st.jank && st.causes?.length ? ` · thread principal: ${st.causes.join('; ')}` : st.jank ? ' · thread principal livre (custo na GPU/compositor)' : '');
+const fmt = (st) => `${st.fps} fps · p95 ${st.p95} ms · worst ${st.max} ms · ${st.jank} dropped frame(s)`
+  + (st.jank && st.causes?.length ? ` · main thread: ${st.causes.join('; ')}` : st.jank ? ' · main thread free (cost on the GPU/compositor)' : '');
 
 /** Measures the UI's (or a page's) frames while running the action. */
 async function perf(suite, name, action, { ms = 900, target = wc, stress = false } = {}) {
@@ -297,7 +297,7 @@ async function suiteBoot() {
 
 const PANELS = {
   sidebar: { open: () => key('L', ['control', 'shift']), close: () => key('L', ['control', 'shift']) },
-  personalizar: { open: () => click('#btn-customize'), close: () => key('Escape') },
+  customize: { open: () => click('#btn-customize'), close: () => key('Escape') },
   overview: { open: () => click('#btn-overview'), close: () => key('Escape') },
   'new tab': { open: () => key('T', ['control']), close: () => key('W', ['control']) },
   extensions: { open: () => js('openExtensions(); 0'), close: () => key('Escape') },
@@ -318,15 +318,15 @@ async function suiteFirstOpens() {
     await sleep(250); await p.close(); await sleep(550);
   }
   if (PASS !== 'cold') return;
-  const S2 = 'aberturas repetidas';
+  const S2 = 'repeated openings';
   for (const [name, p] of Object.entries(PANELS)) {
     await perf(S2, `2nd time: ${name}`, p.open);
     await sleep(250); await p.close(); await sleep(550);
   }
   await click('#btn-customize'); await sleep(500);
-  await perf(S2, 'trocar tema (escuro → claro)', () => click('#seg-theme [data-theme="light"]'));
-  await perf(S2, 'trocar tema (claro → escuro)', () => click('#seg-theme [data-theme="dark"]'));
-  await perf(S2, 'trocar fundo (fade)', () => click('.wp-swatch[data-wp="oceano"]'));
+  await perf(S2, 'switch theme (dark → light)', () => click('#seg-theme [data-theme="light"]'));
+  await perf(S2, 'switch theme (light → dark)', () => click('#seg-theme [data-theme="dark"]'));
+  await perf(S2, 'switch background (fade)', () => click('.wp-swatch[data-wp="oceano"]'));
   await sleep(300);
   await click('.wp-swatch[data-wp="aurora"]');
   await resetUI();
@@ -367,7 +367,7 @@ async function suitePages() {
     const [fp, fu] = [stats(await pg), stats(await ui)];
     const y = await g.executeJavaScript('scrollY');
     record(S, `${label}: page frames`, y > 200 ? grade(fp) : 'FAIL', `${fmt(fp)} · scrolled ${Math.round(y)}px`, fp);
-    record(S, `${label}: quadros da interface`, grade(fu), fmt(fu), fu);
+    record(S, `${label}: UI frames`, grade(fu), fmt(fu), fu);
   };
   await scrollPerf('scroll a long article', guest);
 
@@ -445,14 +445,14 @@ async function suiteWindow() {
   const S = 'window';
   await resetUI(); await goStart();
   const b = win.getBounds();
-  await perf(S, 'redimensionar (30 passos)', async () => {
+  await perf(S, 'resize (30 steps)', async () => {
     for (let i = 0; i < 30; i++) { win.setBounds({ ...b, width: b.width - i * 12, height: b.height - i * 7 }); await sleep(16); }
     win.setBounds(b);
   }, { ms: 1100 });
   await sleep(400);
-  await perf(S, 'maximizar', () => win.maximize(), { ms: 800 });
+  await perf(S, 'maximize', () => win.maximize(), { ms: 800 });
   await sleep(500);
-  await perf(S, 'restaurar', () => win.unmaximize(), { ms: 800 });
+  await perf(S, 'restore', () => win.unmaximize(), { ms: 800 });
   await sleep(500);
   win.setBounds(b);
 
@@ -460,7 +460,7 @@ async function suiteWindow() {
   // enough content for the new tab to need scrolling (extra favorites, removed at the end)
   await js(`Object.keys(settings.sections).forEach((k) => settings.sections[k] = true); applySections();
     window.__bmBackup = structuredClone(bookmarks.list);
-    for (let i = 0; i < 16; i++) bookmarks.list.push({ id: 'x' + i, url: 'https://exemplo' + i + '.test', title: 'Exemplo ' + i });
+    for (let i = 0; i < 16; i++) bookmarks.list.push({ id: 'x' + i, url: 'https://example' + i + '.test', title: 'Example ' + i });
     renderStartContent(); 0`);
   win.setSize(b.width, 520);
   await sleep(600);
@@ -499,11 +499,11 @@ async function suiteBugs() {
     if (enter) { await enter(); await sleep(600); }
     const hits = await js(`__kt.hit(${JSON.stringify(sels[st])})`);
     const bad = hits.filter((h) => !h.ok);
-    record(S, `clicks reach the controls (${st})`, bad.length ? 'FAIL' : 'PASS', bad.length ? `${bad.length}/${hits.length} blocked: ${bad.slice(0, 4).map((h) => h.sel + '→' + h.got).join(', ')}` : `${hits.length} controles`);
+    record(S, `clicks reach the controls (${st})`, bad.length ? 'FAIL' : 'PASS', bad.length ? `${bad.length}/${hits.length} blocked: ${bad.slice(0, 4).map((h) => h.sel + '→' + h.got).join(', ')}` : `${hits.length} controls`);
     await resetUI();
   }
 
-  // Atalhos
+  // Shortcuts
   const n0 = await js('tabs.length');
   key('T', ['control']); await sleep(400);
   const n1 = await js('tabs.length');
@@ -600,9 +600,9 @@ async function suiteBugs() {
   const warm = await js(`({ warming: document.body.classList.contains('warming'), box: !!document.getElementById('warm') })`);
   record(S, 'GPU warm-up leaves no residue', !warm.warming && !warm.box ? 'PASS' : 'FAIL', JSON.stringify(warm));
 
-  // Fonte carregada
+  // Font loaded
   const font = await js(`document.fonts.check('13px "Inter Variable"')`);
-  record(S, 'fonte Inter carregada', font ? 'PASS' : 'WARN');
+  record(S, 'Inter font loaded', font ? 'PASS' : 'WARN');
 
   // Theme: UI + pages (nativeTheme)
   await js(`settings.theme = 'light'; applyTheme(); 0`); await sleep(300);
@@ -759,12 +759,12 @@ async function suiteLibrary() {
   await click('#sb-groups [data-set]'); await sleep(800);
   const inGroup = await js(`tabs.map((t) => t.url.split('/').pop())`);
   record(S, 'going back to the group restores the page open in it', JSON.stringify(inGroup) === '["fixed"]' ? 'PASS' : 'FAIL', JSON.stringify(inGroup));
-  // renomear e apagar
+  // rename and delete
   await hover('#sb-groups .sb-item.set'); await sleep(150);
   await click('#sb-groups [data-act="rename-group"]'); await sleep(200);
   await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('Lisbon'); key('Return'); await sleep(300);
   const renamed = await js(`tabSets.data.groups[0]?.name`);
-  record(S, 'renomear grupo', renamed === 'Lisbon' ? 'PASS' : 'FAIL', renamed);
+  record(S, 'rename a group', renamed === 'Lisbon' ? 'PASS' : 'FAIL', renamed);
   await hover('#sb-groups .sb-item.set'); await sleep(150);
   await click('#sb-groups [data-act="delete-group"]'); await sleep(400);
   await click('#ask-yes'); await sleep(900);
@@ -785,7 +785,7 @@ async function suiteLibrary() {
   await hover('#sb-list .sb-row', idx); await sleep(120);
   await click('#sb-list .sb-row [data-act="rename-bm"]', 0 + (await js(`[...document.querySelectorAll('#sb-list .sb-row')].slice(0, ${idx}).length`) )); await sleep(200);
   await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('My article'); key('Return'); await sleep(300);
-  record(S, 'renomear favorito', (await js(`bookmarks.find(${JSON.stringify(T('/text'))})?.title`)) === 'My article' ? 'PASS' : 'FAIL');
+  record(S, 'rename a favorite', (await js(`bookmarks.find(${JSON.stringify(T('/text'))})?.title`)) === 'My article' ? 'PASS' : 'FAIL');
   key('D', ['control']); await sleep(300);
   record(S, 'Ctrl+D removes the page’s favorite', !(await js(`!!bookmarks.find(active().url)`)) ? 'PASS' : 'FAIL');
 
@@ -820,15 +820,15 @@ async function suiteLibrary() {
   key('Escape'); await sleep(400);
   record(S, 'Esc goes back from the subview and then closes the menu', escBack && !(await js(`document.body.classList.contains('sidebar-open')`)) ? 'PASS' : 'FAIL');
 
-  // modo privado
+  // private mode
   await js('toggleSidebar(true); 0'); await sleep(400);
-  await perf(S, 'entrar no modo privado', () => click('#sb-sets [data-set="private"]'), { ms: 900 });
+  await perf(S, 'enter private mode', () => click('#sb-sets [data-set="private"]'), { ms: 900 });
   await sleep(400);
   const pv = await js(`({ priv: document.body.classList.contains('private'), part: active().partition, ph: document.querySelector('#tabs .tab.active input').placeholder })`);
   record(S, 'private mode: in-memory session and a bar showing it', pv.priv && /^kona-private-/.test(pv.part) && pv.ph.startsWith('Private browsing') ? 'PASS' : 'FAIL', JSON.stringify(pv));
   await js('toggleSidebar(false); 0'); await sleep(300);
   await openUrlInActiveTab(T('/text')); await sleep(300);
-  await (await guestOf()).executeJavaScript(`document.cookie = 'privado=1; max-age=3600'; 0`);
+  await (await guestOf()).executeJavaScript(`document.cookie = 'private_test=1; max-age=3600'; 0`);
   await click('#tabs .tab.active'); await sleep(150); wc.insertText('secret search'); key('Return'); await sleep(400);
   const noHist = await js(`!browseHistory.data.visits.length && !browseHistory.data.searches.length`);
   record(S, 'private mode doesn’t record history or searches', noHist ? 'PASS' : 'FAIL');
@@ -926,7 +926,7 @@ async function suiteSettings() {
   // permission: asks, remembers, and follows the default
   await js(`settings.sites = {}; settings.permissions.location = 'ask'; saveSettings(); newTab(${JSON.stringify(base + '/geo')}, false); 0`);
   await until(() => js('!active().loading'), 8000); await sleep(300);
-  const geo = async () => (await guestOf()).executeJavaScript(`new Promise((r) => { navigator.geolocation.getCurrentPosition(() => r('ok'), (e) => r('erro ' + e.code), { timeout: 4000 }); }); 0`, true);
+  const geo = async () => (await guestOf()).executeJavaScript(`new Promise((r) => { navigator.geolocation.getCurrentPosition(() => r('ok'), (e) => r('error ' + e.code), { timeout: 4000 }); }); 0`, true);
   geo();
   const asked = await until(() => js(`document.getElementById('perm-sheet').classList.contains('show')`), 5000);
   const askTitle = await js(`document.getElementById('perm-title').textContent`);
@@ -965,7 +965,7 @@ async function suiteSettings() {
   // page appearance in both themes
   for (const theme of ['dark', 'light']) {
     await js(`settings.theme = '${theme}'; applyTheme(); openSettings('privacidade'); 0`); await sleep(900);
-    const img = await shot(`configuracoes-${theme}`);
+    const img = await shot(`settings-${theme}`);
     await contrast('visual', `settings ${theme}`, ['.st-text b', '.st-text p', '.st-nav-item', '.st-intro', '.st-sec h2'], img);
   }
   await js(`settings.theme = 'dark'; applyTheme(); 0`);
@@ -1086,14 +1086,14 @@ async function suiteProfiles() {
   const back = await js(`({ wp: settings.wallpaper, hist: browseHistory.data.searches.some((x) => x.q === 'profile 1 search'), part: active().partition })`);
   record(S, 'going back to profile 1 restores its background, history and session', back.wp === 'aurora' && back.hist && back.part === 'persist:kona' ? 'PASS' : 'FAIL', JSON.stringify(back));
 
-  // foto enviada: recorte quadrado 256×256
+  // uploaded photo: 256×256 square crop
   await js(`switchProfile(${JSON.stringify(p2.id)}); 0`); await sleep(800);
   await js(`openProfileSheet('edit', PROFILES.current); 0`); await sleep(500);
   await js(`(async () => {
     const c = Object.assign(document.createElement('canvas'), { width: 900, height: 500 });
     const x = c.getContext('2d'); x.fillStyle = '#c33'; x.fillRect(0, 0, 900, 500); x.fillStyle = '#3c3'; x.fillRect(325, 0, 250, 500);
     const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
-    const dt = new DataTransfer(); dt.items.add(new File([blob], 'foto.png', { type: 'image/png' }));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'photo.png', { type: 'image/png' }));
     const input = document.getElementById('avatar-file'); input.files = dt.files; input.dispatchEvent(new Event('change'));
   })(); 0`);
   await sleep(800);
@@ -1106,7 +1106,7 @@ async function suiteProfiles() {
     return { type: a.type, w: img.naturalWidth, h: img.naturalHeight, kb: Math.round(a.data.length / 1024), center: [d[0], d[1], d[2]],
       name: PROFILES.currentProfile().name, sb: !!document.querySelector('#sb-profile .avatar img') }; })()`);
   const photoOk = photo.type === 'image' && photo.w === 256 && photo.h === 256 && photo.center[1] > 150 && photo.center[0] < 120 && photo.sb && photo.name === 'New Work';
-  record(S, 'enviar foto (recorte central 256×256) e renomear', photoOk ? 'PASS' : 'FAIL', JSON.stringify(photo));
+  record(S, 'upload photo (256×256 center crop) and rename', photoOk ? 'PASS' : 'FAIL', JSON.stringify(photo));
 
   // delete with confirmation; the session data goes away
   const partToDelete = p2.part;
@@ -1170,8 +1170,8 @@ async function suiteVisual() {
   for (const wp of ['aurora', 'grafite', 'noite', 'oceano', 'floresta', 'brasa', 'areia', 'nevoa']) {
     await js(`settings.wallpaper = '${wp}'; applyWallpaper(); 0`);
     await sleep(900);
-    const img = await shot(`fundo-${wp}`);
-    await contrast(S, `fundo ${wp}`, ['.fav-item .label', '.start-block h2', '#tabs .tab:not(.active) .title'], img);
+    const img = await shot(`background-${wp}`);
+    await contrast(S, `background ${wp}`, ['.fav-item .label', '.start-block h2', '#tabs .tab:not(.active) .title'], img);
   }
   await js(`settings.wallpaper = 'aurora'; applyWallpaper(); 0`);
 
@@ -1201,7 +1201,7 @@ async function suiteNetwork() {
     await js(`newTab(${JSON.stringify(url)}, false); 0`);
     const t0 = Date.now();
     const ok = await until(() => js(`!active().loading`), 30000);
-    record(S, `carregar ${url}`, ok ? 'INFO' : 'WARN', `${Date.now() - t0} ms`);
+    record(S, `load ${url}`, ok ? 'INFO' : 'WARN', `${Date.now() - t0} ms`);
     await sleep(1500);
     const g = await guestOf();
     const pg = g.executeJavaScript(`(${MEASURE_SRC})(1300)`, true);
@@ -1286,7 +1286,7 @@ app.whenReady().then(async () => {
 });
 
 function finish() {
-  record('bugs', 'erros no console da interface', consoleErrors.length ? 'FAIL' : 'PASS', consoleErrors.slice(0, 5).join(' | '));
+  record('bugs', 'UI console errors', consoleErrors.length ? 'FAIL' : 'PASS', consoleErrors.slice(0, 5).join(' | '));
   record('bugs', 'crashed processes', crashes.length ? 'FAIL' : 'PASS', crashes.join(', '));
   fs.writeFileSync(path.join(OUT, `results-${PASS}.json`), JSON.stringify({ pass: PASS, hz: HZ, timings, results }, null, 2));
   app.exit(0);

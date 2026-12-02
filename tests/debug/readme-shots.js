@@ -1,5 +1,5 @@
-// Capturas para o README (perfil limpo, sem dados pessoais): nova aba, visão geral, menu lateral, tema claro,
-// modo leitura, painel do site e pré-visualização de impressão.
+// Screenshots for the README (clean profile, no personal data): new tab, overview, sidebar, light theme,
+// reader mode, site panel, and print preview.
 const os = require('os'); const fs = require('fs'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-shots-${process.pid}`);
 require('../../main/main.js');
@@ -36,19 +36,19 @@ app.whenReady().then(async () => {
   await shot('sidebar.png');
   await js(`toggleSidebar(false); 0`);
   await sleep(800);
-  // modo leitura num artigo da Wikipedia
+  // reader mode on a Wikipedia article
   await js(`toggleReader(tabs[1]); 0`);
   await sleep(3000);
   await shot('reader.png');
   await js(`toggleReader(tabs[1]); 0`);
   await sleep(1500);
-  // painel do site (cadeado)
+  // site panel (padlock)
   await js(`toggleSitePop(tabs[1], document.querySelector('.tab.active .lock') || tabEl(tabs[1]).querySelector('.lock'), true); 0`);
   await sleep(1500);
   await shot('site-panel.png');
   await js(`toggleSitePop(tabs[1], null, false); 0`);
   await sleep(600);
-  // pré-visualização de impressão
+  // print preview
   await js(`openPrint(tabs[1]); 0`);
   await sleep(5000);
   await shot('print.png');

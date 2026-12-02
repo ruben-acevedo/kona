@@ -1,7 +1,7 @@
 // Runs the test suite (tests/harness.js) and writes tests/output/report.md.
 //
 //   npm test                      → two passes: new profile ("cold") and reused profile ("warm")
-//   npm test -- --net             → inclui sites reais (Wikipedia, GitHub)
+//   npm test -- --net             → includes real sites (Wikipedia, GitHub)
 //   npm test -- --update-baseline → rewrites the reference screenshots in tests/baseline/
 //   npm test -- --only=endereco   → only some suites (a test focused on one feature; only the cold pass)
 //     suites: abertura, primeiras, paginas, abas, janela, bugs, endereco, menu, biblioteca, sugestoes, perfis, visual
@@ -24,7 +24,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 function run(pass) {
-  console.log(`\n━━━ Passada “${pass}” ━━━`);
+  console.log(`\n━━━ Pass “${pass}” ━━━`);
   const { env, flags } = launchEnv({
     KONA_TEST_PASS: pass,
     KONA_TEST_OUT: OUT,

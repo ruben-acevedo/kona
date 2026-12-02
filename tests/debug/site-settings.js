@@ -17,9 +17,9 @@ let sport = 0;
 const handler = (req, res) => {
   const u = req.url;
   const html = (body, headers = {}) => { res.writeHead(200, { 'Content-Type': 'text/html', ...headers }); res.end(body); };
-  if (u === '/js') return html("<title>sem js</title><script>document.title = 'JS-RODOU'</script><noscript>noscript</noscript>");
-  if (u === '/pop') return html("<title>pop</title><script>setTimeout(() => window.open('/alvo', 'x', 'width=300,height=200'), 400)</script>");
-  if (u === '/alvo') return html('<title>alvo</title>alvo');
+  if (u === '/js') return html("<title>no js</title><script>document.title = 'JS-RAN'</script><noscript>noscript</noscript>");
+  if (u === '/pop') return html("<title>pop</title><script>setTimeout(() => window.open('/target', 'x', 'width=300,height=200'), 400)</script>");
+  if (u === '/target') return html('<title>target</title>target');
   if (u.startsWith('/set')) return html('<title>set</title>ok', { 'Set-Cookie': `${u.slice(4) || 'a'}=1; SameSite=None; Secure; Path=/` });
   if (u === '/read') return html(`<title>read</title>[${req.headers.cookie || ''}]`);
   if (u === '/embed') return html(`<title>embed</title><iframe src="https://127.0.0.1:${sport}/read"></iframe>`);
@@ -56,7 +56,7 @@ app.whenReady().then(async () => {
   await go(`${A}/js`);
   log('JS default → title:', await title(), '· padlock visible (http):', await js("getComputedStyle(document.querySelector('#tabs .tab.active .lock')).display"));
   await openPanel();
-  log('painel:', await panelText());
+  log('panel:', await panelText());
   await shot('panel.png');
   await panelSet('js', 'block'); await sleep(300);
   log('   block → reload notice:', await js("!!document.querySelector('#site-pop .si-reload')"), '· rule:', JSON.stringify(await js('settings.siteRules')));
@@ -74,14 +74,14 @@ app.whenReady().then(async () => {
   await go(`${A}/pop`, 1500);
   log('Pop-up without a click, default → blocked:', await js('!!active().blockedPopups?.length'), '· pop-up windows:', popups(), '· site in the notice:', await js('active().blockedPopupsSite'));
   await openPanel(); await panelSet('popups', 'allow'); await sleep(200);
-  log('   permitir no painel → aviso some:', await js('!active().blockedPopups'));
+  log('   allow in panel → notice disappears:', await js('!active().blockedPopups'));
   await js('toggleSitePop(null, null, false); 0');
   await js('active().wv.reload(); 0'); await sleep(1800);
-  log('   recarregado → janelas pop-up:', popups());
+  log('   reloaded → pop-up windows:', popups());
   for (const x of BrowserWindow.getAllWindows()) if (!x.webContents.getURL().includes('index.html')) x.close();
   await js("setSiteRule('127.0.0.1', 'popups', 'block'); 0");
   await js('active().wv.reload(); 0'); await sleep(1800);
-  log('   bloquear → janelas pop-up:', popups(), '· bloqueado:', await js('!!active().blockedPopups?.length'));
+  log('   block → pop-up windows:', popups(), '· blocked:', await js('!!active().blockedPopups?.length'));
   await js("setSiteRule('127.0.0.1', 'popups', ''); 0");
 
   // ── Cookies ──
@@ -93,15 +93,15 @@ app.whenReady().then(async () => {
   await openPanel(); await panelSet('cookies', 'allow'); await sleep(200);
   log('   allow cookies on localhost: reload notice:', await js("!!document.querySelector('#site-pop .si-reload')"));
   await js("document.querySelector('#site-pop [data-si=reload]').click(); 0"); await sleep(2000);
-  log('   recarregado → terceiro dentro dele:', await frameText(), '(esperado: [a=1])');
+  log('   reloaded → third party inside it:', await frameText(), '(expected: [a=1])');
   await js("setSiteRule('127.0.0.1', 'cookies', 'block'); 0");
   await go(`${SA}/setb`); await go(`${SA}/read`);
-  log('   bloquear 127.0.0.1 →', await body(), '(esperado: [] e sem b)');
+  log('   block 127.0.0.1 →', await body(), '(expected: [] and no b)');
   await js("setSiteRule('127.0.0.1', 'cookies', ''); 0");
   await go(`${SA}/read`);
-  log('   desfeito →', await body(), '(esperado: [a=1], sem b)');
+  log('   undone →', await body(), '(expected: [a=1], no b)');
   await openPanel(); await sleep(400);
-  log('   painel → contagem:', await js("document.querySelector('#si-cookie-count').textContent"));
+  log('   panel → count:', await js("document.querySelector('#si-cookie-count').textContent"));
   await js('toggleSitePop(null, null, false); 0');
 
   // ── Settings › Site permissions ──
@@ -112,7 +112,7 @@ app.whenReady().then(async () => {
   await js("(() => { const s = document.querySelector('[data-rule-site=\"exemplo.com\"][data-rule-kind=js]'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()"); await sleep(200);
   log('   change in the list →', JSON.stringify(await js("settings.siteRules['exemplo.com']")));
   await js("document.querySelector('[data-do=rule-forget][data-site=\"exemplo.com\"]').click(); 0"); await sleep(200);
-  log('   esquecer →', JSON.stringify(await js("settings.siteRules['exemplo.com'] || null")));
+  log('   forget →', JSON.stringify(await js("settings.siteRules['exemplo.com'] || null")));
   log('   camera etc. permissions remain:', await js("document.querySelectorAll('[data-perm]').length"));
 
   // ── The old "always allowed pop-ups" ──
@@ -130,8 +130,8 @@ app.whenReady().then(async () => {
   log('   block → title:', await title(), '· profile rules (without 127.0.0.1):', JSON.stringify(await js("settings.siteRules['127.0.0.1'] || null")));
   await js("library.switchTo('default'); 0"); await sleep(1500);
   await go(`${A}/js`);
-  log('   back to the profile → title:', await title(), '(expected: JS-RODOU)');
+  log('   back to the profile → title:', await title(), '(expected: JS-RAN)');
 
-  log('capturas em:', OUT);
+  log('screenshots in:', OUT);
   server.close(); sserver.close(); app.exit(0);
 });
