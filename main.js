@@ -9,8 +9,8 @@ const { registerImporter } = require('./importer');
 const { registerDownloads } = require('./downloads');
 const { registerContextMenu, watchPage } = require('./context-menu');
 const extensionsApi = require('./extensions');
-const { registerPasswords } = require('./passwords');
-const { registerAutofill, importAddresses } = require('./autofill');
+const { registerPasswords, forgetProfile: forgetPasswords } = require('./passwords');
+const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = require('./autofill');
 const { watchReader, registerReader } = require('./reader');
 const { installShare, registerShare, shareEndedFrom } = require('./screen-share');
 const { watchMedia, registerMedia } = require('./media');
@@ -508,7 +508,10 @@ handleUi('default:set', async () => {
 });
 
 // Downloads: controles, abrir, ícones e arrastar (a lista fica na interface)
-registerDownloads({ broadcast, sessionFor: (wc) => browserSession(partitionFor(wc) || lastPartition) });
+// janelas de um perfil (inclusive as que estão no modo privado, que também mostram a lista dele) ou
+// a janela dona de uma sessão privada
+const windowsFor = (p) => [...windows, ...appWins.keys()].filter((w) => alive(w) && (isPrivatePartition(p) ? privatePartOf.get(w) === p : partOfWin(w) === p));
+registerDownloads({ windowsFor, sessionFor: (wc) => browserSession(partitionFor(wc) || lastPartition) });
 
 // Gerenciador de senhas (salvar, preencher, gerar, importar/exportar), por perfil
 registerPasswords({ win: focusedWin, broadcast, partitionFor });
@@ -613,6 +616,10 @@ handleUi('profile:forget', async (_e, partition) => {
   await ses.clearStorageData();
   await ses.clearCache();
   fs.rmSync(extensionsPathFor(partition), { recursive: true, force: true });
+  forgetPasswords(partition);
+  forgetAutofill(partition);
+  apps.forgetProfile(partition);
+  policy.forgetPrefs(partition);
   prepared.delete(partition);
   return true;
 });
@@ -627,8 +634,11 @@ handleUi('data:clear', async (_e, partition, { cookies = false, cache = false } 
 });
 
 /* ───────────── Modo privado ───────────── */
+const privatePartOf = new WeakMap(); // janela no modo privado → a sessão privada dela
 handleUi('private:open', (e) => {
   const partition = `kona-private-${require('crypto').randomBytes(6).toString('hex')}`;
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (w) privatePartOf.set(w, partition);
   privateParent.set(partition, partitionFor(e.sender) || lastPartition);
   installSession(session.fromPartition(partition), partition); // sem extensões, como no modo anônimo do Chrome
   return partition;

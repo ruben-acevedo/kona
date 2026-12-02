@@ -66,7 +66,9 @@ const PROFILES = {
   },
   remove(id) {
     this.data.list = this.data.list.filter((p) => p.id !== id);
-    for (const kind of ['settings', 'history']) localStorage.removeItem(`kona:${kind}:${id}`);
+    // tudo o que a interface guarda do perfil: kona:<tipo>:<id> (ajustes, histórico, favoritos, downloads…)
+    const mine = new RegExp(`^kona:[^:]+:${id.replace(/[^a-z0-9-]/gi, '')}$`);
+    for (const k of Object.keys(localStorage)) if (mine.test(k)) localStorage.removeItem(k);
     this.save();
   },
   setCurrent(id) { this.win = id; this.data.current = id; this.save(); },

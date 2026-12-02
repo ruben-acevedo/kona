@@ -95,6 +95,19 @@ let seq = 0;
 const suggestions = new Map(); // id → { wcId, frame, origin, kind } | { save: {...} }
 const pending = new Map(); // webContents.id → { address, card, t }
 
+// Cada aba tem no máximo uma lista e uma oferta de salvar vivas: a nova substitui a anterior. As ofertas
+// (que guardam a senha/o cartão em claro) também somem com a aba e depois de OFFER_TTL sem resposta.
+const OFFER_TTL = 10 * 60 * 1000;
+function keepSuggestion(id, sg) {
+  for (const [k, v] of suggestions) if (v.wcId === sg.wcId && !!v.save === !!sg.save) suggestions.delete(k);
+  suggestions.set(id, sg);
+  if (sg.save) setTimeout(() => suggestions.delete(id), OFFER_TTL).unref?.();
+}
+function forgetTab(wcId) {
+  pending.delete(wcId);
+  for (const [k, v] of suggestions) if (v.wcId === wcId) suggestions.delete(k);
+}
+
 function offerSave(wcId) {
   const p = pending.get(wcId);
   pending.delete(wcId);
@@ -109,7 +122,7 @@ function offerSave(wcId) {
     const changed = !old || (p.card.expMonth && (old.expMonth !== p.card.expMonth || old.expYear !== p.card.expYear)) || (p.card.name && old.name !== p.card.name);
     if (changed) {
       const id = ++seq;
-      suggestions.set(id, { save: { kind: 'card', data: p.card, oldId: old?.id }, P });
+      keepSuggestion(id, { wcId, save: { kind: 'card', data: p.card, oldId: old?.id }, P });
       host.send('af:offer-save', { id, kind: 'card', update: !!old, card: { brand: brandOf(p.card.number), last4: p.card.number.slice(-4), name: p.card.name, expMonth: p.card.expMonth, expYear: p.card.expYear } });
       return; // um balão por vez: o cartão primeiro
     }
@@ -119,7 +132,7 @@ function offerSave(wcId) {
     const changed = !old || ADDRESS_FIELDS.some((k) => p.address[k] && p.address[k] !== old[k]);
     if (!changed) return;
     const id = ++seq;
-    suggestions.set(id, { save: { kind: 'address', data: p.address, oldId: old?.id }, P });
+    keepSuggestion(id, { wcId, save: { kind: 'address', data: p.address, oldId: old?.id }, P });
     host.send('af:offer-save', { id, kind: 'address', update: !!old, address: p.address });
   }
 }
@@ -139,7 +152,7 @@ function registerPageChannels() {
       : s.addresses.slice().sort((a, b) => (b.used || 0) - (a.used || 0)).map(publicAddress);
     if (!items.length) return;
     const id = ++seq;
-    suggestions.set(id, { wcId: e.sender.id, frame: e.senderFrame, origin, kind: info.kind, P });
+    keepSuggestion(id, { wcId: e.sender.id, frame: e.senderFrame, origin, kind: info.kind, P });
     e.sender.hostWebContents?.send('af:suggest', {
       id, wcId: e.sender.id, top: e.senderFrame === e.sender.mainFrame, rect: info.rect, kind: info.kind, items,
       secure: origin.startsWith('https:'),
@@ -258,7 +271,7 @@ function registerAutofill(opts) {
   app.on('web-contents-created', (_e, contents) => {
     if (contents.getType() !== 'webview') return;
     contents.on('did-navigate', () => { if (pending.has(contents.id)) setTimeout(() => offerSave(contents.id), 400); });
-    contents.on('destroyed', () => pending.delete(contents.id));
+    contents.on('destroyed', () => forgetTab(contents.id));
   });
 }
 
@@ -276,4 +289,13 @@ function importAddresses(list, partition) {
   return added;
 }
 
-module.exports = { registerAutofill, importAddresses };
+/** Perfil apagado: endereços e cartões dele saem do disco e da memória, com as ofertas pendentes. */
+function forgetProfile(P) {
+  stores.delete(P);
+  prefsByPart.delete(P);
+  for (const [k, v] of suggestions) if (v.P === P) suggestions.delete(k);
+  fs.rmSync(fileFor(P), { force: true });
+  fs.rmSync(`${fileFor(P)}.tmp`, { force: true });
+}
+
+module.exports = { registerAutofill, importAddresses, forgetProfile };

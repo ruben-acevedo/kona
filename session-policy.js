@@ -360,7 +360,7 @@ function createPolicy(ctx) {
       const danger = downloads.riskOf(item.getFilename(), item.getURLChain());
       if (danger) item.setSavePath(downloads.holdingPath(item.getFilename()));
       else if (!p.downloadAsk && !askThis) item.setSavePath(uniquePath(dir, item.getFilename()));
-      downloads.track(item, { priv: ctx.isPrivate(partition), danger, finalDir: dir, ask: !!(p.downloadAsk || askThis) });
+      downloads.track(item, { partition, priv: ctx.isPrivate(partition), danger, finalDir: dir, ask: !!(p.downloadAsk || askThis) });
     });
   }
 
@@ -488,7 +488,10 @@ function createPolicy(ctx) {
     return null;
   }
 
-  return { install, prefsFor, askNext, ruleForContents, keepAliveReason };
+  /** Perfil apagado: os ajustes dele saem do site-prefs.json. */
+  function forgetPrefs(partition) { if (prefsByPartition.delete(partition)) savePrefs(); }
+
+  return { install, prefsFor, askNext, ruleForContents, keepAliveReason, forgetPrefs };
 }
 
 module.exports = { createPolicy, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };

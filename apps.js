@@ -157,9 +157,29 @@ function removeShortcuts(a) {
 }
 
 /* ───────────── Registro (IPC) ───────────── */
+const publicInfo = (a) => a && ({ id: a.id, name: a.name, startUrl: a.startUrl, scope: a.scope, partition: a.partition, themeColor: a.themeColor, icon: iconData(a.id), desktop: !!a.desktop });
+let hooks = { appWindows: () => [], broadcast: () => {} };
+const changed = () => hooks.broadcast('apps:changed', list().map(publicInfo));
+
+/** Desinstala um app: atalhos, ícones, registro e janelas abertas. */
+function uninstall(id) {
+  const a = get(id);
+  if (!a) return false;
+  removeShortcuts(a);
+  for (const f of Object.values(iconPaths(id))) { try { fs.rmSync(f, { force: true }); } catch { /* já não existe */ } }
+  cache = list().filter((x) => x.id !== id);
+  save();
+  for (const w of hooks.appWindows(id)) w.close();
+  changed();
+  return true;
+}
+/** Perfil apagado: os apps instalados nele vão junto. */
+function forgetProfile(partition) {
+  for (const a of list().filter((x) => x.partition === partition)) uninstall(a.id);
+}
+
 function register({ openAppWindow, openInBrowser, appWindows, broadcast }) {
-  const publicInfo = (a) => a && ({ id: a.id, name: a.name, startUrl: a.startUrl, scope: a.scope, partition: a.partition, themeColor: a.themeColor, icon: iconData(a.id), desktop: !!a.desktop });
-  const changed = () => broadcast('apps:changed', list().map(publicInfo));
+  hooks = { appWindows, broadcast };
 
   handleUi('app:inspect', (_e, wcId) => {
     const wc = webContents.fromId(Number(wcId));
@@ -200,18 +220,8 @@ function register({ openAppWindow, openInBrowser, appWindows, broadcast }) {
   handleUi('app:list', () => list().map(publicInfo));
   handleUi('app:get', (_e, id) => publicInfo(get(id)));
   handleUi('app:open', (_e, id, url) => { const a = get(id); if (a) openAppWindow(a, isWeb(url) && url.startsWith(a.scope) ? url : a.startUrl); return !!a; });
-  handleUi('app:uninstall', (_e, id) => {
-    const a = get(id);
-    if (!a) return false;
-    removeShortcuts(a);
-    for (const f of Object.values(iconPaths(id))) { try { fs.rmSync(f, { force: true }); } catch { /* já não existe */ } }
-    cache = list().filter((x) => x.id !== id);
-    save();
-    for (const w of appWindows(id)) w.close();
-    changed();
-    return true;
-  });
+  handleUi('app:uninstall', (_e, id) => uninstall(id));
   onUi('app:browser', (_e, url) => openInBrowser(typeof url === 'string' ? url : ''));
 }
 
-module.exports = { register, list, get, appIdFrom, appUserModelId, launchArgs, iconPaths, ARG };
+module.exports = { register, list, get, forgetProfile, appIdFrom, appUserModelId, launchArgs, iconPaths, ARG };

@@ -83,6 +83,7 @@ static class Engine
 {
     public const string UninstallerName = "Uninstall Kona.exe";
     public const int ErrorCancelled = 1223; // a pessoa recusou o pedido de administrador do Windows
+    public const int ErrorForeignFiles = 3; // a pasta tem arquivos que não são do Kona: não remove
 
     /// <summary>C:\Program Files\Kona (a pasta de 64 bits, mesmo que este processo rode em 32).</summary>
     public static string DefaultInstallDir
@@ -154,6 +155,7 @@ static class Engine
     public static int RemoveElevated(string dir)
     {
         dir = dir.TrimEnd('\\');
+        if (FolderProblem(dir, false) != null) return ErrorForeignFiles; // o NSIS apagaria a pasta inteira
         string nsis = IOPath.Combine(dir, UninstallerName);
         int code = 0;
         if (File.Exists(nsis))
@@ -236,6 +238,40 @@ static class Engine
         }
         catch { }
         return total;
+    }
+
+    // O que o Kona põe na pasta de instalação (o Electron, o Kona.exe e os dois desinstaladores).
+    // A desinstalação do NSIS apaga a pasta inteira, então ela só pode conter isto.
+    static readonly string[] OwnedNames = {
+        "Kona.exe", "Kona Uninstaller.exe", UninstallerName, "LICENSE.electron.txt", "LICENSES.chromium.html",
+        "version", "vk_swiftshader_icd.json", "locales", "resources", "swiftshader",
+    };
+    static readonly string[] OwnedExtensions = { ".dll", ".pak", ".bin", ".dat", ".sig" };
+
+    /// <summary>Itens da pasta que não são do Kona (no máximo `max`, para a mensagem).</summary>
+    public static System.Collections.Generic.List<string> ForeignEntries(string dir, int max)
+    {
+        var found = new System.Collections.Generic.List<string>();
+        if (!Directory.Exists(dir)) return found;
+        foreach (string entry in Directory.EnumerateFileSystemEntries(dir))
+        {
+            string name = IOPath.GetFileName(entry);
+            bool owned = Array.Exists(OwnedNames, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
+                || (File.Exists(entry) && Array.Exists(OwnedExtensions, x => name.EndsWith(x, StringComparison.OrdinalIgnoreCase)));
+            if (!owned) { found.Add(name); if (found.Count >= max) break; }
+        }
+        return found;
+    }
+
+    /// <summary>Por que não dá para instalar (ou remover) nesta pasta, ou null se ela só tem coisas do Kona.</summary>
+    public static string FolderProblem(string dir, bool install)
+    {
+        var foreign = ForeignEntries(dir, 3);
+        if (foreign.Count == 0) return null;
+        string names = "“" + string.Join("”, “", foreign.ToArray()) + "”";
+        return install
+            ? "This folder already has other files (" + names + "). Choose an empty folder."
+            : "This folder also has files that aren’t part of Kona (" + names + "). Move them somewhere else, then try again.";
     }
 
     public static void TryDelete(string file)
@@ -676,6 +712,8 @@ class KonaWindow : Window
             Fail(mode == Mode.Install ? "Close Kona to continue installing." : "Close Kona to continue.");
             return;
         }
+        string problem = preview ? null : Engine.FolderProblem(instDir, mode == Mode.Install);
+        if (problem != null) { Fail(problem); return; }
         working = true;
         done = false;
         failed = false;
@@ -791,6 +829,8 @@ class KonaWindow : Window
             Fail(mode == Mode.Install
                 ? "Kona needs administrator permission to install here."
                 : "Kona needs administrator permission to be removed.");
+        else if (mode == Mode.Uninstall && code == Engine.ErrorForeignFiles)
+            Fail(Engine.FolderProblem(instDir, false) ?? "Kona couldn’t be removed (error " + code + ").");
         else
             Fail(mode == Mode.Install
                 ? "Kona couldn’t be installed (error " + code + ")."

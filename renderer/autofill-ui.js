@@ -76,6 +76,7 @@ function afCloseBubble(answer = 'dismiss') {
   return true;
 }
 api?.on('af:offer-save', (o) => {
+  if (afState.offer && afState.offer.id !== o.id) api?.af.answer(afState.offer.id, 'dismiss'); // a nova substitui
   afState.offer = o;
   const b = $('#af-bubble');
   const isCard = o.kind === 'card';

@@ -74,6 +74,7 @@ function closeBubble() {
   return true;
 }
 api?.on('pw:offer-save', (o) => {
+  if (pwState.offer && pwState.offer.id !== o.id) api?.pw.answer(pwState.offer.id, 'dismiss'); // a nova substitui
   pwState.offer = o;
   const b = $('#pw-bubble');
   b.innerHTML = `<div class="pwb-head"><span class="pw-ic">${icon('key')}</span><div><h3 id="pwb-title">${o.update ? tl('Update password?') : tl('Save password?')}</h3><p>${escapeHtml(o.host)}</p></div>

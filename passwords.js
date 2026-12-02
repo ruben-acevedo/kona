@@ -82,6 +82,9 @@ if ("$avail" -ne 'Available') { Write-Output "unavailable:$avail"; exit }
 $r = Await ([Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync($env:KONA_HELLO_MSG)) ([Windows.Security.Credentials.UI.UserConsentVerificationResult])
 Write-Output "$r"
 `;
+// Sem Windows Hello no computador ou na conta: segue liberado (decisão do L4). Qualquer outro estado
+// (ocupado, bloqueado pela política…) é falha temporária ou proposital e recusa.
+const HELLO_ABSENT = new Set(['unavailable:DeviceNotPresent', 'unavailable:NotConfiguredForUser']);
 /** Pede o Windows Hello (PIN, digital ou rosto). Sem Windows Hello configurado, segue liberado. */
 function verifyUser() {
   if (Date.now() < authUntil) return Promise.resolve(true);
@@ -89,9 +92,8 @@ function verifyUser() {
   return new Promise((resolve) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', HELLO_PS], { windowsHide: true, timeout: 120000, env: { ...process.env, KONA_HELLO_MSG: tl('Kona wants to show or export your saved passwords.') } }, (err, out) => {
       const r = String(out || '').trim();
-      const ok = !err && (r === 'Verified' || r.startsWith('unavailable:'));
-      if (ok) authUntil = Date.now() + 60000;
-      resolve(ok);
+      if (!err && r === 'Verified') { authUntil = Date.now() + 60000; resolve(true); return; }
+      resolve(!err && HELLO_ABSENT.has(r));
     });
   });
 }
@@ -117,7 +119,20 @@ const csvCell = (v) => (/[",\n\r]/.test(v) ? `"${String(v).replace(/"/g, '""')}"
 const fromPage = (e) => e.sender.getType() === 'webview' && e.senderFrame && originOf(e.senderFrame.url);
 const pending = new Map(); // webContents.id → { origin, username, password, t, frame }
 let suggestSeq = 0;
-const suggestions = new Map(); // id → { wcId, frame, origin }
+const suggestions = new Map(); // id → { wcId, frame, origin } | { wcId, save }
+
+// Cada aba tem no máximo uma lista e uma oferta de salvar vivas: a nova substitui a anterior. As ofertas
+// (que guardam a senha/o cartão em claro) também somem com a aba e depois de OFFER_TTL sem resposta.
+const OFFER_TTL = 10 * 60 * 1000;
+function keepSuggestion(id, sg) {
+  for (const [k, v] of suggestions) if (v.wcId === sg.wcId && !!v.save === !!sg.save) suggestions.delete(k);
+  suggestions.set(id, sg);
+  if (sg.save) setTimeout(() => suggestions.delete(id), OFFER_TTL).unref?.();
+}
+function forgetTab(wcId) {
+  pending.delete(wcId);
+  for (const [k, v] of suggestions) if (v.wcId === wcId) suggestions.delete(k);
+}
 
 function offerSave(wcId) {
   const p = pending.get(wcId);
@@ -137,7 +152,7 @@ function offerSave(wcId) {
   if (same && dec(same.pass) === p.password) { same.used = Date.now(); save(P); return; } // já salva
   const host = webContents.fromId(wcId)?.hostWebContents;
   const id = ++suggestSeq;
-  suggestions.set(id, { save: p, P });
+  keepSuggestion(id, { wcId, save: p, P });
   host?.send('pw:offer-save', { id, wcId, host: hostOf(p.origin), username: p.username, update: !!same || (!p.username && matches(p.origin, P).length === 1) });
 }
 
@@ -153,7 +168,7 @@ function registerPageChannels() {
     const offerGenerate = !!info.newPassword && info.fieldType === 'password';
     if (!accounts.length && !offerGenerate) return;
     const id = ++suggestSeq;
-    suggestions.set(id, { wcId: e.sender.id, frame: e.senderFrame, origin, P });
+    keepSuggestion(id, { wcId: e.sender.id, frame: e.senderFrame, origin, P });
     e.sender.hostWebContents?.send('pw:suggest', {
       id, wcId: e.sender.id, top: e.senderFrame === e.sender.mainFrame, rect: info.rect, accounts,
       generate: offerGenerate ? generatePassword() : null, never: s.never.includes(origin),
@@ -306,8 +321,17 @@ function registerPasswords(opts) {
   app.on('web-contents-created', (_e, contents) => {
     if (contents.getType() !== 'webview') return;
     contents.on('did-navigate', () => { const p = pending.get(contents.id); if (p?.password) setTimeout(() => offerSave(contents.id), 400); });
-    contents.on('destroyed', () => pending.delete(contents.id));
+    contents.on('destroyed', () => forgetTab(contents.id));
   });
 }
 
-module.exports = { registerPasswords, verifyUser };
+/** Perfil apagado: o cofre dele sai do disco e da memória, com as ofertas e listas pendentes. */
+function forgetProfile(P) {
+  stores.delete(P);
+  offerOff.delete(P);
+  for (const [k, v] of suggestions) if (v.P === P) suggestions.delete(k);
+  fs.rmSync(fileFor(P), { force: true });
+  fs.rmSync(`${fileFor(P)}.tmp`, { force: true });
+}
+
+module.exports = { registerPasswords, verifyUser, forgetProfile };

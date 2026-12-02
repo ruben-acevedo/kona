@@ -9,8 +9,12 @@ const fs = require('fs');
 
 const live = new Map(); // id → DownloadItem em andamento
 const held = new Map(); // id → download arriscado esperando "Manter" ou "Descartar" (N14)
+const owner = new Map(); // id → partição de quem baixou (perfil ou janela privada)
 let seq = 0;
-let broadcast = () => {};
+// Avisos e ações de um download valem só para as janelas do perfil (ou da janela privada) dono dele
+let windowsFor = () => [];
+const sendTo = (id, channel, data) => { for (const w of windowsFor(owner.get(id))) w.webContents.send(channel, data); };
+const ownedBy = (e, id) => owner.has(id) && windowsFor(owner.get(id)).includes(BrowserWindow.fromWebContents(e.sender));
 let sessionFor = () => null; // webContents da janela → sessão do perfil dela (O7)
 
 /* ───────────── Arquivos baixados pelo Kona ───────────── */
@@ -86,10 +90,11 @@ function markOfTheWeb(file, url) {
 }
 
 /** Chamado pela política da sessão (session-policy.js) a cada download que começa. */
-function track(item, { priv = false, danger = null, finalDir = null, ask = false } = {}) {
+function track(item, { partition, priv = false, danger = null, finalDir = null, ask = false } = {}) {
   const id = ++seq;
   live.set(id, item);
-  const send = (channel, data) => broadcast(channel, data);
+  owner.set(id, partition);
+  const send = (channel, data) => sendTo(id, channel, data);
   if (danger) held.set(id, { file: null, finalDir: finalDir || app.getPath('downloads'), ask, url: item.getURL(), danger });
   send('download:start', { ...info(id, item), priv, danger });
   let last = 0;
@@ -114,6 +119,7 @@ function track(item, { priv = false, danger = null, finalDir = null, ask = false
     held.delete(id);
     if (state === 'completed' && file) remember(file);
     send('download:done', { ...info(id, item), state });
+    owner.delete(id);
   });
 }
 
@@ -131,12 +137,14 @@ let fallbackIcon = null;
 const appIcon = () => (fallbackIcon ||= nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon-256.png')).resize({ width: 32 }));
 
 function registerDownloads(opts) {
-  broadcast = opts.broadcast;
+  windowsFor = opts.windowsFor;
   // arquivos arriscados que ficaram sem decisão quando o Kona fechou: descartados
   fs.rm(holdingDir(), { recursive: true, force: true }, () => {});
   // "Manter": o arquivo vai para a pasta de downloads (ou onde a pessoa escolher), com a marca de internet
   handleUi('download:keep', async (e, id) => {
-    const h = held.get(Number(id));
+    id = Number(id);
+    if (!ownedBy(e, id)) return null;
+    const h = held.get(id);
     if (!h?.file || !fs.existsSync(h.file)) return null;
     let dest = uniquePath(h.finalDir, path.basename(h.file));
     if (h.ask) {
@@ -151,24 +159,27 @@ function registerDownloads(opts) {
     fs.rm(path.dirname(h.file), { recursive: true, force: true }, () => {});
     markOfTheWeb(dest, h.url);
     remember(dest);
-    held.delete(Number(id));
-    broadcast('download:done', { ...h.info, name: path.basename(dest), path: dest, state: 'completed', kept: true });
+    held.delete(id);
+    sendTo(id, 'download:done', { ...h.info, name: path.basename(dest), path: dest, state: 'completed', kept: true });
+    owner.delete(id);
     return dest;
   });
   // "Descartar": apaga o arquivo
-  handleUi('download:discard', (_e, id) => {
-    const h = held.get(Number(id));
-    if (!h) return false;
+  handleUi('download:discard', (e, id) => {
+    id = Number(id);
+    const h = held.get(id);
+    if (!h || !ownedBy(e, id)) return false;
     if (h.file) fs.rm(path.dirname(h.file), { recursive: true, force: true }, () => {});
-    held.delete(Number(id));
-    broadcast('download:done', { ...(h.info || { id: Number(id) }), path: null, state: 'cancelled', discarded: true });
+    held.delete(id);
+    sendTo(id, 'download:done', { ...(h.info || { id }), path: null, state: 'cancelled', discarded: true });
+    owner.delete(id);
     return true;
   });
   sessionFor = opts.sessionFor;
-  const byId = (id) => live.get(Number(id));
-  handleUi('download:pause', (_e, id) => { byId(id)?.pause(); return true; });
-  handleUi('download:resume', (_e, id) => { const it = byId(id); if (it?.canResume()) it.resume(); return true; });
-  handleUi('download:cancel', (_e, id) => { byId(id)?.cancel(); return true; });
+  const byId = (e, id) => (ownedBy(e, Number(id)) ? live.get(Number(id)) : null);
+  handleUi('download:pause', (e, id) => { byId(e, id)?.pause(); return true; });
+  handleUi('download:resume', (e, id) => { const it = byId(e, id); if (it?.canResume()) it.resume(); return true; });
+  handleUi('download:cancel', (e, id) => { byId(e, id)?.cancel(); return true; });
   handleUi('download:retry', (e, url) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
     sessionFor(e.sender)?.downloadURL(url);
