@@ -181,3 +181,36 @@ test('Safe Browsing ignores comments and platform roots, decodes paths, and surv
   assert.equal(await safe.checkGoogle('https://g3.test/a','key'),null);
   assert.equal(served.filter(u => u.includes('safebrowsing')).length,3);
 });
+
+test('Google verdicts are cached per page, not shared by sibling paths on the same host', async () => {
+  const asked = [];
+  const safe = safeBrowsing(async (_e, options) => {
+    const { url } = JSON.parse(options.body).threatInfo.threatEntries[0];
+    asked.push(url);
+    return { ok: true, json: async () => (url.endsWith('/bad') ? { matches: [{ threatType: 'MALWARE' }] } : {}) };
+  });
+  assert.equal(await safe.checkGoogle('https://shared.test/bad', 'k'), 'malware');
+  assert.equal(await safe.checkGoogle('https://shared.test/good', 'k'), null);
+  assert.equal(await safe.checkGoogle('https://shared.test/bad', 'k'), 'malware');
+  assert.deepEqual(asked, ['https://shared.test/bad', 'https://shared.test/good']);
+});
+
+test('Safe Browsing list downloads always clear their abort timer and end when the body stalls', async () => {
+  const fs = memoryFiles(), timers = new Map(), cleared = [];
+  let n = 0, mode = 'reject';
+  fs.promises = {mkdir:async()=>{},readFile:async name=>fs.readFileSync(name),writeFile:async(name,data)=>fs.writeFileSync(name,data)};
+  const safe = load('main/security/safe-browsing.js', {fs, electron:{app:{getPath:()=>'fixture'},net:{
+    fetch: async (_url, { signal }) => mode === 'reject' ? Promise.reject(new Error('offline'))
+      : { ok: true, status: 200, headers: { get: () => null }, text: () => new Promise((_r, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))) },
+  }}}, { setTimeout: (fn, ms) => { timers.set(++n, fn); return n; }, clearTimeout: (id) => { cleared.push(id); timers.delete(id); } });
+  await safe.update({ force: true });
+  assert.equal(timers.size, 0);
+  assert.ok(cleared.length >= 3);
+  mode = 'stall';
+  const update = safe.update({ force: true });
+  let done = false;
+  update.then(() => { done = true; });
+  for (let i = 0; i < 50 && !done; i++) { await new Promise((r) => setImmediate(r)); for (const fn of [...timers.values()]) fn(); }
+  assert.ok(done);
+  assert.equal(timers.size, 0);
+});

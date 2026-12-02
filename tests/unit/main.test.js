@@ -196,7 +196,6 @@ test('Window controls, theme, language and defaults only act on valid input', as
   assert.equal(await call('default:status').then(s=>s.registered),false);
   assert.deepEqual(await call('ext:list'),[]);
   await call('win:close'); assert.equal(w.closed,true);
-  void app;
 });
 
 test('Extra windows list each other\'s tabs and focus a requested tab', async () => {
@@ -218,7 +217,6 @@ test('Extra windows list each other\'s tabs and focus a requested tab', async ()
   assert.deepEqual(second.sent.at(-1),['tab:select',4]);
   second.emit('closed');
   assert.equal(await call('win:count'),1);
-  void first;
 });
 
 test('Extension list localizes names, picks the best icon and sorts alphabetically', async () => {
@@ -319,7 +317,6 @@ test('Profile identity, taskbar badge, default browser settings and tab kill fol
   assert.equal(await call('tab:kill',99),false);
   assert.equal(await call('tab:kill',12),true);
   assert.equal(wc.crashed,true);
-  void w;
 });
 
 test('Default settings fall back to the generic Windows page when the registered app page is unavailable', async () => {
@@ -424,7 +421,6 @@ test('Callbacks given to feature modules resolve windows, profiles and sessions 
   assert.match(reg.importer.extensionsPathFor(wc), /Extensions$/);
   const created = reg.session.createWindow({partition: 'persist:kona-other'});
   assert.equal(windows.length, 2);
-  void created;
 });
 
 test('Installed apps open in their own window, reuse it and send outside links to the browser window', async () => {

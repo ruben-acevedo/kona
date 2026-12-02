@@ -261,7 +261,6 @@ test('Passwords reveal, copy, edit and delete require the user and an existing e
   assert.equal(call('pw:list','one').entries[0].username,'bob');
   assert.equal(call('pw:delete','one',entry.id),true);
   assert.deepEqual(call('pw:list','one').entries,[]);
-  void fs;
 });
 
 test('Passwords export a CSV with quoting and report cancelled dialogs', async () => {
@@ -333,7 +332,6 @@ test('Passwords matching accounts, update hints and tab lifecycle', async () => 
   appHandlers.get('web-contents-created')({},{getType:() => 'window'});
   appHandlers.get('web-contents-created')({},wc);
   hooks['did-navigate'](); hooks.destroyed();
-  void tab;
 });
 
 test('Passwords import skips columns it cannot map and forgetting a profile removes its vault', async () => {
@@ -346,7 +344,6 @@ test('Passwords import skips columns it cannot map and forgetting a profile remo
   assert.ok((await call('pw:import','one')).error);
   mod.forgetProfile('one');
   assert.deepEqual(call('pw:list','one').entries,[]);
-  void dialogs;
 });
 
 test('Windows Hello verification maps each result and remembers a success for a minute', async () => {
@@ -364,4 +361,30 @@ test('Windows Hello verification maps each result and remembers a success for a 
   const absent = await run(['unavailable:DeviceNotPresent', 'unavailable:NotConfiguredForUser', 'Canceled', 'error']);
   assert.deepEqual([await absent.mod.verifyUser(), await absent.mod.verifyUser(), await absent.mod.verifyUser(), await absent.mod.verifyUser()], [true, true, false, false]);
   assert.equal(await (await run([], 'linux')).mod.verifyUser(), true);
+});
+
+test('Damaged stores with null lists load as empty instead of throwing', () => {
+  for (const [kind, key, list] of [['passwords', 'pw:list', 'entries'], ['autofill', 'af:list', 'cards']]) {
+    const {fs, call} = vault(kind);
+    fs.readFileSync = () => JSON.stringify({entries: null, never: null, cards: null, addresses: null});
+    assert.deepEqual(call(key, 'one')[list], [], kind);
+  }
+});
+
+test('Cards: Elo prefixes are not Visa, and every expiry path validates the month and expands the year', () => {
+  const {call} = vault('autofill');
+  call('af:save-card','one',{number:'4011780000000006',expMonth:'13',expYear:'27'});
+  call('af:save-card','one',{number:'4111111111111111',expMonth:'8',expYear:'27'});
+  const cards = call('af:list','one').cards;
+  const elo = cards.find(c => c.last4 === '0006'), visa = cards.find(c => c.last4 === '1111');
+  assert.deepEqual([elo.brand, elo.expMonth, elo.expYear], ['Elo', 0, 0]);
+  assert.deepEqual([visa.brand, visa.expMonth, visa.expYear], ['Visa', 8, 2027]);
+});
+
+test('Card brands: Elo is matched by its BIN ranges only, so Visa and Discover cards nearby keep their brand', () => {
+  const {call} = vault('autofill');
+  const cases = [['6500000000000002','Discover'],['6504050000000003','Elo'],['5066990000000002','Elo'],['4111110000000005','Visa'],['4500000000000007','Visa']];
+  for (const [number] of cases) call('af:save-card','one',{number});
+  const cards = call('af:list','one').cards;
+  assert.deepEqual(cards.map(c => c.brand), cases.map(([, brand]) => brand));
 });

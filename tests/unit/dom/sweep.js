@@ -257,7 +257,8 @@ module.exports.push(['Sidebar edits groups and folders inline, confirms deletion
 
 // One fresh renderer per container: every control in it is activated even while the container is closed or empty,
 // so destructive paths stay isolated. Pages must not hang and no uncaught error may escape.
-const forced = (id, setup = '') => [`Forced sweep of ${id} keeps the page responsive`, new Function(`return async () => {
+// `tolerate`: the only uncaught errors accepted (a forced click after the container closed itself); everything else fails
+const forced = (id, setup = '', tolerate = '') => [`Forced sweep of ${id} keeps the page responsive`, new Function(`return async () => {
   defaults['pw.list'] = { entries: [{ id: 'p1', origin: 'https://a.test', host: 'a.test', username: 'u', created: 1, updated: 1, used: 0 }], never: ['https://n.test'], encryption: true };
   defaults['af.list'] = { addresses: [{ id: 'a1', name: 'Ana', street: 'Rua', city: 'Rio' }], cards: [{ id: 'c1', name: 'Ana', brand: 'Visa', last4: '4242', expMonth: 12, expYear: 2030 }], encryption: true };
   defaults.sitesList = [{ site: 'a.test', count: 2 }];
@@ -269,12 +270,31 @@ const forced = (id, setup = '') => [`Forced sweep of ${id} keeps the page respon
   const root = document.querySelector(${JSON.stringify(id)});
   const swept = sweep(root, 2, true);
   await new Promise(r => setTimeout(r, 20));
-  return [swept >= 0, tabs.length > 0, __errors.filter(e => !/Cannot (read|set) properties of null|ViewTransition/.test(e))];
+  return [swept >= 0, tabs.length > 0, __errors.filter(e => !/ViewTransition/.test(e) && !(${JSON.stringify(tolerate)} && new RegExp(${JSON.stringify(tolerate)}).test(e)))];
 }`)(), [true, true, []]];
 module.exports.push(...[
   ['#af-sheet', 'openAfEditor && 0;'], ['#app-sheet'], ['#ask-sheet'], ['#clear-sheet'], ['#confirm-sheet'], ['#custom-pop', 'toggleCustomize(true);'],
   ['#ext-pop', 'defaults.extList = [{ id: "abc", name: "Ext", options: "o.html" }]; defaults.extActionState = { actions: [{ id: "abc", text: "4", title: "Four" }] }; openExtPop();'], ['#ext-sheet', 'openExtensions();'], ['#fav-sheet', 'openFavSheet();'], ['#find-bar', 'findBar.open();'], ['#folder-pop', 'const f = bookmarks.addFolder("Dir"); bookmarks.add("https://in.test", "In"); bookmarks.move(bookmarks.find("https://in.test/").id, f.id, "inside"); bookmarks.addFolder("Sub", f.id); openFolderPop(f.id, $("#toolbar"));'],
   ['#import-sheet', 'await openImport();'], ['#infobar'], ['#lic-sheet', 'openLicenses();'], ['#media-pop', 'defaults.mediaList = [{ id: 1, title: "Song", host: "a.test", playing: true, actions: ["play", "pause", "next"], artwork: "", priv: false }, { id: 2, title: "Two", host: "b.test", playing: false, actions: [], priv: true }]; toggleMediaPop(true);'], ['#perm-sheet'], ['#print-sheet', 'openPrint(newTab("https://p.test", false));'],
-  ['#profile-pop', 'toggleProfilePop(true);'], ['#profile-sheet', 'openProfileSheet("new");'], ['#pw-sheet', 'openPasswordSheet();'], ['#reader-pop', 'newTab("https://r.test", false); toggleReaderPop($("#tabs .active .aabtn"));'],
+  ['#profile-pop', 'toggleProfilePop(true);'], ['#profile-sheet', 'openProfileSheet("new");', 'Cannot (read|set) properties of null .*@profiles-ui\\.js'], ['#pw-sheet', 'openPasswordSheet();'], ['#reader-pop', 'newTab("https://r.test", false); toggleReaderPop($("#tabs .active .aabtn"));'],
   ['#share-bar', 'fixture.emit("share:started", { id: 1, name: "Screen" });'], ['#share-sheet'], ['#site-pop', 'toggleSitePop(newTab("https://s.test", false), $("#tabs .active .lock"));'], ['#sites-sheet', 'openSitesSheet();'], ['#ss-sheet', 'openSiteSearchSheet();'], ['#toolbar'],
-].map(([id, setup]) => forced(id, setup)));
+].map(([id, setup, tolerate]) => forced(id, setup, tolerate)));
+
+// What was typed in the address bar stays with its tab only when leaving for another tab (R1 in the field bugs)
+module.exports.push(['Address bar text stays with its tab when switching away, and is not kept after a click on the page', () => {
+  // a window without focus doesn't fire focus/blur: send the event only when the browser didn't
+  const fire = (el, type) => { let n = 0; const c = () => n++; el.addEventListener(type, c); el[type](); el.removeEventListener(type, c); if (!n) el.dispatchEvent(new FocusEvent(type)); };
+  const type = (text) => { const el = $('#tabs .tab.active input'); fire(el, 'focus'); el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); return el; };
+  const first = newTab('https://one.test', false);
+  const typed = type('half a sea');
+  const second = newTab('https://two.test', false);
+  fire(typed, 'blur'); // leaving for another tab
+  const kept = first.draft;
+  activate(first.id);
+  const back = $('#tabs .tab.active input');
+  fire(back, 'focus');
+  const restored = back.value;
+  fire(back, 'blur'); // still the active tab (a click on the page): reverts, keeps nothing
+  const afterClick = [first.draft, back.value];
+  return [kept, restored, afterClick[0], afterClick[1], second.draft];
+}, ['half a sea', 'half a sea', null, 'one.test', null]]);

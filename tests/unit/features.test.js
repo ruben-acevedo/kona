@@ -285,3 +285,37 @@ test('Screen sharing refuses without a window or video, shares a tab, filters Ko
   ipc.call('share:choice',{},6,{source:'screen:1'});
   assert.equal(calls,2);
 });
+
+test('Context menu runs every page action, ignores bad data and edits the UI fields', async () => {
+  const ipc = mockIpc(), calls = [], saves = [];
+  const wc = {id:4,getType:()=>'webview',getTitle:()=>'a/b: "c"',getZoomFactor:()=>2,isDevToolsOpened:()=>true,devToolsWebContents:{focus:()=>calls.push('devfocus')},
+    session:{addWordToSpellCheckerDictionary:w=>calls.push('learn:'+w)},executeJavaScript:async code=>{calls.push(code);throw new Error('page gone');},
+    savePage:async(f,t)=>{saves.push([f,t]);},downloadURL:u=>calls.push('dl:'+u),inspectElement:(...a)=>calls.push('inspect:'+a),print:(o,cb)=>{calls.push('print');cb();},
+    pasteAndMatchStyle:()=>calls.push('plain'),replaceMisspelling:w=>calls.push('fix:'+w)};
+  for (const k of ['undo','redo','cut','copy','paste','selectAll']) wc[k] = () => calls.push(k);
+  let answer = {canceled:false,filePath:'out.html'};
+  const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]}});
+  menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
+  const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
+  for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
+  await act('replace',{word:'ok'}); await act('replace',{word:5}); await act('learn',{word:'kona'}); await act('learn',{});
+  await act('save',{url:'https://x.test/a.png'}); await act('save',{url:'file:///etc/passwd'}); await act('save',{url:5});
+  await act('print'); await act('inspect',{x:1,y:2}); await act('media',{x:10,y:20,what:'pip'});
+  assert.equal(await ipc.call('ctx:do',{},9,'copy'),false);
+  await act('savePage');
+  answer = {canceled:true}; await act('savePage');
+  answer = {canceled:false,filePath:'late.html'}; wc.savePage = async () => { throw new Error('disk'); }; await act('savePage');
+  wc.getTitle = () => ''; await act('savePage');
+  assert.deepEqual(saves,[['out.html','HTMLComplete']]);
+  assert.ok(calls.includes('fix:ok') && !calls.includes('fix:5') && calls.includes('learn:kona') && !calls.includes('learn:undefined'));
+  assert.ok(calls.includes('ask:https://x.test/a.png') && !calls.some(c => c.includes('passwd')));
+  assert.ok(calls.includes('title:a b   c.html') && calls.includes('title:page.html') && calls.includes('devfocus'));
+  assert.match(calls.find(c => c.includes('elementFromPoint')),/elementFromPoint\(5, 10\)/);
+  assert.equal(ipc.call('ctx:ui',{sender:wc},'cut'),true);
+  ipc.call('ctx:ui',{sender:wc},'pastePlain'); ipc.call('ctx:ui',{sender:wc},'nothing');
+  assert.equal((await ipc.call('clipboard:read',{})).length,8192);
+  ipc.call('clipboard:write',{},'y'.repeat(70000)); ipc.call('clipboard:write',{},5);
+  assert.deepEqual(calls.filter(c => c.startsWith('clip:')),['clip:65536']);
+});

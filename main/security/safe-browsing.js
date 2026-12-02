@@ -130,11 +130,11 @@ async function fetchText(src) {
   const headers = {};
   const etag = state.meta.etags?.[src.id];
   if (etag && fs.existsSync(file)) headers['If-None-Match'] = etag;
+  // 5 minutes cover headers and body (a server that stalls midway also ends, a slow line still finishes the big lists); it always goes away
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5 * 60000);
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 60000);
     const res = await net.fetch(src.url, { headers, signal: ctrl.signal, bypassCustomProtocolHandlers: true });
-    clearTimeout(timer);
     if (res.status === 304) return fs.promises.readFile(file, 'utf8');
     if (!res.ok) throw new Error(String(res.status));
     const text = await res.text();
@@ -144,6 +144,8 @@ async function fetchText(src) {
   } catch {
     // no internet or the source is down: use the last downloaded copy
     try { return await fs.promises.readFile(file, 'utf8'); } catch { return ''; }
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -199,7 +201,7 @@ function status() {
 const googleCache = new Map(); // host+caminho → { threat, at }
 async function checkGoogle(url, key) {
   if (!key || !/^https?:/i.test(url)) return null;
-  const k = expressions(url)[1] || url;
+  const k = expressions(url)[0] || url; // the exact page: another path on the same host has its own verdict
   const hit = googleCache.get(k);
   if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.threat;
   try {

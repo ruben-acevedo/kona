@@ -47,6 +47,12 @@ test('Omnibox calculates decimal commas, localized percentages and powers', () =
   assert.equal(calcAnswer('2^3^2').value, 512);
 });
 
+test('Omnibox keeps huge results finite instead of overflowing while rounding', () => {
+  const { calcAnswer } = omnibox('en');
+  assert.equal(calcAnswer('10^300').value, 1e300);
+  assert.equal(calcAnswer('10^400'), null);
+});
+
 test('Omnibox rejects incomplete, oversized and nonfinite calculations', () => {
   const { calcAnswer } = omnibox('en');
   for (const input of ['1+', '(3*4', '2/0', '3'.repeat(120) + '+1', '2 words', '50%']) {

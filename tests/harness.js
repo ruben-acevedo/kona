@@ -1027,9 +1027,8 @@ async function suiteOmnibox() {
   await click('#tabs .tab.active input'); await sleep(150); wc.insertText('draft text'); await sleep(150);
   key('T', ['control']); await sleep(400);
   key('Tab', ['control', 'shift']); await sleep(400); // back to the tab before the new one
-  const kept =await js(`document.querySelector('#tabs .tab.active input').value`);
-  const dbg = await js(`JSON.stringify({ drafts: tabs.map((t) => t.draft ?? null), active: activeId, focused: document.activeElement?.tagName + '.' + document.activeElement?.className })`);
-  record(S, 'text typed in a tab is still there after switching away and back', kept === 'draft text' ? 'PASS' : 'FAIL', `${kept} · ${dbg}`);
+  const kept = await js(`document.querySelector('#tabs .tab.active input').value`);
+  record(S, 'text typed in a tab is still there after switching away and back', kept === 'draft text' ? 'PASS' : 'FAIL', kept);
   // a click on the bar outside the text closes the editing
   await click('#tabs .tab.active input'); await sleep(150);
   await click('#tabs .tab.active .title'); await sleep(300);

@@ -71,8 +71,7 @@ function tracker(platform = 'linux') {
 }
 
 test('Downloads throttle progress, expose pause, resume and cancel to the owner and mark blocked files', () => {
-  const t=tracker(), {EventEmitter}=require('node:events');
-  void EventEmitter;
+  const t=tracker();
   const item=t.item();
   t.mod.track(item,{partition:'p'});
   assert.equal(t.sent[0][0],'download:start');

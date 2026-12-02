@@ -30,6 +30,8 @@ function store(partition) {
   if (!stores.has(partition)) {
     let data = { entries: [], never: [] };
     try { data = { ...data, ...JSON.parse(fs.readFileSync(fileFor(partition), 'utf8')) }; } catch { /* new */ }
+    // valid JSON with null or the wrong type (damaged file) must not replace the lists
+    for (const k of ['entries', 'never']) if (!Array.isArray(data[k])) data[k] = [];
     stores.set(partition, data);
   }
   return stores.get(partition);

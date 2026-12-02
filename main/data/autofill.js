@@ -28,6 +28,8 @@ function store(partition) {
   if (!stores.has(partition)) {
     let data = { addresses: [], cards: [] };
     try { data = { ...data, ...JSON.parse(fs.readFileSync(fileFor(partition), 'utf8')) }; } catch { /* new */ }
+    // valid JSON with null or the wrong type (damaged file) must not replace the lists
+    for (const k of ['addresses', 'cards']) if (!Array.isArray(data[k])) data[k] = [];
     stores.set(partition, data);
   }
   return stores.get(partition);
@@ -66,11 +68,17 @@ function luhn(num) {
   return sum % 10 === 0;
 }
 const validNumber = (n) => /^\d{12,19}$/.test(n) && luhn(n);
+// Elo's BIN ranges (first 6 digits). Elo also uses numbers starting with 4, 5 and 6 that other brands claim by prefix.
+const ELO = [[401178, 401179], [431274, 431274], [438935, 438935], [451416, 451416], [457393, 457393], [457631, 457632], [504175, 504175],
+  [506699, 506778], [509000, 509999], [627780, 627780], [636297, 636297], [636368, 636368], [650031, 650033], [650035, 650051],
+  [650405, 650439], [650485, 650538], [650541, 650598], [650700, 650718], [650720, 650727], [650901, 650978], [651652, 651679],
+  [655000, 655019], [655021, 655058]];
+const isElo = (n) => { const b = Number(n.slice(0, 6)); return ELO.some(([lo, hi]) => b >= lo && b <= hi); };
 function brandOf(n) {
+  if (isElo(n)) return 'Elo'; // before Visa, Discover and the rest
   if (/^4/.test(n)) return 'Visa';
   if (/^(5[1-5]|2[2-7])/.test(n)) return 'Mastercard';
   if (/^3[47]/.test(n)) return 'American Express';
-  if (/^(4011|4312|4389|4514|4576|5041|5066|5067|509|6277|6362|6363|650|6516|6550)/.test(n)) return 'Elo';
   if (/^(606282|3841)/.test(n)) return 'Hipercard';
   if (/^(6011|65|64[4-9])/.test(n)) return 'Discover';
   if (/^3(0[0-5]|[68])/.test(n)) return 'Diners Club';
@@ -195,7 +203,7 @@ function saveCard(P, data, id) {
   const s = store(P);
   const old = id && s.cards.find((x) => x.id === id);
   const number = digits(data.number);
-  const exp = data.expMonth ? { expMonth: Number(data.expMonth) || 0, expYear: Number(data.expYear) || 0 } : parseExp(data);
+  const exp = parseExp(data); // validates the month and expands a two-digit year, whatever the fields given
   const fields = { name: str(data.name, 120), nickname: str(data.nickname, 40), ...exp };
   if (old) {
     if (number) {

@@ -388,6 +388,23 @@ Seis pontos do uso real. Branch `fix/field-bugs-0.3.1`.
   - Feito: focar a barra vazia não mostra lista; as sugestões aparecem ao digitar. O teste "new tab shows the recent searches" passou a "shows no suggestions until typing".
 - Conferido: suíte completa no Windows com as mudanças: 275 ok, 0 falhas funcionais novas. Duas verificações de `settings` ("changing the search engine…", "turning suggestions off…") falham de forma intermitente também na `main` original (1 de 3 rodadas), então não vêm daqui.
 
+## S. Testes unitários e correção de bugs (release 0.3.1)
+Branch `release/0.3.1` (ex-`unit-tests`, com `fix/field-bugs-0.3.1` mesclada).
+- [x] **S1. Testes unitários com 80% de cobertura.** `npm run test:unit` e `npm run test:coverage` (falha abaixo de 80% de linhas, branches ou funções). Suítes em `tests/unit/` para `main`, `preload` e `renderer` (cenários de DOM num Electron sem janela, cerca de 1 min).
+  - Resultado: 197 testes passando; 89,86% de linhas, 80,77% de branches, 81,69% de funções.
+  - Limite conhecido: as varreduras forçadas de painéis (`tests/unit/dom/sweep.js`) provam que a página não trava e nenhum erro escapa, não que cada ação faz a coisa certa. Só o `#profile-sheet` tem erros tolerados (`profiles-ui.js`).
+- [x] **S2. Seis bugs achados pelos testes, corrigidos, cada um com teste.**
+  - Listas `null` nos cofres de senhas e autofill (listar quebrava).
+  - Cartão Elo aparecia como Visa; o Elo agora é reconhecido pelas faixas de BIN (6 primeiros dígitos), antes das outras bandeiras.
+  - Cartão com mês e ano separados aceitava mês 13 e ano de 2 dígitos; tudo passa por `parseExp` (mês inválido grava 0/0).
+  - `10^300` na barra respondia Infinity.
+  - Download das listas do Safe Browsing: o timer sempre é limpo e cobre o corpo; limite de 5 min para linhas lentas.
+  - Cache de veredito do Google era por host; agora é por página.
+- [x] **S3. Revisão ponytail (nível ultra)** aplicada: limite de 5 min no download das listas, filtro de erros restrito a um painel, linhas mortas e depuração removidas dos testes, teste de DOM do rascunho da aba, mais cobertura em `context-menu`, Elo por faixa.
+- Conferido no Windows (`npm run test:windows`, cópia `app-test`): suíte da barra (`--only=sugestoes`) 14 ok, 0 falhas; suíte completa 281 ok, 0 falhas, 2 avisos de desempenho (abrir uma aba com página: 1 quadro perdido; abrir 12 abas em sequência: 6 quadros perdidos).
+  - A primeira execução completa teve 3 falhas na suíte `biblioteca` ("create a tab group", "going back to the ungrouped tabs…" e erro `#sb-groups [data-set]` não encontrado). A suíte isolada passou (30 ok) e uma segunda execução completa também passou: tratado como intermitente, sem causa identificada. Se voltar, olhar a interferência entre as suítes `sugestoes` e `biblioteca` (foco no campo de texto ao criar o grupo).
+  - Não coberto em teste automático: o foco ao abrir uma aba vazia (R5) e o descarte do rascunho por Enter/Esc.
+
 ---
 
 ## Resumo do que falta (2026-12-02 · branch `release/0.3.0`)

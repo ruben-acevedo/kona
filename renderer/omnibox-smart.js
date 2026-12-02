@@ -68,7 +68,9 @@ function calcAnswer(input) {
   let value;
   try { value = expr(); } catch { return null; }
   if (i !== tokens.length || !Number.isFinite(value)) return null;
-  const rounded = Math.round(value * 1e10) / 1e10;
+  // rounding to 10 decimals overflows for huge results (10^300): they keep their value as is
+  const scaled = value * 1e10;
+  const rounded = Number.isFinite(scaled) ? Math.round(scaled) / 1e10 : value;
   return {
     value: rounded,
     text: rounded.toLocaleString(i18n.locale, { maximumFractionDigits: 10, useGrouping: Math.abs(rounded) >= 10000 }),
