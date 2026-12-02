@@ -1,7 +1,7 @@
 'use strict';
-// Barra de endereço inteligente: histórico de buscas e visitas (por perfil) + sugestões do Google.
+// Smart address bar: search and visit history (per profile) + Google suggestions.
 
-/* ───────────── Histórico ───────────── */
+/* ───────────── History ───────────── */
 const browseHistory = {
   data: { searches: [], visits: [] },
   saveTimer: null,
@@ -22,7 +22,7 @@ const browseHistory = {
   },
   addSearch(q) {
     q = (q || '').trim();
-    if (!q || library.isPrivate() || !settings.saveHistory) return; // modo privado não guarda histórico
+    if (!q || library.isPrivate() || !settings.saveHistory) return; // private mode keeps no history
     const list = this.data.searches;
     const i = list.findIndex((x) => x.q.toLowerCase() === q.toLowerCase());
     const e = i >= 0 ? list.splice(i, 1)[0] : { q, n: 0 };
@@ -33,7 +33,7 @@ const browseHistory = {
   },
   addVisit(url, title) {
     if (library.isPrivate() || !settings.saveHistory) return;
-    if (!/^https?:/.test(url) || isSearchUrl(url)) return; // a busca já fica em "searches"
+    if (!/^https?:/.test(url) || isSearchUrl(url)) return; // the search already goes into "searches"
     const list = this.data.visits;
     const i = list.findIndex((x) => x.url === url);
     const e = i >= 0 ? list.splice(i, 1)[0] : { url, title: '', n: 0 };
@@ -53,7 +53,7 @@ const browseHistory = {
     this.save();
   },
   clear() { this.data = { searches: [], visits: [] }; this.save(); },
-  /** Junta um histórico importado (de outro navegador) ao atual, dentro dos mesmos limites. */
+  /** Merges an imported history (from another browser) into the current one, within the same limits. */
   merge({ visits = [], searches = [] }) {
     const join = (mine, theirs, key, max) => {
       const by = new Map(mine.map((e) => [e[key], { ...e }]));
@@ -69,14 +69,14 @@ const browseHistory = {
     this.data.searches = join(this.data.searches, searches, 'q', 300);
     this.save();
   },
-  /** Apaga o que foi visitado/pesquisado a partir de um instante (0 = tudo). */
+  /** Deletes what was visited/searched from a moment on (0 = everything). */
   clearSince(t) {
     this.data.searches = t ? this.data.searches.filter((x) => x.t < t) : [];
     this.data.visits = t ? this.data.visits.filter((x) => x.t < t) : [];
     this.save();
   },
 
-  /** Pontuação: começo do texto > começo de palavra > contém; frequência e recência desempatam. */
+  /** Score: start of the text > start of a word > contains; frequency and recency break ties. */
   score(text, q, n, t) {
     const s = text.toLowerCase();
     let base;
@@ -106,9 +106,9 @@ const browseHistory = {
   },
   recentSearches(max) { return this.data.searches.slice(0, max); },
   /**
-   * Autocompletar na própria barra (como o Chrome): o site já visitado mais de uma vez cujo endereço
-   * começa com o que foi digitado. Sem "/", completa o site (meet.google.com); com "/", o endereço
-   * completo já visitado. Entre vários, o mais visitado (e, empatando, o mais recente).
+   * Inline autocomplete in the bar itself (like Chrome): the site visited more than once whose address
+   * starts with what was typed. Without "/", completes the site (meet.google.com); with "/", the full
+   * address already visited. Among several, the most visited (and, on a tie, the most recent).
    */
   inlineFor(typed) {
     const q = typed.toLowerCase();
@@ -141,7 +141,7 @@ const browseHistory = {
 };
 browseHistory.load();
 
-/* ───────────── Lista de sugestões ───────────── */
+/* ───────────── Suggestion list ───────────── */
 const omnibox = {
   el: document.getElementById('omnibox'),
   input: null,
@@ -159,7 +159,7 @@ const omnibox = {
     this.typed = '';
     this.sel = -1;
     this.keyword = null;
-    // abas das outras janelas, para "Ir para a aba" (o modo privado não vê nem é visto)
+    // tabs of the other windows, for "Switch to tab" (private mode neither sees nor is seen)
     this.otherTabs = [];
     if (!library.isPrivate()) api?.otherTabs?.().then((l) => { this.otherTabs = Array.isArray(l) ? l : []; }).catch(() => {});
     this.update(true);
@@ -174,7 +174,7 @@ const omnibox = {
   },
   isOpen() { return this.el.classList.contains('show'); },
 
-  /** O que o Enter deve abrir: a sugestão selecionada (se houver). */
+  /** What Enter should open: the selected suggestion (if any). */
   choice() {
     if (!this.isOpen() || this.sel < 0) return null;
     return this.items[this.sel] || null;
@@ -182,12 +182,12 @@ const omnibox = {
 
   update(focusing = false) {
     if (!this.input) return;
-    // Ao focar, o campo mostra o endereço atual (selecionado): não filtra por ele
+    // On focus, the field shows the current address (selected): don't filter by it
     const value = focusing && this.tab.url !== START ? '' : this.input.value;
     this.typed = value;
-    // atalho exato + espaço ("yt ", "@abas "): entra no modo de busca no site
+    // exact shortcut + space ("yt ", "@tabs "): enters site-search mode
     if (!this.keyword && !focusing && / $/.test(value) && keywordFor(value)?.exact) { this.enterKeyword(keywordFor(value)); return; }
-    // autocompletar na barra: o resto do endereço aparece selecionado (não ao apagar, nem ao focar)
+    // inline autocomplete: the rest of the address shows selected (not when deleting, nor on focus)
     this.inline = null;
     if (!this.keyword && !focusing && !this.deleting && value && this.input.selectionStart === value.length) {
       const c = browseHistory.inlineFor(value);
@@ -211,23 +211,23 @@ const omnibox = {
     if (this.cache.has(q.toLowerCase())) return;
     const mySeq = ++this.seq;
     this.timer = setTimeout(async () => {
-      if (!settings.suggestions) return; // desligadas: nada é enviado (e nada vai para o cache)
+      if (!settings.suggestions) return; // off: nothing is sent (and nothing goes into the cache)
       const list = await (api?.suggest(q, library.private, settings.searchEngine) ?? Promise.resolve([]));
       this.cache.set(q.toLowerCase(), list);
       if (this.cache.size > 200) this.cache.delete(this.cache.keys().next().value);
-      if (mySeq !== this.seq || !this.input || this.input.value.trim() !== q) return; // já digitou outra coisa
-      if (this.keyword) return; // entrou no modo de busca no site enquanto esperava
+      if (mySeq !== this.seq || !this.input || this.input.value.trim() !== q) return; // already typed something else
+      if (this.keyword) return; // entered site-search mode while waiting
       const keep = this.items[this.sel];
       const items = this.compose(q, list);
       const idx = keep ? items.findIndex((x) => x.text === keep.text && x.kind === keep.kind) : -1;
       this.render(items, idx >= 0 ? idx : this.defaultSel(items));
-    }, 160); // espera uma pausa na digitação: menos pedidos ao buscador (uma rajada parece robô)
+    }, 160); // waits for a pause in typing: fewer requests to the search engine (a burst looks like a bot)
   },
 
-  /** O item do Enter: o primeiro que não é a resposta de uma conta (Enter continua pesquisando). */
+  /** The Enter item: the first one that isn't a calculation answer (Enter keeps searching). */
   defaultSel(items) { const i = items.findIndex((x) => x.kind !== 'calc'); return i < 0 ? 0 : i; },
 
-  /** Abas que batem com o texto, desta janela e das outras: [{ tabId, winId?, title, url }]. */
+  /** Tabs matching the text, from this window and the others: [{ tabId, winId?, title, url }]. */
   matchTabs(q, max) {
     q = q.toLowerCase();
     const mine = tabs.filter((t) => t !== this.tab && /^https?:/.test(t.url)).map((t) => ({ tabId: t.id, title: t.title, url: t.url }));
@@ -236,7 +236,7 @@ const omnibox = {
       .map((t) => ({ t, s: browseHistory.score(t.url.replace(/^https?:\/\/(www\.)?/, ''), q, 1, Date.now()) || (q ? browseHistory.score(t.title || '', q, 1, Date.now()) : 1) }))
       .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, max).map((x) => x.t);
   },
-  /** Favoritos que batem com o texto. */
+  /** Favorites matching the text. */
   matchFavorites(q, max) {
     q = q.toLowerCase();
     return bookmarks.all()
@@ -249,16 +249,16 @@ const omnibox = {
   compose(q, suggestions) {
     const url = toUrl(q);
     const items = [];
-    // contas: a resposta no topo (Enter continua pesquisando; escolher a resposta copia)
+    // calculations: the answer at the top (Enter keeps searching; choosing the answer copies it)
     const calc = calcAnswer(q);
     if (calc) items.push({ kind: 'calc', text: `= ${calc.text}`, value: calc.text, sub: q });
-    // com o autocompletar na barra, o 1º item (o do Enter) é o site completado
+    // with inline autocomplete, the 1st item (the Enter one) is the completed site
     const inline = this.inline && this.inline.typed.trim() === q ? this.inline : null;
     if (inline) items.push({ kind: 'go', text: inline.full, url: inline.url, sub: tl('Go to site') });
-    if (inline && url && !isSearchUrl(url)) { /* o digitado também é um endereço: o completado já cobre */ }
+    if (inline && url && !isSearchUrl(url)) { /* what was typed is also an address: the completion already covers it */ }
     else if (url && !isSearchUrl(url)) items.push({ kind: 'go', text: q, url, sub: tl('Go to site') });
     else items.push({ kind: 'search', from: 'typed', text: q, query: q, sub: tl('{engine} Search', { engine: engine().name }) });
-    // "Pressione Tab para pesquisar no YouTube" (ou @abas, @favoritos, @histórico)
+    // "Press Tab to search YouTube" (or @tabs, @favorites, @history)
     const kw = keywordFor(q);
     if (kw) items.push({ kind: 'keyword', kw, text: kw.kind === 'site' ? tl('Search {name}', { name: kw.site.name }) : tl(kw.scope.label), sub: tl('press Tab') });
     const seen = new Set([q.toLowerCase()]);
@@ -282,7 +282,7 @@ const omnibox = {
     return items;
   },
 
-  /* ── Modo "pesquisar no site" / só abas, favoritos ou histórico ── */
+  /* ── "Search the site" mode / only tabs, favorites or history ── */
   enterKeyword(kw) {
     if (!this.input || !kw) return;
     this.keyword = kw;
@@ -321,7 +321,7 @@ const omnibox = {
     return visits.map((v) => ({ kind: 'visit', text: v.title || hostOf(v.url), url: v.url, sub: v.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') }));
   },
 
-  /** Destaca em negrito o trecho que completa o que foi digitado (como no Chrome). */
+  /** Bolds the part that completes what was typed (as in Chrome). */
   highlight(text) {
     const q = this.typed.trim();
     if (q && text.toLowerCase().startsWith(q.toLowerCase()) && text.length > q.length) {
@@ -368,19 +368,19 @@ const omnibox = {
     if (this.sel !== prev) sfx.play('tick');
     $$('.om-row', this.el).forEach((row, j) => row.classList.toggle('sel', j === this.sel));
     const it = this.items[this.sel];
-    // a linha "Pressione Tab…" e a resposta da conta não trocam o texto digitado
+    // the "Press Tab…" row and the calculation answer don't replace the typed text
     if (it.kind === 'keyword' || it.kind === 'calc') { this.input.value = this.typed; return; }
     this.input.value = ['visit', 'tab', 'fav'].includes(it.kind) ? it.url : this.keyword?.kind === 'site' ? (this.typed || '') : it.text;
   },
 
-  /** Teclado na barra: setas escolhem, Esc volta ao digitado / fecha. Retorna true se tratou. */
+  /** Keyboard in the bar: arrows choose, Esc goes back to what was typed / closes. Returns true if handled. */
   key(e) {
-    // Tab: entra no modo de busca no site (ou @abas…) sugerido pelo texto
+    // Tab: enters the site-search mode (or @tabs…) suggested by the text
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !this.keyword) {
       const kw = keywordFor(this.typed.trim());
       if (kw) { e.preventDefault(); this.enterKeyword(kw); return true; }
     }
-    // Backspace com o campo vazio (ou Esc) sai do modo
+    // Backspace with the field empty (or Esc) leaves the mode
     if (this.keyword && ((e.key === 'Backspace' && !this.input.value) || e.key === 'Escape')) { e.preventDefault(); this.leaveKeyword(); return true; }
     if (e.key === 'Enter' && this.isOpen() && this.items[this.sel]?.kind === 'keyword') { e.preventDefault(); this.enterKeyword(this.items[this.sel].kw); return true; }
     if (!this.isOpen()) return false;
@@ -392,7 +392,7 @@ const omnibox = {
     if (e.key === 'Escape') {
       e.preventDefault();
       if (this.typed && this.input.value !== this.typed) {
-        this.input.value = this.typed; // volta ao que foi digitado
+        this.input.value = this.typed; // back to what was typed
         this.sel = 0;
         $$('.om-row', this.el).forEach((row, j) => row.classList.toggle('sel', j === 0));
       } else {
@@ -416,9 +416,9 @@ const omnibox = {
   },
 };
 
-// Mouse: escolher sem tirar o foco da barra; remover item do histórico
-// Apagar (Backspace/Delete) tira o autocompletar e não o traz de volta enquanto se apaga, como no Chrome;
-// digitando com teclado de composição (acentos, IME), também não completa no meio da composição
+// Mouse: choose without taking focus from the bar; remove a history item
+// Deleting (Backspace/Delete) removes the autocomplete and doesn't bring it back while deleting, like Chrome;
+// typing with a composition keyboard (accents, IME) doesn't complete in the middle of a composition either
 document.addEventListener('beforeinput', (e) => {
   if (e.target !== omnibox.input) return;
   omnibox.deleting = !!e.inputType?.startsWith('delete') || e.isComposing;

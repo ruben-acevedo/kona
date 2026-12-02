@@ -1,35 +1,35 @@
-// Gera o instalador do Windows a partir do WSL:
-//   0. installer/KonaSetup.cs (/define:UNINSTALL) → build-extra/Kona Uninstaller.exe: a janela de
-//      desinstalação, que vai dentro do app (package.json → build.extraFiles) e o Windows chama.
-//   1. electron-builder → dist/Kona-<versão>-update.exe: o instalador NSIS (motor). Instala para
-//      todos os usuários (Program Files, pede administrador), cria atalhos, registra a desinstalação e é o que as atualizações automáticas baixam.
-//   2. installer/KonaSetup.cs → dist/Kona-Setup-<versão>.exe: a janela de instalação do Kona
-//      (WPF, compilada com o csc.exe que vem no Windows), com o motor embutido rodando em silêncio.
-//      É o arquivo que as pessoas baixam.
+// Builds the Windows installer from WSL:
+//   0. installer/KonaSetup.cs (/define:UNINSTALL) → build-extra/Kona Uninstaller.exe: the uninstall
+//      window, which goes inside the app (package.json → build.extraFiles) and Windows calls.
+//   1. electron-builder → dist/Kona-<version>-update.exe: the NSIS installer (engine). Installs for
+//      all users (Program Files, asks for administrator), creates shortcuts, registers the uninstall and is what automatic updates download.
+//   2. installer/KonaSetup.cs → dist/Kona-Setup-<version>.exe: Kona's install window
+//      (WPF, compiled with the csc.exe that ships with Windows), with the engine embedded and run silently.
+//      It's the file people download.
 //
-//   npm run dist                     → gera tudo (sem publicar)
-//   npm run dist -- --installer-only → só recompila a janela de instalação (reaproveita o motor)
-//   npm run dist -- --publish        → também publica um Release no GitHub (precisa do gh logado):
-//                                      o Kona-Setup para baixar e o motor + latest.yml para as atualizações
+//   npm run dist                     → builds everything (without publishing)
+//   npm run dist -- --installer-only → only recompiles the install window (reuses the engine)
+//   npm run dist -- --publish        → also publishes a GitHub Release (needs gh signed in):
+//                                      Kona-Setup to download and the engine + latest.yml for updates
 //
-// O empacotamento roda no Linux. O NSIS chama o "wine" para um único passo, que o
-// scripts/wine-shim/wine resolve sem Wine. Temporários e cache ficam em %LOCALAPPDATA%\Kona-dev,
-// num caminho que o Windows enxerga como C:\ (o csc.exe roda no Windows).
+// Packaging runs on Linux. NSIS calls "wine" for a single step, which
+// scripts/wine-shim/wine handles without Wine. Temporary files and cache live in %LOCALAPPDATA%\Kona-dev,
+// in a path Windows sees as C:\ (csc.exe runs on Windows).
 //
-// Assinatura de código: com um certificado, defina CSC_LINK (arquivo .pfx) e CSC_KEY_PASSWORD antes
-// de rodar; o electron-builder assina o Kona.exe e o motor. As duas janelas (Kona-Setup e
-// Kona Uninstaller) ainda precisam ser assinadas com o mesmo certificado — ver ROADMAP (E1).
-// Sem certificado tudo sai sem assinatura (o Windows SmartScreen avisa na 1ª instalação).
-// Sem assinatura, o package.json tem "verifyUpdateCodeSignature": false: senão o Kona instalado recusa
-// toda atualização (exigiria a assinatura do editor). A atualização continua conferida pelo SHA-512
-// do latest.yml, baixado do GitHub por HTTPS. Com certificado, trocar por signtoolOptions.publisherName.
+// Code signing: with a certificate, set CSC_LINK (.pfx file) and CSC_KEY_PASSWORD before
+// running; electron-builder signs Kona.exe and the engine. The two windows (Kona-Setup and
+// Kona Uninstaller) still need to be signed with the same certificate — see ROADMAP (E1).
+// Without a certificate everything comes out unsigned (Windows SmartScreen warns on the 1st install).
+// Without signing, package.json has "verifyUpdateCodeSignature": false: otherwise the installed Kona refuses
+// every update (it would require the publisher's signature). Updates are still checked through the SHA-512
+// in latest.yml, downloaded from GitHub over HTTPS. With a certificate, switch to signtoolOptions.publisherName.
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const pkg = require(path.join(ROOT, 'package.json'));
-const electronWin = require('./electron-win'); // Electron da castLabs (com Widevine)
+const electronWin = require('./electron-win'); // castLabs' Electron (with Widevine)
 const localAppData = execFileSync('cmd.exe', ['/c', 'echo %LOCALAPPDATA%'], { cwd: '/mnt/c', encoding: 'utf8' }).trim();
 const base = execFileSync('wslpath', ['-u', path.join(localAppData, 'Kona-dev')], { encoding: 'utf8' }).trim();
 const electronDist = electronWin.dirFor(base);
@@ -39,7 +39,7 @@ const publish = process.argv.includes('--publish');
 const installerOnly = process.argv.includes('--installer-only');
 
 if (!electronWin.isComplete(electronDist)) {
-  console.error('Electron para Windows ainda não foi baixado (ou está incompleto): rode "npm run windows" uma vez.');
+  console.error('Electron for Windows hasn’t been downloaded yet (or is incomplete): run "npm run windows" once.');
   process.exit(1);
 }
 if (!installerOnly) fs.rmSync(out, { recursive: true, force: true });
@@ -53,7 +53,7 @@ const env = {
 };
 if (publish) env.GH_TOKEN = env.GH_TOKEN || execFileSync('gh', ['auth', 'token'], { encoding: 'utf8' }).trim();
 
-/* ── Compilação das janelas (instalar / desinstalar) ── */
+/* ── Compiling the windows (install / uninstall) ── */
 const win = (p) => execFileSync('wslpath', ['-w', p], { encoding: 'utf8' }).trim();
 const NET = '/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319';
 const v4 = `${pkg.version.split('-')[0]}.0`;
@@ -71,7 +71,7 @@ function compile({ outFile, uninstall = false, engine = null, estimatedBytes = 0
 [assembly: AssemblyInformationalVersion("${pkg.version}")]
 static class BuildInfo { public const long EstimatedBytes = ${estimatedBytes}L; }
 `);
-  const tmpOut = path.join(work, path.basename(outFile)); // o csc grava em C:\ e depois copiamos
+  const tmpOut = path.join(work, path.basename(outFile)); // csc writes to C:\ and then we copy
   const csc = spawnSync(`${NET}/csc.exe`, [
     '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', '/codepage:65001',
     ...(uninstall ? ['/define:UNINSTALL'] : []),
@@ -93,27 +93,27 @@ static class BuildInfo { public const long EstimatedBytes = ${estimatedBytes}L; 
 const dirSize = (d) => fs.readdirSync(d, { withFileTypes: true })
   .reduce((n, e) => n + (e.isDirectory() ? dirSize(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
 
-/* ── 0 e 1. Desinstalador + motor NSIS ── */
+/* ── 0 and 1. Uninstaller + NSIS engine ── */
 if (!installerOnly) {
   fs.rmSync(path.join(ROOT, 'build-extra'), { recursive: true, force: true });
   compile({ outFile: path.join(ROOT, 'build-extra', 'Kona Uninstaller.exe'), uninstall: true });
-  execFileSync('node', [path.join(__dirname, 'licenses.js')], { cwd: ROOT, stdio: 'inherit' }); // assets/licenses.json em dia
-  // o electron-builder só gera os arquivos; quem publica é o passo 3, com tudo pronto e conferido
+  execFileSync('node', [path.join(__dirname, 'licenses.js')], { cwd: ROOT, stdio: 'inherit' }); // keeps assets/licenses.json up to date
+  // electron-builder only builds the files; step 3 publishes, with everything ready and checked
   const r = spawnSync('npx', ['electron-builder', '--win', '--x64', '--publish', 'never',
     `-c.electronDist=${electronDist}`, `-c.electronVersion=${electronWin.PLAIN_VERSION}`, `-c.directories.output=${out}`], { cwd: ROOT, env, stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 
-/* ── 2. Janela de instalação (Kona-Setup) ── */
+/* ── 2. Install window (Kona-Setup) ── */
 const engine = path.join(out, `Kona-${pkg.version}-update.exe`);
 const setupName = `Kona-Setup-${pkg.version}.exe`;
 const setup = path.join(out, setupName);
 compile({ outFile: setup, engine, estimatedBytes: dirSize(path.join(out, 'win-unpacked')) });
 
-/* ── 3. Publicar (--publish) ──
-   Tudo é gerado e conferido antes; os arquivos vão para um Release em rascunho (invisível para as
-   atualizações e para o link de download) e ele só é publicado com os quatro lá. Se algo falhar no
-   meio, rodar de novo `node scripts/dist.js --publish` completa o mesmo rascunho. */
+/* ── 3. Publish (--publish) ──
+   Everything is built and checked first; the files go to a draft Release (invisible to
+   updates and to the download link) and it's only published once all four are there. If something fails
+   halfway, running `node scripts/dist.js --publish` again completes the same draft. */
 const releaseNotes = (v) => `**To install Kona, download \`Kona-Setup-${v}.exe\`** below and run it.
 
 Windows may show a blue "Windows protected your PC" screen the first time, because the installer isn't signed yet: click **More info → Run anyway**.
@@ -128,36 +128,36 @@ function publishRelease() {
   const gh = (args, opts = {}) => execFileSync('gh', [...args, '--repo', `${owner}/${repo}`], { cwd: ROOT, encoding: 'utf8', env, ...opts });
   const files = [setup, engine, `${engine}.blockmap`, path.join(out, 'latest.yml')];
   const missing = files.filter((f) => !fs.existsSync(f));
-  if (missing.length) throw new Error(`Faltam arquivos: ${missing.map((f) => path.basename(f)).join(', ')}`);
-  // o latest.yml tem de apontar para este motor (versão, nome e hash)
+  if (missing.length) throw new Error(`Missing files: ${missing.map((f) => path.basename(f)).join(', ')}`);
+  // latest.yml must point to this engine (version, name and hash)
   const yml = fs.readFileSync(files[3], 'utf8');
   const sha = require('crypto').createHash('sha512').update(fs.readFileSync(engine)).digest('base64');
   if (!yml.includes(`version: ${pkg.version}`) || !yml.includes(`path: ${path.basename(engine)}`) || !yml.includes(`sha512: ${sha}`)) {
-    throw new Error('latest.yml não confere com o motor gerado');
+    throw new Error('latest.yml doesn’t match the built engine');
   }
   let existing = null;
-  try { existing = JSON.parse(gh(['release', 'view', tag, '--json', 'isDraft'], { stdio: ['ignore', 'pipe', 'ignore'] })); } catch { /* ainda não existe */ }
-  if (existing && !existing.isDraft) throw new Error(`O Release ${tag} já está publicado.`);
+  try { existing = JSON.parse(gh(['release', 'view', tag, '--json', 'isDraft'], { stdio: ['ignore', 'pipe', 'ignore'] })); } catch { /* doesn't exist yet */ }
+  if (existing && !existing.isDraft) throw new Error(`Release ${tag} is already published.`);
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
   if (!existing) gh(['release', 'create', tag, '--draft', '--title', pkg.version, '--notes', releaseNotes(pkg.version), '--target', commit, ...files], { stdio: 'inherit' });
   else gh(['release', 'upload', tag, '--clobber', ...files], { stdio: 'inherit' });
   const assets = JSON.parse(gh(['release', 'view', tag, '--json', 'assets'])).assets.map((a) => a.name);
   const absent = files.map((f) => path.basename(f)).filter((n) => !assets.includes(n));
-  if (absent.length) throw new Error(`O rascunho ficou sem: ${absent.join(', ')}`);
+  if (absent.length) throw new Error(`The draft is missing: ${absent.join(', ')}`);
   gh(['release', 'edit', tag, '--draft=false', '--latest', '--notes', releaseNotes(pkg.version)], { stdio: 'inherit' });
-  console.log(`\nPublicado: https://github.com/${owner}/${repo}/releases/tag/${tag}`);
+  console.log(`\nPublished: https://github.com/${owner}/${repo}/releases/tag/${tag}`);
 }
 if (publish) {
   try { publishRelease(); } catch (e) {
-    console.error(`\nNão publicado: ${e.message}\nO Release continua em rascunho (ou não foi criado); corrigir e rodar de novo: node scripts/dist.js --publish`);
+    console.error(`\nNot published: ${e.message}\nThe Release is still a draft (or wasn't created); fix it and run again: node scripts/dist.js --publish`);
     process.exit(1);
   }
 }
 
-// traz os arquivos para dist/ do projeto
+// brings the files to the project's dist/
 const dest = path.join(ROOT, 'dist');
 fs.rmSync(dest, { recursive: true, force: true });
 fs.mkdirSync(dest, { recursive: true });
 for (const f of fs.readdirSync(out)) if (/\.(exe|blockmap|yml)$/.test(f)) fs.copyFileSync(path.join(out, f), path.join(dest, f));
-console.log('\nInstalador:', path.join(dest, setupName));
-console.log('Motor (atualizações):', path.join(dest, path.basename(engine)));
+console.log('\nInstaller:', path.join(dest, setupName));
+console.log('Engine (updates):', path.join(dest, path.basename(engine)));

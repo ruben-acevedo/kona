@@ -1,5 +1,5 @@
-// Políticas aplicadas a cada sessão (perfil ou privada): client hints, cookies de terceiros,
-// Global Privacy Control, permissões de sites e downloads. Os ajustes vêm da interface (prefs:set).
+// Policies applied to each session (profile or private): client hints, third-party cookies,
+// Global Privacy Control, site permissions and downloads. Settings come from the UI (prefs:set).
 const { app, dialog, shell, session, webContents } = require('electron');
 const { onUi, handleUi } = require('./ipc');
 const downloads = require('./downloads');
@@ -11,9 +11,9 @@ const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 
 /**
- * "Windows 11 23H2 (build 22631.4602)", para o "Relatar um problema" (O4). O Windows 11 ainda se
- * apresenta como 10.0: o que diferencia é o build (22000 em diante). A versão de exibição (23H2)
- * e a revisão vêm do registro; sem elas, fica só o build.
+ * "Windows 11 23H2 (build 22631.4602)", for "Report a problem" (O4). Windows 11 still
+ * presents itself as 10.0: what tells them apart is the build (22000 onwards). The display version (23H2)
+ * and the revision come from the registry; without them, only the build remains.
  */
 let osCache = null;
 function osInfo() {
@@ -25,7 +25,7 @@ function osInfo() {
     execFile('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'], { windowsHide: true, timeout: 3000 }, (err, out) => {
       const val = (k) => (String(out || '').match(new RegExp(`^\\s*${k}\\s+REG_\\w+\\s+(.+)$`, 'm')) || [])[1]?.trim();
       const display = !err && val('DisplayVersion');
-      const ubr = !err && val('UBR'); // revisão, em hexadecimal (0x1202)
+      const ubr = !err && val('UBR'); // revision, in hexadecimal (0x1202)
       const rev = ubr ? `.${parseInt(ubr, 16)}` : '';
       resolve(`${name}${display ? ` ${display}` : ''} (build ${build}${rev})`);
     });
@@ -39,15 +39,15 @@ const DEFAULT_PREFS = {
   clearOnExit: false,
   permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
   sites: {}, // { "https://site.com": { camera: 'allow' | 'block', ... } }
-  // Configurações por site (N17), pelo site inteiro (domínio registrável, com subdomínios):
+  // Per-site settings (N17), for the whole site (registrable domain, with subdomains):
   // { "site.com": { js: 'block', popups: 'allow' | 'block', cookies: 'allow' | 'block' } }
   siteRules: {},
   downloadDir: null,
   downloadAsk: false,
-  httpsFirst: true, // tenta HTTPS antes de HTTP (volta para HTTP se o site não tiver)
-  secureDns: true, // DNS criptografado (Quad9), que também bloqueia domínios de malware e phishing
-  safeBrowsing: true, // O2: avisa antes de abrir site de golpe ou que distribui malware (safe-browsing.js)
-  safeBrowsingKey: '', // chave própria do Google Safe Browsing (opcional): o Google também confere
+  httpsFirst: true, // tries HTTPS before HTTP (falls back to HTTP if the site doesn't have it)
+  secureDns: true, // encrypted DNS (Quad9), which also blocks malware and phishing domains
+  safeBrowsing: true, // O2: warns before opening a scam site or one that spreads malware (safe-browsing.js)
+  safeBrowsingKey: '', // own Google Safe Browsing key (optional): Google checks too
 };
 const PERM_KINDS = Object.keys(DEFAULT_PREFS.permissions);
 const prefsByPartition = new Map();
@@ -91,10 +91,10 @@ function sanitizeRules(rules) {
   return out;
 }
 
-/* ───────────── Terceiros ─────────────
-   "Site" ≈ domínio registrável (eTLD+1). Sem a Public Suffix List completa, usamos os
-   sufixos de dois níveis mais comuns; o erro possível é tratar como terceiro algo que é o
-   mesmo site em sufixos raros (mais restritivo, nunca menos). */
+/* ───────────── Third parties ─────────────
+   "Site" ≈ registrable domain (eTLD+1). Without the full Public Suffix List, we use the
+   most common two-level suffixes; the possible error is treating as third party something that is the
+   same site on rare suffixes (more restrictive, never less). */
 const MULTI = new Set(['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.br', 'net.br', 'org.br', 'gov.br', 'edu.br', 'com.au', 'net.au',
   'org.au', 'co.jp', 'ne.jp', 'or.jp', 'co.nz', 'com.mx', 'com.ar', 'co.in', 'com.cn', 'com.tr', 'co.za', 'com.sg', 'com.hk',
   'co.kr', 'com.tw', 'com.pt', 'github.io', 'vercel.app', 'netlify.app', 'pages.dev', 'herokuapp.com', 'blogspot.com', 'appspot.com']);
@@ -105,11 +105,11 @@ function siteOf(host) {
   const last2 = parts.slice(-2).join('.');
   return parts.length >= 3 && MULTI.has(last2) ? parts.slice(-3).join('.') : last2;
 }
-/** O site da página que está na aba (o "de cima"), para um pedido de rede. */
+/** The site of the page in the tab (the "top" one), for a network request. */
 function topSiteOf(details) {
   if (details.resourceType === 'mainFrame') return siteOf(hostOf(details.url));
   let top = '';
-  try { top = details.webContents?.getURL() || ''; } catch { /* aba já fechada */ }
+  try { top = details.webContents?.getURL() || ''; } catch { /* tab already closed */ }
   return siteOf(hostOf(top || details.referrer || ''));
 }
 function isThirdParty(details) {
@@ -118,14 +118,14 @@ function isThirdParty(details) {
   const b = topSiteOf(details);
   return !!a && !!b && a !== b;
 }
-/** O site (chave das configurações por site) de um endereço http(s). */
+/** The site (per-site settings key) of an http(s) address. */
 const siteKeyOf = (url) => (/^https?:/i.test(url || '') ? siteOf(hostOf(url)).toLowerCase() : '');
 const originOf = (u) => { try { const x = new URL(u); return `${x.protocol}//${x.host}`; } catch { return ''; } };
 
-/* ───────────── Permissões ───────────── */
-// sempre permitidas (inofensivas e esperadas): tela cheia, copiar, travar o ponteiro em jogos
-// 'display-capture' (compartilhar a tela): o consentimento é o seletor do Kona (screen-share.js), que
-// pergunta a cada vez e só entrega o que a pessoa escolher.
+/* ───────────── Permissions ───────────── */
+// always allowed (harmless and expected): full screen, copy, pointer lock in games
+// 'display-capture' (screen sharing): consent is Kona's picker (screen-share.js), which
+// asks every time and only hands over what the person chooses.
 const ALWAYS = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'display-capture']);
 const SIMPLE = { geolocation: 'location', notifications: 'notifications', 'clipboard-read': 'clipboard', openExternal: 'apps' };
 function kindsFor(permission, details = {}) {
@@ -136,24 +136,24 @@ function kindsFor(permission, details = {}) {
     if (t.includes('audio')) k.push('microphone');
     return k.length ? k : ['camera', 'microphone'];
   }
-  return SIMPLE[permission] ? [SIMPLE[permission]] : null; // o resto (MIDI, USB, serial…) é negado
+  return SIMPLE[permission] ? [SIMPLE[permission]] : null; // the rest (MIDI, USB, serial…) is denied
 }
 const decide = (p, origin, kind) => p.sites[origin]?.[kind] || p.permissions[kind] || 'ask';
 
-/* ───────────── HTTPS primeiro ─────────────
-   Como o "Sempre usar conexões seguras" do Chrome: navegações http:// viram https://.
-   Se o HTTPS falhar (sem HTTPS, certificado inválido) ou o site redirecionar de volta para
-   http://, o host fica liberado em HTTP até o Kona fechar e a página carrega em HTTP. */
+/* ───────────── HTTPS first ─────────────
+   Like Chrome's "Always use secure connections": http:// navigations become https://.
+   If HTTPS fails (no HTTPS, invalid certificate) or the site redirects back to
+   http://, the host is allowed over HTTP until Kona closes and the page loads over HTTP. */
 const httpOk = new Set();
-const pendingUpgrade = new Map(); // host → { url: URL http original, timer }
-const UPGRADE_TIMEOUT = 4000; // sem resposta em HTTPS nesse tempo → carrega em HTTP
+const pendingUpgrade = new Map(); // host → { url: original http URL, timer }
+const UPGRADE_TIMEOUT = 4000; // no HTTPS answer within this time → load over HTTP
 function fallbackToHttp(host, wc) {
   const p = pendingUpgrade.get(host);
   if (!p) return;
   clearTimeout(p.timer);
   pendingUpgrade.delete(host);
   httpOk.add(host);
-  try { if (wc && !wc.isDestroyed()) wc.loadURL(p.url); } catch { /* aba já fechada */ }
+  try { if (wc && !wc.isDestroyed()) wc.loadURL(p.url); } catch { /* tab already closed */ }
 }
 const clearUpgrade = (host) => { clearTimeout(pendingUpgrade.get(host)?.timer); pendingUpgrade.delete(host); };
 const isLocalHost = (h) => !h.includes('.') || /^[\d.]+$/.test(h) || h.startsWith('[')
@@ -161,15 +161,15 @@ const isLocalHost = (h) => !h.includes('.') || /^[\d.]+$/.test(h) || h.startsWit
 
 function createPolicy(ctx) {
   // ctx: { win(), winFor(webContents), uaHints(), parentOf(privatePartition), isPrivate(p), onPrefs(partition) }
-  // janela privada: os ajustes do perfil de onde ela foi aberta (O7)
+  // private window: the settings of the profile it was opened from (O7)
   const prefsFor = (partition) => prefsByPartition.get(ctx.isPrivate(partition) ? ctx.parentOf(partition) : partition)
     || prefsByPartition.get('persist:kona') || DEFAULT_PREFS;
 
-  // Configurações por site. Nas janelas privadas, o que se muda lá vale só para aquela sessão
-  // (fica aqui na memória, por cima das do perfil) e some quando ela fecha.
-  const privateRules = new Map(); // partição privada → { site: { js, popups, cookies } }
+  // Per-site settings. In private windows, what is changed there only applies to that session
+  // (kept here in memory, on top of the profile's) and goes away when it closes.
+  const privateRules = new Map(); // private partition → { site: { js, popups, cookies } }
   const partitionOfSession = new WeakMap();
-  app.whenReady().then(() => safe.start()); // listas de golpes e malware: carrega as guardadas e atualiza
+  app.whenReady().then(() => safe.start()); // scam and malware lists: load the saved ones and update
   onUi('siterules:private', (_e, partition, rules) => {
     if (!ctx.isPrivate(partition)) return;
     privateRules.set(partition, sanitizeRules(rules));
@@ -178,13 +178,13 @@ function createPolicy(ctx) {
     if (!site) return null;
     return privateRules.get(partition)?.[site]?.[kind] || prefsFor(partition).siteRules?.[site]?.[kind] || null;
   }
-  /** A escolha do site para um conteúdo (aba): 'allow' | 'block' | null (o padrão). */
+  /** The site's choice for a kind of content (tab): 'allow' | 'block' | null (the default). */
   function ruleForContents(wc, url, kind) {
     const partition = partitionOfSession.get(wc.session);
     return partition ? ruleFor(partition, siteKeyOf(url), kind) : null;
   }
-  // cookies de um pedido: a escolha do site do pedido vale primeiro; "permitir" no site aberto na
-  // aba libera também os de terceiros dentro dele (login embutido que quebra com o bloqueio)
+  // cookies of a request: the choice for the request's site comes first; "allow" on the site open in the
+  // tab also lets through third-party ones inside it (embedded sign-in that breaks with blocking)
   function cookiesBlocked(partition, p, details) {
     const own = ruleFor(partition, siteOf(hostOf(details.url)).toLowerCase(), 'cookies');
     if (own === 'block') return true;
@@ -195,7 +195,7 @@ function createPolicy(ctx) {
     return p.cookies === 'block-all' || (p.cookies === 'block-third-party' && isThirdParty(details));
   }
 
-  // Pedido de permissão: pergunta na interface e espera a resposta
+  // Permission request: ask in the UI and wait for the answer
   const pending = new Map();
   let seq = 0;
   function askUser(req, wc) {
@@ -210,8 +210,8 @@ function createPolicy(ctx) {
   }
   onUi('perm:reply', (_e, { id, allow }) => { pending.get(id)?.(!!allow); pending.delete(id); });
 
-  // Downloads: nome livre na pasta escolhida; o resto fica em downloads.js.
-  // "Save … as" (menu de contexto) pede a pasta mesmo com o salvamento automático ligado.
+  // Downloads: free name in the chosen folder; the rest lives in downloads.js.
+  // "Save … as" (context menu) asks for the folder even with automatic saving on.
   const askUrls = new Set();
   const askNext = (url) => { askUrls.add(url); setTimeout(() => askUrls.delete(url), 30000); };
 
@@ -224,16 +224,16 @@ function createPolicy(ctx) {
 
   function install(ses, partition) {
     partitionOfSession.set(ses, partition);
-    // Corretor ortográfico: os idiomas do Windows (Configurações → Idioma), na mesma ordem
+    // Spell checker: Windows' languages (Settings → Language), in the same order
     try {
       const avail = ses.availableSpellCheckerLanguages || [];
       const want = app.getPreferredSystemLanguages()
         .map((l) => avail.find((a) => a.toLowerCase() === l.toLowerCase()) || avail.find((a) => a.toLowerCase().split('-')[0] === l.toLowerCase().split('-')[0]))
         .filter((l, i, a) => l && a.indexOf(l) === i);
       if (want.length) ses.setSpellCheckerLanguages(want);
-    } catch { /* sem corretor: segue sem */ }
-    // Um só interceptador por sessão (o Electron guarda o último): proteção contra golpes e, depois,
-    // HTTPS primeiro. Só páginas e frames (não cada imagem ou script), para não pesar.
+    } catch { /* no spell checker: carry on without */ }
+    // A single interceptor per session (Electron keeps the last one): scam protection and, then,
+    // HTTPS first. Only pages and frames (not every image or script), to keep it light.
     ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'], types: ['mainFrame', 'subFrame'] }, (details, callback) => {
       const pr = prefsFor(partition);
       if (pr.safeBrowsing && !safeAllowed(partition, details.url)) {
@@ -243,7 +243,7 @@ function createPolicy(ctx) {
           if (details.resourceType === 'mainFrame') tellBlocked(details.webContents, details.url, threat);
           return;
         }
-        // com a chave do Google: confere também lá, sem segurar a página (se for perigosa, para e avisa)
+        // with the Google key: also checks there, without holding the page (if dangerous, stops and warns)
         if (pr.safeBrowsingKey && details.resourceType === 'mainFrame') {
           const wc = details.webContents;
           safe.checkGoogle(details.url, pr.safeBrowsingKey).then((t) => {
@@ -256,7 +256,7 @@ function createPolicy(ctx) {
       try { u = new URL(details.url); } catch { callback({}); return; }
       const host = u.hostname;
       if (u.port || isLocalHost(host) || httpOk.has(host)) { callback({}); return; }
-      // o https deste host acabou de mandar de volta para http: o site não funciona em HTTPS
+      // this host's https just sent back to http: the site doesn't work over HTTPS
       if (pendingUpgrade.has(host)) { clearUpgrade(host); httpOk.add(host); callback({}); return; }
       const wc = details.webContents;
       pendingUpgrade.set(host, { url: details.url, timer: setTimeout(() => fallbackToHttp(host, wc), UPGRADE_TIMEOUT) });
@@ -265,11 +265,11 @@ function createPolicy(ctx) {
     });
     ses.webRequest.onResponseStarted({ urls: ['https://*/*'] }, (details) => {
       if (details.resourceType !== 'mainFrame' || details.statusCode >= 300 && details.statusCode < 400) return;
-      try { clearUpgrade(new URL(details.url).hostname); } catch { /* URL inválida */ }
+      try { clearUpgrade(new URL(details.url).hostname); } catch { /* invalid URL */ }
     });
     ses.webRequest.onErrorOccurred({ urls: ['https://*/*'] }, (details) => {
       if (details.resourceType !== 'mainFrame' || details.error === 'net::ERR_ABORTED') return;
-      try { fallbackToHttp(new URL(details.url).hostname, details.webContents); } catch { /* URL inválida */ }
+      try { fallbackToHttp(new URL(details.url).hostname, details.webContents); } catch { /* invalid URL */ }
     });
     ses.webRequest.onBeforeSendHeaders((details, callback) => {
       const h = details.requestHeaders;
@@ -285,9 +285,9 @@ function createPolicy(ctx) {
       }
       callback({ requestHeaders: h });
     });
-    // Cookies definidos por HTTP (a grande maioria dos cookies de rastreamento)
-    // + JavaScript bloqueado num site (N17): a página e os quadros dela recebem a regra de segurança
-    // da própria web (CSP) que proíbe todos os scripts, inclusive os escritos dentro da página
+    // Cookies set over HTTP (the vast majority of tracking cookies)
+    // + JavaScript blocked on a site (N17): the page and its frames get the web's own
+    // security rule (CSP) that forbids every script, including the ones written inside the page
     ses.webRequest.onHeadersReceived((details, callback) => {
       const p = prefsFor(partition);
       const rh = { ...details.responseHeaders };
@@ -302,14 +302,14 @@ function createPolicy(ctx) {
         changed = true;
         if (details.resourceType === 'mainFrame') {
           const wc = details.webContents;
-          try { wc?.hostWebContents?.send('site:jsblocked', { id: wc.id, url: details.url }); } catch { /* aba já fechada */ }
+          try { wc?.hostWebContents?.send('site:jsblocked', { id: wc.id, url: details.url }); } catch { /* tab already closed */ }
         }
       }
       callback(changed ? { responseHeaders: rh } : {});
     });
 
     ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
-      // câmera/microfone liberados: a aba fica marcada "em chamada" (a economia de memória não a suspende)
+      // camera/microphone allowed: the tab is marked "in a call" (the memory saver won't suspend it)
       if (permission === 'media') { const cb = callback; callback = (ok) => { if (ok) markMedia(wc); cb(ok); }; }
       if (ALWAYS.has(permission)) { callback(true); return; }
       const p = prefsFor(partition);
@@ -323,7 +323,7 @@ function createPolicy(ctx) {
       if (ds.every((d) => d === 'allow')) { callback(true); return; }
       callback(await askUser({ origin, kinds, partition, private: ctx.isPrivate(partition) }, wc));
     });
-    // Consultas síncronas (navigator.permissions, Notification.permission): só "sim" se permitido
+    // Synchronous queries (navigator.permissions, Notification.permission): only "yes" if allowed
     ses.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
       if (ALWAYS.has(permission)) return true;
       const p = prefsFor(partition);
@@ -338,7 +338,7 @@ function createPolicy(ctx) {
 
     ses.on('will-download', (_e, item, wc) => {
       const p = prefsFor(partition);
-      // arquivo vindo de um endereço conhecido por distribuir malware: nem começa
+      // file from an address known to spread malware: doesn't even start
       const bad = p.safeBrowsing && item.getURLChain().map((u) => !safeAllowed(partition, u) && safe.check(u)).find(Boolean);
       if (bad) {
         item.cancel();
@@ -348,8 +348,8 @@ function createPolicy(ctx) {
       }
       const askThis = item.getURLChain().some((u) => askUrls.delete(u));
       const dir = p.downloadDir && fs.existsSync(p.downloadDir) ? p.downloadDir : app.getPath('downloads');
-      // arquivo que pode rodar programas, ou que veio sem criptografia: fica guardado à parte até a
-      // pessoa escolher "Manter" (aí vai para a pasta) ou "Descartar" (ver downloads.js)
+      // a file that can run programs, or that came unencrypted: kept aside until the
+      // person chooses "Keep" (then it goes to the folder) or "Discard" (see downloads.js)
       const danger = downloads.riskOf(item.getFilename(), item.getURLChain());
       if (danger) item.setSavePath(downloads.holdingPath(item.getFilename()));
       else if (!p.downloadAsk && !askThis) item.setSavePath(downloads.uniquePath(dir, item.getFilename()));
@@ -357,18 +357,18 @@ function createPolicy(ctx) {
     });
   }
 
-  // Os ajustes também ficam no disco: um app instalado (N11) aberto pelo atalho, com o Kona fechado,
-  // já nasce com os ajustes do perfil dele (antes de qualquer interface mandar os seus)
+  // Settings are also kept on disk: an installed app (N11) opened from its shortcut, with Kona closed,
+  // is born with its profile's settings (before any UI sends its own)
   const prefsFile = path.join(app.getPath('userData'), 'site-prefs.json');
   try {
     const saved = JSON.parse(fs.readFileSync(prefsFile, 'utf8'));
     for (const [part, pr] of Object.entries(saved || {})) if (/^persist:kona(-[a-z0-9]{4,32})?$/.test(part)) prefsByPartition.set(part, sanitize(pr));
-  } catch { /* primeira vez */ }
+  } catch { /* first time */ }
   let saveTimer = null;
   const savePrefs = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      try { fs.writeFileSync(prefsFile, JSON.stringify(Object.fromEntries(prefsByPartition))); } catch { /* sem espaço: segue na memória */ }
+      try { fs.writeFileSync(prefsFile, JSON.stringify(Object.fromEntries(prefsByPartition))); } catch { /* no space: stays in memory */ }
     }, 500);
   };
   onUi('prefs:set', (_e, partition, prefs) => {
@@ -382,22 +382,22 @@ function createPolicy(ctx) {
     const r = await dialog.showOpenDialog(ctx.win(), { properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });
-  // licenças de terceiros (gerado por scripts/licenses.js)
+  // third-party licenses (generated by scripts/licenses.js)
   handleUi('app:licenses', () => JSON.parse(fs.readFileSync(path.join(__dirname, 'assets', 'licenses.json'), 'utf8')));
   handleUi('app:info', async () => ({
     version: require('./package.json').version, electron: process.versions.electron, chrome: process.versions.chrome,
     node: process.versions.node, v8: process.versions.v8, downloads: app.getPath('downloads'),
     os: await osInfo(), arch: process.arch, packaged: app.isPackaged,
-    // as licenças do Chromium vêm com o Electron, ao lado do executável (no app instalado e no de desenvolvimento)
+    // Chromium's licenses come with Electron, next to the executable (in the installed app and in development)
     chromiumLicenses: (() => {
       const f = path.join(path.dirname(process.execPath), 'LICENSES.chromium.html');
       return fs.existsSync(f) ? pathToFileURL(f).href : null;
     })(),
   }));
 
-  // Dados de sites (cookies agrupados por site)
+  // Site data (cookies grouped by site)
   const validPartition = (p) => typeof p === 'string' && (/^persist:kona(-[a-z0-9]{4,32})?$/.test(p) || ctx.isPrivate(p));
-  // o painel do cadeado: o site (chave das configurações) e quantos cookies ele guarda
+  // the padlock panel: the site (settings key) and how many cookies it keeps
   handleUi('site:info', async (_e, partition, url) => {
     const site = siteKeyOf(typeof url === 'string' ? url : '');
     if (!site || !validPartition(partition)) return { site, cookies: 0 };
@@ -430,7 +430,7 @@ function createPolicy(ctx) {
     return true;
   });
 
-  // Apagar cookies e dados ao fechar (perfis com a opção ligada)
+  // Delete cookies and data on close (profiles with the option on)
   let clearing = false;
   app.on('before-quit', (e) => {
     if (clearing) return;
@@ -442,9 +442,9 @@ function createPolicy(ctx) {
       .finally(() => app.quit());
   });
 
-  /* Proteção contra golpes e malware (O2): o aviso é a interface que mostra (por cima da aba);
-     "Continuar mesmo assim" libera aquele site até o Kona fechar (só naquele perfil). */
-  const allowedSites = new Map(); // partição → Set de hosts liberados
+  /* Scam and malware protection (O2): the UI shows the warning (over the tab);
+     "Continue anyway" allows that site until Kona closes (only in that profile). */
+  const allowedSites = new Map(); // partition → Set of allowed hosts
   const hostKey = (url) => { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
   function safeAllowed(partition, url) { return !!allowedSites.get(partition)?.has(hostKey(url)); }
   function tellBlocked(wc, url, threat) {
@@ -463,8 +463,8 @@ function createPolicy(ctx) {
   handleUi('safe:status', () => safe.status());
   handleUi('safe:update', async () => { await safe.update({ force: true }); return safe.status(); });
 
-  /* Economia de memória (O1): abas que precisam continuar vivas, como no Chrome: com câmera ou
-     microfone liberados nesta página, ou de um site com notificações permitidas (WhatsApp, Gmail…). */
+  /* Memory saver (O1): tabs that must stay alive, as in Chrome: with camera or
+     microphone allowed on this page, or from a site with notifications allowed (WhatsApp, Gmail…). */
   const mediaTabs = new Set();
   function markMedia(wc) {
     if (!wc || mediaTabs.has(wc.id)) return;
@@ -481,7 +481,7 @@ function createPolicy(ctx) {
     return null;
   }
 
-  /** Perfil apagado: os ajustes dele saem do site-prefs.json. */
+  /** Deleted profile: its settings leave site-prefs.json. */
   function forgetPrefs(partition) { if (prefsByPartition.delete(partition)) savePrefs(); }
 
   return { install, prefsFor, askNext, ruleForContents, keepAliveReason, forgetPrefs };

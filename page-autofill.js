@@ -1,9 +1,9 @@
-// Preload das páginas para preencher endereços e cartões (N9). Roda num mundo isolado, como o de
-// senhas: os scripts do site não alcançam este código. Reconhece os campos (pelo autocomplete que os
-// sites marcam para o Chrome; sem ele, pelo nome/rótulo em inglês, português e espanhol), avisa
-// quando um deles é focado, preenche o formulário inteiro quando a pessoa escolhe um item na
-// interface e percebe o envio de um formulário novo para oferecer salvar.
-// O código de segurança do cartão (CVV) nunca é lido nem preenchido.
+// Page preload for filling addresses and cards (N9). Runs in an isolated world, like the
+// passwords one: the site's scripts can't reach this code. Recognizes the fields (by the autocomplete
+// sites set for Chrome; without it, by the name/label in English, Portuguese and Spanish), reports
+// when one of them gets focus, fills the whole form when the person picks an item in the
+// UI and notices when a new form is submitted, to offer saving it.
+// The card security code (CVV) is never read nor filled.
 const { ipcRenderer } = require('electron');
 
 if (/^https?:$/.test(location.protocol)) {
@@ -15,7 +15,7 @@ if (/^https?:$/.test(location.protocol)) {
     'cc-name': 'cc-name', 'cc-number': 'cc-number', 'cc-exp': 'cc-exp', 'cc-exp-month': 'cc-exp-month',
     'cc-exp-year': 'cc-exp-year', 'cc-csc': 'cc-csc',
   };
-  // Sem autocomplete: palavras no nome/id/rótulo/placeholder (ordem importa: o mais específico primeiro)
+  // Without autocomplete: words in the name/id/label/placeholder (order matters: most specific first)
   const HINTS = [
     ['cc-csc', /cvv|cvc|csc|security.?code|c[oó]digo.?de.?seguran|c[oó]digo.?de.?seguridad|card.?verification/],
     ['cc-name', /name.?on.?card|card.?holder|cardholder|nome.?(no|do|impresso).?cart[aã]o|titular|nombre.?(en|del|de la).?tarjeta|cc.?name/],
@@ -44,14 +44,14 @@ if (/^https?:$/.test(location.protocol)) {
   const isVisible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const fillable = (el) => (el instanceof HTMLInputElement && ['text', 'email', 'tel', 'number', 'search', ''].includes(el.type))
     || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement;
-  /** Os textos que descrevem o campo: nome, id, placeholder, rótulo (cada um à parte, em minúsculas). */
+  /** The texts describing the field: name, id, placeholder, label (each one separately, lowercase). */
   const labelsOf = (el) => {
     const parts = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), el.getAttribute('data-testid')];
     if (el.id) { try { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) parts.push(l.textContent); } catch { /* id estranho */ } }
     const wrap = el.closest('label'); if (wrap) parts.push(wrap.textContent);
     return parts.filter(Boolean).map((p) => String(p).toLowerCase().replace(/[*:]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)).filter(Boolean);
   };
-  /** O tipo do campo (ou null). */
+  /** The field's type (or null). */
   function typeOf(el) {
     if (!fillable(el) || el.disabled || el.readOnly) return null;
     const ac = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).filter((x) => !/^(section-|shipping|billing|home|work|mobile)/.test(x)).pop();
@@ -65,14 +65,14 @@ if (/^https?:$/.test(location.protocol)) {
     return null;
   }
   const scopeOf = (el) => el.form || el.closest('[role=dialog], [role=form], form, fieldset, main, section') || document;
-  /** Campos reconhecidos de um formulário: [{ el, type }]. */
+  /** Recognized fields of a form: [{ el, type }]. */
   function fieldsIn(scope) {
     return [...scope.querySelectorAll('input, select, textarea')]
       .filter((el) => isVisible(el))
       .map((el) => ({ el, type: typeOf(el) }))
       .filter((f) => f.type);
   }
-  /** O formulário é de endereço (≥ 3 campos de endereço) ou de cartão (tem o número)? */
+  /** Is the form an address form (≥ 3 address fields) or a card form (has the number)? */
   function kindOf(el, fields) {
     const t = typeOf(el);
     if (!t || t === 'cc-csc') return null;
@@ -80,14 +80,14 @@ if (/^https?:$/.test(location.protocol)) {
     if (!ADDRESS.has(t)) return null;
     const n = new Set(fields.filter((f) => ADDRESS.has(f.type)).map((f) => f.type)).size;
     const explicit = !!el.getAttribute('autocomplete') && AUTOCOMPLETE[(el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).pop()];
-    // e-mail ou telefone sozinhos (logins, newsletters) não são formulário de endereço
+    // email or phone alone (sign-ins, newsletters) isn't an address form
     return n >= 3 || (explicit && n >= 2) ? 'address' : null;
   }
 
-  /* foco: a interface mostra os endereços ou cartões salvos */
+  /* focus: the UI shows the saved addresses or cards */
   let lastField = null;
   let blurTimer = null;
-  // logo depois de preencher, o Kona devolve o foco à página: essa volta não reabre a lista
+  // right after filling, Kona gives focus back to the page: that return doesn't reopen the list
   let quietUntil = 0;
   document.addEventListener('focusin', (e) => {
     const el = e.target;
@@ -106,7 +106,7 @@ if (/^https?:$/.test(location.protocol)) {
   }, true);
   document.addEventListener('focusout', () => { clearTimeout(blurTimer); blurTimer = setTimeout(() => ipcRenderer.send('af:blur'), 200); }, true);
 
-  /* preencher: valor nativo + eventos, para sites com React/Vue perceberem */
+  /* filling: native value + events, so sites with React/Vue notice */
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   function setValue(el, v) {
     if (v == null || v === '') return;
@@ -123,7 +123,7 @@ if (/^https?:$/.test(location.protocol)) {
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  /** Valor de cada tipo de campo a partir de um endereço/cartão, conforme o formulário. */
+  /** Value for each field type from an address/card, according to the form. */
   function valuesFor(kind, d, fields, el) {
     const has = (t) => fields.some((f) => f.type === t);
     if (kind === 'card') {
@@ -168,13 +168,13 @@ if (/^https?:$/.test(location.protocol)) {
     const set = kind === 'card' ? CARD : ADDRESS;
     for (const f of fields) {
       if (!set.has(f.type) || f.type === 'cc-csc') continue;
-      // não apaga o que a pessoa já digitou em outro campo, a não ser no focado
+      // doesn't erase what the person already typed in another field, except in the focused one
       if (f.el !== anchor && f.el.value && !(f.el instanceof HTMLSelectElement)) continue;
       setValue(f.el, value(f.type, f.el));
     }
   });
 
-  /* envio: o que foi preenchido no formulário (para oferecer salvar) */
+  /* submit: what was filled in the form (to offer saving) */
   let sentAt = 0;
   function capture(from) {
     if (Date.now() - sentAt < 800) return;

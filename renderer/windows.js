@@ -1,9 +1,9 @@
 'use strict';
-// Várias janelas (N2): arrastar abas (mudar a ordem, soltar fora para abrir numa janela nova, soltar
-// na barra de abas de outra janela para mover para ela) e "Mover para…" no menu da aba.
-// A aba que muda de janela renasce lá com o histórico de voltar/avançar (ver tab:move no main.js).
+// Several windows (N2): dragging tabs (reorder, drop outside to open in a new window, drop
+// on another window's tab strip to move it there) and "Move to…" in the tab menu.
+// A tab that changes windows is reborn there with its back/forward history (see tab:move in main.js).
 
-/** Posição na faixa de abas para um ponto x (coordenada da janela): antes da 1ª aba cujo meio passa de x. */
+/** Position on the tab strip for a point x (window coordinate): before the 1st tab whose middle passes x. */
 function tabDropIndex(x, skip = null) {
   const els = $$('#tabs .tab:not(.leaving)').filter((el) => el !== skip);
   const i = els.findIndex((el) => { const r = el.getBoundingClientRect(); return x < r.left + r.width / 2; });
@@ -11,22 +11,22 @@ function tabDropIndex(x, skip = null) {
 }
 
 /**
- * Leva a aba para outra janela. to: { window: id } | { newWindow: true } | { point: {x, y}, allowNew }.
- * A aba sai desta janela só depois que a outra a aceitou.
+ * Takes the tab to another window. to: { window: id } | { newWindow: true } | { point: {x, y}, allowNew }.
+ * The tab leaves this window only after the other one accepted it.
  */
 async function moveTab(t, to) {
   if (library.isPrivate()) { toast(tl('Private tabs stay in their window')); return false; }
   if (t.pinned) { toast(tl('Pinned tabs are in every window')); return false; }
   let wcId = null;
-  try { wcId = t.wv ? t.wv.getWebContentsId() : null; } catch { /* ainda não pronta */ }
+  try { wcId = t.wv ? t.wv.getWebContentsId() : null; } catch { /* not ready yet */ }
   const ok = await api?.tabMove({ wcId, url: t.url, title: t.title, to });
   if (!ok || !tabs.includes(t)) return false;
-  if (tabs.length === 1) api?.close(); // era a última: a janela vai junto
+  if (tabs.length === 1) api?.close(); // it was the last one: the window goes too
   else closeTab(t.id, { moved: true });
   return true;
 }
 
-/** Itens "Mover para…" do menu da aba. */
+/** "Move to…" items of the tab menu. */
 async function moveItems(t) {
   if (library.isPrivate() || t.pinned) return [];
   const others = (await api?.otherWindows?.()) || [];
@@ -36,13 +36,13 @@ async function moveItems(t) {
   ];
 }
 
-/* ───────────── Arrastar abas ─────────────
-   Segurar e arrastar na horizontal muda a ordem. Levar para longe da barra (ou para fora da janela)
-   e soltar abre a aba numa janela nova; soltar sobre a barra de abas de outra janela leva a aba para
-   lá. Começa só depois de alguns pixels: um clique continua sendo um clique. */
+/* ───────────── Dragging tabs ─────────────
+   Holding and dragging horizontally changes the order. Taking it away from the bar (or out of the window)
+   and dropping opens the tab in a new window; dropping it on another window's tab strip takes the tab
+   there. Starts only after a few pixels: a click is still a click. */
 const tabDrag = { t: null, el: null, startX: 0, startY: 0, grabX: 0, on: false, out: false, justDragged: false };
-const DRAG_START = 6; // px até virar arraste
-const DETACH = 46; // px acima/abaixo da barra para a aba "sair"
+const DRAG_START = 6; // px until it becomes a drag
+const DETACH = 46; // px above/below the bar for the tab to "leave"
 
 $('#tabs').addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
@@ -61,21 +61,21 @@ addEventListener('pointermove', (e) => {
     if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_START) return;
     if (!tabs.includes(d.t)) { d.t = null; return; }
     d.on = true;
-    if (d.el.contains(document.activeElement)) document.activeElement.blur(); // arrastar não edita o endereço
+    if (d.el.contains(document.activeElement)) document.activeElement.blur(); // dragging doesn't edit the address
     getSelection()?.removeAllRanges();
-    try { d.el.setPointerCapture(e.pointerId); } catch { /* já solto */ }
+    try { d.el.setPointerCapture(e.pointerId); } catch { /* already released */ }
     d.el.classList.add('dragging');
     document.body.classList.add('tab-dragging');
   }
   const strip = $('#tabs').getBoundingClientRect();
-  // a aba fixada só muda de lugar entre as fixadas (está em todas as janelas: não sai)
+  // a pinned tab only moves among the pinned ones (it is in every window: it doesn't leave)
   const out = !d.t.pinned && (e.clientY < strip.top - DETACH || e.clientY > strip.bottom + DETACH || e.clientX < 0 || e.clientX > innerWidth);
-  // com uma aba só não há para onde reordenar; sair da barra ainda leva a aba para outra janela
+  // with a single tab there's nowhere to reorder; leaving the bar still takes the tab to another window
   if (out !== d.out) { d.out = out; d.el.classList.toggle('detaching', out); showGhost(out ? d.t : null); }
   if (out) moveGhost(e.clientX, e.clientY);
   if (!out) {
-    // reordenar: a aba vai para a posição do ponteiro
-    // fixadas só entre fixadas; as outras só depois delas
+    // reorder: the tab goes to the pointer's position
+    // pinned only among pinned; the others only after them
     const np = library.pinnedCount();
     const raw = tabDropIndex(e.clientX, d.el);
     const want = d.t.pinned ? Math.min(raw, np - 1) : Math.max(raw, np);
@@ -87,13 +87,13 @@ addEventListener('pointermove', (e) => {
       try { d.el.setPointerCapture(e.pointerId); } catch { /* mover o elemento solta a captura */ }
     }
   }
-  // a aba segue o ponteiro (em relação ao lugar dela na faixa, que pode ter mudado)
+  // the tab follows the pointer (relative to its place on the strip, which may have changed)
   d.el.style.transform = 'none';
   const home = d.el.getBoundingClientRect();
   d.el.style.transform = out ? '' : `translateX(${e.clientX - d.grabX - home.left}px)`;
 });
 
-/** Fora da barra, a aba vira uma "etiqueta" que segue o ponteiro (dentro da janela). */
+/** Outside the bar, the tab becomes a "label" that follows the pointer (inside the window). */
 let ghostEl = null;
 function showGhost(t) {
   if (!t) { ghostEl?.remove(); ghostEl = null; return; }
@@ -113,13 +113,13 @@ function endTabDrag(e, cancel = false) {
   tabDrag.on = false;
   if (!on) return;
   showGhost(null);
-  tabDrag.justDragged = true; // o "click" que vem em seguida não começa a editar o endereço
+  tabDrag.justDragged = true; // the "click" that comes next doesn't start editing the address
   setTimeout(() => { tabDrag.justDragged = false; }, 0);
   el.classList.remove('dragging', 'detaching');
   document.body.classList.remove('tab-dragging');
   el.style.transform = '';
   if (cancel || !out) { if (t.pinned) library.savePinned(); library.onTabsChanged(); return; }
-  // ponto na tela: posição da janela + posição na janela (a janela não tem moldura)
+  // point on screen: window position + position in the window (the window has no frame)
   moveTab(t, { point: { x: window.screenX + e.clientX, y: window.screenY + e.clientY }, allowNew: tabs.length > 1 });
 }
 addEventListener('pointerup', (e) => endTabDrag(e));
@@ -138,16 +138,16 @@ addEventListener('keydown', (e) => {
   el.style.transform = '';
 }, true);
 
-/* ───────────── Soltar um link ou texto na barra de abas ─────────────
-   Como no Chrome: sobre uma aba, abre nela; entre abas (ou no espaço vazio), abre numa aba nova
-   ali. Texto que não é endereço vira busca. */
+/* ───────────── Dropping a link or text on the tab strip ─────────────
+   As in Chrome: over a tab, opens in it; between tabs (or in the empty space), opens in a new tab
+   there. Text that isn't an address becomes a search. */
 const linkDrop = { el: null, mode: null };
 const droppedUrl = (dt) => {
   const uri = (dt.getData('text/uri-list') || '').split(/\r?\n/).find((l) => l && !l.startsWith('#'));
   const text = (uri || dt.getData('text/plain') || '').trim().slice(0, 2000);
   if (!text) return null;
   const url = toUrl(text);
-  return url && /^https?:/i.test(url) ? url : null; // arquivos e outros esquemas não entram por aqui
+  return url && /^https?:/i.test(url) ? url : null; // files and other schemes don't come in this way
 };
 const acceptsDrop = (dt) => !tabDrag.on && [...(dt?.types || [])].some((x) => x === 'text/uri-list' || x === 'text/plain');
 function markDrop(el, mode) {
@@ -156,7 +156,7 @@ function markDrop(el, mode) {
   Object.assign(linkDrop, { el, mode });
   el?.classList.add(`drop-${mode}`);
 }
-/** Onde o link cai: { t, into } (abrir na aba) ou { index } (aba nova ali). */
+/** Where the link lands: { t, into } (open in the tab) or { index } (new tab there). */
 function linkDropTarget(x) {
   const els = $$('#tabs .tab:not(.leaving)');
   for (const [i, el] of els.entries()) {

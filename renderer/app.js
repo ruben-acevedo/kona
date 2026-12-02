@@ -5,7 +5,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const api = window.kona;
 const params = new URLSearchParams(location.search);
 
-/* ───────────── Ícones ───────────── */
+/* ───────────── Icons ───────────── */
 const ICONS = {
   gauge: '<path d="M4.6 16.5a8 8 0 1 1 14.8 0"/><path d="M12 13.2l3.6-3.8"/><circle cx="12" cy="13.5" r="1.2"/>',
   sidebar: '<rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="M9.5 4.5v15"/>',
@@ -88,7 +88,7 @@ const hostOf = (url) => {
 };
 const brandOf = (url) => {
   const host = hostOf(url);
-  if (/^[\d.:]+$/.test(host) || host === 'localhost') return host; // IP / localhost: sem "marca"
+  if (/^[\d.:]+$/.test(host) || host === 'localhost') return host; // IP / localhost: no "brand"
   const parts = host.split('.');
   return parts.length > 1 ? parts[parts.length - 2] : parts[0];
 };
@@ -114,9 +114,9 @@ const ENGINES = {
 const engine = () => ENGINES[settings.searchEngine] || ENGINES.google;
 const isSearchUrl = (url) => Object.values(ENGINES).some((e) => url.startsWith(e.url));
 /**
- * Endereço da busca. No Google, no mesmo formato da barra de endereço do Chrome (oq, sourceid,
- * ie): um "/search?q=" sem mais nada, vindo de um cliente novo, é o padrão de robôs que coletam
- * resultados, e a primeira busca caía na verificação "não sou um robô".
+ * Search address. On Google, in the same format as Chrome's address bar (oq, sourceid,
+ * ie): a bare "/search?q=" from a new client is the pattern of bots that scrape
+ * results, and the first search hit the "I'm not a robot" check.
  */
 function searchUrl(q, typed = q) {
   const e = engine();
@@ -137,15 +137,15 @@ function toUrl(input) {
   return searchUrl(q);
 }
 
-// Ícones guardados no app para sites populares cujo ícone não está no endereço padrão
-// (ou que exigem login): aparecem na hora, sem rede (renderer/sites/)
+// Icons bundled with the app for popular sites whose icon isn't at the default address
+// (or that require sign-in): they show up right away, without the network (renderer/sites/)
 const LOCAL_ICONS = {
   'mail.google.com': 'gmail.png', 'chatgpt.com': 'chatgpt.png', 'youtube.com': 'youtube.png',
   'reddit.com': 'reddit.png', 'netflix.com': 'netflix.png', 'web.whatsapp.com': 'whatsapp.png',
   'en.wikipedia.org': 'wikipedia.png', 'instagram.com': 'instagram.webp', 'open.spotify.com': 'spotify.png',
 };
 
-/** Ícone do site: ícone do app, ou o ícone grande do site, depois o favicon, por fim a letra. */
+/** Site icon: the bundled icon, or the site's large icon, then the favicon, finally the letter. */
 function siteIcon(url, letterClass = '') {
   const origin = (() => { try { return new URL(url).origin; } catch { return ''; } })();
   const letter = brandOf(url)[0]?.toUpperCase() || '?';
@@ -160,7 +160,7 @@ document.addEventListener('error', (e) => {
     img.src = img.dataset.fallback;
     delete img.dataset.fallback;
   } else if (img.closest('.sb-fav')) {
-    // no menu lateral, a inicial fica no quadradinho de sempre
+    // in the sidebar, the initial goes in the usual little square
     const m = document.createElement('span');
     m.className = 'mono';
     m.textContent = img.dataset.letter;
@@ -171,7 +171,7 @@ document.addEventListener('error', (e) => {
 }, true);
 
 let toastTimer;
-/** Aviso rápido; com `action` ({ label, run }) ganha um botão e fica mais tempo. */
+/** Quick notice; with `action` ({ label, run }) it gets a button and stays longer. */
 function toast(msg, action) {
   const t = $('#toast');
   t.textContent = msg;
@@ -184,7 +184,7 @@ function toast(msg, action) {
   }
   t.classList.toggle('actionable', !!action);
   t.classList.add('show');
-  // o aviso costuma vir junto do som da ação; se apareceu sozinho, ganha um tique
+  // the notice usually comes with the action's sound; if it appeared on its own, it gets a tick
   setTimeout(() => { if (sfx.quietFor(350)) sfx.play('tick'); }, 40);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), action ? 5000 : 1800);
@@ -220,20 +220,20 @@ const DEFAULTS = {
   sections: { favorites: true, frequent: false, privacy: false, reading: false },
   // Geral
   startup: 'newtab', searchEngine: 'google', suggestions: true, saveHistory: true, zoom: 1, sounds: true,
-  // Desempenho: economia de memória (renderer/memory-saver.js), como a do Chrome
+  // Performance: memory saver (renderer/memory-saver.js), like Chrome's
   memorySaver: true, memorySaverMode: 'balanced', keepActive: [],
   // Privacidade (aplicadas no processo principal — ver session-policy.js)
   cookies: 'block-third-party', clearOnExit: false, gpc: true, httpsFirst: true, secureDns: true,
-  safeBrowsing: true, safeBrowsingKey: '', // proteção contra golpes e malware (O2)
+  safeBrowsing: true, safeBrowsingKey: '', // scam and malware protection (O2)
   permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
   sites: {},
-  siteZoom: {}, // zoom guardado por site (host → fator), como no Chrome
-  offerPasswords: true, // oferecer salvar senhas (o gerenciador do Kona)
-  autofillAddresses: true, autofillCards: true, // salvar e preencher endereços e cartões
-  reader: { size: 5, font: 'system', theme: null }, // modo leitura (theme null = segue o tema do Kona)
-  readerAuto: {}, // sites em que o modo leitura abre sozinho
-  popupsAllowed: [], // (antigo) sites com pop-ups sempre permitidos: passa para siteRules
-  siteRules: {}, // configurações por site (N17): { "site.com": { js, popups, cookies } } (ver site-info.js)
+  siteZoom: {}, // zoom saved per site (host → factor), as in Chrome
+  offerPasswords: true, // offer to save passwords (Kona's manager)
+  autofillAddresses: true, autofillCards: true, // save and fill addresses and cards
+  reader: { size: 5, font: 'system', theme: null }, // reader mode (theme null = follows Kona's theme)
+  readerAuto: {}, // sites where reader mode opens on its own
+  popupsAllowed: [], // (old) sites with pop-ups always allowed: moved to siteRules
+  siteRules: {}, // per-site settings (N17): { "site.com": { js, popups, cookies } } (see site-info.js)
   // Downloads
   downloadDir: null, downloadAsk: false,
 };
@@ -249,14 +249,14 @@ function loadSettings() {
   }
 }
 const settings = loadSettings();
-/** Troca o conteúdo dos ajustes pelo do perfil atual (o objeto continua o mesmo). */
+/** Replaces the settings' content with the current profile's (the object stays the same). */
 function reloadSettings() {
   const fresh = loadSettings();
   for (const k of Object.keys(settings)) delete settings[k];
   Object.assign(settings, fresh);
   syncPrefs();
 }
-/** Envia ao processo principal os ajustes que ele aplica (cookies, GPC, permissões, downloads). */
+/** Sends the main process the settings it applies (cookies, GPC, permissions, downloads). */
 const PREF_KEYS = ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'safeBrowsingKey', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'];
 function syncPrefs() {
   const p = {};
@@ -285,8 +285,8 @@ function applyTheme(animate = false) {
     $$('#seg-theme button').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.toggle('on', b.dataset.theme === settings.theme))));
     applyWallpaper();
   };
-  // Troca animada com View Transitions: o Chromium faz um fade entre uma "foto" da interface
-  // antes e a interface nova (duas camadas na GPU), em vez de animar a cor de cada elemento.
+  // Animated switch with View Transitions: Chromium fades between a "snapshot" of the UI
+  // before and the new UI (two layers on the GPU), instead of animating each element's color.
   if (animate && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.startViewTransition(run);
   } else {
@@ -305,7 +305,7 @@ function wallpaperStyle() {
   return { css: w.css, tone: w.tone };
 }
 
-/** Troca o fundo com fade: nova camada entra por cima, a antiga sai depois. */
+/** Switches the background with a fade: the new layer comes in on top, the old one leaves after. */
 function applyWallpaper() {
   const { css, tone } = wallpaperStyle();
   const wp = $('#start .wallpaper');
@@ -378,7 +378,7 @@ $('#wp-file').addEventListener('change', async (e) => {
     c.width = Math.round(bmp.width * scale);
     c.height = Math.round(bmp.height * scale);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    // Tom médio da imagem decide se o texto fica claro ou escuro
+    // The image's average tone decides whether the text is light or dark
     const s = document.createElement('canvas');
     s.width = s.height = 8;
     const sx = s.getContext('2d');
@@ -420,7 +420,7 @@ $('#tg-sounds').addEventListener('click', () => {
   settings.sounds = settings.sounds === false;
   saveSettings();
   applySections();
-  if (settings.sounds) sfx.play('select'); // amostra ao ligar
+  if (settings.sounds) sfx.play('select'); // sample when turned on
 });
 
 function toggleCustomize(force) {
@@ -434,13 +434,13 @@ document.addEventListener('mousedown', (e) => {
   if (!e.target.closest('#custom-pop, #btn-customize, #sb-settings')) toggleCustomize(false);
 });
 
-/* ───────────── Abas ───────────── */
+/* ───────────── Tabs ───────────── */
 let seq = 0;
 const tabs = [];
 let activeId = null;
 const active = () => tabs.find((t) => t.id === activeId);
 
-/** Título mostrado da aba: as páginas internas no idioma atual. */
+/** Tab's displayed title: internal pages in the current language. */
 const tabTitle = (t) => (t.url === START ? tl('New Tab') : t.url === SETTINGS ? tl('Settings') : t.title);
 
 function makeTab(url = START, { title, index, pinned = false } = {}) {
@@ -449,7 +449,7 @@ function makeTab(url = START, { title, index, pinned = false } = {}) {
     favicon: null, loading: false, canBack: false, canFwd: false, fromStart: false, wv: null, thumb: null,
     partition: library.partition(), pinned,
   };
-  // as abas fixadas ficam no começo da barra; as outras sempre depois delas
+  // pinned tabs stay at the start of the bar; the others always after them
   const np = library.pinnedCount();
   const at = index ?? tabs.length;
   tabs.splice(pinned ? Math.min(at, np) : Math.max(at, np), 0, t);
@@ -459,17 +459,17 @@ function makeTab(url = START, { title, index, pinned = false } = {}) {
 function ensureWebview(t) {
   if (t.wv || isInternal(t.url)) return;
   const wv = document.createElement('webview');
-  // aba vinda de outra janela: nasce vazia e o processo principal devolve o histórico dela
+  // tab coming from another window: born empty and the main process returns its history
   wv.setAttribute('src', t.restore ? `about:blank#kona-restore-${t.restore}` : t.url);
   t.restore = null;
-  t.suspended = null; // aba que estava suspensa (economia de memória) volta com o histórico dela
+  t.suspended = null; // a tab that was suspended (memory saver) comes back with its history
   wv.setAttribute('partition', t.partition);
-  wv.setAttribute('allowpopups', ''); // window.open/target=_blank chegam ao main.js, que abre como aba
-  wv.setAttribute('plugins', ''); // leitor de PDF do Chromium (sem isso, PDFs são baixados)
+  wv.setAttribute('allowpopups', ''); // window.open/target=_blank reach main.js, which opens them as tabs
+  wv.setAttribute('plugins', ''); // Chromium's PDF viewer (without it, PDFs are downloaded)
   const sync = () => {
-    try { t.canBack = wv.canGoBack(); t.canFwd = wv.canGoForward(); } catch { /* ainda não pronto */ }
+    try { t.canBack = wv.canGoBack(); t.canFwd = wv.canGoForward(); } catch { /* not ready yet */ }
   };
-  // Uma página guardada (depois de "voltar" para a nova aba) não mexe mais no estado da aba
+  // A stored page (after going "back" to the new tab) no longer touches the tab's state
   const on = (ev, fn) => wv.addEventListener(ev, (e) => { if (t.wv === wv) fn(e); });
   on('did-start-loading', () => { t.loading = true; render(); });
   on('did-stop-loading', () => {
@@ -479,26 +479,26 @@ function ensureWebview(t) {
     el?.classList.add('done');
     setTimeout(() => el?.classList.remove('done'), 600);
   });
-  // tela cheia pedida pela página (vídeo): esconde a interface do Kona; a janela já vai para tela cheia
+  // full screen requested by the page (video): hides Kona's UI; the window already goes full screen
   on('enter-html-full-screen', () => document.body.classList.add('page-fullscreen'));
   on('leave-html-full-screen', () => document.body.classList.remove('page-fullscreen'));
-  // zoom do site (ou o padrão) e busca na página (renderer/page-tools.js, carregado depois deste arquivo)
+  // site zoom (or the default) and find in page (renderer/page-tools.js, loaded after this file)
   on('dom-ready', () => { if (typeof applyZoom === 'function') applyZoom(t); else if (settings.zoom !== 1) wv.setZoomFactor(settings.zoom); });
   on('did-finish-load', () => { if (typeof checkApp === 'function') checkApp(t); });
   if (typeof findBar !== 'undefined') findBar.watch(t, wv);
-  // o código-fonte (view-source:) chega como o endereço da página: mantém o prefixo e não entra no histórico
+  // the source code (view-source:) arrives as the page address: keep the prefix and leave it out of history
   const viewSource = (url) => (t.url.startsWith('view-source:') && !url.startsWith('view-source:') ? `view-source:${url}` : url);
   on('did-navigate', (e) => {
-    t.blocked = null; // abriu outra página (ex.: voltar): o aviso de site perigoso some
-    t.reader = null; // o modo leitura vale por página
-    t.blockedPopups = null; // e os pop-ups bloqueados também
-    t.siteRulesLoaded = null; // a página nova já vem com as configurações do site escolhidas agora
-    t.appState = null; // "Instalar app": conferido de novo quando a página carregar
+    t.blocked = null; // another page opened (e.g. back): the dangerous-site warning goes away
+    t.reader = null; // reader mode applies per page
+    t.blockedPopups = null; // and so do blocked pop-ups
+    t.siteRulesLoaded = null; // the new page already comes with the site settings chosen now
+    t.appState = null; // "Install app": checked again when the page loads
     t.url = viewSource(e.url); t.favicon = null; sync(); render();
     if (!t.url.startsWith('view-source:')) browseHistory.addVisit(e.url, t.title);
     if (t.pinned) library.pinnedNavigated(t);
   });
-  // aba fixada: o processo principal abre os links para outros sites numa aba nova
+  // pinned tab: the main process opens links to other sites in a new tab
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
   on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
@@ -516,16 +516,16 @@ function discardParked(t) {
 
 function navigate(t, url) {
   discardParked(t);
-  t.blocked = null; // outro endereço: o aviso de site perigoso some
+  t.blocked = null; // another address: the dangerous-site warning goes away
   if (t.url === START) t.fromStart = true;
   t.url = url;
   t.title = hostOf(url);
   t.favicon = null;
-  // loadURL rejeita quando a página não carrega (sem internet, endereço inválido, navegação
-  // interrompida); a página de erro do Chromium já aparece na aba, então não há o que tratar aqui
+  // loadURL rejects when the page doesn't load (no internet, invalid address, interrupted
+  // navigation); Chromium's error page already shows in the tab, so there's nothing to handle here
   if (t.wv) t.wv.loadURL(url).catch(() => {});
   else {
-    // aba suspensa indo para outro endereço: o histórico guardado não volta (abre o endereço novo)
+    // suspended tab going to another address: the saved history doesn't come back (opens the new address)
     if (t.restore) { api?.tabStashDrop?.(t.restore); t.restore = null; t.suspended = null; }
     ensureWebview(t);
   }
@@ -540,8 +540,8 @@ async function captureThumb(t) {
   } catch { /* ignora */ }
 }
 
-// Abas usadas mais recentemente: só elas ficam desenhadas (troca instantânea);
-// as demais são "estacionadas" (sem pintura) para não sobrecarregar a GPU.
+// Most recently used tabs: only they stay painted (instant switching);
+// the rest are "parked" (not painted) so the GPU isn't overloaded.
 const KEEP_RENDERED = 3;
 let mru = [];
 
@@ -551,26 +551,26 @@ function activate(id) {
   mru = [id, ...mru.filter((x) => x !== id)].slice(0, 12);
   ensureWebview(active());
   render();
-  if (typeof extTabChanged === 'function') requestAnimationFrame(extTabChanged); // extensões: aba ativa e contadores
+  if (typeof extTabChanged === 'function') requestAnimationFrame(extTabChanged); // extensions: active tab and badges
 }
 
 function newTab(url = START, focus = true) {
-  // janela de app (N11): abas novas e links que pedem janela nova vão para o navegador
+  // app window (N11): new tabs and links asking for a new window go to the browser
   if (APP_MODE) { api?.apps.toBrowser(url === START ? '' : url); return active(); }
   const t = makeTab(url, { index: active()?.pinned ? tabs.length : tabs.indexOf(active()) + 1 });
   sfx.play('tabOpen');
   activate(t.id);
-  // com a visão geral aberta, a aba nova aparece nela na hora (e fica selecionada)
+  // with the overview open, the new tab shows up there right away (and is selected)
   if (ovOpen()) { ovSel = tabs.indexOf(t); buildOverview(); }
-  if (focus && url === START) focusAddress(); // já existe no DOM: foco imediato (não depende de um quadro)
+  if (focus && url === START) focusAddress(); // already in the DOM: immediate focus (doesn't depend on a frame)
   return t;
 }
 
-/** moved: a aba foi para outra janela (não entra em "reabrir aba fechada" nem toca o som). */
+/** moved: the tab went to another window (doesn't enter "reopen closed tab" nor plays the sound). */
 function closeTab(id, { moved = false, force = false } = {}) {
   const i = tabs.findIndex((t) => t.id === id);
   if (i < 0) return;
-  // aba fixada não fecha com Ctrl+W nem com o botão do meio: vai para a aba seguinte
+  // a pinned tab doesn't close with Ctrl+W or the middle button: goes to the next tab
   if (tabs[i].pinned && !force) {
     if (activeId === id) {
       const next = tabs.find((t) => !t.pinned);
@@ -584,10 +584,10 @@ function closeTab(id, { moved = false, force = false } = {}) {
   if (!moved) sfx.play('tabClose');
   t.wv?.remove();
   discardParked(t);
-  if (t.restore) api?.tabStashDrop?.(t.restore); // suspensa: o histórico guardado não serve mais
+  if (t.restore) api?.tabStashDrop?.(t.restore); // suspended: the saved history is no longer needed
   mru = mru.filter((x) => x !== id);
   if (!tabs.length) {
-    if (APP_MODE) { api?.close(); return; } // fechar a página do app fecha a janela
+    if (APP_MODE) { api?.close(); return; } // closing the app's page closes the window
     makeTab();
   }
   if (activeId === id) activeId = (tabs[i] || tabs[i - 1]).id;
@@ -596,7 +596,7 @@ function closeTab(id, { moved = false, force = false } = {}) {
   if ($('#overview').classList.contains('show')) buildOverview();
 }
 
-/** Leva a aba uma posição para o lado (as fixadas só entre as fixadas). */
+/** Moves the tab one position sideways (pinned ones only among pinned ones). */
 function moveTabBy(t, dir) {
   const i = tabs.indexOf(t);
   const np = library.pinnedCount();
@@ -616,8 +616,8 @@ function focusAddress() {
     if (input && document.activeElement !== input) { input.focus(); input.select(); }
   };
   put();
-  // Ao fechar uma aba cuja página tinha o foco, o Chromium devolve o foco à janela um instante
-  // depois e tira o da barra. Se o foco cair no vazio logo em seguida, a barra o recupera.
+  // When closing a tab whose page had focus, Chromium gives focus back to the window a moment
+  // later and takes it from the bar. If focus falls into nothing right after, the bar takes it back.
   for (const ms of [30, 120, 300]) setTimeout(() => { if (document.activeElement === document.body) put(); }, ms);
 }
 
@@ -627,7 +627,7 @@ function createTabEl(t) {
   const el = document.createElement('div');
   el.className = 'tab';
   el.dataset.id = t.id;
-  // leitores de tela: "Título, aba, atual"; o teclado anda entre as abas pelas setas (a11y.js)
+  // screen readers: "Title, tab, current"; the keyboard moves between tabs with the arrows (a11y.js)
   el.setAttribute('role', 'group');
   el.setAttribute('aria-roledescription', tl('tab'));
   el.tabIndex = -1;
@@ -651,15 +651,15 @@ function createTabEl(t) {
   el.addEventListener('mousedown', (e) => {
     wasActive = t.id === activeId;
     if (e.button === 1) { e.preventDefault(); closeTab(t.id); return; }
-    // botão direito: só o menu (não troca de aba nem começa a editar o endereço)
+    // right click: only the menu (doesn't switch tabs nor start editing the address)
     if (e.button === 2) { if (document.activeElement !== input) e.preventDefault(); return; }
     if (t.id !== activeId && !e.target.closest('.x')) { sfx.play('select'); activate(t.id); e.preventDefault(); }
   });
-  // Na aba ativa, qualquer ponto da caixa (não só o texto) começa a edição do endereço.
-  // É feito no "click" (e não cancelando o mousedown): assim o clique tira o foco de uma
-  // página aberta antes, e o campo consegue recebê-lo. Clicar numa aba inativa só a ativa.
+  // On the active tab, any point of the box (not just the text) starts editing the address.
+  // It's done on "click" (not by cancelling mousedown): that way the click takes focus away from a
+  // page opened before, and the field can receive it. Clicking an inactive tab only activates it.
   el.addEventListener('click', (e) => {
-    if (APP_MODE) return; // a janela do app não tem barra de endereço
+    if (APP_MODE) return; // the app window has no address bar
     if (wasActive && t.id === activeId && !e.target.closest('.x, .reload, .bm, .lock, .jsind, .appbtn, input')) input.focus();
   });
   $('.x', el).addEventListener('click', (e) => { e.stopPropagation(); closeTab(t.id); });
@@ -672,7 +672,7 @@ function createTabEl(t) {
   $('.jsind', el).addEventListener('click', (e) => { e.stopPropagation(); toggleSitePop(t, $('.lock', el)); });
   $('.popupind', el).addEventListener('click', (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); popupMenu(t, r.left, r.bottom + 6); });
   $('.aabtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleReaderPop(e.currentTarget); });
-  $('.snd', el).addEventListener('mousedown', (e) => e.stopPropagation()); // não troca de aba
+  $('.snd', el).addEventListener('mousedown', (e) => e.stopPropagation()); // doesn't switch tabs
   $('.snd', el).addEventListener('click', (e) => { e.stopPropagation(); toggleMute(t); });
   input.addEventListener('focus', () => {
     el.classList.add('editing');
@@ -696,11 +696,11 @@ function createTabEl(t) {
   return el;
 }
 
-/** Abre o que veio da barra de endereço (texto digitado ou sugestão escolhida). */
+/** Opens what came from the address bar (typed text or a chosen suggestion). */
 function go(t, choice) {
-  // a resposta de uma conta: copia o resultado
+  // the answer to a calculation: copies the result
   if (choice.kind === 'calc') { copyText(choice.value); return; }
-  // "Ir para a aba": a aba que já estava aberta (nesta janela ou em outra)
+  // "Switch to tab": the tab that was already open (in this window or another)
   if (choice.kind === 'tab') {
     if (choice.winId != null) api?.focusTab(choice.winId, choice.tabId);
     else if (tabs.some((x) => x.id === choice.tabId)) activate(choice.tabId);
@@ -713,8 +713,8 @@ function go(t, choice) {
   navigate(t, url);
 }
 
-/** Liga/desliga o favorito da página da aba. */
-/** Abre as Configurações (reaproveita a aba delas, ou uma nova aba vazia). */
+/** Toggles the favorite for the tab's page. */
+/** Opens Settings (reuses their tab, or a new empty tab). */
 function openSettings(section) {
   if (APP_MODE) { api?.apps.toBrowser(SETTINGS); return; }
   const existing = tabs.find((x) => x.url === SETTINGS);
@@ -731,7 +731,7 @@ function toggleBookmark(t = active()) {
   toast(added ? tl('Added to Favorites') : tl('Removed from Favorites'));
   render();
 }
-/** Guarda a página da aba na Lista de Leitura. */
+/** Saves the tab's page to the Reading List. */
 function addToReadingList(t = active()) {
   if (!t || t.url === START || !/^https?:/.test(t.url)) { toast(tl('Open a page to save it to your Reading List')); return; }
   readingList.add(t.url, t.title);
@@ -756,11 +756,11 @@ function paintTab(t, el) {
   el.classList.toggle('insecure', t.url.startsWith('http://'));
   const lk = $('.lock', el), lkIc = t.url.startsWith('http://') ? 'info' : 'lock';
   if (lk.dataset.ic !== lkIc) { lk.dataset.ic = lkIc; lk.innerHTML = icon(lkIc); }
-  // JavaScript bloqueado neste site (configurações por site): ícone na barra
+  // JavaScript blocked on this site (per-site settings): icon on the bar
   const ji = $('.jsind', el);
   ji.hidden = !(isActive && t.jsBlockedFor && t.jsBlockedFor === t.url);
   if (!ji.hidden && !ji.firstChild) ji.innerHTML = icon('codeOff');
-  // site que pode virar app (N11): "Instalar app"; já instalado: "Abrir no app"
+  // a site that can become an app (N11): "Install app"; already installed: "Open in app"
   const ab = $('.appbtn', el), as = isActive && !APP_MODE && t.appState?.url === t.url ? t.appState : null;
   ab.hidden = !(as && (as.installed || as.manifest));
   if (!ab.hidden) {
@@ -769,11 +769,11 @@ function paintTab(t, el) {
     ab.title = as.installed ? tl('Open in app') : tl('Install app');
   }
   el.classList.toggle('bookmarked', isActive && t.url !== START && !!bookmarks.find(t.url));
-  // pop-ups bloqueados nesta página: ícone na barra (clicar mostra a lista e "sempre permitir")
+  // pop-ups blocked on this page: icon on the bar (clicking shows the list and "always allow")
   const pi = $('.popupind', el);
   pi.hidden = !(isActive && t.blockedPopups?.length);
   if (!pi.hidden && !pi.firstChild) pi.innerHTML = icon('popupBlocked');
-  // modo leitura: ícone quando a página é um artigo; "Aa" com o leitor aberto
+  // reader mode: icon when the page is an article; "Aa" with the reader open
   const rb = $('.readerbtn', el), aa = $('.aabtn', el);
   rb.hidden = !(isActive && t.reader?.available);
   aa.hidden = !(isActive && t.reader?.active);
@@ -791,20 +791,20 @@ function paintTab(t, el) {
     snd.innerHTML = icon(muted ? 'volumeOff' : 'volume');
     snd.title = muted ? tl('Unmute tab') : tl('Mute tab');
   }
-  // zoom diferente do padrão: aparece na barra (clicar volta ao padrão)
+  // zoom different from the default: shows on the bar (clicking goes back to the default)
   const z = isActive && t.wv && typeof zoomFor === 'function' ? zoomFor(t.url) : settings.zoom;
   const zi = $('.zoomind', el);
   zi.hidden = Math.abs(z - (settings.zoom || 1)) < 0.001;
   if (!zi.hidden) zi.textContent = `${Math.round(z * 100)}%`;
   const bm = $('.bm', el);
   if (bm) bm.title = el.classList.contains('bookmarked') ? tl('Remove from Favorites (Ctrl+D)') : tl('Add to Favorites (Ctrl+D)');
-  // suspensa pela economia de memória: ícone apagado e, na dica, quanto liberou
+  // suspended by the memory saver: dimmed icon and, in the tooltip, how much it freed
   el.classList.toggle('suspended', !!t.suspended);
   el.title = isActive ? '' : tabTitle(t) + (t.suspended ? `\n${suspendedNote(t)}` : '');
   el.setAttribute('aria-label', tabTitle(t) + (t.suspended ? `, ${tl('inactive')}` : ''));
   if (isActive) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
   $('.title', el).textContent = tabTitle(t);
-  // janela de app (N11): fora do site do app, o endereço aparece antes do título (como no Chrome)
+  // app window (N11): outside the app's site, the address shows before the title (as in Chrome)
   if (APP_MODE) {
     const out = /^https?:\/\//.test(t.url) && !t.url.startsWith(APP_MODE.scope);
     el.classList.toggle('outscope', out);
@@ -830,10 +830,10 @@ function paintTab(t, el) {
   }
 }
 
-/** Faixa de abas: liga a rolagem quando não cabe e mantém a aba ativa à vista. */
+/** Tab strip: turns scrolling on when it doesn't fit and keeps the active tab in view. */
 let stripPending = false;
-/** Com uma única aba, a caixa do endereço fica no centro da JANELA (não só do espaço livre,
- *  que é assimétrico). O deslocamento é um padding-left animado na faixa de abas. */
+/** With a single tab, the address box sits at the center of the WINDOW (not just of the free space,
+ *  which is asymmetric). The offset is an animated padding-left on the tab strip. */
 function centerSingleTab() {
   const strip = $('#tabs');
   const live = $$('#tabs .tab:not(.leaving)');
@@ -841,7 +841,7 @@ function centerSingleTab() {
   let max = 720;
   if (live.length === 1) {
     const s = strip.getBoundingClientRect();
-    // maior largura simétrica em torno do centro da janela que cabe na faixa
+    // the largest symmetric width around the window center that fits in the strip
     const half = Math.min(innerWidth / 2 - s.left - 4, s.right - innerWidth / 2 - 4);
     const w = Math.min(720, Math.floor(half * 2));
     if (w >= 300) { max = w; pad = Math.round(innerWidth / 2 - w / 2 - s.left); }
@@ -867,7 +867,7 @@ function syncTabStrip() {
     const r = el.getBoundingClientRect();
     if (r.left < s.left + 20 || r.right > s.right - 20) el.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
   });
-  // as larguras das abas animam por 400 ms: confere de novo quando assentarem
+  // tab widths animate for 400 ms: check again once they settle
   clearTimeout(syncTabStrip.t);
   syncTabStrip.t = setTimeout(() => { if (!stripPending) { stripPending = false; syncTabStripNow(); } }, 460);
 }
@@ -891,7 +891,7 @@ $('#tabs').addEventListener('wheel', (e) => {
   e.preventDefault();
 }, { passive: false });
 
-/** Na nova aba, a barra acrílica segue o tom do fundo; nas páginas, o tema do app. */
+/** On the new tab, the acrylic bar follows the background's tone; on pages, the app theme. */
 function syncToolbarTone() {
   const onStart = $('#start').classList.contains('show');
   const tb = $('#toolbar');
@@ -901,7 +901,7 @@ function syncToolbarTone() {
 
 let startShownFor = null;
 function render() {
-  if (typeof paintSafe === 'function') paintSafe(); // aviso de site perigoso da aba atual (safe-ui.js)
+  if (typeof paintSafe === 'function') paintSafe(); // dangerous-site warning of the current tab (safe-ui.js)
   const strip = $('#tabs');
   $$('.tab:not(.leaving)', strip).forEach((el) => {
     if (tabs.some((t) => String(t.id) === el.dataset.id)) return;
@@ -927,7 +927,7 @@ function render() {
     if (!t.wv) return;
     t.wv.classList.toggle('parked', t !== a && !hot.has(t.id));
     const was = t.wv.classList.contains('active');
-    if (was && t !== a) t.wv.classList.add('under'); // fica embaixo durante o fade da próxima
+    if (was && t !== a) t.wv.classList.add('under'); // stays underneath during the next one's fade
     else if (t === a || !was) t.wv.classList.remove('under');
     t.wv.classList.toggle('active', t === a);
   });
@@ -941,7 +941,7 @@ function render() {
     renderStartContent();
     const start = $('#start');
     start.classList.remove('enter');
-    void start.offsetWidth; // reinicia a animação
+    void start.offsetWidth; // restarts the animation
     start.classList.add('enter');
   }
   startShownFor = onStart ? a.id : null;
@@ -954,7 +954,7 @@ function render() {
   $('#fwd').disabled = !a.canFwd;
   updateWindowTitle();
 }
-/** Título da janela (barra de tarefas, Alt+Tab). Com mais de um perfil aberto, leva o nome do perfil (O7). */
+/** Window title (taskbar, Alt+Tab). With more than one profile open, it carries the profile name (O7). */
 let winProfileTag = '';
 function updateWindowTitle() {
   const a = active();
@@ -991,9 +991,9 @@ function goForward() {
   }
 }
 
-/* ───────────── Visão geral ───────────── */
-// Navegação por teclado: Alt+V abre/fecha, setas escolhem, Enter abre, Esc fecha.
-// O mouse e o teclado mexem na mesma seleção, então nunca há dois destaques ao mesmo tempo.
+/* ───────────── Overview ───────────── */
+// Keyboard navigation: Alt+V opens/closes, arrows choose, Enter opens, Esc closes.
+// Mouse and keyboard move the same selection, so there are never two highlights at once.
 let ovSel = 0;
 const ovOpen = () => $('#overview').classList.contains('show');
 
@@ -1006,7 +1006,7 @@ async function openOverview() {
   $('#overview').classList.add('show');
   document.body.classList.add('ov-open');
   $('#btn-overview').classList.add('on');
-  // tira o foco da página, para as setas chegarem aqui
+  // takes focus away from the page, so the arrows reach here
   $('#ov-grid').focus({ preventScroll: true });
   ovSelect(ovSel, false);
 }
@@ -1016,7 +1016,7 @@ function closeOverview() {
   if (wasOpen) sfx.play('close');
   $('#ov-grid').classList.remove('kb');
   $('#overview').classList.remove('show');
-  // o foco volta para a página, para o teclado rolar a aba aberta
+  // focus goes back to the page, so the keyboard scrolls the opened tab
   if (wasOpen && document.activeElement === $('#ov-grid')) active()?.wv?.focus();
   document.body.classList.remove('ov-open');
   $('#btn-overview').classList.remove('on');
@@ -1054,10 +1054,10 @@ function buildOverview() {
   });
 }
 
-/* ───────────── Nova aba: conteúdo (dados reais da biblioteca) ───────────── */
+/* ───────────── New tab: content (real library data) ───────────── */
 function renderStartContent() {
   const favs = bookmarks.list.slice(0, 16);
-  // "+" discreto depois do último favorito (some no fundo até o mouse passar)
+  // discreet "+" after the last favorite (blends into the background until the mouse passes)
   const add = `<button class="fav-item fav-add" id="fav-add" style="--i:${favs.length}" title="${tl('Add favorite')}">
         <span class="tile">${icon('plus')}</span><span class="label">${tl('Add')}</span></button>`;
   $('#fav-grid').innerHTML = favs.map((f, i) => favTile(f, i)).join('') + add;
@@ -1071,7 +1071,7 @@ function renderStartContent() {
         <div><b>${escapeHtml(f.title || hostOf(f.url))}</b><span>${escapeHtml(hostOf(f.url))}</span></div>
       </button>`).join('')
     : `<p class="start-empty">${tl('The sites you visit most will show up here.')}</p>`;
-  // Privacidade: dados reais do perfil (só quando a seção está visível)
+  // Privacy: real profile data (only when the section is visible)
   if (settings.sections.privacy) {
     const label = { allow: tl('Cookies allowed'), 'block-third-party': tl('Third-party cookies blocked'), 'block-all': tl('All cookies blocked') }[settings.cookies];
     $('#privacy-body').innerHTML = `<div class="big-num" id="pv-sites">–</div>
@@ -1083,7 +1083,7 @@ function renderStartContent() {
     ? unread.map((x) => `<li data-url="${escapeHtml(x.url)}" data-rid="${x.id}"><b>${escapeHtml(x.title)}</b><span>${escapeHtml(hostOf(x.url))}</span></li>`).join('')
     : `<li class="start-empty">${tl('Nothing to read right now. Press Ctrl+Shift+D to save a page.')}</li>`;
 }
-/** Um item da grade de favoritos: site ou pasta (ícone com até 4 miniaturas, como no iPhone). */
+/** An item of the favorites grid: site or folder (icon with up to 4 thumbnails, like on the iPhone). */
 function favTile(f, i) {
   if (f.folder) {
     const sites = bookmarks.all(f.children).slice(0, 4);
@@ -1099,7 +1099,7 @@ function favTile(f, i) {
       </button>`;
 }
 
-/* Pasta de favoritos aberta na nova aba: painel com os itens dela (subpastas abrem no mesmo painel) */
+/* Favorites folder opened on the new tab: panel with its items (subfolders open in the same panel) */
 const folderPop = { id: null, trail: [], anchor: null };
 function openFolderPop(id, anchor) {
   const f = bookmarks.get(id);
@@ -1156,7 +1156,7 @@ document.addEventListener('mousedown', (e) => {
 }, true);
 addEventListener('resize', () => { if (folderPop.id) placeFolderPop(); });
 
-/* Adicionar favorito pelo "+" da nova aba */
+/* Add a favorite through the new tab's "+" */
 function openFavSheet() {
   $('#fav-url').value = '';
   $('#fav-name').value = '';
@@ -1198,7 +1198,7 @@ $('#start').addEventListener('click', (e) => {
   navigate(active(), el.dataset.url);
 });
 
-/* ───────────── Janela ───────────── */
+/* ───────────── Window ───────────── */
 $('#winctl').addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act) api?.[act]();
@@ -1211,7 +1211,7 @@ $('#toolbar').addEventListener('dblclick', (e) => {
   if (e.target === e.currentTarget || e.target.id === 'tabs') api?.maximize();
 });
 
-/* ───────────── Ligações ───────────── */
+/* ───────────── Bindings ───────────── */
 $('#btn-sidebar').addEventListener('click', () => toggleSidebar());
 $('#back').addEventListener('click', goBack);
 $('#fwd').addEventListener('click', goForward);
@@ -1227,20 +1227,20 @@ function toggleSidebar(force) {
   const open = document.body.classList.toggle('sidebar-open', force);
   if (open !== was) sfx.play(open ? 'open' : 'close');
   $('#btn-sidebar').classList.toggle('on', open);
-  if (open && !was) { // animação de entrada dos itens só ao abrir (não a cada atualização)
+  if (open && !was) { // entrance animation of the items only when opening (not on every update)
     $('#sidebar').classList.add('opening');
     clearTimeout(toggleSidebar.t);
     toggleSidebar.t = setTimeout(() => $('#sidebar').classList.remove('opening'), 600);
   }
-  // Com o foco no menu, clicar numa página (outro processo) gera "focusin" no <webview> → fecha
+  // With focus in the menu, clicking a page (another process) fires "focusin" on the <webview> → close
   if (open && !was) {
     $('#sidebar').focus({ preventScroll: true });
-    // já no primeiro item: dá para andar pelas setas sem o mouse (a11y.js)
+    // already on the first item: the arrows work without the mouse (a11y.js)
     if (typeof sidebarFocusFirst === 'function') sidebarFocusFirst();
   }
 }
 
-// Clicar fora do menu lateral fecha o menu. Painéis abertos a partir dele não contam como "fora".
+// Clicking outside the sidebar closes it. Panels opened from it don't count as "outside".
 const SIDEBAR_INSIDE = '#sidebar, #btn-sidebar, #import-sheet, #profile-pop, #profile-sheet, #ask-sheet, #ext-sheet, #confirm-sheet, #clear-sheet, #sites-sheet, #perm-sheet, #app-sheet, #print-sheet, #scrim, #toast';
 document.addEventListener('mousedown', (e) => {
   if (document.body.classList.contains('sidebar-open') && !e.target.closest(SIDEBAR_INSIDE)) toggleSidebar(false);
@@ -1248,8 +1248,8 @@ document.addEventListener('mousedown', (e) => {
 document.addEventListener('focusin', (e) => {
   if (e.target.tagName === 'WEBVIEW' && document.body.classList.contains('sidebar-open')) toggleSidebar(false);
 });
-// Clique dentro de uma página (avisado pelo processo principal): também é "fora do menu"
-/** Marca a aba de índice i na visão geral; com scroll, traz o cartão para a vista. */
+// Click inside a page (reported by the main process): also "outside the menu"
+/** Marks the tab at index i in the overview; with scroll, brings the card into view. */
 function ovSelect(i, scroll = true) {
   const cards = $('#ov-grid').children;
   if (!cards.length) return;
@@ -1266,7 +1266,7 @@ function overviewKey(e) {
   const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[e.key];
   if (step !== undefined) {
     const next = ovSel + step;
-    // para cima/baixo não sai da grade; para os lados passa de uma linha para a outra
+    // up/down doesn't leave the grid; sideways moves from one row to the next
     if (next >= 0 && next < tabs.length) ovSelect(next);
     grid.classList.add('kb');
   } else if (e.key === 'Home') { ovSelect(0); grid.classList.add('kb'); }
@@ -1284,7 +1284,7 @@ api?.on('page:mousedown', () => {
   if (document.body.classList.contains('sidebar-open')) toggleSidebar(false);
 });
 
-// janela de app (N11): sem barra de endereço, abas, barra lateral, favoritos nem grupos
+// app window (N11): no address bar, tabs, sidebar, favorites or groups
 const APP_BLOCKED = new Set(['l', 'd', 'h', 'j', '\\', '|', 'tab', 'pageup', 'pagedown']);
 function shortcut(key, shift) {
   const a = active();
@@ -1318,24 +1318,24 @@ function shortcut(key, shift) {
   else if (key === 'f11') api?.toggleFullscreen();
   else if (key === 'forward') a.wv?.goForward();
   else if (['s', 'p', 'u'].includes(key) && !shift) {
-    // salvar, imprimir e ver o código-fonte valem para a página da aba ativa
+    // save, print and view source apply to the active tab's page
     if (!a.wv || !/^https?:/i.test(a.url)) return false;
     const id = a.wv.getWebContentsId();
     if (key === 's') api?.ctxDo(id, 'savePage');
-    else if (key === 'p') openPrint(a); // pré-visualização de impressão (N13)
+    else if (key === 'p') openPrint(a); // print preview (N13)
     else openInBackground(`view-source:${a.url}`);
   }
   else if (key === 'n' && shift) library.switchTo(library.isPrivate() ? (library.primary ? tabSets.data.current : 'default') : 'private');
   else if (key === 'n') api?.newWindow();
   else if (key === ',') openSettings();
   else if (key === '\\' || key === '|') toggleOverview();
-  // Ctrl+1…8: aba 1…8 · Ctrl+9: a última (como no Chrome)
+  // Ctrl+1…8: tab 1…8 · Ctrl+9: the last one (as in Chrome)
   else if (/^[1-9]$/.test(key) && !shift) {
     const t = key === '9' ? tabs[tabs.length - 1] : tabs[Number(key) - 1];
     if (t && t !== a) { sfx.play('tick'); activate(t.id); }
   }
-  // Ctrl+PgUp/PgDn: aba anterior/seguinte · com Shift: leva a aba para a esquerda/direita
-  // trocar de aba pelo teclado toca o tique (como passar o mouse); clicar numa aba toca a seleção
+  // Ctrl+PgUp/PgDn: previous/next tab · with Shift: moves the tab left/right
+  // switching tabs by keyboard plays the tick (like hovering); clicking a tab plays the selection
   else if ((key === 'pageup' || key === 'pagedown') && shift) { sfx.play('tick'); moveTabBy(a, key === 'pageup' ? -1 : 1); }
   else if (key === 'pageup' || key === 'pagedown') {
     const i = tabs.indexOf(a);
@@ -1390,10 +1390,10 @@ api?.on('shortcut', ({ key, shift, alt }) => {
   else shortcut(key, shift);
 });
 api?.on('tab:open', (url) => newTab(url, false));
-// Várias janelas: aba vinda de outra janela (arrastada, "mover para", Ctrl+N com link)
+// Several windows: tab coming from another window (dragged, "move to", Ctrl+N with a link)
 api?.on('tab:adopt', ({ url, title, restore, screenX, fresh: forNewWindow }) => {
   if (typeof url !== 'string') return;
-  // janela aberta para esta aba: a aba que chegou toma o lugar da nova aba vazia
+  // window opened for this tab: the arriving tab replaces the empty new tab
   const a = active();
   const fresh = forNewWindow && tabs.length === 1 && a?.url === START && !a.wv;
   let index = tabs.indexOf(a) + 1;
@@ -1404,13 +1404,13 @@ api?.on('tab:adopt', ({ url, title, restore, screenX, fresh: forNewWindow }) => 
   sfx.play('tabOpen');
   activate(t.id);
 });
-// a janela principal fechou: esta assume (um instante depois, para a sessão que ela guardou ao fechar chegar aqui)
+// the primary window closed: this one takes over (a moment later, so the session it saved on closing arrives here)
 api?.on('win:promote', () => setTimeout(() => library.promote(), 300));
-// "Ir para a aba" vindo da barra de endereço de outra janela
+// "Switch to tab" coming from another window's address bar
 api?.on('tab:select', (id) => { if (tabs.some((t) => t.id === id)) activate(id); });
-// ao fechar a janela, a sessão é guardada na hora (sem esperar o intervalo)
+// when the window closes, the session is saved right away (without waiting for the interval)
 addEventListener('pagehide', () => library.flush());
-// outra janela mudou algo guardado: relê
+// another window changed something saved: reread
 addEventListener('storage', (e) => { if (e.key) library.syncFromStorage(e.key); });
 library.onChange((what) => {
   if (what === 'settings') {
@@ -1422,7 +1422,7 @@ library.onChange((what) => {
     if (active()?.url === SETTINGS && typeof settingsPage !== 'undefined') settingsPage.render();
   } else if (what === 'profiles' && typeof renderProfileUI === 'function') renderProfileUI();
   else if (what === 'language') {
-    // tudo o que os scripts desenharam é refeito no idioma novo (o HTML fixo já foi traduzido)
+    // everything the scripts drew is redone in the new language (the static HTML was already translated)
     if (typeof makeDateFormats === 'function') makeDateFormats();
     buildCustomize();
     renderStartContent();
@@ -1447,7 +1447,7 @@ api?.on('win:state', ({ focused, maximized, fullscreen }) => {
   wasMaximized = maximized;
 });
 
-/* ───────────── Extensões ───────────── */
+/* ───────────── Extensions ───────────── */
 const STORE_URL = 'https://chromewebstore.google.com/category/extensions';
 let extensions = [];
 
@@ -1513,7 +1513,7 @@ $('#sb-extensions').addEventListener('click', openExtensions);
 $('#ext-close').addEventListener('click', () => closeSheet('#ext-sheet'));
 $('#ext-store').addEventListener('click', () => { closeSheet('#ext-sheet'); newTab(STORE_URL, false); });
 
-// Confirmação de instalação vinda da Chrome Web Store
+// Install confirmation coming from the Chrome Web Store
 let pendingConfirm = null;
 function answerConfirm(ok) {
   if (!pendingConfirm) return;
@@ -1553,13 +1553,13 @@ api?.on('ext:changed', () => {
   });
 });
 
-/* ───────────── Movimento: janela e reorganização ───────────── */
+/* ───────────── Motion: window and reflow ───────────── */
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
-/** Ao maximizar/restaurar, o conteúdo "assenta" com um leve zoom e fade. */
+/** When maximizing/restoring, the content "settles" with a slight zoom and fade. */
 function settle(growing) {
-  // No Windows nativo, o próprio sistema já anima maximizar/restaurar
+  // On native Windows, the system itself already animates maximize/restore
   if (reducedMotion.matches || api?.platform === 'win32') return;
   document.body.animate(
     [{ opacity: 0.35, transform: `scale(${growing ? 0.975 : 1.02})` }, { opacity: 1, transform: 'none' }],
@@ -1567,7 +1567,7 @@ function settle(growing) {
   );
 }
 
-/** FLIP: quando a grade muda de linhas (janela redimensionada), os itens deslizam até o novo lugar. */
+/** FLIP: when the grid changes rows (window resized), the items slide to their new place. */
 function flipGrid(container, selector) {
   let last = new Map();
   const snap = () => { last = new Map($$(selector, container).map((el) => [el, el.getBoundingClientRect()])); };
@@ -1577,7 +1577,7 @@ function flipGrid(container, selector) {
         const a = last.get(el);
         if (!a) return;
         const b = el.getBoundingClientRect();
-        if (Math.abs(a.top - b.top) < 2) return; // só quando muda de linha
+        if (Math.abs(a.top - b.top) < 2) return; // only when the row changes
         el.animate(
           [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }],
           { duration: 520, easing: EASE },
@@ -1589,18 +1589,18 @@ function flipGrid(container, selector) {
   return snap;
 }
 
-/* ───────────── Início ───────────── */
+/* ───────────── Startup ───────────── */
 function reveal() {
   if (document.body.classList.contains('ready')) return;
   performance.mark('kona:ready');
   document.body.classList.add('ready', 'booting');
   setTimeout(() => document.body.classList.remove('booting'), 1200);
 }
-/** Espera a janela começar a apresentar quadros de verdade antes de animar
- *  (no WSL, entre "mostrar" e o primeiro quadro podem passar centenas de ms). */
+/** Waits for the window to start presenting real frames before animating
+ *  (on WSL, hundreds of ms can pass between "show" and the first frame). */
 function revealWhenPresenting() {
-  // Enquanto a janela "acorda", a GPU é aquecida com tudo a 1% de opacidade (invisível).
-  // A animação de abertura só começa com os quadros fluindo e os shaders prontos.
+  // While the window "wakes up", the GPU is warmed up with everything at 1% opacity (invisible).
+  // The opening animation only starts with frames flowing and shaders ready.
   let last = 0; let steady = 0; let warmed = false;
   warmUp().then(() => { warmed = true; });
   const tick = (t) => {
@@ -1612,8 +1612,8 @@ function revealWhenPresenting() {
 }
 api?.on('win:shown', revealWhenPresenting);
 
-/** Aquece a GPU: desenha os painéis e uma aba "fantasma" (com as mesmas transições)
- *  quase invisíveis por alguns quadros, para a primeira abertura real não engasgar. */
+/** Warms up the GPU: draws the panels and a "ghost" tab (with the same transitions)
+ *  nearly invisible for a few frames, so the first real opening doesn't stutter. */
 function warmUp() {
   const frames = (n) => new Promise((res) => { const f = () => (--n <= 0 ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
   return (async () => {
@@ -1642,16 +1642,16 @@ function warmUp() {
     await frames(1);
     document.body.classList.remove('warming');
     performance.mark('kona:warm-end');
-    // a limpeza continua sozinha (transições de volta, invisíveis)
+    // cleanup continues on its own (transitions back, invisible)
     setTimeout(() => box.remove(), 600);
   })();
 }
 
-/** Depois da abertura, carrega as abas de fundo uma a uma: trocar de aba fica instantâneo. */
+/** After startup, loads the background tabs one by one: switching tabs becomes instant. */
 let profileReadyDone = false;
 function prewarmTabs() {
-  // com a economia de memória ligada, só as abas que se usam logo (as últimas e as vizinhas da atual);
-  // as outras carregam quando a pessoa clicar, como no Chrome
+  // with the memory saver on, only the tabs about to be used (the latest and the current one's neighbors);
+  // the others load when the person clicks, as in Chrome
   const ai = tabs.indexOf(active());
   const near = new Set([...mru.slice(0, KEEP_RENDERED), tabs[ai - 1]?.id, tabs[ai + 1]?.id]);
   const pending = tabs.filter((t) => !t.wv && !t.suspended && t.url !== START && (!settings.memorySaver || near.has(t.id)));
@@ -1662,13 +1662,13 @@ function prewarmTabs() {
     if (tabs.includes(t)) ensureWebview(t);
     setTimeout(() => requestIdleCallback(next, { timeout: 2000 }), 700);
   };
-  // começa depois que a animação de abertura termina (≈ 0,9 s após a interface aparecer)
+  // starts after the opening animation ends (≈ 0.9 s after the UI appears)
   const start = () => setTimeout(() => requestIdleCallback(next, { timeout: 1500 }), 1200);
   if (document.body.classList.contains('ready')) start();
   else new MutationObserver((_, mo) => { if (document.body.classList.contains('ready')) { mo.disconnect(); start(); } })
     .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
-setTimeout(reveal, 2500); // segurança, caso o aviso da janela não chegue
+setTimeout(reveal, 2500); // safety net, in case the window's notice doesn't arrive
 $$('#toolbar > *').forEach((el, i) => el.style.setProperty('--i', i));
 
 hydrateIcons();

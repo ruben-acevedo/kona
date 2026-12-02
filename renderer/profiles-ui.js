@@ -1,7 +1,7 @@
 'use strict';
-// Perfis: menu na barra lateral, criar/editar/apagar, avatares e foto.
+// Profiles: sidebar menu, create/edit/delete, avatars and photo.
 
-/* ───────────── Pergunta de confirmação (genérica) ───────────── */
+/* ───────────── Confirmation question (generic) ───────────── */
 let askResolve = null;
 function ask({ title, text = '', ok = tl('Confirm'), cancel = tl('Cancel'), danger = false }) {
   if (askResolve) askResolve(false);
@@ -24,8 +24,8 @@ function answerAsk(value) {
 $('#ask-yes').addEventListener('click', () => answerAsk(true));
 $('#ask-no').addEventListener('click', () => answerAsk(false));
 
-/* ───────────── Barra lateral e menu de perfis ───────────── */
-let identitySent = ''; // o nome/avatar já enviado ao Kona (título e barra de tarefas; O7)
+/* ───────────── Sidebar and profiles menu ───────────── */
+let identitySent = ''; // the name/avatar already sent to Kona (title and taskbar; O7)
 function renderProfileUI() {
   const p = PROFILES.currentProfile();
   $('#sb-profile').innerHTML = `${avatarHtml(p.avatar, p.name)}<span class="pf-name">${escapeHtml(p.name)}</span>${icon('chevron')}`;
@@ -72,7 +72,7 @@ document.addEventListener('mousedown', (e) => {
   if (!e.target.closest('#profile-pop, #sb-profile')) toggleProfilePop(false);
 });
 
-/** Esc fecha a camada de perfil que estiver por cima. Retorna true se fechou algo. */
+/** Esc closes whichever profile layer is on top. Returns true if it closed something. */
 function closeProfileLayers() {
   if ($('#ask-sheet').classList.contains('show')) { answerAsk(false); return true; }
   if ($('#profile-sheet').classList.contains('show')) { if (draft?.mode !== 'welcome') closeSheet('#profile-sheet'); return true; }
@@ -80,11 +80,11 @@ function closeProfileLayers() {
   return false;
 }
 
-/* ───────────── Trocar de perfil ───────────── */
+/* ───────────── Switching profiles ───────────── */
 /**
- * Outro perfil (O7, como no Chrome): cada janela tem o seu. Se ele já tem uma janela aberta, ela vem
- * para a frente; senão abre uma janela nova dele. Só troca nesta mesma janela quando ela está
- * sozinha e vazia (só a nova aba), ou quando o perfil desta janela vai ser apagado (inPlace).
+ * Another profile (O7, like Chrome): each window has its own. If it already has an open window, it comes
+ * to the front; otherwise a new window of it opens. Only switches in this same window when it is
+ * alone and empty (just the new tab), or when this window's profile is about to be deleted (inPlace).
  */
 async function switchProfile(id, { inPlace = false } = {}) {
   const p = PROFILES.byId(id);
@@ -100,7 +100,7 @@ async function switchProfile(id, { inPlace = false } = {}) {
   }
   const ok = await (api?.profileUse(p.partition, { name: p.name }) ?? Promise.resolve(true));
   if (ok === false) { toast(tl('Couldn’t open that profile')); return; }
-  // As abas do perfil anterior ficam guardadas nele; o novo perfil reabre as dele
+  // The previous profile's tabs stay saved in it; the new profile reopens its own
   await library.beforeProfileSwitch();
   PROFILES.setCurrent(id);
   reloadSettings();
@@ -115,7 +115,7 @@ async function switchProfile(id, { inPlace = false } = {}) {
   toast(tl('Switched to “{name}”', { name: p.name }));
 }
 
-/** O avatar do perfil numa imagem PNG pequena e redonda (para o ícone da janela na barra de tarefas). */
+/** The profile avatar as a small round PNG (for the window icon on the taskbar). */
 function profileBadge(p) {
   const src = p.avatar?.type === 'image' && p.avatar.data ? p.avatar.data
     : avatarSrc(AVATARS.find((x) => x.id === p.avatar?.id) || AVATARS.find((x) => x.id === DEFAULT_AVATAR));
@@ -133,7 +133,7 @@ function profileBadge(p) {
     img.src = src;
   });
 }
-/** Diz ao Kona o nome e o avatar do perfil desta janela (título e barra de tarefas, com mais de um perfil aberto). */
+/** Tells Kona this window's profile name and avatar (title and taskbar, with more than one profile open). */
 async function sendProfileIdentity() {
   if (APP_MODE) return;
   const p = PROFILES.currentProfile();
@@ -143,11 +143,11 @@ async function sendProfileIdentity() {
 /* ───────────── Criar / editar ───────────── */
 let draft = null; // { mode, id, name, avatar, photo }
 
-/** mode: 'new', 'edit' ou 'welcome' (primeira abertura: o primeiro perfil, sem cancelar). */
+/** mode: 'new', 'edit' or 'welcome' (first launch: the first profile, can't be cancelled). */
 function openProfileSheet(mode, id) {
   const welcome = mode === 'welcome';
   const p = mode === 'edit' ? PROFILES.byId(id) : welcome ? PROFILES.currentProfile() : null;
-  // perfil novo: a imagem principal de um grupo que nenhum perfil usa ainda
+  // new profile: the main image of a group no profile uses yet
   const used = new Set(PROFILES.list.map((x) => groupOf(x.avatar?.id)));
   const fresh = (AVATAR_GROUPS.find((g) => !used.has(g.id)) || AVATAR_GROUPS[0]).items[0];
   draft = {
@@ -155,12 +155,12 @@ function openProfileSheet(mode, id) {
     id: p?.id,
     name: p?.name || tl('Profile {n}', { n: PROFILES.list.length + 1 }),
     avatar: p ? { ...p.avatar } : { type: 'preset', id: fresh.id },
-    photo: p?.photo || (p?.avatar?.type === 'image' ? p.avatar.data : null), // a foto enviada (só uma)
+    photo: p?.photo || (p?.avatar?.type === 'image' ? p.avatar.data : null), // the uploaded photo (only one)
   };
   $('#pf-title').textContent = welcome ? tl('Create your profile') : mode === 'edit' ? tl('Edit profile') : tl('New profile');
   $('#pf-save').textContent = welcome ? tl('Get started') : mode === 'edit' ? tl('Save') : tl('Create profile');
   $('#pf-delete').hidden = mode !== 'edit' || PROFILES.list.length < 2;
-  // primeira abertura: não dá para pular (só "Começar"); o nome começa vazio, com uma dica
+  // first launch: can't be skipped (only "Get started"); the name starts empty, with a hint
   $('#pf-cancel').hidden = $('#pf-close').hidden = welcome;
   $('#pf-name').placeholder = welcome ? tl('Your name') : '';
   $('#pf-name').value = welcome ? '' : draft.name;
@@ -170,10 +170,10 @@ function openProfileSheet(mode, id) {
 }
 
 const groupOf = (id) => AVATARS.find((a) => a.id === id)?.group;
-let shownGroup = null; // grupo cuja fileira de opções está aberta (anima só ao trocar de grupo)
+let shownGroup = null; // group whose row of options is open (animates only when switching groups)
 
-/** Grade: foto e os 10 grupos (cada um mostra a opção escolhida dele). Escolher um grupo
-    abre, logo abaixo, a fileira com as 4 opções dele (a principal e 3 variações). */
+/** Grid: photo and the 10 groups (each shows its chosen option). Choosing a group
+    opens, right below, the row with its 4 options (the main one and 3 variations). */
 function renderProfileSheet() {
   const name = $('#pf-name').value.trim() || draft.name;
   $('#pf-preview').innerHTML = avatarHtml(draft.avatar, name, 'lg');
@@ -206,11 +206,11 @@ function pickAvatar(e) {
   if (tile.id === 'pf-upload') { $('#avatar-file').click(); return; }
   if (tile.dataset.photo) draft.avatar = { type: 'image', data: draft.photo };
   else if (tile.dataset.group) {
-    // outro grupo: começa pela principal; o mesmo grupo mantém a opção escolhida
+    // another group: starts with the main one; the same group keeps the chosen option
     const cur = draft.avatar.type === 'preset' ? draft.avatar.id : null;
     if (groupOf(cur) !== tile.dataset.group) draft.avatar = { type: 'preset', id: AVATAR_GROUPS.find((g) => g.id === tile.dataset.group).items[0].id };
   } else draft.avatar = { type: 'preset', id: tile.dataset.av };
-  // o teclado não perde o lugar depois de redesenhar: o mesmo botão, na mesma fileira
+  // the keyboard doesn't lose its place after repainting: the same button, in the same row
   const where = document.activeElement === tile
     ? `#${tile.parentElement.id} .pf-tile${tile.dataset.group ? `[data-group="${tile.dataset.group}"]` : tile.dataset.av ? `[data-av="${tile.dataset.av}"]` : '[data-photo]'}`
     : null;
@@ -274,7 +274,7 @@ async function deleteProfile(id) {
   if (!yes) return;
   closeSheet('#profile-sheet');
   if (id === PROFILES.current) await switchProfile(PROFILES.list.find((x) => x.id !== id).id, { inPlace: true });
-  // outra janela ainda usa o perfil: ele não pode ser apagado agora (O7)
+  // another window still uses the profile: it can't be deleted now (O7)
   if (!(await api?.profileForget(p.partition) ?? true)) { toast(tl('Close the windows of “{name}” to delete it', { name: p.name })); return; }
   PROFILES.remove(id);
   renderProfileUI();
@@ -290,9 +290,9 @@ hydrateIcons($('#profile-pop'));
 hydrateIcons($('#profile-sheet'));
 renderProfileUI();
 
-/* Os avatares são imagens SVG: a primeira vez que um aparece, o Chromium o decodifica, e isso custava
-   um quadro ao abrir o menu de perfis. Depois da abertura, sem pressa, decodifica antes: primeiro os
-   dos perfis, depois os outros (a tela de escolher). */
+/* Avatars are SVG images: the first time one appears, Chromium decodes it, and that cost
+   a frame when opening the profiles menu. After startup, unhurried, decode them ahead: first the
+   profiles' ones, then the others (the picker screen). */
 const avatarCache = [];
 function predecodeAvatars() {
   const mine = new Set(PROFILES.list.map((p) => p.avatar?.id));
@@ -310,8 +310,8 @@ function predecodeAvatars() {
 }
 predecodeAvatars();
 
-/* Primeira abertura: "Crie seu perfil" (nome e avatar) antes de tudo; a oferta de importar
-   (import.js) espera por isto. Janelas secundárias, testes e o modo privado não perguntam. */
+/* First launch: "Create your profile" (name and avatar) before anything else; the import offer
+   (import.js) waits for this. Secondary windows, tests and private mode don't ask. */
 let profileSetupDone = () => {};
 const profileSetup = new Promise((resolve) => {
   if (!PROFILES.needsSetup || params.get('nowelcome') || library.isPrivate?.()) { resolve(); return; }
@@ -319,5 +319,5 @@ const profileSetup = new Promise((resolve) => {
   setTimeout(() => openProfileSheet('welcome'), 900);
 });
 
-// o Kona já sabe o perfil desta janela: manda o nome e o avatar (título e barra de tarefas; O7)
+// Kona already knows this window's profile: sends the name and avatar (title and taskbar; O7)
 profileReady.then(() => { identitySent = ''; renderProfileUI(); });

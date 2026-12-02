@@ -1,11 +1,11 @@
 'use strict';
-// O2: proteção contra golpes e malware, como o Safe Browsing do Chrome, mas com listas abertas e
-// sem conta: URLhaus (endereços que distribuem malware; desde 10/2026 o abuse.ch exige chave, então
-// vem pelo espelho aberto do projeto malware-filter), OpenPhish e Phishing.Database (golpes).
-// As listas são baixadas em segundo plano e cada endereço é conferido NESTE computador: nada do que
-// se visita sai da máquina. Em memória, cada entrada vira uma "impressão digital" de 53 bits num
-// Float64Array ordenado (alguns MB para centenas de milhares de entradas; busca binária instantânea).
-// Opcional: com uma chave própria do Google Safe Browsing, o Google também confere (Lookup API).
+// O2: scam and malware protection, like Chrome's Safe Browsing, but with open lists and
+// no account: URLhaus (addresses that spread malware; since 10/2026 abuse.ch requires a key, so it
+// comes from the malware-filter project's open mirror), OpenPhish and Phishing.Database (scams).
+// The lists are downloaded in the background and each address is checked ON THIS computer: nothing
+// visited leaves the machine. In memory, each entry becomes a 53-bit "fingerprint" in a
+// sorted Float64Array (a few MB for hundreds of thousands of entries; instant binary search).
+// Optional: with one's own Google Safe Browsing key, Google checks too (Lookup API).
 const { app, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -15,12 +15,12 @@ const SOURCES = [
   { id: 'openphish', threat: 'phishing', url: 'https://openphish.com/feed.txt' },
   { id: 'phishdb', threat: 'phishing', url: 'https://raw.githubusercontent.com/mitchellkrogza/Phishing.Database/master/phishing-domains-ACTIVE.txt', domains: true },
 ];
-const REFRESH = 6 * 3600 * 1000; // listas novas a cada 6 h
+const REFRESH = 6 * 3600 * 1000; // new lists every 6 h
 const DIR = () => path.join(app.getPath('userData'), 'safe-browsing');
 
-// Plataformas grandes: uma lista de golpes pode trazer o domínio inteiro (ex.: "docs.google.com"),
-// e bloquear isso quebraria a internet. Nelas só valem entradas de um endereço exato ou de um
-// subdomínio próprio (ex.: "golpe.weebly.com"), nunca o domínio da plataforma.
+// Large platforms: a scam list may bring the whole domain (e.g. "docs.google.com"),
+// and blocking that would break the internet. On them only entries for an exact address or for an
+// own subdomain (e.g. "scam.weebly.com") count, never the platform's domain.
 const PLATFORMS = new Set(`google.com docs.google.com sites.google.com drive.google.com forms.gle goo.gl youtube.com youtu.be
   facebook.com instagram.com whatsapp.com wa.me messenger.com microsoft.com live.com office.com outlook.com sharepoint.com onedrive.live.com 1drv.ms
   apple.com icloud.com amazon.com amazon.com.br amazonaws.com cloudfront.net github.com github.io githubusercontent.com gitlab.com bitbucket.org
@@ -30,7 +30,7 @@ const PLATFORMS = new Set(`google.com docs.google.com sites.google.com drive.goo
   discord.com discord.gg telegram.org t.me twitter.com x.com linkedin.com yahoo.com mercadolivre.com.br mercadopago.com.br paypal.com
   ipfs.io dweb.link wikipedia.org reddit.com medium.com substack.com typeform.com jotform.com surveymonkey.com`.split(/\s+/).filter(Boolean));
 
-/** Impressão digital de 53 bits (cyrb53): rápida, e cabe num número do JavaScript sem perder bits. */
+/** 53-bit fingerprint (cyrb53): fast, and fits in a JavaScript number without losing bits. */
 function hash(str) {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for (let i = 0; i < str.length; i++) {
@@ -46,13 +46,13 @@ function hash(str) {
 const cleanHost = (h) => h.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 
-/** Entrada de uma lista → "host/caminho" (o caminho "/" vale para o site inteiro). */
+/** A list entry → "host/path" (the path "/" covers the whole site). */
 function entryOf(line, domains) {
-  // formato das listas de bloqueio de anúncios ("||site.com/caminho^$all"): tira as marcas
+  // ad-blocking list format ("||site.com/path^$all"): strips the markers
   let t = line.trim();
   if (!t || t.startsWith('#') || t.startsWith('!')) return null;
   if (t.startsWith('||')) t = t.slice(2).replace(/\^.*$/, '').replace(/\$.*$/, '');
-  if (!t.includes('/') && !/^[a-z]+:/i.test(t)) domains = true; // só o domínio: vale para o site inteiro
+  if (!t.includes('/') && !/^[a-z]+:/i.test(t)) domains = true; // just the domain: covers the whole site
   if (domains) {
     const h = cleanHost(t.split(/\s+/).pop());
     return /^[a-z0-9.-]+\.[a-z0-9-]+$/i.test(h) && !PLATFORMS.has(h) ? `${h}/` : null;
@@ -65,8 +65,8 @@ function entryOf(line, domains) {
   return h + p;
 }
 
-/** As formas de um endereço que se procuram nas listas (como no Safe Browsing): o host e até 4
-    domínios acima dele, com o caminho exato (com e sem a busca), as pastas e a raiz. */
+/** The forms of an address looked up in the lists (as in Safe Browsing): the host and up to 4
+    domains above it, with the exact path (with and without the query), the folders and the root. */
 function expressions(url) {
   let u;
   try { u = new URL(url); } catch { return []; }
@@ -100,10 +100,10 @@ const state = {
   index: { malware: new Float64Array(0), phishing: new Float64Array(0) },
   meta: { updated: 0, counts: {}, etags: {} },
   updating: null,
-  extra: { malware: [], phishing: [] }, // entradas dos testes (_inject): sobrevivem às atualizações
+  extra: { malware: [], phishing: [] }, // test entries (_inject): survive updates
 };
 
-/** null, 'malware' ou 'phishing'. */
+/** null, 'malware' or 'phishing'. */
 function check(url) {
   const ex = expressions(url);
   for (const threat of ['malware', 'phishing']) {
@@ -122,7 +122,7 @@ async function load() {
       const f = path.join(DIR(), `${t}.bin`);
       if (fs.existsSync(f)) state.index[t] = readBin(f);
     }
-  } catch { /* primeira vez: as listas chegam na primeira atualização */ }
+  } catch { /* first time: the lists arrive with the first update */ }
 }
 
 async function fetchText(src) {
@@ -142,12 +142,12 @@ async function fetchText(src) {
     state.meta.etags = { ...state.meta.etags, [src.id]: res.headers.get('etag') || '' };
     return text;
   } catch {
-    // sem internet ou a fonte fora do ar: usa a última cópia baixada
+    // no internet or the source is down: use the last downloaded copy
     try { return await fs.promises.readFile(file, 'utf8'); } catch { return ''; }
   }
 }
 
-/** Monta o índice aos poucos (sem travar o processo principal: pausa a cada 20 mil linhas). */
+/** Builds the index bit by bit (without freezing the main process: pauses every 20 thousand lines). */
 async function build(texts) {
   const out = { malware: [], phishing: [] };
   const counts = {};
@@ -173,7 +173,7 @@ async function update({ force = false } = {}) {
     await fs.promises.mkdir(DIR(), { recursive: true });
     const texts = [];
     for (const src of SOURCES) texts.push([src, await fetchText(src)]);
-    if (!texts.some(([, t]) => t)) return; // nada baixado nem guardado: tenta de novo depois
+    if (!texts.some(([, t]) => t)) return; // nothing downloaded nor saved: try again later
     const { index, counts } = await build(texts);
     state.index = index;
     state.meta = { ...state.meta, updated: Date.now(), counts };
@@ -185,9 +185,9 @@ async function update({ force = false } = {}) {
 
 let timer = null;
 function start() {
-  load().then(() => setTimeout(() => update(), 8000)); // depois da abertura, sem disputar com ela
+  load().then(() => setTimeout(() => update(), 8000)); // after startup, without competing with it
   clearInterval(timer);
-  timer = setInterval(() => update(), 60 * 60 * 1000); // confere de hora em hora se já passaram 6 h
+  timer = setInterval(() => update(), 60 * 60 * 1000); // checks hourly whether 6 h have passed
 }
 
 function status() {
@@ -195,7 +195,7 @@ function status() {
   return { updated: state.meta.updated || 0, entries: Object.values(c).reduce((a, b) => a + b, 0), updating: !!state.updating };
 }
 
-/* ───────────── Google Safe Browsing (opcional, com a chave da própria pessoa) ───────────── */
+/* ───────────── Google Safe Browsing (optional, with the person's own key) ───────────── */
 const googleCache = new Map(); // host+caminho → { threat, at }
 async function checkGoogle(url, key) {
   if (!key || !/^https?:/i.test(url)) return null;
@@ -223,7 +223,7 @@ async function checkGoogle(url, key) {
   } catch { return null; }
 }
 
-/** Só para os testes: põe entradas na lista sem baixar nada. */
+/** Tests only: puts entries in the list without downloading anything. */
 function _inject(lines, threat) {
   const extra = lines.map((l) => entryOf(l, false)).filter(Boolean).map(hash);
   state.extra[threat].push(...extra);
