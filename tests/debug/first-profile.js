@@ -21,6 +21,14 @@ app.whenReady().then(async () => {
   log('abriu sozinho →', JSON.stringify(await st()));
   log('   sem "Inicial":', await js("!document.querySelector('#pf-grid [data-av=\"inicial\"]') && !AVATARS.some((a) => a.id === 'inicial')"), '· grupos:', await js("document.querySelectorAll('#pf-grid [data-group]').length"));
   await fs.promises.writeFile(path.join(OUT, 'welcome.png'), (await wc.capturePage()).toPNG());
+  // P3: câmera + "Photo" centralizados no círculo (desvio do centro do conteúdo em px)
+  const off = await js(`(() => { const b = document.querySelector('#pf-upload').getBoundingClientRect();
+    const r = [...document.querySelectorAll('#pf-upload > *')].map((e) => e.getBoundingClientRect());
+    const x0 = Math.min(...r.map((q) => q.left)), x1 = Math.max(...r.map((q) => q.right)), y0 = Math.min(...r.map((q) => q.top)), y1 = Math.max(...r.map((q) => q.bottom));
+    return { dx: +((x0 + x1) / 2 - (b.left + b.width / 2)).toFixed(1), dy: +((y0 + y1) / 2 - (b.top + b.height / 2)).toFixed(1), box: b.toJSON() }; })()`);
+  log('botão Photo centralizado:', Math.abs(off.dx) <= 1 && Math.abs(off.dy) <= 1, JSON.stringify({ dx: off.dx, dy: off.dy }));
+  const z = await wc.capturePage({ x: Math.round(off.box.left) - 20, y: Math.round(off.box.top) - 20, width: Math.round(off.box.width) + 40, height: Math.round(off.box.height) + 40 });
+  await fs.promises.writeFile(path.join(OUT, 'photo-button.png'), z.resize({ width: z.getSize().width * 4 }).toPNG());
   wc.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await sleep(400);
   log('Esc não fecha:', (await st()).aberta);
   await js("document.querySelector('#pf-grid [data-group=\"halloween\"]').click(); 0"); await sleep(300);

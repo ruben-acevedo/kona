@@ -640,7 +640,7 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 .pf-variants.enter .pf-tile:nth-of-type(2) { animation-delay: 30ms; } .pf-variants.enter .pf-tile:nth-of-type(3) { animation-delay: 60ms; }
 .pf-variants.enter .pf-tile:nth-of-type(4) { animation-delay: 90ms; }
 .pf-tile.sel::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--accent); }
-.pf-tile.upload { background: var(--glass-press); color: var(--text-2); display: flex; flex-direction: column; gap: 1px; font-size: 10px; font-weight: 600; }
+.pf-tile.upload { background: var(--glass-press); color: var(--text-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600; line-height: 1.1; }
 .pf-tile.upload .ic { width: 18px; height: 18px; }
 .pf-tile.upload:hover { color: var(--text); }
 .sheet-foot .spacer { flex: 1; }
