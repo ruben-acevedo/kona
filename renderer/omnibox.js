@@ -421,6 +421,60 @@ const omnibox = {
   },
 };
 
+/* ───────────── The tabs' address field ─────────────
+   Each tab's field (made in app.js createTabEl) is handled here, delegated from #tabs: tabs created
+   before this script loads work too. What was typed stays with the tab when switching away (t.draft);
+   Enter and Esc end the edit and drop it. */
+(() => {
+  const strip = document.getElementById('tabs');
+  /** The tab whose address field the event is about (null: another element, or the drag ghost). */
+  const fieldOf = (e) => {
+    const el = e.target.closest?.('.tab');
+    const input = el && $('.addr input', el);
+    const t = input && tabs.find((x) => x.id === +el.dataset.id);
+    return t && (e.type === 'submit' || e.target === input) ? { el, input, t } : null;
+  };
+  let dropDraft = false;
+  strip.addEventListener('focusin', (e) => {
+    const f = fieldOf(e); if (!f) return;
+    const { el, input, t } = f;
+    el.classList.add('editing');
+    const draft = t.draft;
+    t.draft = null;
+    input.value = draft ?? (t.url === START ? '' : t.url);
+    if (draft) input.setSelectionRange(draft.length, draft.length);
+    else requestAnimationFrame(() => input.select());
+    omnibox.open(input, t);
+    if (draft) omnibox.update();
+  });
+  strip.addEventListener('focusout', (e) => {
+    const f = fieldOf(e); if (!f) return;
+    const { el, input, t } = f;
+    el.classList.remove('editing');
+    const shown = t.url === START ? '' : t.url;
+    // kept only when the tab is left for another one (as Chrome); a click on the page reverts the text
+    const leaving = t.id !== activeId;
+    t.draft = !dropDraft && leaving && input.value && input.value !== shown ? input.value : null;
+    dropDraft = false;
+    paintTab(t, el);
+    omnibox.close();
+  });
+  strip.addEventListener('input', (e) => { if (fieldOf(e)) omnibox.update(); });
+  strip.addEventListener('keydown', (e) => {
+    const f = fieldOf(e); if (!f) return;
+    if (omnibox.key(e)) return;
+    if (e.key === 'Escape') { dropDraft = true; f.input.blur(); }
+  });
+  strip.addEventListener('submit', (e) => {
+    const f = fieldOf(e); if (!f) return;
+    e.preventDefault();
+    const choice = omnibox.choice() || { text: f.input.value };
+    dropDraft = true;
+    f.input.blur();
+    go(f.t, choice);
+  });
+})();
+
 // Mouse: choose without taking focus from the bar; remove a history item
 // Deleting (Backspace/Delete) removes the autocomplete and doesn't bring it back while deleting, like Chrome;
 // typing with a composition keyboard (accents, IME) doesn't complete in the middle of a composition either

@@ -657,40 +657,7 @@ function createTabEl(t) {
   $('.aabtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleReaderPop(e.currentTarget); });
   $('.snd', el).addEventListener('mousedown', (e) => e.stopPropagation()); // doesn't switch tabs
   $('.snd', el).addEventListener('click', (e) => { e.stopPropagation(); toggleMute(t); });
-  // What was typed stays with the tab when switching away (t.draft); Enter and Esc end the edit and drop it.
-  let dropDraft = false;
-  input.addEventListener('focus', () => {
-    el.classList.add('editing');
-    const draft = t.draft;
-    t.draft = null;
-    input.value = draft ?? (t.url === START ? '' : t.url);
-    if (draft) input.setSelectionRange(draft.length, draft.length);
-    else requestAnimationFrame(() => input.select());
-    omnibox.open(input, t);
-    if (draft) omnibox.update();
-  });
-  input.addEventListener('blur', () => {
-    el.classList.remove('editing');
-    const shown = t.url === START ? '' : t.url;
-    // kept only when the tab is left for another one (as Chrome); a click on the page reverts the text
-    const leaving = t.id !== activeId;
-    t.draft = !dropDraft && leaving && input.value && input.value !== shown ? input.value : null;
-    dropDraft = false;
-    paintTab(t, el);
-    omnibox.close();
-  });
-  input.addEventListener('input', () => omnibox.update());
-  input.addEventListener('keydown', (e) => {
-    if (omnibox.key(e)) return;
-    if (e.key === 'Escape') { dropDraft = true; input.blur(); }
-  });
-  $('form', el).addEventListener('submit', (e) => {
-    e.preventDefault();
-    const choice = omnibox.choice() || { text: input.value };
-    dropDraft = true;
-    input.blur();
-    go(t, choice);
-  });
+  // typing in the address field: omnibox.js
   el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); tabMenu(t, e.clientX, e.clientY, e.target.closest('input')); });
   return el;
 }

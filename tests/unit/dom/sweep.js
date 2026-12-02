@@ -283,7 +283,7 @@ module.exports.push(...[
 // What was typed in the address bar stays with its tab only when leaving for another tab (R1 in the field bugs)
 module.exports.push(['Address bar text stays with its tab when switching away, and is not kept after a click on the page', () => {
   // a window without focus doesn't fire focus/blur: send the event only when the browser didn't
-  const fire = (el, type) => { let n = 0; const c = () => n++; el.addEventListener(type, c); el[type](); el.removeEventListener(type, c); if (!n) el.dispatchEvent(new FocusEvent(type)); };
+  const fire = (el, type) => { let n = 0; const c = () => n++; el.addEventListener(type, c); el[type](); el.removeEventListener(type, c); if (!n) { el.dispatchEvent(new FocusEvent(type)); el.dispatchEvent(new FocusEvent(type === 'focus' ? 'focusin' : 'focusout', { bubbles: true })); } };
   const type = (text) => { const el = $('#tabs .tab.active input'); fire(el, 'focus'); el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); return el; };
   const first = newTab('https://one.test', false);
   const typed = type('half a sea');
