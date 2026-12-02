@@ -201,4 +201,4 @@ function registerDownloads(opts) {
   });
 }
 
-module.exports = { track, registerDownloads, riskOf, holdingPath };
+module.exports = { track, registerDownloads, riskOf, holdingPath, uniquePath };

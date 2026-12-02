@@ -36,10 +36,19 @@ function endSession() {
   try { fs.rmSync(lockFile(), { force: true }); } catch { /* já não existe */ }
 }
 
+// Junta mudanças seguidas (800 ms de calma), mas nunca espera mais que SAVE_MAX_WAIT desde a 1ª
+// mudança pendente: várias janelas mudando sem parar não podem adiar a gravação para sempre.
+const SAVE_DEBOUNCE = 800;
+const SAVE_MAX_WAIT = 3000;
 let saveTimer = null;
+let pendingSince = 0;
 function save() {
   clearTimeout(saveTimer);
+  const now = Date.now();
+  if (!pendingSince) pendingSince = now;
+  const wait = Math.max(0, Math.min(SAVE_DEBOUNCE, pendingSince + SAVE_MAX_WAIT - now));
   saveTimer = setTimeout(() => {
+    pendingSince = 0;
     // a janela principal primeiro (é ela que a abertura seguinte usa)
     const all = order.map((id) => live.get(id)).filter(Boolean);
     const windows = [...all.filter((w) => w.primary), ...all.filter((w) => !w.primary)].filter((w) => w.tabs.length || w.primary);
@@ -48,7 +57,7 @@ function save() {
       fs.writeFileSync(tmp, JSON.stringify({ t: Date.now(), windows }));
       fs.renameSync(tmp, dataFile());
     } catch { /* tenta de novo na próxima mudança */ }
-  }, 800);
+  }, wait);
 }
 
 const cleanTabs = (list) => (Array.isArray(list) ? list : [])

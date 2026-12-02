@@ -354,9 +354,12 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
 - [ ] **Q2d. Assinatura das atualizações (audit 4).** Depende da decisão do O5.
 
 ### Q3. Ajustes
-- [ ] **Q3a. Importar senhas grava o cofre a cada linha (audit 6).** Uma gravação e um aviso no fim.
-- [ ] **Q3b. Recuperação da sessão pode não salvar (audit 12).** O timer de `session.js` recomeça a cada mudança; pôr um tempo máximo entre gravações.
-- [ ] **Q3c. Função de nome de arquivo duplicada (audit 8).** `session-policy.js` passa a usar a `uniquePath` de `downloads.js`.
+- [x] **Q3a. Importar senhas grava o cofre a cada linha (audit 6).** Uma gravação e um aviso no fim.
+  - Feito: `upsert(…, { persist: false })` na importação e um `save` no fim. Teste em `tests/debug/passwords.js` (6): 2000 linhas → 1 gravação, ~50 ms.
+- [x] **Q3b. Recuperação da sessão pode não salvar (audit 12).** O timer de `session.js` recomeça a cada mudança; pôr um tempo máximo entre gravações.
+  - Feito: continua juntando mudanças (800 ms de calma), mas grava no máximo 3 s depois da 1ª mudança pendente (simulação: mudanças a cada 500 ms → grava a cada ~3 s; antes, nunca enquanto durassem). Teste: crash-recovery.
+- [x] **Q3c. Função de nome de arquivo duplicada (audit 8).** `session-policy.js` passa a usar a `uniquePath` de `downloads.js`.
+  - Feito. Testes: downloads, download-danger.
 
 ## P. Próxima versão: código organizado (2026-11-27)
 - [ ] **P1. Código todo em inglês.** Comentários, nomes e textos internos que estão em português passam para inglês (código, scripts, testes e mensagens dos scripts). A interface já é traduzida pelo i18n e fica como está. Os documentos do repositório (README já em inglês; ROADMAP) a decidir.

@@ -56,7 +56,8 @@ function matches(origin, partition) {
 }
 const publicEntry = (e, origin) => ({ id: e.id, username: e.username, origin: e.origin, host: hostOf(e.origin), exact: !origin || e.origin === origin, used: e.used || 0, updated: e.updated || 0 });
 
-function upsert({ origin, username, password }, partition) {
+/** Salva ou atualiza uma conta. `persist: false` deixa a gravação para quem chamou (importação). */
+function upsert({ origin, username, password }, partition, { persist = true } = {}) {
   const s = store(partition);
   const now = Date.now();
   const old = s.entries.find((e) => e.origin === origin && e.username === username);
@@ -65,7 +66,7 @@ function upsert({ origin, username, password }, partition) {
   if (old) Object.assign(old, { pass, updated: now });
   else s.entries.push({ id: crypto.randomUUID(), origin, username, pass, created: now, updated: now, used: 0 });
   s.never = s.never.filter((o) => o !== origin);
-  save(partition);
+  if (persist) save(partition);
   return old ? 'updated' : 'saved';
 }
 
@@ -301,9 +302,10 @@ function registerPasswords(opts) {
       const origin = originOf((row[iUrl] || '').trim());
       const password = row[iPass] || '';
       if (!origin || !password) { skipped++; continue; }
-      const res = upsert({ origin, username: iUser === undefined ? '' : (row[iUser] || '').trim(), password }, P);
+      const res = upsert({ origin, username: iUser === undefined ? '' : (row[iUser] || '').trim(), password }, P, { persist: false });
       if (res === 'saved') added++; else if (res === 'updated') updated++; else skipped++;
     }
+    if (added || updated) save(P); // uma gravação (e um aviso) para o arquivo inteiro
     return { added, updated, skipped };
   });
   handleUi('pw:export', async (e) => {

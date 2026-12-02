@@ -84,6 +84,21 @@ app.whenReady().then(async () => {
   await js(`openPasswordSheet(); 0`); await sleep(700);
   log('tela de senhas:', await js(`document.querySelector('#pw-count').textContent + ' · ' + [...document.querySelectorAll('#pw-list .pw-row:not(.never) .sb-row-text')].map((x) => x.innerText.replace(/\\s+/g, ' ')).join(' | ')`));
   await shot('manage.png');
+
+  // 6. Importar CSV grande (Q3a): uma gravação do cofre para o arquivo inteiro
+  const csv = path.join(os.tmpdir(), `kona-pw-import-${process.pid}.csv`);
+  fs.writeFileSync(csv, 'name,url,username,password\n' + Array.from({ length: 2000 }, (_, i) => `s${i},https://site${i}.example/,user${i},pass-${i}-xyz`).join('\n'));
+  const { dialog } = require('electron');
+  const realOpen = dialog.showOpenDialog;
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [csv] });
+  const realWrite = fs.writeFileSync; let vaultWrites = 0;
+  fs.writeFileSync = function (f, ...rest) { if (String(f).includes(`${path.sep}passwords${path.sep}`)) vaultWrites++; return realWrite.call(this, f, ...rest); };
+  const t0 = Date.now();
+  const imp = await js(`api.pw.importCsv()`);
+  const ms = Date.now() - t0;
+  fs.writeFileSync = realWrite; dialog.showOpenDialog = realOpen;
+  log('importou 2000 linhas:', JSON.stringify(imp), `· gravações do cofre: ${vaultWrites} · ${ms} ms`, '· na lista:', (await js(`api.pw.list()`)).entries.length);
+  fs.rmSync(csv, { force: true });
   server.close();
   app.exit(0);
 });

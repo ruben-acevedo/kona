@@ -214,13 +214,6 @@ function createPolicy(ctx) {
   // "Save … as" (menu de contexto) pede a pasta mesmo com o salvamento automático ligado.
   const askUrls = new Set();
   const askNext = (url) => { askUrls.add(url); setTimeout(() => askUrls.delete(url), 30000); };
-  const uniquePath = (dir, name) => {
-    const ext = path.extname(name);
-    const base = path.basename(name, ext);
-    let file = path.join(dir, name);
-    for (let i = 1; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i})${ext}`);
-    return file;
-  };
 
   function storageAccessOk(partition, p, topUrl, reqUrl) {
     const own = ruleFor(partition, siteKeyOf(reqUrl), 'cookies');
@@ -359,7 +352,7 @@ function createPolicy(ctx) {
       // pessoa escolher "Manter" (aí vai para a pasta) ou "Descartar" (ver downloads.js)
       const danger = downloads.riskOf(item.getFilename(), item.getURLChain());
       if (danger) item.setSavePath(downloads.holdingPath(item.getFilename()));
-      else if (!p.downloadAsk && !askThis) item.setSavePath(uniquePath(dir, item.getFilename()));
+      else if (!p.downloadAsk && !askThis) item.setSavePath(downloads.uniquePath(dir, item.getFilename()));
       downloads.track(item, { partition, priv: ctx.isPrivate(partition), danger, finalDir: dir, ask: !!(p.downloadAsk || askThis) });
     });
   }
