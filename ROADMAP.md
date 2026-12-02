@@ -394,6 +394,7 @@ Seis pontos do uso real. Branch `fix/field-bugs-0.3.1`.
 - [x] **T1. Ctrl+Tab (e Ctrl+Shift+Tab, Ctrl+PgUp/PgDn, Ctrl+1…9) para uma aba vazia coloca o cursor na barra.** Igual a abrir uma aba nova: a barra fica selecionada e nada é sugerido até digitar; histórico e recentes aparecem durante a digitação. Aba de página não recebe foco na barra.
   - Feito: `focusIfBlank()` em `renderer/app.js` depois de cada troca por teclado. Teste de DOM em `tests/unit/dom/sweep.js` e, no Windows, "Ctrl+Tab onto an empty tab focuses its address bar…" (`tests/harness.js`, suíte sugestões: 15 ok, 0 falhas).
   - Revisão ponytail: as tentativas de foco (30/120/300 ms) agora são ignoradas se a aba ativa mudou, para não puxar a barra de uma página ao passar rápido por abas. Teste de DOM cobre; não conferido na janela real.
+  - Achado no teste manual: ao trocar para uma aba à direita com texto digitado, a lista de sugestões aparecia desalinhada (a aba ainda estava se alargando, 0,4 s, quando a lista foi posicionada). Corrigido: a lista acompanha a aba até ela assentar (`omnibox.open`). Testes no Windows: "suggestions stay aligned…" (2 casos; o da aba à direita falhava com 23 px de desvio sem a correção).
   - Fora do escopo: clicar numa aba vazia com o mouse não move o foco para a barra.
   - Conferido: unitários 200 ok (89,87% linhas, 80,85% branches, 81,71% funções); Windows, suíte completa após a revisão: 281 ok, 0 falhas, 3 avisos de 1 quadro perdido (aba nova, biblioteca, perfis).
 

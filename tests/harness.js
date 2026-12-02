@@ -1026,9 +1026,17 @@ async function suiteOmnibox() {
   // what was typed stays with its tab when switching away and back
   await click('#tabs .tab.active input'); await sleep(150); wc.insertText('draft text'); await sleep(150);
   key('T', ['control']); await sleep(400);
-  key('Tab', ['control', 'shift']); await sleep(400); // back to the tab before the new one
+  wc.insertText('second draft'); await sleep(150); // the new tab (to the right) keeps its own text too
+  key('Tab', ['control', 'shift']); await sleep(700); // back to the tab before the new one (the tab finishes growing)
   const kept = await js(`document.querySelector('#tabs .tab.active input').value`);
   record(S, 'text typed in a tab is still there after switching away and back', kept === 'draft text' ? 'PASS' : 'FAIL', kept);
+  // the suggestion list sits under the tab it belongs to, not where the tab was while growing
+  const gap = await js(`(() => { const o = document.getElementById('omnibox').getBoundingClientRect(), t = document.querySelector('#tabs .tab.active').getBoundingClientRect(); return { show: document.getElementById('omnibox').classList.contains('show'), dx: Math.round(o.left - t.left), dy: Math.round(o.top - t.bottom) }; })()`);
+  record(S, 'suggestions stay aligned under the tab after switching back to typed text', gap.show && Math.abs(gap.dx) <= 2 && gap.dy >= 0 && gap.dy <= 12 ? 'PASS' : 'FAIL', JSON.stringify(gap));
+  // going to the tab on the right (narrow, then it grows and moves left): the list must end up under it as well
+  key('Tab', ['control']); await sleep(700);
+  const gapRight = await js(`(() => { const o = document.getElementById('omnibox').getBoundingClientRect(), t = document.querySelector('#tabs .tab.active').getBoundingClientRect(); return { text: document.querySelector('#tabs .tab.active input').value, show: document.getElementById('omnibox').classList.contains('show'), dx: Math.round(o.left - t.left), dy: Math.round(o.top - t.bottom) }; })()`);
+  record(S, 'suggestions stay aligned when switching to a tab on the right that has typed text', gapRight.text === 'second draft' && gapRight.show && Math.abs(gapRight.dx) <= 2 && gapRight.dy >= 0 && gapRight.dy <= 12 ? 'PASS' : 'FAIL', JSON.stringify(gapRight));
   // a click on the bar outside the text closes the editing
   await click('#tabs .tab.active input'); await sleep(150);
   await click('#tabs .tab.active .title'); await sleep(300);
@@ -1036,7 +1044,7 @@ async function suiteOmnibox() {
   record(S, 'click on the bar outside the text closes the editing', barClosed ? 'PASS' : 'FAIL');
   await js(`document.activeElement.blur(); 0`); await sleep(200);
   // Ctrl+Tab onto an empty tab puts the cursor in its bar: typing goes there, with nothing suggested before it
-  await js(`(() => { const p = tabs.find((x) => x.url !== START); newTab(START, false); document.activeElement.blur(); activate(p.id); })(); 0`); await sleep(300);
+  await js(`(() => { tabs.forEach((x) => { x.draft = null; }); document.activeElement.blur(); const p = tabs.find((x) => x.url !== START); newTab(START, false); document.activeElement.blur(); activate(p.id); })(); 0`); await sleep(300);
   for (let i = 0; i < 6 && !(await js('active().url === START')); i++) { key('Tab', ['control']); await sleep(250); }
   await sleep(300);
   const onBar = await js(`document.activeElement === document.querySelector('#tabs .tab.active input')`);

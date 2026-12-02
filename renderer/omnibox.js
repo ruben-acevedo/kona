@@ -163,6 +163,9 @@ const omnibox = {
     this.otherTabs = [];
     if (!library.isPrivate()) api?.otherTabs?.().then((l) => { this.otherTabs = Array.isArray(l) ? l : []; }).catch(() => {});
     this.update(true);
+    // switching tabs: the tab is still growing (0.4 s) when the focus arrives, so the list follows it until it settles
+    const t0 = performance.now(), follow = () => { if (this.input === input && performance.now() - t0 < 500) { this.place(); requestAnimationFrame(follow); } };
+    requestAnimationFrame(follow);
   },
   close() {
     this.el.classList.remove('show');
