@@ -1,0 +1,192 @@
+'use strict';
+// Each function runs in a fresh renderer with its own in-memory session and mocked Kona API.
+module.exports = [
+  ...require('./pages'),
+  ...require('./panels'),
+  ...require('./sweep'),
+  ['Settings renders profile, permission and download controls', () => {
+    openSettings();
+    return [active().url, $('#st-main').textContent.includes('Personal'), !!$('[data-perm="camera"]'), $('#st-main').textContent.includes('System Downloads folder')];
+  }, ['kona://settings', true, true, true]],
+  ['Bookmark folders reject cycles and preserve nested favorites when imported again', () => {
+    const parent = bookmarks.addFolder('Science'), nested = bookmarks.addFolder('Maps', parent.id);
+    bookmarks.add('https://maps.test', 'Map');
+    const map = bookmarks.find('https://maps.test/');
+    bookmarks.move(map.id, nested.id, 'inside');
+    const cycle = bookmarks.move(parent.id, nested.id, 'inside');
+    const count = bookmarks.importTree([{...map, id:'copy'}]);
+    openSidebarView('bookmarks');
+    return [cycle, count, bookmarks.get(nested.id).children[0].title, $('#sb-list').textContent.includes('Science')];
+  }, [false, 0, 'Map', true]],
+  ['Reading list filters read items while history remains searchable', () => {
+    readingList.add('https://book.test', 'A book');
+    openSidebarView('reading');
+    $('#sb-list [data-act="toggle-read"]').click();
+    const unread = readingList.unread();
+    browseHistory.addVisit('https://book.test', 'A book');
+    openSidebarView('history');
+    $('#hist-q').value = 'missing';
+    $('#hist-q').dispatchEvent(new Event('input', { bubbles: true }));
+    return [unread, $('#sb-list').textContent.includes('A book'), browseHistory.matchVisits('book', 1)[0].title];
+  }, [0, false, 'A book']],
+  ['Omnibox selects a scoped site search and restores ordinary suggestions', () => {
+    const t = active(), input = $('#tabs .active input');
+    browseHistory.addSearch('book review');
+    omnibox.open(input, t);
+    input.value = 'book';
+    omnibox.update();
+    const seen = omnibox.items.some(x => x.query === 'book review');
+    omnibox.enterKeyword(keywordFor('w'));
+    input.value = 'two words';
+    omnibox.update();
+    const target = omnibox.choice().url;
+    omnibox.leaveKeyword();
+    omnibox.close();
+    return [seen, target, omnibox.isOpen()];
+  }, [true, 'https://en.wikipedia.org/w/index.php?search=two+words', false]],
+  ['Private sessions discard their tabs and restore the previous group', async () => {
+    const group = tabSets.createGroup('Work');
+    await library.switchTo(group.id);
+    navigate(active(), 'https://work.test');
+    await library.switchTo('private');
+    navigate(active(), 'https://private.test');
+    library.reportSession();
+    const snap = fixture.calls.filter(c => c[0] === 'sessionUpdate').at(-1)[1];
+    await library.switchTo(group.id);
+    return [snap.tabs.length, active().url, library.isPrivate(), JSON.stringify(tabSets.data).includes('private.test')];
+  }, [0, 'https://work.test', false, false]],
+  ['Pinned tabs stay in front and are excluded from the session snapshot', () => {
+    const one = newTab('https://one.test', false);
+    library.pin(one);
+    const two = newTab('https://two.test', false);
+    const pinned = tabs[0] === one && !library.snapshot().tabs.some(x => x.url === one.url);
+    library.unpin(one);
+    moveTabBy(two, -1);
+    closeTab(two.id);
+    reopenClosedTab();
+    return [pinned, active().url, pinnedTabs.list.length];
+  }, [true, 'https://two.test', 0]],
+  ['Webview navigation updates history, title, favicon and fullscreen state', () => {
+    const t = newTab('https://example.test', false);
+    const event = (name, detail = {}) => t.wv.dispatchEvent(Object.assign(new Event(name), detail));
+    event('did-start-loading');
+    event('did-navigate', {url:'https://example.test/article'});
+    event('page-title-updated', {title:'New article'});
+    event('page-favicon-updated', {favicons:['data:,icon']});
+    event('did-stop-loading');
+    event('enter-html-full-screen');
+    const full = document.body.classList.contains('page-fullscreen');
+    event('leave-html-full-screen');
+    return [t.url, t.title, t.favicon, t.loading, full, browseHistory.matchVisits('article', 1)[0].title];
+  }, ['https://example.test/article','New article','data:,icon',false,true,'New article']],
+  ['A crashed tab is rebuilt at the previous address', () => {
+    fixture.emit('session:restore-tabs', {tabs:[{url:'https://spring.test'}]});
+    const t = active(), old = t.wv;
+    fixture.emit('tab:crashed', {id:old.getWebContentsId()});
+    const shown = !$('#crash-pane').hidden;
+    $('#crash-reload').click();
+    return [shown, $('#crash-pane').hidden, old !== t.wv, t.wv.getURL()];
+  }, [true, true, true, 'https://spring.test']],
+  ['Safe browsing returns to the prior page and a denied override keeps the warning', async () => {
+    const t = newTab('https://previous.test', false);
+    fixture.emit('safe:blocked', {wcId:t.wv.getWebContentsId(), url:'https://blocked.test/', threat:'malware'});
+    $('#safe-go').click();
+    await Promise.resolve();
+    const label = $('#safe-title').textContent;
+    $('#safe-back').click();
+    return [label, t.url, t.blocked, $('#safe-pane').hidden];
+  }, ['Dangerous site ahead', 'https://previous.test', null, true]],
+  ['Site rules persist a cookie exception and offer to reload the page', async () => {
+    defaults.siteKey = 'example.test';
+    const t = newTab('https://example.test', false);
+    toggleSitePop(t, $('#tabs'), true);
+    await Promise.resolve();
+    const select = $('#site-pop [data-kind="cookies"]');
+    select.value = 'block';
+    select.dispatchEvent(new Event('change', {bubbles:true}));
+    return [getSiteRule('example.test','cookies'), $('#site-pop').textContent.includes('Connection is secure')];
+  }, ['block',true]],
+  ['Download progress and final state reach both the sidebar and persisted history', () => {
+    const d = {id:7, start:10, name:'paper.pdf', url:'https://example.test/paper', path:'paper.pdf', received:0, total:2048};
+    fixture.emit('download:start', d);
+    openSidebarView('downloads');
+    fixture.emit('download:progress', {...d, received:1024, paused:true});
+    const paused = $('#sb-list').textContent.includes('Paused');
+    fixture.emit('download:done', {...d, received:2048, state:'completed'});
+    fixture.emit('download:start', {...d, id:8, priv:true});
+    const records = JSON.parse(localStorage.getItem(profileKey('downloads')));
+    return [paused, records.length, records[0].id, records[0].state, $('#btn-downloads').hidden];
+  }, [true,1,null,'completed',false]],
+  ['Media controls hide another private tab and target the selected player', () => {
+    fixture.emit('media:list', [{wcId:1,title:'Public',url:'https://radio.test',playing:true,actions:['nexttrack']}, {wcId:2,priv:true,title:'Private'}]);
+    $('#btn-media').click();
+    const titles = $$('.md-title').map(e => e.textContent);
+    $('#media-pop [data-act="nexttrack"]').click();
+    fixture.emit('media:list', []);
+    return [titles, fixture.calls.find(c => c[0] === 'mediaControl'), $('#btn-media').hidden];
+  }, [['Public'],['mediaControl',1,'nexttrack'],true]],
+  ['Screen picker requires a selection and sends the chosen source and audio flag', async () => {
+    fixture.emit('share:pick', {id:4,origin:'https://meet.test',audio:true});
+    const disabled = $('#share-go').disabled;
+    fixture.emit('share:sources', {id:4,sources:[{type:'screen',id:'screen:1',name:'Main'}]});
+    await Promise.resolve();
+    $('#share-grid [data-src]').click();
+    $('#share-audio').checked = true;
+    $('#share-go').click();
+    fixture.emit('share:started',{id:4,origin:'https://meet.test',wcId:1,what:'screen'});
+    fixture.emit('share:ended',{id:4});
+    return [disabled,fixture.calls.find(c => c[0] === 'shareChoice'),share.active.size];
+  }, [true,['shareChoice',4,{source:'screen:1',audio:true}],0]],
+  ['Reader preferences persist across opening and closing an article', async () => {
+    defaults['reader.open'] = {active:true};
+    const t = newTab('https://news.test', false);
+    fixture.emit('reader:state',{id:t.wv.getWebContentsId(),available:true,active:false,host:'news.test'});
+    await openReader(t);
+    await openReaderPop($('#tabs'));
+    await setReader({font:'georgia',theme:'sepia'});
+    const selected = $('#reader-pop [data-font="georgia"]').classList.contains('on');
+    await closeReader(t);
+    return [selected, settings.reader.theme, t.reader.active];
+  }, [true,'sepia',false]],
+  ['Autofill retains the editor on invalid input and closes after a successful save', async () => {
+    openAfEditor('card');
+    defaults['af.saveCard'] = 'invalid';
+    await saveAfEditor();
+    const retained = afState.editing.kind;
+    defaults['af.saveCard'] = true;
+    await saveAfEditor();
+    openAfEditor('address');
+    $('#af-form [data-f="city"]').value = ' Town ';
+    defaults['af.saveAddress'] = true;
+    await saveAfEditor();
+    return [retained, afState.editing, fixture.calls.find(c => c[0] === 'af.saveAddress')[1].city];
+  }, ['card',null,'Town']],
+  ['Passwords render saved accounts and dismiss a superseded save offer', async () => {
+    defaults['pw.list'] = {entries:[{id:'a',host:'site.test',username:'Alex',origin:'https://site.test'}],never:['https://never.test'],encryption:true};
+    await openPasswordSheet();
+    const account = $('#pw-sheet').textContent.includes('Alex');
+    for (const id of [1,2]) fixture.emit('pw:offer-save',{id,host:'site.test',username:'Alex'});
+    closeBubble();
+    return [account,fixture.calls.filter(c => c[0] === 'pw.answer').map(c => c.slice(1))];
+  }, [true,[[1,'dismiss'],[2,'dismiss']]]],
+  ['An idle background tab releases its webview and retains its restore token', async () => {
+    defaults.tabSuspendInfo = {kb:8192};
+    defaults.tabStash = 'stored';
+    const t = newTab('https://idle.test', false);
+    newTab();
+    t.lastSeen = 1;
+    settings.memorySaver = true;
+    await saver.tick();
+    const note = suspendedNote(t);
+    const saved = t.restore;
+    activate(t.id);
+    return [note.includes('8 MB'),saved,t.wv.getAttribute('src')];
+  }, [true,'stored','about:blank#kona-restore-stored']],
+  ['Importing selected browser data merges history and replaces default bookmarks', async () => {
+    defaults.importSources = [{id:'work',browser:'Chrome',profile:'Work'}];
+    defaults.importRead = {bookmarks:[{id:'a',url:'https://atlas.test',title:'Atlas'}],bookmarkCount:1,history:{visits:[],searches:[]},addresses:[],extensions:[],errors:[]};
+    await openImport();
+    await runImport();
+    return [imp.phase,bookmarks.all().map(b => b.title),$('#imp-body').textContent.includes('1')];
+  }, ['done',['Atlas'],true]],
+];

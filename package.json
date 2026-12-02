@@ -8,6 +8,8 @@
     "start": "node scripts/start.js",
     "windows": "node scripts/windows.js",
     "test": "node scripts/test.js",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 --test-coverage-include=main/**/*.js --test-coverage-include=preload/**/*.js --test-coverage-include=renderer/**/*.js tests/unit/*.test.js",
     "test:windows": "node scripts/windows.js --test",
     "icons": "electron scripts/icons.js",
     "dist": "node scripts/dist.js",

@@ -1,0 +1,121 @@
+'use strict';
+module.exports = [
+  ['Page menus show actions appropriate to the clicked content and dispatch spelling replacements', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId();
+    const menu=params=>{fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,...params}});return ctx.items.map(x=>x.label);};
+    const blank=menu({}).includes('Print…');
+    const image=menu({mediaType:'image',srcURL:t.url,linkURL:t.url}).includes('Copy image');
+    const video=menu({mediaType:'video',srcURL:t.url,mediaFlags:{isPaused:true}}).includes('Play');
+    const suggestions=menu({isEditable:true,misspelledWord:'teh',dictionarySuggestions:['the']});
+    runItem(suggestions.indexOf('the')); await Promise.resolve();
+    return [blank,image,video,fixture.calls.find(c=>c[0]==='ctxDo').slice(2)];
+  },[true,true,true,['replace',{x:10,y:20,word:'the'}]]],
+  ['Overview keyboard navigation activates the selected tab and returns focus to the page', async () => {
+    const first=active();
+    newTab('https://example.test',false);
+    openSettings();
+    await openOverview();
+    overviewKey({key:'Home'}); overviewKey({key:'ArrowRight'}); overviewKey({key:'Enter'});
+    const selected=active().url;
+    shortcut('1');
+    return [selected,first===active(),ovOpen(),$('#ov-count').textContent];
+  },['https://example.test',true,false,'3 Tabs']],
+  ['Profile editor bounds names and protects the last profile from deletion', async () => {
+    openProfileSheet('edit',PROFILES.current);
+    const protectedLast=$('#pf-delete').hidden;
+    $('#pf-name').value='x'.repeat(45);
+    await saveProfile();
+    toggleProfilePop(true);
+    const name=PROFILES.currentProfile().name;
+    const inMenu=$('#pf-list').textContent.includes(name);
+    toggleProfilePop(false);
+    const second=PROFILES.create({name:'Extra',avatar:{type:'preset',id:'pine'}});
+    const pending=deleteProfile(second.id);
+    answerAsk(true);
+    await pending;
+    return [protectedLast,name.length,inMenu,PROFILES.list.length];
+  },[true,32,true,1]],
+  ['Extensions pin automatically, unpin on demand and direct popup activation to the current profile', async () => {
+    defaults.extList=[{id:'abc',name:'Fixture extension',options:'options.html'}];
+    defaults.extActionState={actions:[{id:'abc',text:'4',title:'Four'}]};
+    await refreshExtensions(); autoPin(); await refreshExtActions();
+    const badge=$('#ext-pinned .ext-badge').textContent;
+    $('#btn-ext').click();
+    $('#ext-pop [data-pin]').click();
+    const cleared=!$('#ext-pinned [data-ext]');
+    $('#ext-pop .ext-pop-row').click();
+    const call=fixture.calls.find(c=>c[0]==='extActionActivate');
+    return [badge,cleared,call[1],call[2].extensionId];
+  },['4',true,'persist:kona','abc']],
+  ['App install sheet uses the manifest name and opens the installed app from its scope', async () => {
+    const t=newTab('https://app.test/path',false);
+    defaults['apps.inspect']={name:'Notebook',icon:'data:image/png;base64,YQ==',scope:'https://app.test/',startUrl:'https://app.test/path'};
+    defaults['apps.install']={id:'demo',name:'Notes'};
+    await openInstallSheet(t);
+    const initial=$('#app-name').value;
+    $('#app-name').value='Notes'; await installFromSheet();
+    fixture.emit('apps:changed',[{id:'demo',name:'Notes',partition:t.partition,scope:'https://app.test/'}]);
+    const [item]=appMenuItems(t);
+    item.run();
+    return [initial,fixture.calls.find(c=>c[0]==='apps.install')[1].name,fixture.calls.find(c=>c[0]==='apps.open').slice(1)];
+  },['Notebook','Notes',['demo','https://app.test/path']]],
+  ['Print preview keeps the sheet open after canceling Save as PDF', async () => {
+    const t=newTab('https://doc.test',false);
+    defaults['print.preview']={url:'about:blank',pages:3,total:3};
+    defaults['print.pdf']={ok:false,reason:'canceled'};
+    await openPrint(t);
+    preview(true);
+    await new Promise(resolve=>setTimeout(resolve,12));
+    const label=$('#pr-count').textContent;
+    await doPrint();
+    const retry=pr.t===t && !$('#pr-go').disabled;
+    closePrint();
+    return [label,retry,pr.wv,fixture.calls.some(c=>c[0]==='print.done')];
+  },['3 pages',true,null,true]],
+  ['License viewer expands the selected notice and issue drafts exclude tab history', async () => {
+    const notice={name:'Kona',license:'MIT',text:'Fixture notice',url:'https://project.test'};
+    defaults.appLicenses={kona:notice,electron:{...notice,name:'Electron'},packages:[],data:[]};
+    await openLicenses();
+    $('#lic-list .lic-head').click();
+    const expanded=$('#lic-list .lic-head').getAttribute('aria-expanded');
+    browseHistory.addVisit('https://private-history.test','Private');
+    await reportProblem();
+    const url=new URL(active().url), body=url.searchParams.get('body');
+    return [expanded,url.hostname,body.includes('Kona: test'),body.includes('private-history')];
+  },['true','github.com',true,false]],
+  ['Site search editor rejects duplicate shortcuts and saves normalized keywords', () => {
+    openSiteSearchSheet();
+    $('#ss-add').click();
+    const row=$$('.ss-row').at(-1);
+    const edit=(field,value)=>{const el=row.querySelector('[data-f="'+field+'"]'); el.value=value; el.dispatchEvent(new Event('input',{bubbles:true}));};
+    edit('name',' Custom '); edit('keyword','W'); edit('url','https://custom.test/?q=%s');
+    $('#ss-save').click();
+    const duplicate=$('#ss-sheet').classList.contains('show');
+    edit('keyword',' C X '); $('#ss-save').click();
+    return [duplicate,settings.siteSearch.at(-1).keyword,keywordFor('cx').site.name];
+  },[true,'cx','Custom']],
+  ['Permission prompts queue by arrival and remember the selected origin', async () => {
+    const req={origin:'https://perm.test',partition:library.partition(),kinds:['camera']};
+    fixture.emit('perm:ask',{...req,id:1}); fixture.emit('perm:ask',{...req,id:2,kinds:['microphone']});
+    $('#perm-yes').click(); await new Promise(resolve=>setTimeout(resolve,260)); $('#perm-no').click();
+    return [settings.sites[req.origin].camera,settings.sites[req.origin].microphone];
+  },['allow','block']],
+  ['Link drops at the end create a new tab and reject local file URLs', () => {
+    const send=url=>{
+      const dataTransfer=new DataTransfer(); dataTransfer.setData('text/uri-list',url);
+      for (const type of ['dragover','drop']) $('#tabs').dispatchEvent(new DragEvent(type,{dataTransfer,clientX:20000,bubbles:true,cancelable:true}));
+    };
+    send('# comment\nhttps://link.test');
+    send('file:///ignored');
+    return [tabs.length,active().url];
+  },[2,'https://link.test']],
+  ['Find and zoom controls apply to the active site and restore the default zoom', () => {
+    const t=newTab('https://search.test',false);
+    shortcut('f'); $('#fb-input').value='needle'; findBar.search(true,true);
+    findBar.setCount({matches:3,activeMatchOrdinal:2});
+    const count=$('#fb-count').textContent;
+    findBar.close(); shortcut('+'); const enlarged=zoomFor(t.url)>1;
+    shortcut('0');
+    return [count,enlarged,zoomFor(t.url),findBar.isOpen()];
+  },['2 of 3',true,1,false]],
+];
