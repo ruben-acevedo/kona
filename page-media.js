@@ -1,8 +1,8 @@
-// Controle de mídia global (N16): guarda os botões de mídia que a página registra
-// (navigator.mediaSession.setActionHandler: tocar, pausar, faixa anterior/seguinte) para o painel ♪ do
-// Kona acioná-los, como o controle de mídia do Chrome. Também informa o que está tocando (título,
-// artista, capa). Só no quadro principal. A troca de mensagens com a página usa eventos de nome
-// aleatório, e a função substituída tem cara de nativa (toString igual ao do Chrome).
+// Global media control (N16): keeps the media buttons the page registers
+// (navigator.mediaSession.setActionHandler: play, pause, previous/next track) so Kona's ♪ panel
+// can trigger them, like Chrome's media control. Also reports what is playing (title,
+// artist, artwork). Main frame only. Messages with the page use randomly named
+// events, and the replaced function looks native (toString like Chrome's).
 const { contextBridge, ipcRenderer } = require('electron');
 
 if (process.isMainFrame) {
@@ -47,8 +47,8 @@ if (process.isMainFrame) {
       window.addEventListener(`${ev}:a`, (e) => {
         const action = String(e.detail);
         const h = handlers.get(action);
-        if (h) { try { h({ action }); } catch { /* a página que trate */ } return; }
-        // sem botão registrado: toca/pausa os vídeos e áudios da página
+        if (h) { try { h({ action }); } catch { /* the page's problem */ } return; }
+        // no registered button: plays/pauses the page's videos and audio
         if (action === 'pause') for (const el of media()) el.pause();
         if (action === 'play') media().find((el) => el.paused && el.currentSrc)?.play().catch(() => {});
       });
@@ -61,7 +61,7 @@ if (process.isMainFrame) {
     reply = null;
     window.dispatchEvent(new CustomEvent(`${ev}:q`));
     let data = null;
-    try { data = JSON.parse(reply); } catch { /* página sem mediaSession */ }
+    try { data = JSON.parse(reply); } catch { /* page without mediaSession */ }
     ipcRenderer.send('media:state', data);
   });
   ipcRenderer.on('media:action', (_e, action) => window.dispatchEvent(new CustomEvent(`${ev}:a`, { detail: String(action) })));

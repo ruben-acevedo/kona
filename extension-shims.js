@@ -1,9 +1,9 @@
-// Compatibilidade para APIs de extensão que faltam no Electron. O electron-chrome-extensions completa o
-// objeto `chrome` (chrome.commands, chrome.action…), mas o Electron também expõe `browser` (o nome
-// das APIs no Firefox) sem esses complementos; extensões como o uBlock Origin Lite preferem `browser`
-// e paravam no primeiro erro (browser.commands indefinido), deixando o popup vazio. Aqui `browser`
-// recebe o que falta a partir de `chrome`, e chrome.commands existe mesmo sem a biblioteca.
-// Só roda em service workers e páginas de extensões (chrome-extension://), nunca em sites.
+// Compatibility for extension APIs missing in Electron. electron-chrome-extensions completes the
+// `chrome` object (chrome.commands, chrome.action…), but Electron also exposes `browser` (the name
+// of the APIs in Firefox) without those additions; extensions like uBlock Origin Lite prefer `browser`
+// and stopped at the first error (browser.commands undefined), leaving the popup empty. Here `browser`
+// gets what's missing from `chrome`, and chrome.commands exists even without the library.
+// Only runs in service workers and extension pages (chrome-extension://), never on sites.
 const { contextBridge } = require('electron');
 
 function shim() {
@@ -14,16 +14,16 @@ function shim() {
   if (!c.commands && !Object.isFrozen(c)) c.commands = commands;
   const b = globalThis.browser;
   if (b && b !== c && !Object.isFrozen(b)) {
-    // as versões completas (chrome.tabs que enxerga as abas do Kona etc.) valem também em `browser`
+    // the complete versions (chrome.tabs that sees Kona's tabs etc.) apply to `browser` too
     for (const k of Object.keys(c)) if (b[k] !== c[k]) { try { b[k] = c[k]; } catch { /* somente leitura */ } }
     if (!b.commands) { try { b.commands = commands; } catch { /* somente leitura */ } }
   }
 }
 
-// service workers de extensão (no preload deles não há location) e páginas chrome-extension://
+// extension service workers (their preload has no location) and chrome-extension:// pages
 const isExtension = process.type === 'service-worker' || (typeof location !== 'undefined' && location.protocol === 'chrome-extension:');
 if (isExtension) {
   try {
     if ('executeInMainWorld' in contextBridge) contextBridge.executeInMainWorld({ func: shim });
-  } catch { /* contexto sem acesso ao mundo principal: segue sem */ }
+  } catch { /* context without access to the main world: carry on without */ }
 }

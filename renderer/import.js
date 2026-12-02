@@ -1,7 +1,7 @@
 'use strict';
-// Importar de outro navegador (Chrome, Edge, Brave): favoritos com pastas, histórico e extensões.
-// A leitura dos arquivos é feita no processo principal (importer.js); aqui ficam a janela e a
-// aplicação no perfil em uso. Também oferecida no primeiro uso, quando o perfil ainda está vazio.
+// Import from another browser (Chrome, Edge, Brave): favorites with folders, history and extensions.
+// Reading the files happens in the main process (importer.js); here live the window and the
+// application to the profile in use. Also offered on first use, while the profile is still empty.
 
 const imp = { sources: [], data: null, sel: null, phase: 'choose', busy: false };
 const IMPORT_OFFERED = 'kona:import-offered';
@@ -33,8 +33,8 @@ async function loadSource(id) {
   imp.data = null;
   renderImport();
   const data = await api?.importRead(id);
-  if (imp.sel !== id) return; // trocou de fonte enquanto lia
-  // páginas de resultado de busca não entram como sites (as buscas já vêm à parte)
+  if (imp.sel !== id) return; // switched sources while reading
+  // search result pages don't come in as sites (searches come separately)
   if (data) data.history.visits = data.history.visits.filter((v) => !isSearchUrl(v.url));
   imp.data = data;
   imp.pick = {
@@ -86,12 +86,12 @@ function renderImport() {
 function setImportFooter() {
   const go = $('#imp-go'), cancel = $('#imp-cancel'), hint = $('#imp-hint');
   hint.textContent = '';
-  $('#imp-close').hidden = imp.phase === 'working'; // sem fechar no meio da importação
+  $('#imp-close').hidden = imp.phase === 'working'; // no closing in the middle of the import
   if (imp.phase === 'done' || imp.phase === 'none') {
     cancel.hidden = true; go.hidden = false; go.disabled = false; go.textContent = tl('Done');
     return;
   }
-  // importando: sem botões (só o progresso); voltam no fim como tl("Done")
+  // importing: no buttons (only the progress); they come back at the end as tl("Done")
   if (imp.phase === 'working') { cancel.hidden = true; go.hidden = true; hint.textContent = tl('This may take a moment. Keep Kona open.'); return; }
   cancel.hidden = false; go.hidden = false; go.textContent = tl('Import');
   const p = imp.pick;
@@ -164,10 +164,10 @@ $('#imp-cancel').addEventListener('click', closeImport);
 $('#imp-close').addEventListener('click', closeImport);
 hydrateIcons($('#import-sheet'));
 
-/* Primeiro uso: perfil ainda vazio (favoritos padrão e quase nenhum histórico) e um navegador para importar */
+/* First use: profile still empty (default favorites and almost no history) and a browser to import from */
 (async () => {
   if (localStorage.getItem(IMPORT_OFFERED) || library.isPrivate?.() || params.get('nowelcome')) return;
-  await profileSetup; // primeiro o perfil (profiles-ui.js), depois a importação
+  await profileSetup; // first the profile (profiles-ui.js), then the import
   localStorage.setItem(IMPORT_OFFERED, '1');
   if (!bookmarks.isDefaultList() || browseHistory.data.visits.length > 5) return;
   const list = (await api?.importSources()) || [];

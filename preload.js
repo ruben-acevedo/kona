@@ -16,18 +16,18 @@ contextBridge.exposeInMainWorld('kona', {
   maximize: () => ipcRenderer.send('win:maximize'),
   devtools: () => ipcRenderer.send('win:devtools'),
   toggleFullscreen: () => ipcRenderer.send('win:fullscreen'),
-  // várias janelas
+  // several windows
   newWindow: (url) => ipcRenderer.invoke('win:new', url),
   windowCount: () => ipcRenderer.invoke('win:count'),
   windowRole: () => ipcRenderer.invoke('win:role'),
   otherWindows: () => ipcRenderer.invoke('win:others'),
   tabMove: (data) => ipcRenderer.invoke('tab:move', data),
-  // economia de memória (O1)
+  // memory saver (O1)
   tabSuspendInfo: (wcId, partition) => ipcRenderer.invoke('tab:suspend-info', wcId, partition),
   tabStash: (wcId) => ipcRenderer.invoke('tab:stash', wcId),
   tabStashDrop: (token) => ipcRenderer.send('tab:stash-drop', token),
   sysMemory: () => ipcRenderer.invoke('sys:memory'),
-  // proteção contra golpes e malware (O2)
+  // scam and malware protection (O2)
   safeAllow: (wcId, url) => ipcRenderer.invoke('safe:allow', wcId, url),
   safeStatus: () => ipcRenderer.invoke('safe:status'),
   safeUpdate: () => ipcRenderer.invoke('safe:update'),
@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('kona', {
   tabPinned: (wcId, on) => ipcRenderer.send('tab:pinned', wcId, !!on),
   setLanguage: (lang) => ipcRenderer.send('lang:set', lang),
   sessionUpdate: (snap) => ipcRenderer.send('session:update', snap),
-  // endereços e cartões (o número do cartão nunca chega à interface)
+  // addresses and cards (the card number never reaches the UI)
   af: {
     setPrefs: (p) => ipcRenderer.invoke('af:set-prefs', p),
     fill: (suggestId, itemId) => ipcRenderer.invoke('af:fill', suggestId, itemId),
@@ -92,7 +92,7 @@ contextBridge.exposeInMainWorld('kona', {
   permReply: (id, allow) => ipcRenderer.send('perm:reply', { id, allow }),
   showDownload: (file) => ipcRenderer.invoke('download:show', file),
   ctxDo: (id, act, data) => ipcRenderer.invoke('ctx:do', id, act, data),
-  // senhas (o processo principal confere origem e Windows Hello; a interface nunca guarda senhas)
+  // passwords (the main process checks the origin and Windows Hello; the UI never keeps passwords)
   pw: {
     setOffer: (on) => ipcRenderer.invoke('pw:set-offer', on),
     fill: (suggestId, accountId, generated) => ipcRenderer.invoke('pw:fill', suggestId, accountId, generated),
@@ -107,7 +107,7 @@ contextBridge.exposeInMainWorld('kona', {
     importCsv: () => ipcRenderer.invoke('pw:import'),
     exportCsv: () => ipcRenderer.invoke('pw:export'),
   },
-  // extensões: estado dos botões (ícone, contador, título), abrir popup, abas pedidas por extensões
+  // extensions: button state (icon, badge, title), open popup, tabs requested by extensions
   extActionState: (partition) => ipcRenderer.invoke('crx-msg-remote', partition, 'browserAction.getState'),
   extActionActivate: (partition, details) => ipcRenderer.invoke('crx-msg-remote', partition, 'browserAction.activate', details),
   extActionObserve: (partition) => ipcRenderer.invoke('crx-msg-remote', partition, 'browserAction.addObserver'),

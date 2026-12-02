@@ -1,12 +1,12 @@
 'use strict';
-// Gerenciador de senhas na interface (como o do Chrome): a lista de contas sob o campo de login da
-// página (e a senha forte sugerida em cadastros), o balão "Save password?" e a tela de gerenciamento
-// (Settings → Passwords). A interface nunca guarda senhas: só mostra o que o processo principal
-// devolve, e mostrar/copiar/exportar passam pelo Windows Hello lá.
+// Password manager in the UI (like Chrome's): the account list under the page's sign-in
+// field (and the strong password suggested on sign-ups), the "Save password?" bubble and the management screen
+// (Settings → Passwords). The UI never keeps passwords: it only shows what the main process
+// returns, and revealing/copying/exporting go through Windows Hello there.
 
 const pwState = { count: null, list: null, suggest: null, pressing: false, offer: null, revealed: new Map(), editing: null };
 
-/* ───────────── Contas sob o campo (página) ───────────── */
+/* ───────────── Accounts under the field (page) ───────────── */
 function hideSuggest() {
   if (pwState.pressing) return;
   $('#pw-suggest').classList.remove('show');
@@ -14,9 +14,9 @@ function hideSuggest() {
 }
 api?.on('pw:suggest', (s) => {
   const t = active();
-  let wcId = -1; try { wcId = t?.wv?.getWebContentsId(); } catch { /* sem webview */ }
+  let wcId = -1; try { wcId = t?.wv?.getWebContentsId(); } catch { /* no webview */ }
   if (!t?.wv || s.wcId !== wcId) return;
-  if (Date.now() - (pwState.filledAt || 0) < 1000) return; // a volta do foco logo depois de preencher
+  if (Date.now() - (pwState.filledAt || 0) < 1000) return; // focus coming back right after filling
   pwState.suggest = s;
   pwState.shownAt = Date.now();
   const box = $('#pw-suggest');
@@ -29,7 +29,7 @@ api?.on('pw:suggest', (s) => {
       <span class="pw-txt"><b>${tl('Use suggested strong password')}</b><small class="pw-mono">${escapeHtml(s.generate)}</small></span>
     </div><p class="pw-note">${tl('Kona saves this password for you. You can see it in Settings › Passwords.')}</p>` : '';
   box.innerHTML = gen + accounts + `<div class="pop-sep"></div><div class="pw-opt pw-manage" data-manage="1" role="option"><span class="pw-ic">${icon('gear')}</span><span class="pw-txt"><b>${tl('Manage passwords…')}</b></span></div>`;
-  // posição: logo abaixo do campo (no frame principal); em iframes, no topo da página
+  // position: right below the field (in the main frame); in iframes, at the top of the page
   const r = t.wv.getBoundingClientRect();
   const f = s.top && s.rect ? s.rect : { x: 16, y: 8, width: 300, height: 0 };
   const zoom = typeof zoomFor === 'function' ? zoomFor(t.url) : 1;
@@ -58,13 +58,13 @@ $('#pw-suggest').addEventListener('click', async (e) => {
 });
 document.addEventListener('mouseup', () => { setTimeout(() => { pwState.pressing = false; }, 0); });
 document.addEventListener('mousedown', (e) => { if (!e.target.closest('#pw-suggest')) hideSuggest(); }, true);
-// clique na página fecha a lista — mas não a que o próprio clique abriu (focar o campo a mostra)
+// a click on the page closes the list — but not the one the click itself opened (focusing the field shows it)
 api?.on('page:mousedown', () => {
   const at = Date.now();
   setTimeout(() => { if (!pwState.pressing && (pwState.shownAt || 0) < at) hideSuggest(); }, 150);
 });
 
-/* ───────────── Balão "Save password?" ───────────── */
+/* ───────────── "Save password?" bubble ───────────── */
 function closeBubble() {
   const b = $('#pw-bubble');
   if (!b.classList.contains('show')) return false;
@@ -74,7 +74,7 @@ function closeBubble() {
   return true;
 }
 api?.on('pw:offer-save', (o) => {
-  if (pwState.offer && pwState.offer.id !== o.id) api?.pw.answer(pwState.offer.id, 'dismiss'); // a nova substitui
+  if (pwState.offer && pwState.offer.id !== o.id) api?.pw.answer(pwState.offer.id, 'dismiss'); // the new one replaces it
   pwState.offer = o;
   const b = $('#pw-bubble');
   b.innerHTML = `<div class="pwb-head"><span class="pw-ic">${icon('key')}</span><div><h3 id="pwb-title">${o.update ? tl('Update password?') : tl('Save password?')}</h3><p>${escapeHtml(o.host)}</p></div>
@@ -206,7 +206,7 @@ api?.on('pw:changed', async () => {
   if (active()?.url === SETTINGS) settingsPage.refresh?.();
 });
 
-// Escape fecha a lista e o balão; trocar de aba também
+// Escape closes the list and the bubble; so does switching tabs
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (closeBubble() | ($('#pw-suggest').classList.contains('show') && (hideSuggest(), true)))) e.stopPropagation(); }, true);
 library.onChange(() => { hideSuggest(); });
 hydrateIcons($('#pw-sheet'));

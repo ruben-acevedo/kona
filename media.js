@@ -1,7 +1,7 @@
-// Controle de mídia global (N16): acompanha as abas que tocam vídeo ou áudio (de todas as janelas) e
-// atende o painel ♪ da interface: tocar/pausar, faixa anterior/seguinte e ir para a aba. Os botões da
-// própria página (navigator.mediaSession) chegam por page-media.js; sem eles, tocar/pausar age nos
-// vídeos e áudios da página.
+// Global media control (N16): follows the tabs playing video or audio (from every window) and
+// serves the UI's ♪ panel: play/pause, previous/next track and go to the tab. The page's own
+// buttons (navigator.mediaSession) arrive through page-media.js; without them, play/pause acts on the
+// page's videos and audio.
 const { ipcMain, webContents } = require('electron');
 const { onUi, handleUi } = require('./ipc');
 
@@ -16,13 +16,13 @@ function push() {
 }
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : '');
 
-/** Uma aba (webview) passa a ser acompanhada. */
+/** A tab (webview) starts being followed. */
 function watchMedia(contents) {
   const query = () => { if (!contents.isDestroyed()) contents.send('media:query'); };
   const touch = (playing) => {
     const s = sessions.get(contents.id) || {
       wcId: contents.id, title: '', artist: '', artwork: '', actions: [],
-      priv: !contents.session.isPersistent(), // modo privado: só a própria janela mostra
+      priv: !contents.session.isPersistent(), // private mode: only its own window shows it
     };
     s.url = contents.getURL();
     s.pageTitle = contents.getTitle();
@@ -34,7 +34,7 @@ function watchMedia(contents) {
   contents.on('media-started-playing', () => touch(true));
   contents.on('media-paused', () => { if (sessions.has(contents.id)) touch(false); });
   contents.on('page-title-updated', () => { const s = sessions.get(contents.id); if (s) { s.pageTitle = contents.getTitle(); query(); push(); } });
-  // outra página: o que tocava acabou
+  // another page: what was playing ended
   contents.on('did-start-navigation', (e) => {
     if (e.isMainFrame && !e.isSameDocument && sessions.delete(contents.id)) push();
   });
@@ -44,7 +44,7 @@ function watchMedia(contents) {
 function registerMedia(opts) {
   broadcast = opts.broadcast;
   winFor = opts.winFor;
-  // o que a página informou (título, artista, capa, botões que ela tem)
+  // what the page reported (title, artist, artwork, the buttons it has)
   ipcMain.on('media:state', (e, d) => {
     const s = sessions.get(e.sender.id);
     if (!s || !d || typeof d !== 'object') return;
@@ -52,7 +52,7 @@ function registerMedia(opts) {
     s.artist = str(d.artist);
     s.artwork = /^https?:\/\//i.test(d.artwork || '') ? str(d.artwork, 2000) : '';
     s.actions = Array.isArray(d.actions) ? d.actions.filter((a) => typeof a === 'string').slice(0, 20) : [];
-    // tocando/pausado vem dos avisos do Chromium (valem também para áudio fora da página)
+    // playing/paused comes from Chromium's notices (they also cover audio outside the page)
     push();
   });
   handleUi('media:list', () => [...sessions.values()]);
@@ -66,7 +66,7 @@ function registerMedia(opts) {
       if (w.isMinimized()) w.restore();
       w.show();
       w.focus();
-      w.webContents.send('ext:tab-select', wc.id); // a interface ativa a aba desse webContents
+      w.webContents.send('ext:tab-select', wc.id); // the UI activates that webContents' tab
       return;
     }
     if (action === 'toggle') action = s.playing ? 'pause' : 'play';
@@ -74,7 +74,7 @@ function registerMedia(opts) {
     wc.send('media:action', action);
     setTimeout(() => { if (!wc.isDestroyed()) wc.send('media:query'); }, 400);
   });
-  // a faixa pode mudar sem pausa (playlist): enquanto algo toca, confere de tempos em tempos
+  // the track can change without a pause (playlist): while something plays, check every so often
   setInterval(() => {
     for (const s of sessions.values()) if (s.playing) webContents.fromId(s.wcId)?.send('media:query');
   }, 4000).unref?.();

@@ -1,5 +1,5 @@
-// Ambiente para iniciar o Electron. No WSL, aponta o Chromium para a GPU real (driver D3D12 do Mesa);
-// sem isso ele cai na renderização por software (llvmpipe) e tudo fica lento.
+// Environment for starting Electron. On WSL, points Chromium at the real GPU (Mesa's D3D12 driver);
+// without it, it falls back to software rendering (llvmpipe) and everything gets slow.
 const fs = require('fs');
 
 function isWsl() {

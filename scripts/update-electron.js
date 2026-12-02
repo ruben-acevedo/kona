@@ -1,11 +1,11 @@
-// Rotina mensal, passo 1: sobe o Electron/Chromium para a versão estável mais nova da castLabs
-// (com Widevine). Troca a versão em scripts/electron-win.js e o Electron oficial do npm (o do
-// WSL/Linux) para a mesma versão. O download para Windows acontece no próximo "npm run windows".
+// Monthly routine, step 1: moves Electron/Chromium to castLabs' newest stable version
+// (with Widevine). Changes the version in scripts/electron-win.js and the official npm Electron (the
+// WSL/Linux one) to the same version. The Windows download happens on the next "npm run windows".
 //
-//   npm run update-electron            → só a mesma versão principal (ex.: 45.x → 45.y; mais seguro)
-//   npm run update-electron -- --major → aceita também uma versão principal nova (46, 47…)
+//   npm run update-electron            → only the same major version (e.g. 45.x → 45.y; safer)
+//   npm run update-electron -- --major → also accepts a new major version (46, 47…)
 //
-// Depois: npm run test:windows (suíte completa) e, passando, npm run release.
+// Then: npm run test:windows (full suite) and, if it passes, npm run release.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -29,7 +29,7 @@ const newer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return 
     .filter((r) => major || parse(r.tag_name)[0] === current[0]);
   const best = stable.reduce((b, r) => (!b || newer(parse(r.tag_name), parse(b.tag_name)) ? r : b), null);
   if (!best || !newer(parse(best.tag_name), current)) {
-    console.log(`O Electron já está na versão mais nova${major ? '' : ` da linha ${current[0]}`}: ${VERSION}.`);
+    console.log(`Electron is already on the newest version${major ? '' : ` of the ${current[0]} line`}: ${VERSION}.`);
     return;
   }
   const tag = best.tag_name;
@@ -38,6 +38,6 @@ const newer = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return 
   const src = fs.readFileSync(FILE, 'utf8');
   fs.writeFileSync(FILE, src.replace(/const TAG = '[^']+';/, `const TAG = '${tag}';`));
   execFileSync('npm', ['install', '--save-dev', '--save-exact=false', `electron@^${plain}`], { cwd: ROOT, stdio: 'inherit' });
-  console.log(`\nPronto. Agora: npm run test:windows (baixa o Electron novo e roda a suíte completa);
-passando, npm run release.`);
+  console.log(`\nDone. Now: npm run test:windows (downloads the new Electron and runs the full suite);
+if it passes, npm run release.`);
 })().catch((e) => { console.error(e.message); process.exit(1); });

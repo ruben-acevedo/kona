@@ -1,6 +1,6 @@
-/* Proteção contra golpes e malware (O2): o processo principal cancela a navegação para um site das
-   listas e avisa; aqui aparece o aviso por cima da aba (como a tela vermelha do Chrome), com
-   "Voltar à segurança" e, discreto, "Abrir mesmo assim". Download de endereço de malware: aviso. */
+/* Scam and malware protection (O2): the main process cancels the navigation to a site on the
+   lists and reports it; here the warning shows over the tab (like Chrome's red screen), with
+   "Back to safety" and, discreetly, "Open anyway". Download from a malware address: a notice. */
 const SAFE_TEXT = {
   phishing: {
     title: /*i18n*/'Deceptive site ahead',
@@ -40,15 +40,15 @@ $('#safe-back').addEventListener('click', () => {
   if (!t?.blocked) return;
   const { url } = t.blocked;
   t.blocked = null;
-  // a aba já tinha uma página antes (o site perigoso nem abriu): fica nela; senão, a página inicial
+  // the tab already had a page before (the dangerous site never opened): it stays on it; otherwise, the start page
   let cur = '';
-  try { cur = t.wv?.getURL() || ''; } catch { /* ainda sem página */ }
+  try { cur = t.wv?.getURL() || ''; } catch { /* no page yet */ }
   if (!/^https?:/.test(cur) || cur === url) {
     discardParked(t);
     t.wv?.remove();
     Object.assign(t, { wv: null, url: START, title: tl('New Tab'), favicon: null, canBack: false, canFwd: false, loading: false });
   } else {
-    // a barra volta a mostrar a página que continua aberta (não o endereço perigoso que foi pedido)
+    // the bar shows again the page that is still open (not the dangerous address that was requested)
     t.url = cur;
     try { t.title = t.wv.getTitle() || hostOf(cur); } catch { t.title = hostOf(cur); }
   }

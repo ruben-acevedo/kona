@@ -1,7 +1,7 @@
 'use strict';
-// Endereços e cartões (N9), na interface: a lista sob o campo da página, o balão "Salvar endereço?" /
-// "Salvar cartão?", o editor e a seção em Configurações. O número do cartão nunca passa por aqui
-// (só bandeira e 4 últimos dígitos); preencher um cartão pede o Windows Hello no processo principal.
+// Addresses and cards (N9), in the UI: the list under the page field, the "Save address?" /
+// "Save card?" bubble, the editor and the Settings section. The card number never passes through here
+// (only the brand and the last 4 digits); filling a card asks for Windows Hello in the main process.
 
 const afState = { list: { addresses: [], cards: [] }, suggest: null, pressing: false, shownAt: 0, offer: null, editing: null };
 
@@ -10,7 +10,7 @@ const afAddressLine = (a) => [[a.street, a.number].filter(Boolean).join(', '), a
 const afExp = (c) => (c.expMonth && c.expYear ? `${String(c.expMonth).padStart(2, '0')}/${String(c.expYear).slice(-2)}` : '');
 const afCardTitle = (c) => `${c.brand === 'Card' ? tl('Card') : c.brand} •••• ${c.last4}`;
 
-/* ───────────── Lista sob o campo ───────────── */
+/* ───────────── List under the field ───────────── */
 function afHideSuggest() {
   if (afState.pressing) return;
   $('#af-suggest').classList.remove('show');
@@ -18,9 +18,9 @@ function afHideSuggest() {
 }
 api?.on('af:suggest', (s) => {
   const t = active();
-  let wcId = -1; try { wcId = t?.wv?.getWebContentsId(); } catch { /* sem webview */ }
+  let wcId = -1; try { wcId = t?.wv?.getWebContentsId(); } catch { /* no webview */ }
   if (!t?.wv || s.wcId !== wcId) return;
-  if (Date.now() - (afState.filledAt || 0) < 1000) return; // a volta do foco logo depois de preencher
+  if (Date.now() - (afState.filledAt || 0) < 1000) return; // focus coming back right after filling
   afState.suggest = s;
   afState.shownAt = Date.now();
   const box = $('#af-suggest');
@@ -32,7 +32,7 @@ api?.on('af:suggest', (s) => {
   const note = s.kind === 'card' && !s.secure ? `<p class="pw-note">${tl('Cards are only filled in on secure (https) pages.')}</p>` : '';
   box.innerHTML = rows + note + `<div class="pop-sep"></div><div class="pw-opt pw-manage" data-manage="1" role="option"><span class="pw-ic">${icon('gear')}</span>
     <span class="pw-txt"><b>${s.kind === 'card' ? tl('Manage cards…') : tl('Manage addresses…')}</b></span></div>`;
-  // logo abaixo do campo (frame principal); em iframes, no topo da página
+  // right below the field (main frame); in iframes, at the top of the page
   const r = t.wv.getBoundingClientRect();
   const f = s.top && s.rect ? s.rect : { x: 16, y: 8, width: 300, height: 0 };
   const zoom = typeof zoomFor === 'function' ? zoomFor(t.url) : 1;
@@ -66,7 +66,7 @@ api?.on('page:mousedown', () => {
   setTimeout(() => { if (!afState.pressing && afState.shownAt < at) afHideSuggest(); }, 150);
 });
 
-/* ───────────── Balão "Salvar?" ───────────── */
+/* ───────────── "Save?" bubble ───────────── */
 function afCloseBubble(answer = 'dismiss') {
   const b = $('#af-bubble');
   if (!b.classList.contains('show')) return false;
@@ -76,7 +76,7 @@ function afCloseBubble(answer = 'dismiss') {
   return true;
 }
 api?.on('af:offer-save', (o) => {
-  if (afState.offer && afState.offer.id !== o.id) api?.af.answer(afState.offer.id, 'dismiss'); // a nova substitui
+  if (afState.offer && afState.offer.id !== o.id) api?.af.answer(afState.offer.id, 'dismiss'); // the new one replaces it
   afState.offer = o;
   const b = $('#af-bubble');
   const isCard = o.kind === 'card';
@@ -165,7 +165,7 @@ async function deleteAf(kind, id) {
   toast(kind === 'card' ? tl('Card deleted') : tl('Address deleted'));
 }
 
-/* ───────────── Seção em Configurações ───────────── */
+/* ───────────── Settings section ───────────── */
 function afSettingsSection() {
   const L = afState.list;
   const row = (kind, x) => `<div class="st-row af-row">
@@ -177,7 +177,7 @@ function afSettingsSection() {
   return settingsPage.section('enderecos', /*i18n*/'Addresses and cards',
     stRow(tl('Save and fill addresses'), tl('Kona offers to save the address when you fill in a form, and fills it in next time.'), stSwitch('autofillAddresses', settings.autofillAddresses !== false))
     + L.addresses.map((a) => row('address', a)).join('') + add('address', tl('Add address'))
-    // segundo cartão da mesma seção: os cartões de pagamento
+    // the section's second card: payment cards
     + '</div><div class="st-card st-card-gap">'
     + stRow(tl('Save and fill cards'), tl('The card number is encrypted by Windows. The security code (CVV) is never saved. Filling in a card asks for Windows Hello.'), stSwitch('autofillCards', settings.autofillCards !== false))
     + L.cards.map((c) => row('card', c)).join('') + add('card', tl('Add card')));
@@ -191,7 +191,7 @@ $('#st-main').addEventListener('click', (e) => {
 });
 
 async function loadAutofill() {
-  try { afState.list = (await api?.af.list()) || afState.list; } catch { /* sem processo principal (testes da interface) */ }
+  try { afState.list = (await api?.af.list()) || afState.list; } catch { /* no main process (UI tests) */ }
   if (active()?.url === SETTINGS) settingsPage.refresh?.();
 }
 const syncAfPrefs = () => api?.af.setPrefs({ addresses: settings.autofillAddresses !== false, cards: settings.autofillCards !== false });

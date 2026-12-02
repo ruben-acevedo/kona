@@ -1,7 +1,7 @@
 'use strict';
-// Modo leitura na interface (como o do Safari): o ícone na barra de endereço quando a página é um
-// artigo, o botão "Aa" com o leitor aberto e o painel com tamanho do texto, fontes, fundos,
-// "Listen to Page" e "Use Reader automatically" por site. A montagem do artigo fica em reader.js.
+// Reader mode in the UI (like Safari's): the icon in the address bar when the page is an
+// article, the "Aa" button with the reader open and the panel with text size, fonts, backgrounds,
+// "Listen to Page" and "Use Reader automatically" per site. Building the article lives in reader.js.
 
 const READER_FONTS = [
   ['system', /*i18n*/'System', '"Segoe UI Variable Text", "Segoe UI", sans-serif'],
@@ -16,7 +16,7 @@ const READER_FONTS = [
 const READER_THEMES = [['white', /*i18n*/'White', '#ffffff', '#1d1d1f'], ['sepia', /*i18n*/'Sepia', '#f8f1e3', '#4f321c'], ['gray', /*i18n*/'Gray', '#4a4a4d', '#e4e4e6'], ['night', /*i18n*/'Night', '#121214', '#c9c9cc']];
 const readerWcId = (t) => { try { return t?.wv?.getWebContentsId() ?? -1; } catch { return -1; } };
 const readerHost = (t) => { try { return new URL(t.url).hostname; } catch { return ''; } };
-/** Ajustes do leitor; sem fundo escolhido, segue o tema do Kona (claro → White, escuro → Night). */
+/** Reader settings; with no background chosen, follows Kona's theme (light → White, dark → Night). */
 function readerSettings() {
   const r = settings.reader || {};
   return { size: r.size ?? 5, font: r.font || 'system', theme: r.theme || (document.documentElement.dataset.theme === 'dark' ? 'night' : 'white') };

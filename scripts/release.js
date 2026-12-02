@@ -1,12 +1,12 @@
-// Publica uma versão nova do Kona no GitHub (o passo final da rotina mensal).
+// Publishes a new Kona version on GitHub (the final step of the monthly routine).
 //
-//   npm run release           → sobe o último número (0.2.0 → 0.2.1)
-//   npm run release -- 0.3.0  → uma versão escolhida
+//   npm run release           → bumps the last number (0.2.0 → 0.2.1)
+//   npm run release -- 0.3.0  → a chosen version
 //
-// Confere que está na main, sem mudanças pendentes e igual ao GitHub; troca a versão no
-// package.json, faz o commit "Release vX", envia, gera o instalador e cria o Release vX com o
-// Kona-Setup (para baixar), o motor e o latest.yml (que o Kona instalado consulta para se atualizar).
-// Rodar antes a suíte completa: npm run test:windows.
+// Checks that it's on main, with no pending changes and the same as GitHub; changes the version in
+// package.json, makes the "Release vX" commit, pushes, builds the installer and creates Release vX with
+// Kona-Setup (to download), the engine and latest.yml (which the installed Kona checks to update itself).
+// Run the full suite first: npm run test:windows.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -17,17 +17,17 @@ const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: ROOT, encodi
 const fail = (msg) => { console.error(msg); process.exit(1); };
 
 const branch = sh('git', ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-if (branch !== 'main') fail(`Publicar só a partir da main (agora: ${branch}).`);
-if (sh('git', ['status', '--porcelain']).trim()) fail('Há mudanças não salvas em commit. Faça o commit antes de publicar.');
+if (branch !== 'main') fail(`Publish only from main (now: ${branch}).`);
+if (sh('git', ['status', '--porcelain']).trim()) fail('There are uncommitted changes. Commit them before publishing.');
 sh('git', ['fetch', '-q', 'origin', 'main']);
-if (sh('git', ['rev-list', '--count', 'HEAD..origin/main']).trim() !== '0') fail('O GitHub tem commits que não estão aqui. Rode git pull antes.');
+if (sh('git', ['rev-list', '--count', 'HEAD..origin/main']).trim() !== '0') fail('GitHub has commits that aren’t here. Run git pull first.');
 
 const pkg = JSON.parse(fs.readFileSync(PKG, 'utf8'));
 const arg = process.argv.slice(2).find((a) => /^\d+\.\d+\.\d+$/.test(a));
 const [a, b, c] = pkg.version.split('-')[0].split('.').map(Number);
 const version = arg || `${a}.${b}.${c + 1}`;
 const tag = `v${version}`;
-if (sh('git', ['tag', '--list', tag]).trim() || sh('git', ['ls-remote', '--tags', 'origin', tag]).trim()) fail(`A versão ${tag} já existe.`);
+if (sh('git', ['tag', '--list', tag]).trim() || sh('git', ['ls-remote', '--tags', 'origin', tag]).trim()) fail(`Version ${tag} already exists.`);
 
 console.log(`Publicando o Kona ${version} (antes: ${pkg.version})…`);
 if (version !== pkg.version) {
@@ -35,5 +35,5 @@ if (version !== pkg.version) {
   sh('git', ['commit', '-q', '-am', `Release ${tag}`]);
 }
 sh('git', ['push', '-q', 'origin', 'main'], { stdio: 'inherit' });
-// gera tudo, sobe para um Release em rascunho (tag vX no commit atual) e publica no fim (dist.js)
+// builds everything, uploads to a draft Release (tag vX on the current commit) and publishes at the end (dist.js)
 sh('node', ['scripts/dist.js', '--publish'], { stdio: 'inherit' });

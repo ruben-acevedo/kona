@@ -1,4 +1,4 @@
-"""Os 10 grupos de avatares do Kona (principal + 3 variações), no traço do abacaxi do logo."""
+"""Kona's 10 avatar groups (main + 3 variations), in the style of the logo's pineapple."""
 import math
 from gen import lg, bg, shine, svg, LEAF, FRUIT
 
@@ -231,8 +231,8 @@ def sakura():
       <path d="M40 64 C44 72 46 78 44 86" fill="none" stroke="#6b4226" stroke-width="2.2" stroke-linecap="round"/>''' + bloom(54, 46, 1.25) + bloom(26, 72, .75) + bloom(80, 30, .6) + '<ellipse cx="44" cy="86" rx="2.6" ry="3.4" fill="#ffb3cf"/>'
     return svg(p, d, b)
 
-# ───────────── Pessoas (tons de pele) ─────────────
-TONES = {  # pele, cabelo da mulher, cabelo do homem, sorriso
+# ───────────── People (skin tones) ─────────────
+TONES = {  # skin, woman's hair, man's hair, smile
     'claro': ([(0, '#fde3cf'), (1, '#ecbc9a')], [(0, '#f2cd73'), (1, '#b8862e')], [(0, '#b0703a'), (1, '#6b3d1c')], '#a5473a'),
     'medio': ([(0, '#f2c49c'), (1, '#d5976a')], [(0, '#6b3b22'), (1, '#2b160c')], [(0, '#3d2a1c'), (1, '#1d130c')], '#a5473a'),
     'moreno': ([(0, '#c98a5c'), (1, '#9a5f36')], [(0, '#3a2418'), (1, '#140c08')], [(0, '#2a1d14'), (1, '#0d0906')], '#5a2418'),
@@ -319,7 +319,7 @@ def skull():
       <g transform="translate(66 26) rotate(20)"><path d="M0 0 C-6 -5 -9 2 -4 4 Z M0 0 C6 -5 9 2 4 4 Z" fill="#ff6ba6"/><circle r="1.8" fill="#ff8ab3"/></g>''' + shine(38, 32, 4, 7, -30, .35)
     return svg(p, d, b)
 
-# ───────────── Música ─────────────
+# ───────────── Music ─────────────
 from more import guitar
 
 def note(x, y, s):
@@ -428,7 +428,7 @@ GROUPS = [
 ]
 
 def raven():
-    """Corvo à la Edgar Allan Poe: pousado num livro antigo, lua crescente ao fundo."""
+    """A raven à la Edgar Allan Poe: perched on an old book, crescent moon in the background."""
     p = 'hr'
     bd, br = bg(p, '#24163c', '#4a2c6e')
     d = [bd, lg(f'{p}body', [(0, '#3d3756'), (1, '#0c0a14')], 1, 1), lg(f'{p}wing', [(0, '#2a2540'), (1, '#07060c')]),

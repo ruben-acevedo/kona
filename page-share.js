@@ -1,5 +1,5 @@
-// Preload das páginas (mundo isolado) para o compartilhamento de tela: leva o "Stop sharing" do Kona
-// até a página (page-preload.js encerra as faixas da captura) e avisa quando o site parou sozinho.
+// Page preload (isolated world) for screen sharing: carries Kona's "Stop sharing"
+// to the page (page-preload.js ends the capture tracks) and reports when the site stopped on its own.
 const { ipcRenderer } = require('electron');
 
 if (/^https?:$/.test(location.protocol)) {

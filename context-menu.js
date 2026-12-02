@@ -1,7 +1,7 @@
-// Menu de contexto (botão direito). O menu é desenhado pela interface, no estilo do Kona
-// (renderer/context-menu.js); aqui ficam o aviso de "botão direito numa página" e as ações que
-// precisam do webContents da página ou da interface: editar, copiar imagem, salvar, imprimir,
-// inspecionar, controlar vídeo/áudio e o corretor ortográfico (que usa os idiomas do Windows).
+// Context menu (right click). The menu is drawn by the UI, in Kona's style
+// (renderer/context-menu.js); here live the "right click on a page" notice and the actions that
+// need the page's or the UI's webContents: edit, copy image, save, print,
+// inspect, control video/audio and the spell checker (which uses Windows' languages).
 const { clipboard, dialog, webContents } = require('electron');
 const { onUi, handleUi } = require('./ipc');
 const { tl } = require('./i18n');
@@ -9,7 +9,7 @@ const { contextItems } = require('./extensions');
 
 let askNext = () => {};
 
-/** Campos de params do Chromium que a interface usa para montar o menu. */
+/** Chromium params fields the UI uses to build the menu. */
 function pick(p) {
   return {
     x: p.x, y: p.y,
@@ -24,14 +24,14 @@ function pick(p) {
   };
 }
 
-/** Liga o aviso de botão direito numa página (chamado para cada webview). */
+/** Wires the right-click notice on a page (called for each webview). */
 function watchPage(contents) {
   contents.on('context-menu', (_e, params) => {
     contents.hostWebContents?.send('ctx:page', { id: contents.id, params: { ...pick(params), extItems: contextItems(contents, params) } });
   });
 }
 
-// Vídeo/áudio no ponto clicado (só o documento principal da página)
+// Video/audio at the clicked point (only the page's main document)
 const MEDIA_JS = (x, y, act) => `(() => {
   const el = document.elementFromPoint(${x}, ${y});
   const m = el && (el.closest('video, audio') || (el.querySelector && el.querySelector('video, audio')));
@@ -63,7 +63,7 @@ function registerContextMenu(opts) {
       case 'replace': if (typeof data.word === 'string') wc.replaceMisspelling(data.word); break;
       case 'learn': if (typeof data.word === 'string') wc.session.addWordToSpellCheckerDictionary(data.word); break;
       case 'copyImage': wc.copyImageAt(x, y); break;
-      case 'save': // "Save … as": pergunta onde salvar, mesmo com a pasta automática ligada
+      case 'save': // "Save … as": asks where to save, even with the automatic folder on
         if (typeof data.url === 'string' && /^(https?|data|blob):/i.test(data.url)) { askNext(data.url); wc.downloadURL(data.url); }
         break;
       case 'savePage': {
@@ -85,7 +85,7 @@ function registerContextMenu(opts) {
     }
     return true;
   });
-  // Edição nos campos da própria interface (barra de endereço, buscas, configurações)
+  // Editing in the UI's own fields (address bar, searches, settings)
   handleUi('ctx:ui', (e, act) => {
     const wc = e.sender;
     if (['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'].includes(act)) wc[act]();

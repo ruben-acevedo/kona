@@ -1,12 +1,12 @@
-// Executa a suíte de testes (tests/harness.js) e gera tests/output/report.md.
+// Runs the test suite (tests/harness.js) and writes tests/output/report.md.
 //
-//   npm test                      → duas passadas: perfil novo ("cold") e perfil reaproveitado ("warm")
+//   npm test                      → two passes: new profile ("cold") and reused profile ("warm")
 //   npm test -- --net             → inclui sites reais (Wikipedia, GitHub)
-//   npm test -- --update-baseline → regrava as capturas de referência em tests/baseline/
-//   npm test -- --only=endereco   → só algumas suítes (teste focado numa feature; só a passada cold)
-//     suítes: abertura, primeiras, paginas, abas, janela, bugs, endereco, menu, biblioteca, sugestoes, perfis, visual
+//   npm test -- --update-baseline → rewrites the reference screenshots in tests/baseline/
+//   npm test -- --only=endereco   → only some suites (a test focused on one feature; only the cold pass)
+//     suites: abertura, primeiras, paginas, abas, janela, bugs, endereco, menu, biblioteca, sugestoes, perfis, visual
 //
-// O app abre na tela durante os testes. Não use o mouse enquanto rodam.
+// The app opens on screen during the tests. Don't use the mouse while they run.
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -35,11 +35,11 @@ function run(pass) {
   });
   spawnSync(electron, [path.join(ROOT, 'tests', 'harness.js'), ...flags], { stdio: ['ignore', 'inherit', 'ignore'], env, cwd: ROOT });
   const file = path.join(OUT, `results-${pass}.json`);
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { pass, results: [{ pass, suite: 'harness', name: 'a passada não gerou resultados', status: 'FAIL', detail: '' }] };
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { pass, results: [{ pass, suite: 'harness', name: 'the pass produced no results', status: 'FAIL', detail: '' }] };
 }
 
 const passes = ONLY ? [run('cold')] : [run('cold'), run('warm')];
 const { buildReport } = require('./report');
 const { pass, warn, fail } = buildReport(passes, path.join(OUT, 'report.md'), 'WSL / Linux');
-console.log(`\n${pass} ok · ${warn} alertas · ${fail} falhas — relatório em tests/output/report.md`);
+console.log(`\n${pass} ok · ${warn} warnings · ${fail} failures — report in tests/output/report.md`);
 process.exit(fail ? 1 : 0);

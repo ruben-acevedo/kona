@@ -1,8 +1,8 @@
 'use strict';
-// Navegador padrão: links abertos por outros programas viram abas; e, enquanto o Kona não for o
-// navegador padrão, uma barra fina abaixo da barra de ferramentas oferece tl("Make default"). Fechar a
-// barra vale até o Kona ser aberto de novo. O Windows não deixa um app se tornar padrão sozinho:
-// o botão abre Configurações na página do Kona, e a barra some quando a pessoa confirma lá.
+// Default browser: links opened by other programs become tabs; and, while Kona isn't the
+// default browser, a thin bar below the toolbar offers tl("Make default"). Closing the
+// bar lasts until Kona is opened again. Windows doesn't let an app make itself the default:
+// the button opens Settings on Kona's page, and the bar goes away when the person confirms there.
 
 api?.on('tab:external', (url) => newTab(url, false));
 
@@ -13,7 +13,7 @@ function showInfobar(on) {
 }
 
 async function checkDefault() {
-  if (typeof restoreBar !== 'undefined' && restoreBar.open) return; // "Restaurar abas" tem a vez
+  if (typeof restoreBar !== 'undefined' && restoreBar.open) return; // "Restore tabs" goes first
   if (defaultBar.dismissed || library.isPrivate?.()) { showInfobar(false); return; }
   const st = (await api?.defaultStatus?.()) || { registered: false };
   if (!st.registered || st.isDefault) {
@@ -42,7 +42,7 @@ $('#ib-close').addEventListener('click', () => {
   defaultBar.dismissed = true;
   showInfobar(false);
 });
-// volta das Configurações do Windows: confere de novo
+// back from Windows Settings: check again
 api?.on('win:state', ({ focused }) => { if (focused && defaultBar.waiting) checkDefault(); });
 
 hydrateIcons($('#infobar'));

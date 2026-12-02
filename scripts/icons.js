@@ -1,9 +1,9 @@
-// Gera os ícones do app a partir de assets/icon.svg:
-//   assets/icon.ico (16–256 px: janela, barra de tarefas, atalhos, instalador), de ICO_SOURCE:
-//     icon-windows-tile.svg → abacaxi compacto sobre o fundo (mais claro e com borda, para não sumir na barra escura)
-//     icon-windows.svg      → só o abacaxi, sem fundo (estilo Windows 11)
-//   assets/icon-256.png, assets/icon-512.png de assets/icon.svg (com o fundo; README e telas do app)
-// Uso: npx electron scripts/icons.js   (rodar de novo sempre que o icon.svg mudar)
+// Builds the app icons from assets/icon.svg:
+//   assets/icon.ico (16–256 px: window, taskbar, shortcuts, installer), from ICO_SOURCE:
+//     icon-windows-tile.svg → compact pineapple on the background (lighter and with a border, so it doesn't vanish on the dark taskbar)
+//     icon-windows.svg      → just the pineapple, no background (Windows 11 style)
+//   assets/icon-256.png, assets/icon-512.png from assets/icon.svg (with the background; README and app screens)
+// Usage: npx electron scripts/icons.js   (run again whenever icon.svg changes)
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +13,7 @@ const ICO_SOURCE = 'icon-windows-tile.svg';
 const ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const PNG_SIZES = [256, 512];
 
-/** Junta PNGs num .ico (formato com PNG embutido, aceito desde o Windows Vista). */
+/** Packs PNGs into an .ico (format with embedded PNG, accepted since Windows Vista). */
 function packIco(images) {
   const header = Buffer.alloc(6);
   header.writeUInt16LE(0, 0); header.writeUInt16LE(1, 2); header.writeUInt16LE(images.length, 4);
@@ -49,6 +49,6 @@ app.whenReady().then(async () => {
   for (const size of ICO_SIZES) ico.push({ size, png: await render(size, read(ICO_SOURCE)) });
   fs.writeFileSync(path.join(ASSETS, 'icon.ico'), packIco(ico));
   for (const size of PNG_SIZES) fs.writeFileSync(path.join(ASSETS, `icon-${size}.png`), await render(size, read('icon.svg')));
-  console.log('ícones gerados em', ASSETS);
+  console.log('icons generated in', ASSETS);
   app.exit(0);
 });

@@ -1,11 +1,11 @@
 'use strict';
-// Settings → About Kona (O4): "Relatar um problema" e as licenças de código aberto.
+// Settings → About Kona (O4): "Report a problem" and the open-source licenses.
 
 const REPO_URL = 'https://github.com/ruben-acevedo/kona';
 
-/* ───────────── Relatar um problema ─────────────
-   Abre uma issue nova no GitHub já preenchida com o ambiente. Nada é enviado pelo Kona: a pessoa
-   revê o texto no GitHub e publica (ou não). Sem endereços, extensões nem histórico. */
+/* ───────────── Report a problem ─────────────
+   Opens a new GitHub issue already filled in with the environment. Kona sends nothing: the person
+   reviews the text on GitHub and publishes it (or not). No addresses, extensions or history. */
 async function reportProblem() {
   const v = appInfo || (await api?.appInfo()) || {};
   const lang = i18n.choice === 'auto' ? `${i18n.lang} (automatic)` : i18n.lang;
@@ -32,7 +32,7 @@ async function reportProblem() {
   newTab(`${REPO_URL}/issues/new?body=${encodeURIComponent(body)}`);
 }
 
-/* ───────────── Licenças de código aberto ───────────── */
+/* ───────────── Open-source licenses ───────────── */
 let licData = null;
 async function openLicenses() {
   openSheet('#lic-sheet');
