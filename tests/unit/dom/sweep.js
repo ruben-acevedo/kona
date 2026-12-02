@@ -298,3 +298,37 @@ module.exports.push(['Address bar text stays with its tab when switching away, a
   const afterClick = [first.draft, back.value];
   return [kept, restored, afterClick[0], afterClick[1], second.draft];
 }, ['half a sea', 'half a sea', null, 'one.test', null]]);
+
+// The context menu stays at the click, opens to the other side near an edge, and slides only when neither side fits (R2)
+module.exports.push(['Context menu placement stays beside the click and inside the window', () => [
+  fitMenu(100, 200, 800),   // fits: at the click
+  fitMenu(700, 200, 800),   // near the right edge: the other side of the click
+  fitMenu(150, 300, 400),   // fits on neither side: slides, never far from the click
+  fitMenu(5, 500, 400),     // taller than the room: stays at the margin
+], [100, 500, 92, 8]]);
+
+// Switching by keyboard to an empty tab puts the cursor in its address bar (as a new tab does); a page tab keeps the focus
+module.exports.push(['Ctrl+Tab, Ctrl+PgDn and Ctrl+number focus the address bar of an empty tab only', () => {
+  const page = newTab('https://page.test', false), blank = newTab(START, false); // tabs: initial empty, page, blank
+  const focusedIs = (t) => document.activeElement === tabEl(t).querySelector('input');
+  const from = (t) => { activate(t.id); document.activeElement?.blur(); };
+  from(page); shortcut('tab', false);
+  const viaTab = focusedIs(blank);
+  shortcut('tab', true);                   // Ctrl+Shift+Tab → back to the page tab: the page keeps the focus
+  const toPage = [active() === page, focusedIs(page)];
+  from(page); shortcut('3', false);
+  const viaNumber = focusedIs(blank);
+  from(page); shortcut('pagedown', false);
+  return [viaTab, toPage, viaNumber, focusedIs(blank)];
+}, [true, [true, false], true, true]]);
+
+// A later retry of the focus must not pull the address bar of a page tab we already moved on to
+module.exports.push(['Quickly passing through an empty tab does not leave the focus in the next tab address bar', async () => {
+  const page = newTab('https://page.test', false), blank = newTab(START, false);
+  activate(page.id); document.activeElement?.blur();
+  shortcut('tab', false);                  // → empty tab, retries scheduled
+  shortcut('tab', true);                   // → straight back to the page tab
+  document.activeElement?.blur();
+  await new Promise((r) => setTimeout(r, 400));
+  return [active() === page, document.activeElement === tabEl(page).querySelector('input'), blank.id !== page.id];
+}, [true, false, true]]);

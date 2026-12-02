@@ -1035,6 +1035,16 @@ async function suiteOmnibox() {
   const barClosed = await js(`!document.getElementById('omnibox').classList.contains('show') && !document.querySelector('#tabs .tab.active').classList.contains('editing')`);
   record(S, 'click on the bar outside the text closes the editing', barClosed ? 'PASS' : 'FAIL');
   await js(`document.activeElement.blur(); 0`); await sleep(200);
+  // Ctrl+Tab onto an empty tab puts the cursor in its bar: typing goes there, with nothing suggested before it
+  await js(`(() => { const p = tabs.find((x) => x.url !== START); newTab(START, false); document.activeElement.blur(); activate(p.id); })(); 0`); await sleep(300);
+  for (let i = 0; i < 6 && !(await js('active().url === START')); i++) { key('Tab', ['control']); await sleep(250); }
+  await sleep(300);
+  const onBar = await js(`document.activeElement === document.querySelector('#tabs .tab.active input')`);
+  const rowsBefore = (await omRows()).length;
+  wc.insertText('abc'); await sleep(300);
+  const typedIn = await js(`document.querySelector('#tabs .tab.active input').value`);
+  record(S, 'Ctrl+Tab onto an empty tab focuses its address bar with no suggestions until typing', onBar && rowsBefore === 0 && typedIn === 'abc' ? 'PASS' : 'FAIL', JSON.stringify({ onBar, rowsBefore, typedIn }));
+  await js(`document.activeElement.blur(); 0`); await sleep(200);
   // visited sites show up by title
   await openUrlInActiveTab(`${base}/text`); await sleep(400);
   key('T', ['control']); await sleep(400); wc.insertText('article'); await sleep(400);

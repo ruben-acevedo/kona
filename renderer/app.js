@@ -611,7 +611,9 @@ function moveTabBy(t, dir) {
 }
 
 function focusAddress() {
+  const id = activeId;
   const put = () => {
+    if (activeId !== id) return; // switched away meanwhile: the new tab keeps its own focus
     const input = $('#tabs .tab.active:not(.leaving) input');
     if (input && document.activeElement !== input) { input.focus(); input.select(); }
   };
@@ -620,6 +622,9 @@ function focusAddress() {
   // later and takes it from the bar. If focus falls into nothing right after, the bar takes it back.
   for (const ms of [30, 120, 300]) setTimeout(() => { if (document.activeElement === document.body) put(); }, ms);
 }
+
+/** Switching by keyboard to an empty tab puts the cursor in its address bar, as a new tab does (no suggestions until typing). */
+const focusIfBlank = () => { if (active()?.url === START && !APP_MODE) focusAddress(); };
 
 const tabEl = (t) => $(`#tabs .tab[data-id="${t.id}"]:not(.leaving)`);
 
@@ -1352,7 +1357,7 @@ function shortcut(key, shift) {
   // Ctrl+1…8: tab 1…8 · Ctrl+9: the last one (as in Chrome)
   else if (/^[1-9]$/.test(key) && !shift) {
     const t = key === '9' ? tabs[tabs.length - 1] : tabs[Number(key) - 1];
-    if (t && t !== a) { sfx.play('tick'); activate(t.id); }
+    if (t && t !== a) { sfx.play('tick'); activate(t.id); focusIfBlank(); }
   }
   // Ctrl+PgUp/PgDn: previous/next tab · with Shift: moves the tab left/right
   // switching tabs by keyboard plays the tick (like hovering); clicking a tab plays the selection
@@ -1361,11 +1366,13 @@ function shortcut(key, shift) {
     const i = tabs.indexOf(a);
     if (tabs.length > 1) sfx.play('tick');
     activate(tabs[(i + (key === 'pageup' ? -1 : 1) + tabs.length) % tabs.length].id);
+    focusIfBlank();
   }
   else if (key === 'tab') {
     const i = tabs.indexOf(a);
     if (tabs.length > 1) sfx.play('tick');
     activate(tabs[(i + (shift ? -1 : 1) + tabs.length) % tabs.length].id);
+    focusIfBlank();
   } else return false;
   return true;
 }
