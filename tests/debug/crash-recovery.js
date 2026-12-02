@@ -1,7 +1,7 @@
-// N6: recuperar depois de um travamento. Roda em duas aberturas (o mesmo script, duas vezes):
-//   1ª: abas em duas janelas; aba que trava (aviso + recarregar); página que para de responder
-//       (Esperar/Fechar); interface que trava (recarrega com as abas); depois sai sem fechar direito.
-//   2ª: a barra "O Kona não fechou corretamente" aparece; "Restaurar abas" reabre as duas janelas.
+// N6: recovering after a crash. Runs across two startups (the same script, twice):
+//   1st: tabs in two windows; a tab that crashes (notice + reload); a page that stops responding
+//       (Wait/Close); a UI that crashes (reloads with the tabs); then quits without closing properly.
+//   2nd: the "Kona didn't close properly" bar appears; "Restore tabs" reopens both windows.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 const DATA = path.join(os.tmpdir(), 'kona-crash-recovery');
 const PHASE = path.join(os.tmpdir(), 'kona-crash-recovery.phase');
@@ -31,42 +31,42 @@ app.whenReady().then(async () => {
     await sleep(2500);
     const w2 = wins().find((w) => w !== w1);
     await js(w2, `settings.sounds = false; navigate(active(), '${base}/x'); newTab('${base}/y', false); 0`); await sleep(2000);
-    log('janela 1:', await strip(w1), '· janela 2:', await strip(w2));
+    log('window 1:', await strip(w1), '· window 2:', await strip(w2));
 
-    // aba que trava
+    // a tab that crashes
     await js(w1, 'activate(tabs[1].id); 0'); await sleep(1200);
     webContents.fromId(await js(w1, 'tabs[1].wv.getWebContentsId()')).forcefullyCrashRenderer();
     await sleep(1200);
-    log('aba travou → aviso visível:', !(await js(w1, "document.querySelector('#crash-pane').hidden")), '· texto:', await js(w1, "document.querySelector('#crash-pane b').textContent"));
+    log('tab crashed → notice visible:', !(await js(w1, "document.querySelector('#crash-pane').hidden")), '· text:', await js(w1, "document.querySelector('#crash-pane b').textContent"));
     await js(w1, "document.querySelector('#crash-reload').click(); 0"); await sleep(1800);
-    log('Recarregar → aviso some:', await js(w1, "document.querySelector('#crash-pane').hidden"), '· página de volta:', await js(w1, 'tabs[1].title'));
+    log('Reload → notice goes away:', await js(w1, "document.querySelector('#crash-pane').hidden"), '· page back:', await js(w1, 'tabs[1].title'));
 
-    // página que para de responder
+    // a page that stops responding
     await js(w1, `navigate(tabs[2], '${base}/hang'); activate(tabs[2].id); 0`); await sleep(1800);
     const g = webContents.fromId(await js(w1, 'tabs[2].wv.getWebContentsId()'));
     w1.focus(); g.focus();
-    g.executeJavaScript('setTimeout(() => document.querySelector("#b").click(), 100); 0'); // a página trava por 60 s
+    g.executeJavaScript('setTimeout(() => document.querySelector("#b").click(), 100); 0'); // the page freezes for 60 s
     await sleep(500);
     let asked = false;
-    // a pessoa tenta usar a página (teclas que ela não atende): o Chromium avisa ~15 s depois
+    // the person tries to use the page (keys it doesn't handle): Chromium warns ~15 s later
     for (let i = 0; i < 60 && !asked; i++) {
       g.sendInputEvent({ type: 'keyDown', keyCode: 'A' }); g.sendInputEvent({ type: 'keyUp', keyCode: 'A' });
       await sleep(1000); asked = await js(w1, "document.querySelector('#ask-sheet').classList.contains('show')");
     }
-    log('página sem resposta → pergunta apareceu:', asked, asked ? `· “${await js(w1, "document.querySelector('#ask-title').textContent")}” [${await js(w1, "document.querySelector('#ask-no').textContent")} / ${await js(w1, "document.querySelector('#ask-yes').textContent")}]` : '');
+    log('unresponsive page → question appeared:', asked, asked ? `· “${await js(w1, "document.querySelector('#ask-title').textContent")}” [${await js(w1, "document.querySelector('#ask-no').textContent")} / ${await js(w1, "document.querySelector('#ask-yes').textContent")}]` : '');
     if (asked) { await js(w1, "document.querySelector('#ask-yes').click(); 0"); await sleep(1500); }
-    log('"Fechar página" → janela 1:', await strip(w1));
+    log('"Close page" → window 1:', await strip(w1));
 
-    // a interface da janela 2 trava: recarrega com as abas
+    // window 2's UI crashes: reloads with the tabs
     await sleep(1200);
     w2.webContents.forcefullyCrashRenderer();
     await sleep(6000);
-    log('interface da janela 2 travou e voltou:', await strip(w2).catch((e) => `erro ${e.message}`));
+    log('window 2’s UI crashed and came back:', await strip(w2).catch((e) => `error ${e.message}`));
 
-    // sai sem fechar direito (sem will-quit: o marcador fica)
+    // quits without closing properly (no will-quit: the marker stays)
     await sleep(1500);
     fs.writeFileSync(PHASE, '2');
-    log('saindo sem fechar direito; marcador existe:', fs.existsSync(path.join(DATA, 'session.lock')));
+    log('quitting without closing properly; marker exists:', fs.existsSync(path.join(DATA, 'session.lock')));
     server.close();
     app.exit(0);
     return;
@@ -75,15 +75,15 @@ app.whenReady().then(async () => {
   // 2ª abertura
   fs.rmSync(PHASE, { force: true });
   await sleep(1500);
-  log('barra visível:', await js(w1, "document.body.classList.contains('infobar-on')"), '· texto:', await js(w1, "document.querySelector('#ib-text').textContent"), '·', await js(w1, "document.querySelector('#ib-yes').textContent"));
-  log('antes de restaurar → janelas:', wins().length, '· janela 1:', await strip(w1));
+  log('bar visible:', await js(w1, "document.body.classList.contains('infobar-on')"), '· text:', await js(w1, "document.querySelector('#ib-text').textContent"), '·', await js(w1, "document.querySelector('#ib-yes').textContent"));
+  log('before restoring → windows:', wins().length, '· window 1:', await strip(w1));
   await js(w1, "document.querySelector('#ib-yes').click(); 0");
   for (let i = 0; i < 60 && wins().length < 2; i++) await sleep(100);
   await sleep(3000);
   const w2 = wins().find((w) => w !== w1);
-  log('Restaurar → janelas:', wins().length, '· janela 1:', await strip(w1), '· janela 2:', w2 && await strip(w2), '· barra sumiu:', !(await js(w1, "document.body.classList.contains('infobar-on')")));
+  log('Restore → windows:', wins().length, '· window 1:', await strip(w1), '· window 2:', w2 && await strip(w2), '· bar gone:', !(await js(w1, "document.body.classList.contains('infobar-on')")));
   server.close();
   app.quit();
   await sleep(1500);
-  log('fechou direito → marcador sumiu:', !fs.existsSync(path.join(DATA, 'session.lock')));
+  log('closed properly → marker gone:', !fs.existsSync(path.join(DATA, 'session.lock')));
 });

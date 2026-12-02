@@ -47,7 +47,7 @@ app.whenReady().then(async () => {
   // zoom por site
   g.focus();
   await press(g, '=', ['control']); await sleep(400);
-  log('Ctrl+= :', g.getZoomFactor(), '· barra:', await js(`(() => { const z = document.querySelector('#tabs .tab.active .zoomind'); return z.hidden ? 'escondido' : z.textContent; })()`), '· guardado:', await js(`JSON.stringify(settings.siteZoom)`));
+  log('Ctrl+= :', g.getZoomFactor(), '· bar:', await js(`(() => { const z = document.querySelector('#tabs .tab.active .zoomind'); return z.hidden ? 'escondido' : z.textContent; })()`), '· guardado:', await js(`JSON.stringify(settings.siteZoom)`));
   await press(g, '=', ['control']); await sleep(300);
   log('Ctrl+= de novo:', g.getZoomFactor());
   await shot('zoom.png');
@@ -56,7 +56,7 @@ app.whenReady().then(async () => {
   log('outra aba do mesmo site abre com:', g2.getZoomFactor());
   g2.focus();
   await press(g2, '0', ['control']); await sleep(400);
-  log('Ctrl+0:', g2.getZoomFactor(), '· primeira aba também:', g.getZoomFactor(), '· barra:', await js(`document.querySelector('#tabs .tab.active .zoomind').hidden ? 'escondido' : 'visível'`), '· guardado:', await js(`JSON.stringify(settings.siteZoom)`));
+  log('Ctrl+0:', g2.getZoomFactor(), '· primeira aba também:', g.getZoomFactor(), '· bar:', await js(`document.querySelector('#tabs .tab.active .zoomind').hidden ? 'escondido' : 'visible'`), '· guardado:', await js(`JSON.stringify(settings.siteZoom)`));
   await press(g2, '-', ['control']); await sleep(300);
   log('Ctrl+- :', g2.getZoomFactor());
   await press(g2, '0', ['control']);

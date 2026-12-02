@@ -32,7 +32,7 @@ app.whenReady().then(async () => {
   // 1) .exe: fica à parte, com aviso
   g.downloadURL(`${base}/file/setup.exe`);
   let x = await waitState('setup.exe', ['dangerous', 'completed']);
-  log('setup.exe → estado:', x.state, '· tipo:', x.danger, '· na pasta de downloads:', files(), '· aviso:', await js("document.querySelector('#toast').textContent"));
+  log('setup.exe → estado:', x.state, '· tipo:', x.danger, '· na pasta de downloads:', files(), '· notice:', await js("document.querySelector('#toast').textContent"));
   await js("openSidebarView('downloads'); 0"); await sleep(700);
   log('   lista:', await js("[...document.querySelectorAll('#sb-list .dl-row')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' | ')"));
   fs.writeFileSync(path.join(os.tmpdir(), 'kona-dldanger.png'), (await w.webContents.capturePage()).toPNG());
@@ -58,7 +58,7 @@ app.whenReady().then(async () => {
   // 4) .txt vindo por http de outro site: inseguro
   g.downloadURL(`http://insecure.test:${port}/file/report.txt`);
   x = await waitState('report.txt', ['dangerous', 'completed']);
-  log('report.txt (http://insecure.test) → estado:', x.state, '· tipo:', x.danger, '· texto:', await js("[...document.querySelectorAll('#sb-list .dl-row')].find((r) => r.innerText.includes('report.txt'))?.querySelector('.dl-status').textContent"));
+  log('report.txt (http://insecure.test) → estado:', x.state, '· tipo:', x.danger, '· text:', await js("[...document.querySelectorAll('#sb-list .dl-row')].find((r) => r.innerText.includes('report.txt'))?.querySelector('.dl-status').textContent"));
   log('captura:', path.join(os.tmpdir(), 'kona-dldanger.png'));
   server.close(); app.exit(0);
 });

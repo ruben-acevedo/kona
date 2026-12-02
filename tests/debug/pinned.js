@@ -67,7 +67,7 @@ app.whenReady().then(async () => {
   await js(w2, "library.pin(active()); render(); 0"); await sleep(800);
   log('fixou /chat na janela 2 → janela 1:', await strip(w1));
   await js(w1, "library.unpin(tabs[0]); render(); 0"); await sleep(800);
-  log('desafixou a 1ª na janela 1 → janela 1:', await strip(w1), '· janela 2:', await strip(w2));
+  log('desafixou a 1ª na janela 1 → janela 1:', await strip(w1), '· window 2:', await strip(w2));
   log('guardadas:', await js(w1, "JSON.parse(localStorage.getItem(profileKey('pinned'))).map((p) => p.url.replace(/^https?:\\/\\/[^/]+/, '')).join(',')"));
   server.close(); app.exit(0);
 });

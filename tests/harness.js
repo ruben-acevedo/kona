@@ -296,7 +296,7 @@ async function suiteBoot() {
 }
 
 const PANELS = {
-  'barra lateral': { open: () => key('L', ['control', 'shift']), close: () => key('L', ['control', 'shift']) },
+  sidebar: { open: () => key('L', ['control', 'shift']), close: () => key('L', ['control', 'shift']) },
   personalizar: { open: () => click('#btn-customize'), close: () => key('Escape') },
   overview: { open: () => click('#btn-overview'), close: () => key('Escape') },
   'new tab': { open: () => key('T', ['control']), close: () => key('W', ['control']) },
@@ -314,13 +314,13 @@ async function suiteFirstOpens() {
     await sleep(400);
   }
   for (const [name, p] of Object.entries(PANELS)) {
-    await perf(S, `1ª vez: ${name}`, p.open);
+    await perf(S, `1st time: ${name}`, p.open);
     await sleep(250); await p.close(); await sleep(550);
   }
   if (PASS !== 'cold') return;
   const S2 = 'aberturas repetidas';
   for (const [name, p] of Object.entries(PANELS)) {
-    await perf(S2, `2ª vez: ${name}`, p.open);
+    await perf(S2, `2nd time: ${name}`, p.open);
     await sleep(250); await p.close(); await sleep(550);
   }
   await click('#btn-customize'); await sleep(500);
@@ -369,7 +369,7 @@ async function suitePages() {
     record(S, `${label}: page frames`, y > 200 ? grade(fp) : 'FAIL', `${fmt(fp)} · scrolled ${Math.round(y)}px`, fp);
     record(S, `${label}: quadros da interface`, grade(fu), fmt(fu), fu);
   };
-  await scrollPerf('rolar artigo longo', guest);
+  await scrollPerf('scroll a long article', guest);
 
   // Heavy page in a new tab
   await js(`newTab(${JSON.stringify(base + '/heavy')}, false); 0`);
@@ -488,18 +488,18 @@ async function suiteBugs() {
   const states = {
     'new tab': null,
     'sidebar open': () => js('toggleSidebar(); 0'),
-    'personalizar aberto': () => js('toggleCustomize(true); 0'),
+    'customize open': () => js('toggleCustomize(true); 0'),
   };
   const sels = {
     'new tab': '#toolbar button, #tabs .tab, .fav-item, #btn-customize',
     'sidebar open': '#sidebar button',
-    'personalizar aberto': '#custom-pop button, #custom-pop .wp-swatch',
+    'customize open': '#custom-pop button, #custom-pop .wp-swatch',
   };
   for (const [st, enter] of Object.entries(states)) {
     if (enter) { await enter(); await sleep(600); }
     const hits = await js(`__kt.hit(${JSON.stringify(sels[st])})`);
     const bad = hits.filter((h) => !h.ok);
-    record(S, `cliques chegam aos controles (${st})`, bad.length ? 'FAIL' : 'PASS', bad.length ? `${bad.length}/${hits.length} bloqueados: ${bad.slice(0, 4).map((h) => h.sel + '→' + h.got).join(', ')}` : `${hits.length} controles`);
+    record(S, `clicks reach the controls (${st})`, bad.length ? 'FAIL' : 'PASS', bad.length ? `${bad.length}/${hits.length} blocked: ${bad.slice(0, 4).map((h) => h.sel + '→' + h.got).join(', ')}` : `${hits.length} controles`);
     await resetUI();
   }
 
@@ -586,7 +586,7 @@ async function suiteBugs() {
   // Hover on favorites
   await hover('.fav-item', 0); await sleep(500);
   const tf = await js(`getComputedStyle(document.querySelector('.fav-item .tile')).transform`);
-  record(S, 'hover nos favoritos', tf !== 'none' ? 'PASS' : 'FAIL', `transform: ${tf}`);
+  record(S, 'hover on favorites', tf !== 'none' ? 'PASS' : 'FAIL', `transform: ${tf}`);
   await hover('#tabs'); await sleep(200);
 
   // Extensions sheet
@@ -741,15 +741,15 @@ async function suiteLibrary() {
   await perf(S, 'open the menu with the tab list', () => js('toggleSidebar(true); 0'), { ms: 700 });
   await sleep(300);
   const rows = await js(`[...document.querySelectorAll('#sb-sets .sb-tab:not(.new)')].map((r) => r.textContent.trim())`);
-  record(S, 'menu lists the open tabs', rows.length === 2 && rows[0].includes('Artigo') ? 'PASS' : 'FAIL', JSON.stringify(rows));
+  record(S, 'menu lists the open tabs', rows.length === 2 && rows[0].includes('Test article') ? 'PASS' : 'FAIL', JSON.stringify(rows));
   await click('#sb-sets .sb-tab:not(.new)', 0); await sleep(300);
   record(S, 'clicking a tab in the menu activates it', (await js('active().url')).endsWith('/text') ? 'PASS' : 'FAIL');
 
   // group: create through the UI
   await click('[data-act="new-group"]'); await sleep(200);
-  wc.insertText('Viagem'); key('Return'); await sleep(900);
+  wc.insertText('Trip'); key('Return'); await sleep(900);
   const g = await js(`({ key: library.currentKey(), name: tabSets.group(library.currentKey())?.name, tabs: tabs.length, start: active().url === START })`);
-  record(S, 'create a tab group (opens with a new tab)', g.name === 'Viagem' && g.tabs === 1 && g.start ? 'PASS' : 'FAIL', JSON.stringify(g));
+  record(S, 'create a tab group (opens with a new tab)', g.name === 'Trip' && g.tabs === 1 && g.start ? 'PASS' : 'FAIL', JSON.stringify(g));
   await openUrlInActiveTab(T('/fixed')); await sleep(300);
   await js('toggleSidebar(true); 0'); await sleep(450); // typing the address is a click outside the menu
   await perf(S, 'switch to the ungrouped tabs', () => click('#sb-sets [data-set="default"]'), { ms: 900 });
@@ -762,9 +762,9 @@ async function suiteLibrary() {
   // renomear e apagar
   await hover('#sb-groups .sb-item.set'); await sleep(150);
   await click('#sb-groups [data-act="rename-group"]'); await sleep(200);
-  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('Lisboa'); key('Return'); await sleep(300);
+  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('Lisbon'); key('Return'); await sleep(300);
   const renamed = await js(`tabSets.data.groups[0]?.name`);
-  record(S, 'renomear grupo', renamed === 'Lisboa' ? 'PASS' : 'FAIL', renamed);
+  record(S, 'renomear grupo', renamed === 'Lisbon' ? 'PASS' : 'FAIL', renamed);
   await hover('#sb-groups .sb-item.set'); await sleep(150);
   await click('#sb-groups [data-act="delete-group"]'); await sleep(400);
   await click('#ask-yes'); await sleep(900);
@@ -780,12 +780,12 @@ async function suiteLibrary() {
   await js('toggleSidebar(true); 0'); await sleep(450); // the star is on the bar (a click outside the menu)
   await click('[data-view="bookmarks"]'); await sleep(500);
   const bmRows = await js(`[...document.querySelectorAll('#sb-list .sb-row')].map((r) => r.querySelector('b')?.textContent)`);
-  record(S, 'Favorites subview shows the new favorite', bmRows.includes('Artigo de teste') ? 'PASS' : 'FAIL', `${bmRows.length} favorites`);
-  const idx = bmRows.indexOf('Artigo de teste');
+  record(S, 'Favorites subview shows the new favorite', bmRows.includes('Test article') ? 'PASS' : 'FAIL', `${bmRows.length} favorites`);
+  const idx = bmRows.indexOf('Test article');
   await hover('#sb-list .sb-row', idx); await sleep(120);
   await click('#sb-list .sb-row [data-act="rename-bm"]', 0 + (await js(`[...document.querySelectorAll('#sb-list .sb-row')].slice(0, ${idx}).length`) )); await sleep(200);
-  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('Meu artigo'); key('Return'); await sleep(300);
-  record(S, 'renomear favorito', (await js(`bookmarks.find(${JSON.stringify(T('/text'))})?.title`)) === 'Meu artigo' ? 'PASS' : 'FAIL');
+  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('My article'); key('Return'); await sleep(300);
+  record(S, 'renomear favorito', (await js(`bookmarks.find(${JSON.stringify(T('/text'))})?.title`)) === 'My article' ? 'PASS' : 'FAIL');
   key('D', ['control']); await sleep(300);
   record(S, 'Ctrl+D removes the page’s favorite', !(await js(`!!bookmarks.find(active().url)`)) ? 'PASS' : 'FAIL');
 
@@ -794,7 +794,7 @@ async function suiteLibrary() {
   await click('#sb-back'); await sleep(450);
   await click('[data-view="reading"]'); await sleep(500);
   const rl = await js(`[...document.querySelectorAll('#sb-list .sb-row')].map((r) => r.querySelector('b').textContent)`);
-  record(S, 'Ctrl+Shift+D saves to the Reading List', rl.includes('Artigo de teste') ? 'PASS' : 'FAIL', JSON.stringify(rl));
+  record(S, 'Ctrl+Shift+D saves to the Reading List', rl.includes('Test article') ? 'PASS' : 'FAIL', JSON.stringify(rl));
   await js(`newTab(START, false); 0`); await sleep(300);
   await click('#sb-list .sb-row'); await sleep(600);
   const read = await js(`({ url: active().url, read: readingList.items[0].read, unreadShown: document.querySelectorAll('#sb-list .sb-row').length })`);
@@ -806,9 +806,9 @@ async function suiteLibrary() {
   await sleep(200);
   const hist = await js(`({ day: document.querySelector('#sb-list .sb-day')?.textContent, n: document.querySelectorAll('#sb-list .sb-row').length })`);
   record(S, 'history grouped by day', hist.day === await js("tl('Today')") && hist.n >= 2 ? 'PASS' : 'FAIL', JSON.stringify(hist));
-  wc.insertText('pesada'); await sleep(300);
+  wc.insertText('heavy'); await sleep(300);
   const found = await js(`[...document.querySelectorAll('#sb-list .sb-row b')].map((b) => b.textContent)`);
-  record(S, 'history search', found.length === 1 && found[0] === 'Página pesada' ? 'PASS' : 'FAIL', JSON.stringify(found));
+  record(S, 'history search', found.length === 1 && found[0] === 'Heavy page' ? 'PASS' : 'FAIL', JSON.stringify(found));
   await hover('#sb-list .sb-row'); await sleep(120);
   await click('#sb-list .sb-row [data-act="remove-hist"]'); await sleep(300);
   record(S, 'remove a history item', !(await js(`browseHistory.data.visits.some((v) => v.url.endsWith('/heavy'))`)) ? 'PASS' : 'FAIL');
@@ -829,7 +829,7 @@ async function suiteLibrary() {
   await js('toggleSidebar(false); 0'); await sleep(300);
   await openUrlInActiveTab(T('/text')); await sleep(300);
   await (await guestOf()).executeJavaScript(`document.cookie = 'privado=1; max-age=3600'; 0`);
-  await click('#tabs .tab.active'); await sleep(150); wc.insertText('busca secreta'); key('Return'); await sleep(400);
+  await click('#tabs .tab.active'); await sleep(150); wc.insertText('secret search'); key('Return'); await sleep(400);
   const noHist = await js(`!browseHistory.data.visits.length && !browseHistory.data.searches.length`);
   record(S, 'private mode doesn’t record history or searches', noHist ? 'PASS' : 'FAIL');
   await js('toggleSidebar(true); 0'); await sleep(400);
@@ -844,14 +844,14 @@ async function suiteLibrary() {
   wc.reload(); await sleep(500);
   await until(() => js(`document.body.classList.contains('ready')`), 10000);
   await injectHelpers(); await sleep(600);
-  const restored = await js(`tabs.map((t) => t.url === START ? 'nova' : t.url.split('/').pop())`);
+  const restored = await js(`tabs.map((t) => t.url === START ? 'new' : t.url.split('/').pop())`);
   record(S, 'reopening with “restore tabs” brings the tabs back', restored.includes('text') && restored.length >= 2 ? 'PASS' : 'FAIL', JSON.stringify(restored));
   await js(`settings.startup = 'newtab'; saveSettings(); 0`);
   wc.reload(); await sleep(500);
   await until(() => js(`document.body.classList.contains('ready')`), 10000);
   await injectHelpers(); await sleep(600);
-  const fresh = await js(`tabs.map((t) => t.url === START ? 'nova' : t.url.split('/').pop())`);
-  record(S, 'reopening with “new tab” starts with just a new tab', JSON.stringify(fresh) === '["nova"]' ? 'PASS' : 'FAIL', JSON.stringify(fresh));
+  const fresh = await js(`tabs.map((t) => t.url === START ? 'new' : t.url.split('/').pop())`);
+  record(S, 'reopening with “new tab” starts with just a new tab', JSON.stringify(fresh) === '["new"]' ? 'PASS' : 'FAIL', JSON.stringify(fresh));
 }
 
 async function suiteSettings() {
@@ -873,9 +873,9 @@ async function suiteSettings() {
 
   // search engine and suggestions
   await setSel('[data-set="searchEngine"]', 'duckduckgo'); await sleep(200);
-  key('T', ['control']); await sleep(400); wc.insertText('teste'); key('Return'); await sleep(400);
+  key('T', ['control']); await sleep(400); wc.insertText('test'); key('Return'); await sleep(400);
   const ddg = await js('active().url');
-  record(S, 'changing the search engine applies to the address bar', ddg.startsWith('https://duckduckgo.com/?q=teste') ? 'PASS' : 'FAIL', ddg);
+  record(S, 'changing the search engine applies to the address bar', ddg.startsWith('https://duckduckgo.com/?q=test') ? 'PASS' : 'FAIL', ddg);
   await js(`settings.searchEngine = 'google'; settings.suggestions = false; saveSettings(); closeTab(activeId); 0`); await sleep(400);
   key('T', ['control']); await sleep(400); wc.insertText('hel'); await sleep(500);
   const off = await js(`({ rows: [...document.querySelectorAll('#omnibox.show .om-row')].map((r) => r.innerText.trim()),
@@ -956,7 +956,7 @@ async function suiteSettings() {
   await js(`settings.downloadDir = ${JSON.stringify(dlDir)}; settings.downloadAsk = false; saveSettings(); newTab(${JSON.stringify(base + '/blank')}, false); 0`);
   await until(() => js('!active().loading'), 8000);
   await js(`navigate(active(), ${JSON.stringify(base + '/file.txt')}); 0`);
-  const got = await until(() => fs.existsSync(path.join(dlDir, 'kona-teste.txt')), 8000);
+  const got = await until(() => fs.existsSync(path.join(dlDir, 'kona-test.txt')), 8000);
   await sleep(300);
   const toastTxt = await js(`document.getElementById('toast').textContent`);
   record(S, 'download goes to the chosen folder and notifies', got && toastTxt.includes('downloaded') ? 'PASS' : 'FAIL', `file: ${got} · notice: “${toastTxt}”`);
@@ -1021,10 +1021,10 @@ async function suiteOmnibox() {
   await js(`document.activeElement.blur(); 0`); await sleep(200);
   // visited sites show up by title
   await openUrlInActiveTab(`${base}/text`); await sleep(400);
-  key('T', ['control']); await sleep(400); wc.insertText('artigo'); await sleep(400);
+  key('T', ['control']); await sleep(400); wc.insertText('article'); await sleep(400);
   const vis = await js(`[...document.querySelectorAll('#omnibox .om-row')].map((r) => r.innerText.trim())`);
   const switchTab = await js("tl('Switch to this tab')"); // the site is open in another tab: the suggestion is to go there
-  record(S, 'visited site shows up when typing part of the title', vis.some((t) => t.includes('Artigo de teste') && (t.includes('127.0.0.1') || t.includes(switchTab))) ? 'PASS' : 'FAIL', JSON.stringify(vis.slice(0, 4)));
+  record(S, 'visited site shows up when typing part of the title', vis.some((t) => t.includes('Test article') && (t.includes('127.0.0.1') || t.includes(switchTab))) ? 'PASS' : 'FAIL', JSON.stringify(vis.slice(0, 4)));
   await js(`document.activeElement.blur(); 0`);
   await js(`while (tabs.length > 1) closeTab(tabs[tabs.length - 1].id); 0`); await sleep(500);
   return st;
@@ -1060,13 +1060,13 @@ async function suiteProfiles() {
   await sleep(200);
   await click('#pf-new'); await sleep(600);
   await js(`document.getElementById('pf-name').select(); 0`);
-  wc.insertText('Trabalho');
+  wc.insertText('Work');
   await click('.pf-tile[data-group="dog"]'); await sleep(250);
   await click('#pf-variants .pf-tile[data-av="dog-pug"]'); await sleep(150);
   await perf(S, 'create a profile and switch to it', () => click('#pf-save'), { ms: 1000 });
   await sleep(600);
   const p2 = await js(`({ id: PROFILES.current, name: PROFILES.currentProfile().name, av: PROFILES.currentProfile().avatar, sb: document.querySelector('#sb-profile .pf-name').textContent, part: PROFILES.currentProfile().partition })`);
-  record(S, 'create a profile through the UI (name + avatar) and switch to it', p2.id !== first && p2.name === 'Trabalho' && p2.av.id === 'dog-pug' && p2.sb === 'Trabalho' ? 'PASS' : 'FAIL', JSON.stringify(p2));
+  record(S, 'create a profile through the UI (name + avatar) and switch to it', p2.id !== first && p2.name === 'Work' && p2.av.id === 'dog-pug' && p2.sb === 'Work' ? 'PASS' : 'FAIL', JSON.stringify(p2));
 
   // isolation: settings, history, cookies
   await js(`settings.wallpaper = 'oceano'; saveSettings(); applyWallpaper(); 0`);
@@ -1097,15 +1097,15 @@ async function suiteProfiles() {
     const input = document.getElementById('avatar-file'); input.files = dt.files; input.dispatchEvent(new Event('change'));
   })(); 0`);
   await sleep(800);
-  await js(`document.getElementById('pf-name').select(); 0`); wc.insertText('Trabalho Novo');
+  await js(`document.getElementById('pf-name').select(); 0`); wc.insertText('New Work');
   await click('#pf-save'); await sleep(500);
   const photo = await js(`(async () => { const a = PROFILES.currentProfile().avatar; if (a.type !== 'image') return { type: a.type };
     const img = new Image(); img.src = a.data; await img.decode();
     const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }); const x = c.getContext('2d');
     x.drawImage(img, 128, 128, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data;
-    return { type: a.type, w: img.naturalWidth, h: img.naturalHeight, kb: Math.round(a.data.length / 1024), centro: [d[0], d[1], d[2]],
-      nome: PROFILES.currentProfile().name, sb: !!document.querySelector('#sb-profile .avatar img') }; })()`);
-  const photoOk = photo.type === 'image' && photo.w === 256 && photo.h === 256 && photo.centro[1] > 150 && photo.centro[0] < 120 && photo.sb && photo.nome === 'Trabalho Novo';
+    return { type: a.type, w: img.naturalWidth, h: img.naturalHeight, kb: Math.round(a.data.length / 1024), center: [d[0], d[1], d[2]],
+      name: PROFILES.currentProfile().name, sb: !!document.querySelector('#sb-profile .avatar img') }; })()`);
+  const photoOk = photo.type === 'image' && photo.w === 256 && photo.h === 256 && photo.center[1] > 150 && photo.center[0] < 120 && photo.sb && photo.name === 'New Work';
   record(S, 'enviar foto (recorte central 256×256) e renomear', photoOk ? 'PASS' : 'FAIL', JSON.stringify(photo));
 
   // delete with confirmation; the session data goes away
@@ -1208,7 +1208,7 @@ async function suiteNetwork() {
     await sleep(40);
     await scrollFor(g, 500, 400, 1100, -120);
     const st = stats(await pg);
-    record(S, `rolar ${url}`, grade(st), fmt(st), st);
+    record(S, `scroll ${url}`, grade(st), fmt(st), st);
     await js('closeTab(activeId); 0'); await sleep(400);
   }
 }
@@ -1287,7 +1287,7 @@ app.whenReady().then(async () => {
 
 function finish() {
   record('bugs', 'erros no console da interface', consoleErrors.length ? 'FAIL' : 'PASS', consoleErrors.slice(0, 5).join(' | '));
-  record('bugs', 'processos que travaram', crashes.length ? 'FAIL' : 'PASS', crashes.join(', '));
+  record('bugs', 'crashed processes', crashes.length ? 'FAIL' : 'PASS', crashes.join(', '));
   fs.writeFileSync(path.join(OUT, `results-${PASS}.json`), JSON.stringify({ pass: PASS, hz: HZ, timings, results }, null, 2));
   app.exit(0);
 }

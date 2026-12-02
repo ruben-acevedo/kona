@@ -37,6 +37,6 @@ app.whenReady().then(async () => {
   await js(`newTab(${JSON.stringify(base + '/text')}, false); 0`); await sleep(1200);
   console.log('R partição da aba:', await js(`active().wv.getAttribute('partition')`));
   await shot('perfil-trocado');
-  console.log('R erros no console:', errors.length ? errors.join(' | ') : 'nenhum');
+  console.log('R erros no console:', errors.length ? errors.join(' | ') : 'none');
   app.exit(0);
 });

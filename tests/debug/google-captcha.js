@@ -46,8 +46,8 @@ app.whenReady().then(async () => {
   log(`pedidos de sugestão: ${sugg.length}${sugg[0] ? ` · cabeçalhos: ${sugg[0].h}` : ''}`);
   const nav = seen.find((s) => s.type === 'mainFrame');
   if (nav) log(`navegação: cabeçalhos: ${nav.h}`);
-  log('cookies do Google no perfil depois da busca:', (await ses.cookies.get({ domain: 'google.com' })).map((c) => c.name).join(', ') || 'nenhum');
+  log('cookies do Google no perfil depois da busca:', (await ses.cookies.get({ domain: 'google.com' })).map((c) => c.name).join(', ') || 'none');
   log('cookies na sessão das sugestões:', (await session.fromPartition('kona-suggest').cookies.get({})).length);
-  if (robot) log('texto:', text.replace(/\s+/g, ' ').slice(0, 160));
+  if (robot) log('text:', text.replace(/\s+/g, ' ').slice(0, 160));
   app.exit(0);
 });

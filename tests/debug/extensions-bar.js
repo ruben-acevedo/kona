@@ -19,13 +19,13 @@ app.whenReady().then(async () => {
   const { session } = require('electron');
   session.fromPartition('persist:kona').serviceWorkers.on('console-message', (_e, d) => log('SW console:', d.message.slice(0, 160)));
   log('preloads da sessão:', JSON.stringify(session.fromPartition('persist:kona').getPreloadScripts().map((p) => p.type + ':' + require('path').basename(p.filePath))));
-  log('quebra-cabeça sem extensões:', await js(`document.querySelector('#btn-ext').hidden ? 'escondido' : 'visível'`));
+  log('quebra-cabeça sem extensões:', await js(`document.querySelector('#btn-ext').hidden ? 'escondido' : 'visible'`));
   log('instalar uBlock Origin Lite:', await js(`api.importExtension(${JSON.stringify(UBOL)})`));
   const pinned = await until(`!!document.querySelector('#ext-pinned [data-ext="${UBOL}"]')`);
-  log('fixada na barra ao instalar:', pinned, '· quebra-cabeça:', await js(`document.querySelector('#btn-ext').hidden ? 'escondido' : 'visível'`));
+  log('fixada na barra ao instalar:', pinned, '· quebra-cabeça:', await js(`document.querySelector('#btn-ext').hidden ? 'escondido' : 'visible'`));
   await js(`navigate(active(), 'https://example.com/'); 0`);
   await sleep(3000);
-  log('ícone carregou:', await js(`(() => { const i = document.querySelector('#ext-pinned img'); return i && i.complete && i.naturalWidth > 0; })()`), '· título:', await js(`document.querySelector('#ext-pinned [data-ext]')?.title`));
+  log('ícone carregou:', await js(`(() => { const i = document.querySelector('#ext-pinned img'); return i && i.complete && i.naturalWidth > 0; })()`), '· title:', await js(`document.querySelector('#ext-pinned [data-ext]')?.title`));
 
   // lista do quebra-cabeça
   await js(`document.querySelector('#btn-ext').click(); 0`); await sleep(500);

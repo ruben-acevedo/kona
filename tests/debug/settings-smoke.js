@@ -12,6 +12,6 @@ app.whenReady().then(async () => {
   await wc.executeJavaScript('openSettings(); 0', true); await sleep(1200);
   fs.writeFileSync(path.join(OUT, 'st-page.png'), (await wc.capturePage()).toPNG());
   console.log('R seções:', await wc.executeJavaScript(`document.querySelectorAll('.st-sec').length`));
-  console.log('R erros:', errors.length ? errors.join(' | ') : 'nenhum');
+  console.log('R erros:', errors.length ? errors.join(' | ') : 'none');
   app.exit(0);
 });

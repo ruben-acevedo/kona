@@ -28,7 +28,7 @@ app.whenReady().then(async () => {
     { id: 'f3', title: 'Empty', folder: true, children: [] },
   ]); renderStartContent(); 0`);
   await sleep(600);
-  log('nova aba:', await js(`[...document.querySelectorAll('#fav-grid .fav-item')].map((b) => (b.dataset.folder ? '[' : '') + b.querySelector('.label').textContent + (b.dataset.folder ? ']' : '')).join(', ')`));
+  log('new tab:', await js(`[...document.querySelectorAll('#fav-grid .fav-item')].map((b) => (b.dataset.folder ? '[' : '') + b.querySelector('.label').textContent + (b.dataset.folder ? ']' : '')).join(', ')`));
   log('miniaturas na pasta Work:', await js(`document.querySelectorAll('[data-folder="f1"] .mini').length`));
   await click('[data-folder="f1"]');
   log('painel aberto:', await js(`document.querySelector('#folder-pop').classList.contains('show') + ' · ' + [...document.querySelectorAll('#folder-pop .fav-item .label')].map((x) => x.textContent).join(', ')`));

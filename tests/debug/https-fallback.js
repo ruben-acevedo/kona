@@ -11,7 +11,7 @@ app.whenReady().then(async () => {
   for (let i = 0; i < 7; i++) {
     await sleep(1000);
     const g = webContents.fromId(await wc.executeJavaScript('active().wv.getWebContentsId()'));
-    console.log('R', i, 'wv:', g.getURL(), '· aba:', await wc.executeJavaScript('active().url'), '· barra:', await wc.executeJavaScript(`document.querySelector('.addr input')?.value`), '· título:', g.getTitle());
+    console.log('R', i, 'wv:', g.getURL(), '· tab:', await wc.executeJavaScript('active().url'), '· bar:', await wc.executeJavaScript(`document.querySelector('.addr input')?.value`), '· title:', g.getTitle());
   }
   app.exit(0);
 });

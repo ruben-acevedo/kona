@@ -36,14 +36,14 @@ app.whenReady().then(async () => {
   const until = async (c, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(c)) return true; await sleep(150); } return false; };
   const key = (k, mods = []) => { wc.sendInputEvent({ type: 'keyDown', keyCode: k, modifiers: mods }); wc.sendInputEvent({ type: 'keyUp', keyCode: k, modifiers: mods }); };
   await js(`settings.sounds = false; settings.downloadDir = ${JSON.stringify(DL_DIR)}; saveSettings(); 0`);
-  log('botão antes do 1º download:', await js(`document.querySelector('#btn-downloads').hidden ? 'escondido' : 'visível'`));
+  log('botão antes do 1º download:', await js(`document.querySelector('#btn-downloads').hidden ? 'escondido' : 'visible'`));
 
   // 1. download lento: progresso, botão com anel, linha na lista
   await js(`navigate(active(), ${JSON.stringify(base + 'report.pdf?kb=3072&ms=60')}); 0`);
   await until(`downloadsList.active().length === 1 && downloadsList.active()[0].received > 200000`);
   key('J', ['control']); await sleep(700);
   log('Ctrl+J abre a lista:', await js(`sb.view === 'downloads' && document.body.classList.contains('sidebar-open')`));
-  log('botão:', await js(`(() => { const b = document.querySelector('#btn-downloads'); return (b.hidden ? 'escondido' : 'visível') + ' · ativo: ' + b.classList.contains('active') + ' · anel: ' + getComputedStyle(b).getPropertyValue('--dl-pct') + '%'; })()`));
+  log('botão:', await js(`(() => { const b = document.querySelector('#btn-downloads'); return (b.hidden ? 'escondido' : 'visible') + ' · ativo: ' + b.classList.contains('active') + ' · anel: ' + getComputedStyle(b).getPropertyValue('--dl-pct') + '%'; })()`));
   log('linha:', await js(`document.querySelector('#sb-list .dl-row')?.innerText.replace(/\\s+/g, ' ')`), '· contador:', await js(`document.querySelector('#sb-dl-count').textContent`));
   await shot('progress.png');
 

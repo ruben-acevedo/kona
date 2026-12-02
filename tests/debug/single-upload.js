@@ -28,7 +28,7 @@ app.whenReady().then(async () => {
   log('fundo: imagens enviadas na grade:', await js(`document.querySelectorAll('#wp-grid [data-wp=image]').length`), '· a segunda substituiu a primeira:', a !== b);
   await js(`document.querySelector('#wp-grid [data-wp=aurora]').click(); 0`); await sleep(300);
   log('fundo: escolher um padrão mantém a enviada disponível:', await js(`document.querySelectorAll('#wp-grid [data-wp=image]').length === 1 && settings.wallpaper === 'aurora'`),
-    '· padrões:', await js(`document.querySelectorAll('#wp-grid .wp-swatch[data-wp]:not([data-wp=image]):not([data-wp=color])').length`));
+    '· defaults:', await js(`document.querySelectorAll('#wp-grid .wp-swatch[data-wp]:not([data-wp=image]):not([data-wp=color])').length`));
   await js(`toggleCustomize(false); 0`);
 
   // Foto de perfil

@@ -28,9 +28,9 @@ app.whenReady().then(async () => {
   await shot('sheet');
 
   await js("window.__sfxLog = []; document.querySelector('#pf-grid [data-group=\"cat\"]').click(); 0"); await sleep(500);
-  log('clicar em Gatos →', JSON.stringify(await st()), '· sons:', await js('__sfxLog.join(" ")'));
+  log('clicar em Gatos →', JSON.stringify(await st()), '· sounds:', await js('__sfxLog.join(" ")'));
   await js("window.__sfxLog = []; document.querySelector('#pf-variants [data-av=\"cat-siamese\"]').click(); 0"); await sleep(400);
-  log('escolher Siamês →', JSON.stringify(await st()), '· a grade mostra o siamês no grupo:', await js("document.querySelector('#pf-grid [data-group=\"cat\"] img').src === AVATARS.find((a) => a.id === 'cat-siamese').src"), '· sons:', await js('__sfxLog.join(" ")'));
+  log('escolher Siamês →', JSON.stringify(await st()), '· a grade mostra o siamês no grupo:', await js("document.querySelector('#pf-grid [data-group=\"cat\"] img').src === AVATARS.find((a) => a.id === 'cat-siamese').src"), '· sounds:', await js('__sfxLog.join(" ")'));
   await js("document.querySelector('#pf-grid [data-group=\"cat\"]').click(); 0"); await sleep(300);
   log('clicar de novo em Gatos mantém o siamês:', await js('draft.avatar.id'));
 
@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
   await js('window.__sfxLog = []; 0');
   wc.sendInputEvent({ type: 'mouseMove', x: r[0], y: r[1] }); await sleep(250);
   log('passar o mouse → transformação do ícone:', await js("getComputedStyle(document.querySelector('#pf-variants [data-av=\"cat-black\"] .avatar')).transform"),
-    '· reflexo animando:', await js("getComputedStyle(document.querySelector('#pf-variants [data-av=\"cat-black\"] .avatar'), '::after').animationName"), '· sons:', await js('__sfxLog.join(" ")'));
+    '· reflexo animando:', await js("getComputedStyle(document.querySelector('#pf-variants [data-av=\"cat-black\"] .avatar'), '::after').animationName"), '· sounds:', await js('__sfxLog.join(" ")'));
   await shot('hover');
 
   for (const g of ['pine', 'dog', 'soccer', 'flower', 'woman', 'man', 'halloween', 'music', 'games']) {

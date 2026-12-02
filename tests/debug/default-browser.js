@@ -22,13 +22,13 @@ app.whenReady().then(async () => {
   const second = spawn(process.execPath, [appDir, '--', 'https://example.com/'], { env: { ...process.env }, stdio: 'ignore' });
   const code = await new Promise((r) => second.on('exit', r));
   await sleep(2500);
-  log('segunda instância saiu sozinha:', code === 0, '· abas:', before, '→', await js(`tabs.length`), '· ativa:', await js(`active().url`));
+  log('segunda instância saiu sozinha:', code === 0, '· tabs:', before, '→', await js(`tabs.length`), '· ativa:', await js(`active().url`));
 
   // barra de aviso: aparece abaixo da barra de ferramentas e empurra a página
   const top = () => js(`Math.round(document.querySelector('#views').getBoundingClientRect().top)`);
   const t0 = await top();
   await js(`showInfobar(true); $('#ib-text').textContent = 'Kona isn’t your default browser.'; 0`); await sleep(500);
-  log('página começa em:', t0, '→', await top(), '· barra:', await js(`JSON.stringify((({ top, height }) => ({ top: Math.round(top), height: Math.round(height) }))(document.querySelector('#infobar').getBoundingClientRect()))`));
+  log('página começa em:', t0, '→', await top(), '· bar:', await js(`JSON.stringify((({ top, height }) => ({ top: Math.round(top), height: Math.round(height) }))(document.querySelector('#infobar').getBoundingClientRect()))`));
   fs.writeFileSync(path.join(OUT, 'infobar-web.png'), (await wc.capturePage()).toPNG());
   await js(`newTab(); 0`); await sleep(800);
   fs.writeFileSync(path.join(OUT, 'infobar-start.png'), (await wc.capturePage()).toPNG());

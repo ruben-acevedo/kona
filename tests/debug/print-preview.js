@@ -70,13 +70,13 @@ app.whenReady().then(async () => {
   await set('#pr-pages', 'all'); await set('#pr-paper', 'A4'); await set('#pr-bg', false); await sleep(2500);
   await js("document.querySelector('#pr-go').click(); 0"); await sleep(3000);
   const pdf = fs.existsSync(PDF) ? fs.readFileSync(PDF) : null;
-  log('Salvar → arquivo:', !!pdf, '· páginas no PDF:', pdf ? (pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length : 0, '· tela fechou:', !(await state()).open, '· aviso:', await js("document.querySelector('#toast').textContent"));
+  log('Salvar → arquivo:', !!pdf, '· páginas no PDF:', pdf ? (pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length : 0, '· tela fechou:', !(await state()).open, '· notice:', await js("document.querySelector('#toast').textContent"));
   log('   lembra o destino:', await js('settings.print?.dest'));
 
   // Esc fecha; o menu do botão direito também abre a tela
   await js("openPrint(active()); 0"); await sleep(1500);
   await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 0"); await sleep(400);
-  log('Esc → fechou:', !(await state()).open, '· prévias que sobraram na pasta temporária:', (() => { try { return fs.readdirSync(path.join(os.tmpdir(), 'kona-print')).length; } catch { return 0; } })());
+  log('Esc → closed:', !(await state()).open, '· prévias que sobraram na pasta temporária:', (() => { try { return fs.readdirSync(path.join(os.tmpdir(), 'kona-print')).length; } catch { return 0; } })());
   log('capturas em:', OUT);
   server.close(); app.exit(0);
 });

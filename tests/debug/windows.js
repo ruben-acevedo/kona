@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   await js(w1, `active().wv.loadURL('${base}/c'); 0`); await sleep(1000);
   await js(w1, 'active().wv.goBack(); 0'); await sleep(1000);
   await js(w1, `newTab('${base}/x', false); newTab('${base}/y', false); 0`); await sleep(1500);
-  log('janela 1:', await tabsOf(w1), '· principal:', await js(w1, 'library.primary'));
+  log('window 1:', await tabsOf(w1), '· principal:', await js(w1, 'library.primary'));
 
   // 1) Ctrl+N
   await js(w1, "shortcut('n'); 0");

@@ -1,6 +1,6 @@
-// N1: compartilhar a tela — o site pede (com clique), o seletor do Kona aparece (telas, janelas, abas),
-// trocar de opção anima o indicador, escolher uma tela entrega a captura, a barra aparece e "Stop
-// sharing" encerra; cancelar nega sem erro no processo principal. Confere também os sons tocados.
+// N1: screen sharing — the site asks (with a click), Kona's picker appears (screens, windows, tabs),
+// switching options animates the indicator, choosing a screen hands over the capture, the bar appears and "Stop
+// sharing" ends it; cancelling denies without an error in the main process. Also checks the sounds played.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-share-${process.pid}`);
 require('../../main.js');
@@ -35,15 +35,15 @@ app.whenReady().then(async () => {
   const capture = async (name) => {
     win.focus(); await sleep(600);
     const img = await Promise.race([wc.capturePage(), sleep(4000).then(() => null)]);
-    if (img) fs.writeFileSync(path.join(OUT, name), img.toPNG()); else log('(captura não respondeu:', `${name})`);
+    if (img) fs.writeFileSync(path.join(OUT, name), img.toPNG()); else log('(screenshot didn’t respond:', `${name})`);
   };
-  const sounds = async () => { const l = await js('window.__sfxLog.splice(0).join(", ")'); return l || '(nenhum)'; };
+  const sounds = async () => { const l = await js('window.__sfxLog.splice(0).join(", ")'); return l || '(none)'; };
   await js(`window.__sfxLog = []; navigate(active(), ${JSON.stringify(url)}); 0`);
   let g = null;
   for (let i = 0; i < 80 && !g; i++) { g = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL() === url); await sleep(100); }
   for (let i = 0; i < 50; i++) { if (await g.executeJavaScript('!!document.querySelector("#s")').catch(() => false)) break; await sleep(100); }
   await sleep(500);
-  // o 1º clique simulado só dá foco à página: um clique "de aquecimento" numa área vazia antes
+  // the 1st simulated click only gives focus to the page: a "warm-up" click on an empty area first
   g.focus();
   g.sendInputEvent({ type: 'mouseDown', x: 600, y: 400, button: 'left', clickCount: 1 }); g.sendInputEvent({ type: 'mouseUp', x: 600, y: 400, button: 'left', clickCount: 1 });
   await sleep(300);
@@ -54,38 +54,38 @@ app.whenReady().then(async () => {
   };
   const out = () => g.executeJavaScript(`document.querySelector('#out').textContent`);
 
-  // 1. seletor, troca animada entre as opções, cancelar
+  // 1. picker, animated switching between options, cancel
   await js('window.__sfxLog.length = 0; 0');
   await present();
-  // o 1º clique simulado às vezes só dá foco à página: tenta de novo uma vez
+  // the 1st simulated click sometimes only gives focus to the page: try again once
   if (!(await until(`document.querySelector('#share-sheet').classList.contains('show')`, 3000))) await present();
-  log('seletor apareceu:', await until(`document.querySelector('#share-sheet').classList.contains('show')`), '·', await js(`document.querySelector('#share-sub').textContent`));
+  log('picker appeared:', await until(`document.querySelector('#share-sheet').classList.contains('show')`), '·', await js(`document.querySelector('#share-sub').textContent`));
   await until(`document.querySelectorAll('#share-grid .share-item').length > 0`, 15000);
-  log('telas:', await js(`document.querySelectorAll('#share-grid .share-item').length`), '· sons ao abrir:', await sounds());
-  // passar o mouse (sem clicar) sobre "Window" troca a opção
+  log('screens:', await js(`document.querySelectorAll('#share-grid .share-item').length`), '· sounds on opening:', await sounds());
+  // hovering (without clicking) over "Window" switches the option
   const hover = async (kind) => {
     const p = await js(`(() => { const r = document.querySelector('#share-tabs [data-kind="${kind}"]').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
     wc.sendInputEvent({ type: 'mouseMove', ...p });
   };
-  await sleep(700); // a janela termina de abrir (desliza 12 px)
+  await sleep(700); // the window finishes opening (slides 12 px)
   const tabsTop0 = await js(`Math.round(document.querySelector('#share-tabs').getBoundingClientRect().top)`);
-  // o mouse chega vindo de outro ponto, como na vida real (o 1º movimento simulado só define a posição)
+  // the mouse arrives from another point, as in real life (the 1st simulated move only sets the position)
   wc.sendInputEvent({ type: 'mouseMove', x: 960, y: 900 }); await sleep(100);
   await hover('window');
   await sleep(200);
-  log('indicador deslizando (no meio da animação):', await js(`getComputedStyle(document.querySelector('#share-tabs .share-ind')).transform`));
+  log('indicator sliding (mid-animation):', await js(`getComputedStyle(document.querySelector('#share-tabs .share-ind')).transform`));
   await sleep(700);
-  log('seletor não se mexe ao trocar (posição do "Window" antes → depois):', JSON.stringify(tabsTop0), '→', JSON.stringify(await js(`Math.round(document.querySelector('#share-tabs').getBoundingClientRect().top)`)));
-  log('janelas:', await js(`document.querySelectorAll('#share-grid .share-item').length`), '· sem a do Kona:', await js(`![...document.querySelectorAll('#share-grid .share-name')].some((n) => /Kona$/.test(n.textContent))`), '· sons:', await sounds());
-  // atravessar rápido (screen → tab passando por window) não deixa trocas pela metade
+  log('picker doesn’t move when switching ("Window" position before → after):', JSON.stringify(tabsTop0), '→', JSON.stringify(await js(`Math.round(document.querySelector('#share-tabs').getBoundingClientRect().top)`)));
+  log('windows:', await js(`document.querySelectorAll('#share-grid .share-item').length`), '· without Kona’s:', await js(`![...document.querySelectorAll('#share-grid .share-name')].some((n) => /Kona$/.test(n.textContent))`), '· sounds:', await sounds());
+  // crossing quickly (screen → tab passing over window) leaves no half-done switches
   await hover('screen'); await sleep(40); await hover('window'); await sleep(40); await hover('tab'); await sleep(1300);
-  log('passar rápido termina em:', await js(`document.querySelector('#share-tabs button.on').dataset.kind`), '· grade de abas:', await js(`document.querySelectorAll('#share-grid .share-item').length`));
-  log('abas do Kona:', await js(`[...document.querySelectorAll('#share-grid .share-name')].map((n) => n.textContent).join(', ')`));
+  log('quick pass ends on:', await js(`document.querySelector('#share-tabs button.on').dataset.kind`), '· tab grid:', await js(`document.querySelectorAll('#share-grid .share-item').length`));
+  log('Kona tabs:', await js(`[...document.querySelectorAll('#share-grid .share-name')].map((n) => n.textContent).join(', ')`));
   await capture('picker.png');
   await js(`document.querySelector('#share-cancel').click(); 0`); await sleep(900);
-  log('cancelar → página recebe:', await out(), '· sons:', await sounds());
+  log('cancel → page receives:', await out(), '· sounds:', await sounds());
 
-  // 2. compartilhar a tela inteira
+  // 2. share the entire screen
   await present();
   await until(`document.querySelector('#share-sheet').classList.contains('show')`);
   await until(`document.querySelectorAll('#share-grid .share-item').length > 0`, 15000);
@@ -93,10 +93,10 @@ app.whenReady().then(async () => {
   await js(`window.__sfxLog.length = 0; document.querySelector('#share-grid .share-item').click(); 0`); await sleep(200);
   await js(`document.querySelector('#share-go').click(); 0`);
   await sleep(1500);
-  log('compartilhando:', await out(), '· barra:', await js(`document.querySelector('#share-bar').classList.contains('show') ? document.querySelector('#share-bar').innerText.replace(/\\s+/g, ' ') : 'escondida'`), '· sons:', await sounds());
+  log('compartilhando:', await out(), '· bar:', await js(`document.querySelector('#share-bar').classList.contains('show') ? document.querySelector('#share-bar').innerText.replace(/\\s+/g, ' ') : 'hidden'`), '· sounds:', await sounds());
   await capture('sharing.png');
   await js(`document.querySelector('#share-bar [data-stop]').click(); 0`); await sleep(1200);
-  log('Stop sharing → página:', await out(), '· barra:', await js(`document.querySelector('#share-bar').classList.contains('show') ? 'visível' : 'escondida'`), '· sons:', await sounds());
+  log('Stop sharing → page:', await out(), '· bar:', await js(`document.querySelector('#share-bar').classList.contains('show') ? 'visible' : 'hidden'`), '· sounds:', await sounds());
   log('erros no processo principal:', mainErrors);
   server.close();
   app.exit(0);

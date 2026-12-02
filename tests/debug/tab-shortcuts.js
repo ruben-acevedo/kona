@@ -45,7 +45,7 @@ app.whenReady().then(async () => {
     const dt = new DataTransfer(); for (const [k, v] of Object.entries(${JSON.stringify(data)})) dt.setData(k, v);
     const strip = document.querySelector('#tabs'); const y = strip.getBoundingClientRect().top + 15;
     strip.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, clientX: ${x}, clientY: y, dataTransfer: dt }));
-    const mark = document.querySelector('#tabs .drop-into, #tabs .drop-before, #tabs .drop-after')?.className.match(/drop-\\w+/)[0] || 'nenhum';
+    const mark = document.querySelector('#tabs .drop-into, #tabs .drop-before, #tabs .drop-after')?.className.match(/drop-\\w+/)[0] || 'none';
     strip.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX: ${x}, clientY: y, dataTransfer: dt }));
     return mark;
   })()`);

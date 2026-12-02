@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
   // 1. entrar → balão "Save password?"
   await typeIn(g, '#u', 'ruben@example.com'); await typeIn(g, '#p', 'S3cret-pass!');
   g.sendInputEvent({ type: 'keyDown', keyCode: 'Return' }); g.sendInputEvent({ type: 'char', keyCode: '\r' }); g.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
-  log('balão apareceu:', await until(`document.querySelector('#pw-bubble').classList.contains('show')`), '·', await js(`document.querySelector('#pw-bubble')?.innerText.replace(/\\s+/g, ' ').slice(0, 90)`), '· usuário:', await js(`document.querySelector('#pwb-user')?.value`));
+  log('balão apareceu:', await until(`document.querySelector('#pw-bubble').classList.contains('show')`), '·', await js(`document.querySelector('#pw-bubble')?.innerText.replace(/\\s+/g, ' ').slice(0, 90)`), '· username:', await js(`document.querySelector('#pwb-user')?.value`));
   await shot('save-bubble.png');
   await js(`document.querySelector('#pw-bubble [data-pwb="save"]').click(); 0`); await sleep(600);
   log('salva:', JSON.stringify((await js(`api.pw.list()`)).entries.map((e) => e.host + ' / ' + e.username)), '· arquivo sem a senha em texto:', !fs.readFileSync(path.join(process.env.KONA_USER_DATA, 'passwords', 'persist_kona.json'), 'utf8').includes('S3cret'));
@@ -64,7 +64,7 @@ app.whenReady().then(async () => {
   log('preencheu senha e confirmação iguais:', await g.executeJavaScript(`document.querySelector('#p').value.length >= 15 && document.querySelector('#p').value === document.querySelector('#p2').value`));
   await g.executeJavaScript(`document.querySelector('form').requestSubmit(); 0`);
   await sleep(2500);
-  log('salva sozinha:', JSON.stringify((await js(`api.pw.list()`)).entries.map((e) => e.username)), '· aviso:', await js(`document.querySelector('#toast').textContent`));
+  log('salva sozinha:', JSON.stringify((await js(`api.pw.list()`)).entries.map((e) => e.username)), '· notice:', await js(`document.querySelector('#toast').textContent`));
 
   // 4. "Never" num site: não oferece de novo
   await js(`navigate(active(), ${JSON.stringify(base.replace('127.0.0.1', 'localhost') + '/login')}); 0`); await sleep(1500);
@@ -97,7 +97,7 @@ app.whenReady().then(async () => {
   const imp = await js(`api.pw.importCsv()`);
   const ms = Date.now() - t0;
   fs.writeFileSync = realWrite; dialog.showOpenDialog = realOpen;
-  log('importou 2000 linhas:', JSON.stringify(imp), `· gravações do cofre: ${vaultWrites} · ${ms} ms`, '· na lista:', (await js(`api.pw.list()`)).entries.length);
+  log('importou 2000 linhas:', JSON.stringify(imp), `· gravações do cofre: ${vaultWrites} · ${ms} ms`, '· in the list:', (await js(`api.pw.list()`)).entries.length);
   fs.rmSync(csv, { force: true });
   server.close();
   app.exit(0);

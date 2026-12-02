@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
   const p = await g.executeJavaScript(`(() => { const r = document.querySelector('#fs').getBoundingClientRect(); return { x: Math.round(r.x + 10), y: Math.round(r.y + 8) }; })()`);
   g.sendInputEvent({ type: 'mouseDown', ...p, button: 'left', clickCount: 1 }); g.sendInputEvent({ type: 'mouseUp', ...p, button: 'left', clickCount: 1 });
   await sleep(1500);
-  log('vídeo em tela cheia:', JSON.stringify(await state()), '· elemento:', await g.executeJavaScript(`document.fullscreenElement?.id || 'nenhum'`));
+  log('vídeo em tela cheia:', JSON.stringify(await state()), '· elemento:', await g.executeJavaScript(`document.fullscreenElement?.id || 'none'`));
   fs.writeFileSync(path.join(OUT, 'video-fullscreen.png'), (await wc.capturePage()).toPNG());
   g.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); g.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });
   await sleep(1500);
@@ -58,7 +58,7 @@ app.whenReady().then(async () => {
   await sleep(2500);
   log('tocando som:', g.isCurrentlyAudible(), '· aba mostra:', await js(`(() => { const el = document.querySelector('#tabs .tab.active'); return (el.classList.contains('audible') ? 'som' : 'nada') + ' · botão: ' + (el.querySelector('.snd').hidden ? 'escondido' : el.querySelector('.snd').title); })()`));
   await js(`document.querySelector('#tabs .tab.active .snd').click(); 0`); await sleep(500);
-  log('clicar silencia:', g.isAudioMuted(), '· aba:', await js(`document.querySelector('#tabs .tab.active').classList.contains('muted') ? 'silenciada' : '?'`), '· botão:', await js(`document.querySelector('#tabs .tab.active .snd').title`));
+  log('clicar silencia:', g.isAudioMuted(), '· tab:', await js(`document.querySelector('#tabs .tab.active').classList.contains('muted') ? 'silenciada' : '?'`), '· button:', await js(`document.querySelector('#tabs .tab.active .snd').title`));
   fs.writeFileSync(path.join(OUT, 'muted.png'), (await wc.capturePage()).toPNG());
   await js(`document.querySelector('#tabs .tab.active .snd').click(); 0`); await sleep(300);
   log('clicar de novo reativa:', !g.isAudioMuted());

@@ -22,13 +22,13 @@ app.whenReady().then(async () => {
   await js(`openSidebarView('reading'); 0`); await sleep(600); await shot('leitura');
   await js(`openSidebarView('history'); 0`); await sleep(600); await shot('historico');
   await js(`closeSidebarView(); sb.editing = { kind: 'newgroup' }; renderMain(); 0`); await sleep(300);
-  await js(`const i = document.querySelector('.sb-edit'); i.value = 'Viagem'; commitEdit(i); 0`); await sleep(1200);
+  await js(`const i = document.querySelector('.sb-edit'); i.value = 'Trip'; commitEdit(i); 0`); await sleep(1200);
   await shot('grupo');
   console.log('R grupo atual:', await js(`library.currentKey() + ' · abas ' + tabs.length + ' · grupos ' + tabSets.data.groups.map(g => g.name)`));
   await js(`library.switchTo('default'); 0`); await sleep(1200);
   console.log('R de volta:', await js(`library.currentKey() + ' · ' + tabs.map(t => t.url.split('/').pop() || t.url).join(', ')`));
   await js(`library.switchTo('private'); 0`); await sleep(1200); await shot('privado');
   console.log('R privado:', await js(`library.currentKey() + ' · ' + active().partition`));
-  console.log('R erros:', errors.length ? errors.join(' | ') : 'nenhum');
+  console.log('R erros:', errors.length ? errors.join(' | ') : 'none');
   app.exit(0);
 });

@@ -28,9 +28,9 @@ app.whenReady().then(async () => {
   log('pop-up com clique:', await urls());
   await js(`activate(tabs[0].id); 0`); await sleep(500);
   await click('#m');
-  const asked = await js(`document.querySelector('#perm-sheet').classList.contains('show') ? document.querySelector('#perm-title').textContent : 'não perguntou'`);
+  const asked = await js(`document.querySelector('#perm-sheet').classList.contains('show') ? document.querySelector('#perm-title').textContent : 'didn’t ask'`);
   log('link mailto:', asked);
-  if (asked !== 'não perguntou') await js(`document.querySelector('#perm-no').click(); 0`);
+  if (asked !== 'didn’t ask') await js(`document.querySelector('#perm-no').click(); 0`);
   // "Always allow pop-ups": recarrega e o pop-up sem clique passa a abrir
   await js(`activate(tabs[0].id); 0`); await sleep(300);
   const r = await js(`(() => { const b = document.querySelector('#tabs .tab.active .popupind'); const r = b.getBoundingClientRect(); return { x: r.left, y: r.bottom }; })()`);

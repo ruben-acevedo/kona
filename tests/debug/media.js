@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
   log('setActionHandler parece nativa:', await player.executeJavaScript('MediaSession.prototype.setActionHandler.toString()'), '·', await player.executeJavaScript('Function.prototype.toString.toString()'));
   await js(w1, 'toggleMediaPop(true); 0'); await sleep(800);
   log('painel:', await js(w1, "[...document.querySelectorAll('#media-pop .md-row')].map((r) => r.innerText.replace(/\\s+/g, ' ').trim()).join(' | ')"),
-    '· botões:', await js(w1, "[...document.querySelectorAll('#media-pop [data-act]')].map((b) => b.dataset.act).join(',')"));
+    '· buttons:', await js(w1, "[...document.querySelectorAll('#media-pop [data-act]')].map((b) => b.dataset.act).join(',')"));
   const r = await js(w1, "(() => { const b = document.querySelector('#media-pop').getBoundingClientRect(); return { x: Math.round(b.x) - 20, y: 0, width: Math.round(b.width) + 40, height: Math.round(b.bottom) + 20 }; })()");
   fs.writeFileSync(path.join(os.tmpdir(), 'kona-media-pop.png'), (await w1.webContents.capturePage(r)).toPNG());
   log('captura:', path.join(os.tmpdir(), 'kona-media-pop.png'));

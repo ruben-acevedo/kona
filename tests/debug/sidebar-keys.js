@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   const alinha = () => js("(() => { const c = document.querySelector('#sb-cursor'), a = document.activeElement; const sb = document.querySelector('#sidebar'); let y = 0; for (let n = a; n && n !== sb; n = n.offsetParent) y += n.offsetTop; return { cursor: c.style.transform, itemY: y, alinhado: c.style.transform.includes(', ' + y + 'px') }; })()");
   log('logo depois do Alt+Z (60 ms, menu ainda animando):', JSON.stringify(await alinha()));
   await sleep(440);
-  log('Alt+Z → foco:', await where(), '· sons:', await js("__sfxLog.splice(0).join(' ')"));
+  log('Alt+Z → foco:', await where(), '· sounds:', await js("__sfxLog.splice(0).join(' ')"));
   log('   diag:', JSON.stringify(await js(`(() => { const a = document.activeElement; const sb = document.querySelector('#sidebar');
     const view = sb.classList.contains('sub-open') ? '#sbv-sub' : '#sbv-main';
     const all = [...sb.querySelectorAll('.sb-item, .sb-tab')];
@@ -34,23 +34,23 @@ app.whenReady().then(async () => {
   log('   cursor:', JSON.stringify(await js("(() => { const c = document.querySelector('#sb-cursor'), a = document.activeElement.getBoundingClientRect(), r = c.getBoundingClientRect(); return { visivel: c.classList.contains('on'), alinhado: Math.abs(r.top - a.top) < 2 && Math.abs(r.height - a.height) < 2 }; })()")));
   require('fs').writeFileSync(require('path').join(os.tmpdir(), 'kona-sb-cursor.png'), (await wc.capturePage()).toPNG());
   await key('Down', ['control']); log('Ctrl+↓ (3) →', await where());
-  await key('Up', ['control']); log('Ctrl+↑ (3) →', await where(), '· sons:', await js("__sfxLog.splice(0).join(' ')"));
+  await key('Up', ['control']); log('Ctrl+↑ (3) →', await where(), '· sounds:', await js("__sfxLog.splice(0).join(' ')"));
   await key('End'); log('End →', await where());
   await key('Home'); log('Home →', await where());
   // vai até Favoritos e abre
   for (let i = 0; i < 12 && !(await where()).includes('“Favoritos'); i++) await key('Down');
   await js('__sfxLog.length = 0; 0');
   await key('Return'); await sleep(700);
-  log('Enter em Favoritos → subtela aberta:', await js("document.querySelector('#sidebar').classList.contains('sub-open')"), '· foco:', await where(), '· sons:', await js("__sfxLog.splice(0).join(' ')"));
+  log('Enter em Favoritos → subtela aberta:', await js("document.querySelector('#sidebar').classList.contains('sub-open')"), '· focus:', await where(), '· sounds:', await js("__sfxLog.splice(0).join(' ')"));
   await key('Down'); log('↓ na subtela →', await where());
   await key('Escape'); await sleep(700);
-  log('Esc → subtela fechada:', !(await js("document.querySelector('#sidebar').classList.contains('sub-open')")), '· foco:', await where());
+  log('Esc → subtela fechada:', !(await js("document.querySelector('#sidebar').classList.contains('sub-open')")), '· focus:', await where());
   // fechar aba com Delete
   await key('Home'); await key('Down'); await key('Down'); // 2ª aba da lista
   const n = await js('tabs.length');
   const alvo = await where();
   await key('Delete'); await sleep(500);
-  log('Delete em', JSON.stringify(alvo), '→ abas:', n, '→', await js('tabs.length'), '· foco:', await where());
+  log('Delete em', JSON.stringify(alvo), '→ tabs:', n, '→', await js('tabs.length'), '· focus:', await where());
   await key('Escape'); await sleep(500);
   log('Esc de novo → menu aberto:', await js("document.body.classList.contains('sidebar-open')"));
 

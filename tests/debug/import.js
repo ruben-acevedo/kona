@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
   log('durante a importação, botões:', await js(`['#imp-go', '#imp-cancel', '#imp-close'].map((s) => s.slice(5) + (document.querySelector(s).hidden ? ' escondido' : ' VISÍVEL')).join(', ') + ' · ' + document.querySelector('#imp-hint').textContent`));
   const finished = await until(`imp.phase === 'done'`, 90000);
   log('terminou:', finished, '·', await js(`document.querySelector('.imp-done p')?.textContent`));
-  log('aviso de falha:', await js(`document.querySelector('.imp-done .imp-warn')?.textContent || 'nenhum'`));
+  log('aviso de falha:', await js(`document.querySelector('.imp-done .imp-warn')?.textContent || 'none'`));
   await shot('done.png');
   log('favoritos:', await js(`bookmarks.count()`), '· nível principal:', await js(`bookmarks.list.map((b) => b.folder ? '[' + b.title + ' ' + b.children.length + ']' : b.title).join(', ')`));
   log('histórico:', await js(`browseHistory.data.visits.length + ' sites · ' + browseHistory.data.searches.length + ' buscas'`));
@@ -45,7 +45,7 @@ app.whenReady().then(async () => {
   log('extensões no Kona:', await js(`extensions.map((e) => e.name).join(', ')`));
   await click('#imp-go');
   log('janela fechada:', await js(`!document.querySelector('#import-sheet').classList.contains('show')`));
-  log('nova aba:', await js(`[...document.querySelectorAll('#fav-grid .fav-item')].map((b) => b.querySelector('.label').textContent).join(', ')`));
+  log('new tab:', await js(`[...document.querySelectorAll('#fav-grid .fav-item')].map((b) => b.querySelector('.label').textContent).join(', ')`));
   log('frequentes:', await js(`[...document.querySelectorAll('#freq-grid .freq b')].map((b) => b.textContent).join(', ')`));
   await shot('newtab.png');
   // abrir de novo pelas configurações: a extensão já instalada aparece como "Already in Kona"

@@ -24,7 +24,7 @@ app.whenReady().then(async () => {
   // a janela do teste pode estar atrás de outras: o Windows para de redesenhá-la; traz para a frente antes da captura
   const shot = async (n) => { BrowserWindow.getAllWindows()[0].focus(); await sleep(700); fs.writeFileSync(path.join(OUT, n), (await wc.capturePage()).toPNG()); };
   const until = async (c, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await js(c)) return true; await sleep(150); } return false; };
-  const btn = () => js(`(() => { const b = document.querySelector('#tabs .tab.active .readerbtn'); return b.hidden ? 'escondido' : (b.classList.contains('on') ? 'ligado' : 'visível'); })()`);
+  const btn = () => js(`(() => { const b = document.querySelector('#tabs .tab.active .readerbtn'); return b.hidden ? 'escondido' : (b.classList.contains('on') ? 'ligado' : 'visible'); })()`);
   await js(`settings.sounds = false; navigate(active(), ${JSON.stringify(base + '/home')}); 0`);
   await sleep(2500);
   log('página que não é artigo, ícone:', await btn());
@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
   await js(`document.querySelector('#tabs .tab.active .readerbtn').click(); 0`);
   await until(`active().reader?.active === true`);
   const g = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL().startsWith(base + '/article'));
-  log('leitor aberto:', await g.executeJavaScript(`!!document.querySelector('kona-reader')`), '· ícone:', await btn(), '· Aa:', await js(`!document.querySelector('#tabs .tab.active .aabtn').hidden`));
+  log('leitor aberto:', await g.executeJavaScript(`!!document.querySelector('kona-reader')`), '· icon:', await btn(), '· Aa:', await js(`!document.querySelector('#tabs .tab.active .aabtn').hidden`));
   await shot('reader.png');
   // painel Aa
   await js(`document.querySelector('#tabs .tab.active .aabtn').click(); 0`); await sleep(600);
@@ -47,7 +47,7 @@ app.whenReady().then(async () => {
   await shot('sepia.png');
   // ouvir (inicia e para logo)
   await js(`document.querySelector('#reader-pop [data-speech]').click(); 0`); await sleep(1200);
-  log('ouvir:', JSON.stringify(await js(`api.reader.speech(active().wv.getWebContentsId(), 'status')`)), '· botão:', await js(`document.querySelector('#reader-pop [data-speech]')?.textContent.trim()`));
+  log('ouvir:', JSON.stringify(await js(`api.reader.speech(active().wv.getWebContentsId(), 'status')`)), '· button:', await js(`document.querySelector('#reader-pop [data-speech]')?.textContent.trim()`));
   await js(`api.reader.speech(active().wv.getWebContentsId(), 'stop'); closeReaderPop(); 0`); await sleep(300);
   // Esc na página fecha
   g.focus(); g.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); g.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' });

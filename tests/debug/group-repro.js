@@ -20,9 +20,9 @@ app.whenReady().then(async () => {
   await js(`navigate(active(), '${base}/text'); newTab('${base}/heavy', false); 0`); await sleep(2500);
   await js('toggleSidebar(true); 0'); await sleep(700);
   await click('#sb-sets .sb-tab:not(.new)', 0); await sleep(300);
-  log('depois de clicar na aba: menu aberto', await js("document.body.classList.contains('sidebar-open')"), '· foco', await js('document.activeElement.outerHTML.slice(0,80)'));
+  log('depois de clicar na aba: menu aberto', await js("document.body.classList.contains('sidebar-open')"), '· focus', await js('document.activeElement.outerHTML.slice(0,80)'));
   await click('[data-act="new-group"]'); await sleep(200);
-  log('depois de novo grupo: editing', await js('JSON.stringify(sb.editing)'), '· foco', await js('document.activeElement.outerHTML.slice(0,80)'));
+  log('depois de novo grupo: editing', await js('JSON.stringify(sb.editing)'), '· focus', await js('document.activeElement.outerHTML.slice(0,80)'));
   wc.insertText('Via'); await js('renderMain(); renderMain(); 0'); await sleep(100); wc.insertText('gem');
   wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'char', keyCode: '\r' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
   await sleep(900);

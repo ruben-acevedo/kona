@@ -52,7 +52,7 @@ app.whenReady().then(async () => {
   if (MODES.includes('chromeobj')) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: CHROME_STUB });
   await g.loadURL(URL).catch(() => {});
   await sleep(4000);
-  console.log('MODOS', MODES.join(',') || '(nenhum)');
+  console.log('MODOS', MODES.join(',') || '(none)');
   console.log('PAGINA', await g.executeJavaScript('JSON.stringify({ chrome: Object.keys(window.chrome || {}), csiStr: String(window.chrome?.csi), lt: window.chrome?.loadTimes?.().connectionInfo, ua: navigator.userAgent, brands: navigator.userAgentData?.brands.map((b) => b.brand) })'));
   for (let i = 0; i < 40 && !(await g.executeJavaScript(`!!document.querySelector('input[type=email]')`)); i++) await sleep(500);
   await g.executeJavaScript(`document.querySelector('input[type=email]')?.focus(); 0`);

@@ -80,7 +80,7 @@ app.whenReady().then(async () => {
   log('campo em português ("doçe"):', await menu()); await esc();
 
   await rightClick(guest, await at('#video'));
-  log('vídeo:', await menu()); await esc();
+  log('video:', await menu()); await esc();
 
   // abas e barra de endereço (interface)
   const tabAt = (i) => js(`(() => { const r = document.querySelectorAll('#tabs .tab')[${i}].getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
