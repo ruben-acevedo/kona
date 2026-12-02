@@ -66,6 +66,19 @@ module.exports = [
     reopenClosedTab();
     return [pinned, active().url, pinnedTabs.list.length];
   }, [true, 'https://two.test', 0]],
+  ['Moving a tab keeps pinned tabs in front and the others after them', () => {
+    const a = newTab('https://a.test', false), b = newTab('https://b.test', false), p = newTab('https://p.test', false);
+    library.pin(p);
+    const order = () => tabs.filter((t) => [a, b, p].includes(t)).map((t) => t.url.slice(8, 9)).join('');
+    const pinFirst = tabs[0] === p;
+    placeTab(a, 0); // an unpinned tab can't pass the pinned one
+    const afterPinned = tabs[1] === a;
+    placeTab(p, 99); // nor can a pinned one leave the front
+    const stays = tabs[0] === p;
+    const moved = [placeTab(b, 1), order(), moveTabBy(p, 1) ?? order()];
+    library.unpin(p);
+    return [pinFirst, afterPinned, stays, ...moved];
+  }, [true, true, true, true, 'pba', 'pba']],
   ['Webview navigation updates history, title, favicon and fullscreen state', () => {
     const t = newTab('https://example.test', false);
     const event = (name, detail = {}) => t.wv.dispatchEvent(Object.assign(new Event(name), detail));

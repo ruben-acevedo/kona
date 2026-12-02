@@ -76,13 +76,7 @@ addEventListener('pointermove', (e) => {
   if (!out) {
     // reorder: the tab goes to the pointer's position
     // pinned only among pinned; the others only after them
-    const np = library.pinnedCount();
-    const raw = tabDropIndex(e.clientX, d.el);
-    const want = d.t.pinned ? Math.min(raw, np - 1) : Math.max(raw, np);
-    const cur = tabs.indexOf(d.t);
-    if (want !== cur) {
-      tabs.splice(cur, 1);
-      tabs.splice(want, 0, d.t);
+    if (placeTab(d.t, tabDropIndex(e.clientX, d.el))) {
       render();
       try { d.el.setPointerCapture(e.pointerId); } catch { /* mover o elemento solta a captura */ }
     }

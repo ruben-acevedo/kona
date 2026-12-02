@@ -423,11 +423,21 @@ function makeTab(url = START, { title, index, pinned = false } = {}) {
     favicon: null, loading: false, canBack: false, canFwd: false, fromStart: false, wv: null, thumb: null,
     partition: library.partition(), pinned,
   };
-  // pinned tabs stay at the start of the bar; the others always after them
-  const np = library.pinnedCount();
-  const at = index ?? tabs.length;
-  tabs.splice(pinned ? Math.min(at, np) : Math.max(at, np), 0, t);
+  placeTab(t, index ?? tabs.length);
   return t;
+}
+
+/**
+ * Puts the tab at `index` on the bar (taking it from where it was), always in its zone: pinned tabs at the
+ * start, the others after them. Every change of a tab's place goes through here. true: the tab moved.
+ */
+function placeTab(t, index) {
+  const from = tabs.indexOf(t);
+  if (from >= 0) tabs.splice(from, 1);
+  const np = library.pinnedCount();
+  const to = t.pinned ? Math.min(index, np) : Math.max(Math.min(index, tabs.length), np);
+  tabs.splice(to, 0, t);
+  return to !== from;
 }
 
 function ensureWebview(t) {
@@ -573,12 +583,7 @@ function closeTab(id, { moved = false, force = false } = {}) {
 /** Moves the tab one position sideways (pinned ones only among pinned ones). */
 function moveTabBy(t, dir) {
   const i = tabs.indexOf(t);
-  const np = library.pinnedCount();
-  const [lo, hi] = t.pinned ? [0, np - 1] : [np, tabs.length - 1];
-  const j = i + dir;
-  if (i < 0 || j < lo || j > hi) return;
-  tabs.splice(i, 1);
-  tabs.splice(j, 0, t);
+  if (i < 0 || i + dir < 0 || !placeTab(t, i + dir)) return;
   if (t.pinned) library.savePinned();
   render();
   library.onTabsChanged();

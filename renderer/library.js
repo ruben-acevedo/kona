@@ -318,8 +318,7 @@ const library = {
     if (t.pinned || this.private || !t.url) return;
     t.pinned = true;
     t.pinId = uid();
-    tabs.splice(tabs.indexOf(t), 1);
-    tabs.splice(this.pinnedCount(), 0, t);
+    placeTab(t, Infinity); // the end of the pinned ones
     pinnedTabs.list.push({ id: t.pinId, url: t.url, title: t.title });
     this.savePinned();
     if (t.wv) api?.tabPinned?.(t.wv.getWebContentsId(), true);
@@ -327,10 +326,9 @@ const library = {
   unpin(t) {
     if (!t.pinned) return;
     pinnedTabs.list = pinnedTabs.list.filter((p) => p.id !== t.pinId);
-    tabs.splice(tabs.indexOf(t), 1);
     t.pinned = false;
     t.pinId = null;
-    tabs.splice(this.pinnedCount(), 0, t);
+    placeTab(t, 0); // the first after the pinned ones
     this.savePinned();
     if (t.wv) api?.tabPinned?.(t.wv.getWebContentsId(), false);
   },
