@@ -2,7 +2,7 @@
 
 Status: `[ ]` pendente · `[~]` em andamento · `[x]` feito · `[?]` aguardando decisão
 
-Seções A–M: primeira rodada (números entre parênteses = lista original). Depois: Roadmap 2 (N), O, Q (auditoria) e P. Ordem atual: **Q1 → P3 → Q2 → Q3 → P1/P2**.
+Seções A–M: primeira rodada (números entre parênteses = lista original). Depois: Roadmap 2 (N), O, Q (auditoria) e P. Concluído em `release/0.3.0`: **Q1 → P3 → Q2a–Q2c → Q3 → P1 → P2**. Restam apenas decisões/testes manuais do usuário (**O5/Q2d**, **O3**) e **N10** (adiado) — ver resumo no fim do arquivo.
 
 ---
 
@@ -351,7 +351,8 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
   - Feito: `isComplete` (lista de arquivos essenciais, para não invalidar o cache atual, cujo electron.exe tem a assinatura EVS) usado por `ensure` e pelo `dist.js`; extração em `<pasta>.partial-<pid>` renomeada no fim. Testado: cache com só o electron.exe é baixado de novo e fica completo.
 - [x] **Q2c. `--only` com nome errado passa (audit 7).** Recusar suítes desconhecidas antes de abrir o navegador.
   - Feito: `tests/suites.js` (nomes lidos dos `want('…')` do harness) usado por `scripts/test.js`, `scripts/windows.js` e o próprio harness; `--only=perfil` → "Suíte desconhecida", código 2.
-- [ ] **Q2d. Assinatura das atualizações (audit 4).** Depende da decisão do O5.
+- [?] **Q2d. Assinatura das atualizações (audit 4).** Depende da decisão do O5.
+  - Analisado (2026-12-02): cada opção de certificado do O5 opera sem `.pfx` local (SignPath assina no CI via GitHub, Certum usa HSM em nuvem SimplySign, Azure Artifact Signing usa `dlib` e certificado OV usa token físico). Quando a opção for escolhida, ativar `win.verifyUpdateCodeSignature: true` + `signtoolOptions.publisherName` em `package.json`, assinar também `Kona-Setup` e `Kona Uninstaller`, e garantir que a assinatura VMP (`scripts/evs-sign.js`) rode depois do `signtool`.
 
 ### Q3. Ajustes
 - [x] **Q3a. Importar senhas grava o cofre a cada linha (audit 6).** Uma gravação e um aviso no fim.
@@ -372,3 +373,22 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
   - Conferido: todos os 143 arquivos `.js` (sintaxe, `require` relativos e caminhos de `paths.*`), `i18n-check` (801/801 em pt-BR e es), `licenses.js`, build completo do instalador (`npm run dist`: `Kona-Setup` + motor NSIS + integridade do `app.asar` + fuses + assinatura VMP da castLabs válida por 1324 dias) e **suíte completa nativa no Windows** (`npm run test:windows`: **279 ok · 2 alertas · 0 falhas** em 286 verificações, 0 erros de console, 0 processos travados e referências visuais entre 0,00% e 0,08%).
 - [x] **P3. Botão "Photo" centralizado.** Relato (2026-11-27): em "Create your profile" › Picture, o ícone da câmera e o texto "Photo" ficam deslocados dentro do círculo; centralizar o conteúdo no botão (horizontal e vertical), como os avatares ao lado.
   - Corrigido (2026-12-01): o botão é `flex` em coluna e não centralizava o conteúdo (`align-items`/`justify-content: center`). `tests/debug/first-profile.js` mede o desvio (0 px nos dois eixos) e salva a captura ampliada.
+
+---
+
+## Resumo do que falta (2026-12-02 · branch `release/0.3.0`)
+
+Todo o código planejado para a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, **P2** e **P3**) está concluído, empacotado (`npm run dist`) e validado na suíte nativa do Windows (**279 ok · 2 alertas · 0 falhas**). O que resta depende de decisão ou teste manual do usuário:
+
+- **Decisão de assinatura (`O5` / `Q2d`):** escolher entre SignPath Foundation (grátis open-source), Certum, Azure Artifact Signing, certificado OV ou manter sem assinatura por enquanto (aviso do SmartScreen documentado no README).
+- **Verificações manuais (`O3`):**
+  - **J1:** 1 busca no Chrome (perfil novo) vs. 1 busca no Kona (perfil novo) com IP "frio".
+  - **L4:** Windows Hello (mostrar/copiar/exportar senha), importação de CSV do Chrome e logins reais.
+  - **N16:** teclas de mídia do teclado, painel de mídia do Windows e YouTube/Spotify reais.
+- **Testes manuais pontuais em itens já prontos:**
+  - **F2 / Q1a:** instalar, trocar a pasta de instalação e desinstalar (inclusive recusar pasta com arquivos alheios).
+  - **L1:** reprodução com Widevine na Netflix/Spotify.
+  - **N2:** arrastar abas com o mouse entre janelas/telas.
+  - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
+  - **N20:** navegação real com leitor de tela (NVDA / Narrador).
+- **Adiado:** **N10** (traduzir páginas).
