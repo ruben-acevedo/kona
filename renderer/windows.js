@@ -78,7 +78,7 @@ addEventListener('pointermove', (e) => {
     // pinned only among pinned; the others only after them
     if (placeTab(d.t, tabDropIndex(e.clientX, d.el))) {
       render();
-      try { d.el.setPointerCapture(e.pointerId); } catch { /* mover o elemento solta a captura */ }
+      try { d.el.setPointerCapture(e.pointerId); } catch { /* moving the element releases the capture */ }
     }
   }
   // the tab follows the pointer (relative to its place on the strip, which may have changed)

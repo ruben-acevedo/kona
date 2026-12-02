@@ -6,7 +6,7 @@
 const ctx = { items: [], sel: -1, open: false, restore: null };
 const menuEl = $('#ctx-menu');
 
-/* ───────────── Componente ───────────── */
+/* ───────────── The menu ───────────── */
 /**
  * items: [{ label, run, key?, disabled?, checked?, bold? } | '-' (separador)].
  * restore: function called when closing without choosing (gives focus back to the page).
@@ -101,7 +101,7 @@ addEventListener('resize', () => closeMenu());
 api?.on('page:mousedown', () => closeMenu());
 api?.on('win:state', ({ focused }) => { if (!focused) closeMenu(); });
 
-/* ───────────── Ajudas ───────────── */
+/* ───────────── Helpers ───────────── */
 const short = (s, n = 26) => { s = s.replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const copyText = (text) => { api?.clipboardWrite(text); toast(tl('Copied')); };
 

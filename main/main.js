@@ -3,7 +3,7 @@ const path = require('path');
 const paths = require('./paths');
 const fs = require('fs');
 const { installChromeWebStore, uninstallExtension } = require('electron-chrome-web-store');
-const { createPolicy, siteKeyOf } = require('./security/session-policy');
+const { createPolicy, siteKeyOf, siteOf } = require('./security/session-policy');
 const { onUi, handleUi } = require('./ipc');
 const { startUpdater } = require('./updater');
 const { registerImporter } = require('./data/importer');
@@ -843,17 +843,8 @@ onUi('tab:pinned', (e, wcId, on) => {
   if (!wc || wc.hostWebContents !== e.sender) return;
   if (on) pinnedTabs.add(wc.id); else pinnedTabs.delete(wc.id);
 });
-/** "Site" of an address: the registrable domain (approximate: example.com, example.com.br, example.co.uk). */
-function siteOf(url) {
-  try {
-    const u = new URL(url);
-    if (!/^https?:$/.test(u.protocol)) return null;
-    const p = u.hostname.split('.');
-    if (p.length <= 2 || /^\d+$/.test(p.at(-1)) || u.hostname.includes(':')) return u.hostname;
-    const second = ['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'gob', 'or', 'ne'].includes(p.at(-2)) && p.at(-1).length === 2;
-    return p.slice(second ? -3 : -2).join('.');
-  } catch { return null; }
-}
+/** "Site" of a web address: its registrable domain, by the same rule as per-site settings (session-policy). */
+const webSiteOf = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? siteOf(u.hostname) : null; } catch { return null; } };
 
 // F11: window full screen (Kona's bar appears when the mouse goes to the top)
 onUi('win:fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.setFullScreen(!w.isFullScreen()); });
@@ -906,7 +897,7 @@ app.on('web-contents-created', (_e, contents) => {
   watchPage(contents); // right click → Kona's menu
   contents.on('will-navigate', (e) => {
     if (!pinnedTabs.has(contents.id) || !e.isMainFrame || e.isSameDocument) return;
-    const from = siteOf(contents.getURL()), to = siteOf(e.url);
+    const from = webSiteOf(contents.getURL()), to = webSiteOf(e.url);
     if (!from || !to || from === to) return;
     e.preventDefault();
     contents.hostWebContents?.send('tab:open', e.url);

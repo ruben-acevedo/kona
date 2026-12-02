@@ -91,7 +91,7 @@ function focusEditor() {
   if (input && document.activeElement !== input) { input.focus(); input.select(); }
 }
 
-/* ───────────── Subtelas ───────────── */
+/* ───────────── Subviews ───────────── */
 const SUBVIEWS = {
   bookmarks: { title: /*i18n*/'Favorites', action: /*i18n*/'Add this page to Favorites' },
   reading: { title: /*i18n*/'Reading List', action: /*i18n*/'Save this page to Reading List' },
