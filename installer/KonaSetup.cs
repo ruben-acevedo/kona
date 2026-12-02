@@ -19,6 +19,7 @@
 // Compiled by scripts/dist.js with the csc.exe of .NET Framework 4.8 (ships with Windows 10/11):
 // that's why it's C# 5 (no string interpolation nor the ?. operator).
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -54,12 +55,14 @@ static class Program
                 snap = parts[0]; snapMs = parts.Length > 1 ? int.Parse(parts[1]) : 1500;
             }
         }
+        if (args.Length == 2 && args[0] == "--check-folder")
+            return Engine.FolderProblem(args[1], false) == null ? 0 : Engine.ErrorForeignFiles;
 #if UNINSTALL
         // Elevated part of the removal: "--remove <folder>" (called by the window, with administrator permission)
         if (args.Length >= 2 && args[0] == "--remove") return Engine.RemoveElevated(args[1]);
         string instDir = IOPath.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         // Updates and silent uninstall: pass on to the NSIS uninstaller
-        foreach (string a in args) if (a == "/S" || a.StartsWith("_?=")) return Engine.ProxyUninstall(args);
+        foreach (string a in args) if (a == "/S" || a.StartsWith("_?=")) return Engine.ProxyUninstall();
         // Runs from a temporary copy: the Kona folder (where this file is) is about to be deleted
         int i = Array.IndexOf(args, "--from-temp");
         if (i >= 0 && i + 1 < args.Length) instDir = args[i + 1];
@@ -164,18 +167,27 @@ static class Engine
             p.WaitForExit();
             code = p.ExitCode;
         }
-        if (code == 0) TryDeleteDir(dir); // what "_?=" leaves behind (the uninstaller itself)
+        if (code == 0 && Directory.Exists(dir))
+        {
+            TryDelete(nsis); // "_?=" runs the uninstaller in place
+            try { Directory.Delete(dir); }
+            catch (IOException) { return ErrorForeignFiles; }
+        }
         return code;
     }
 
     /// <summary>Passes the command line, as it came, to the NSIS uninstaller in the Kona folder.</summary>
-    public static int ProxyUninstall(string[] args)
+    public static int ProxyUninstall()
     {
         string dir = IOPath.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        foreach (string a in args) if (a.StartsWith("_?=")) dir = a.Substring(3);
+        string arguments = RawArguments();
+        int marker = arguments.IndexOf(" _?=", StringComparison.Ordinal);
+        if (marker >= 0) dir = arguments.Substring(marker + 4);
+        else if (arguments.StartsWith("_?=", StringComparison.Ordinal)) dir = arguments.Substring(3);
+        if (FolderProblem(dir, false) != null) return ErrorForeignFiles;
         string nsis = IOPath.Combine(dir, UninstallerName);
         if (!File.Exists(nsis)) return 1;
-        Process p = Run(nsis, RawArguments());
+        Process p = Run(nsis, arguments);
         p.WaitForExit();
         return p.ExitCode;
     }
@@ -240,38 +252,72 @@ static class Engine
         return total;
     }
 
-    // What Kona puts in the install folder (Electron, Kona.exe and both uninstallers).
-    // NSIS's uninstall deletes the whole folder, so it can only contain this.
-    static readonly string[] OwnedNames = {
-        "Kona.exe", "Kona Uninstaller.exe", UninstallerName, "LICENSE.electron.txt", "LICENSES.chromium.html",
-        "version", "vk_swiftshader_icd.json", "locales", "resources", "swiftshader",
-    };
-    static readonly string[] OwnedExtensions = { ".dll", ".pak", ".bin", ".dat", ".sig" };
+    static readonly HashSet<string> OwnedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> OwnedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Folder items that aren't Kona's (at most `max`, for the message).</summary>
-    public static System.Collections.Generic.List<string> ForeignEntries(string dir, int max)
+    static Engine()
     {
-        var found = new System.Collections.Generic.List<string>();
-        if (!Directory.Exists(dir)) return found;
-        foreach (string entry in Directory.EnumerateFileSystemEntries(dir))
+        using (var reader = new StreamReader(typeof(Engine).Assembly.GetManifestResourceStream("windows-files.txt")))
         {
-            string name = IOPath.GetFileName(entry);
-            bool owned = Array.Exists(OwnedNames, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
-                || (File.Exists(entry) && Array.Exists(OwnedExtensions, x => name.EndsWith(x, StringComparison.OrdinalIgnoreCase)));
-            if (!owned) { found.Add(name); if (found.Count >= max) break; }
+            string line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                string file = line.Replace('/', IOPath.DirectorySeparatorChar);
+                OwnedFiles.Add(file);
+                for (string parent = IOPath.GetDirectoryName(file); !string.IsNullOrEmpty(parent); parent = IOPath.GetDirectoryName(parent))
+                    OwnedFolders.Add(parent);
+            }
         }
-        return found;
     }
 
-    /// <summary>Why it can't install (or remove) in this folder, or null if it only has Kona's things.</summary>
+    static void FindForeign(string root, string relative, List<string> foreign)
+    {
+        foreach (string entry in Directory.EnumerateFileSystemEntries(IOPath.Combine(root, relative)))
+        {
+            string name = IOPath.Combine(relative, IOPath.GetFileName(entry));
+            FileAttributes attributes = File.GetAttributes(entry);
+            bool folder = (attributes & FileAttributes.Directory) != 0;
+            if ((attributes & FileAttributes.ReparsePoint) != 0 || !(folder ? OwnedFolders : OwnedFiles).Contains(name))
+                foreign.Add(name);
+            else if (folder)
+                FindForeign(root, name, foreign);
+            if (foreign.Count >= 3) return;
+        }
+    }
+
     public static string FolderProblem(string dir, bool install)
     {
-        var foreign = ForeignEntries(dir, 3);
-        if (foreign.Count == 0) return null;
-        string names = "“" + string.Join("”, “", foreign.ToArray()) + "”";
-        return install
-            ? "This folder already has other files (" + names + "). Choose an empty folder."
-            : "This folder also has files that aren’t part of Kona (" + names + "). Move them somewhere else, then try again.";
+        try
+        {
+            var target = new DirectoryInfo(dir);
+            if (target.Parent == null) return "Choose a folder inside the drive.";
+            // A junction in an ancestor can redirect even an ordinary-looking install folder.
+            for (var part = target; part != null; part = part.Parent)
+            {
+                FileAttributes attributes;
+                try { attributes = File.GetAttributes(part.FullName); }
+                catch (FileNotFoundException) { continue; }
+                catch (DirectoryNotFoundException) { continue; }
+                if ((attributes & FileAttributes.ReparsePoint) != 0) return "The installation path contains a link: " + part.FullName;
+                if ((attributes & FileAttributes.Directory) == 0) return "The installation path contains a file: " + part.FullName;
+            }
+            if (!target.Exists) return null;
+            var foreign = new List<string>();
+            FindForeign(dir, "", foreign);
+            if (foreign.Count == 0)
+            {
+                if (Directory.GetFileSystemEntries(dir).Length > 0 && !File.Exists(IOPath.Combine(dir, UninstallerName)))
+                    return "Choose an empty folder or an existing Kona installation.";
+                return null;
+            }
+            string names = "“" + string.Join("”, “", foreign.ToArray()) + "”";
+            return install
+                ? "This folder already has other files (" + names + "). Choose an empty folder."
+                : "This folder also has files that aren’t part of Kona (" + names + "). Move them somewhere else, then try again.";
+        }
+        catch (ArgumentException) { return "Invalid installation path."; }
+        catch (IOException) { return "Kona could not inspect the installation folder."; }
+        catch (UnauthorizedAccessException) { return "Kona could not inspect the installation folder."; }
     }
 
     public static void TryDelete(string file)

@@ -10,7 +10,10 @@
 ;    KonaHTML is the type used for links (http/https) and saved pages (.html, .htm, .xhtml, .svg, .pdf).
 !define KONA_CAPS "Software\Clients\StartMenuInternet\Kona\Capabilities"
 
+!include "${PROJECT_DIR}/installer/folder-protection.nsh"
+
 !macro customInstall
+  WriteRegDWORD SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" KonaSelectiveRemoval 1
   WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" UninstallString '"$INSTDIR\Kona Uninstaller.exe"'
 
   WriteRegStr SHELL_CONTEXT "Software\Classes\KonaHTML" "" "Kona HTML Document"
@@ -42,6 +45,7 @@
 !macroend
 
 !macro customUnInstall
+  !insertmacro konaStageRemoval
   DeleteRegValue SHELL_CONTEXT "Software\RegisteredApplications" "Kona"
   DeleteRegKey SHELL_CONTEXT "Software\Clients\StartMenuInternet\Kona"
   DeleteRegKey SHELL_CONTEXT "Software\Classes\KonaHTML"

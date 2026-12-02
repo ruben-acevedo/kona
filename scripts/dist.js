@@ -78,6 +78,7 @@ static class BuildInfo { public const long EstimatedBytes = ${estimatedBytes}L; 
     `/out:${win(tmpOut)}`,
     `/win32icon:${win(path.join(ROOT, 'assets', 'icon.ico'))}`,
     `/win32manifest:${win(path.join(ROOT, 'installer', 'app.manifest'))}`,
+    `/resource:${win(path.join(ROOT, 'installer', 'windows-files.txt'))},windows-files.txt`,
     ...(engine ? [`/resource:${win(engine)},payload.exe`] : []),
     `/resource:${win(path.join(ROOT, 'assets', 'icon-256.png'))},icon.png`,
     `/reference:${win(`${NET}/WPF/PresentationFramework.dll`)}`,
@@ -97,11 +98,33 @@ const dirSize = (d) => fs.readdirSync(d, { withFileTypes: true })
 if (!installerOnly) {
   fs.rmSync(path.join(ROOT, 'build-extra'), { recursive: true, force: true });
   compile({ outFile: path.join(ROOT, 'build-extra', 'Kona Uninstaller.exe'), uninstall: true });
+  // Expand the same inventory embedded in the Windows dialogs into exact NSIS removal operations.
+  const files = fs.readFileSync(path.join(ROOT, 'installer/windows-files.txt'), 'utf8').trim().split(/\r?\n/);
+  const folders = new Set();
+  for (const file of files) {
+    for (let dir = path.posix.dirname(file); dir !== '.'; dir = path.posix.dirname(dir)) folders.add(dir);
+  }
+  const windowsPath = (file) => file.replaceAll('/', '\\');
+  const commands = [
+    ...Array.from(folders).sort().map(dir => `CreateDirectory "$PLUGINSDIR\\old-install\\${windowsPath(dir)}"`),
+    ...files.filter(file => file !== 'Uninstall Kona.exe').map(file => `!insertmacro konaStageFile "${windowsPath(file)}"`),
+    ...Array.from(folders).sort().reverse().map(dir => `RMDir "$INSTDIR\\${windowsPath(dir)}"`),
+  ];
+  fs.writeFileSync(path.join(ROOT, 'build-extra/remove-files.nsh'), commands.join('\n'));
   execFileSync('node', [path.join(__dirname, 'licenses.js')], { cwd: ROOT, stdio: 'inherit' }); // keeps assets/licenses.json up to date
   // electron-builder only builds the files; step 3 publishes, with everything ready and checked
   const r = spawnSync('npx', ['electron-builder', '--win', '--x64', '--publish', 'never',
     `-c.electronDist=${electronDist}`, `-c.electronVersion=${electronWin.PLAIN_VERSION}`, `-c.directories.output=${out}`], { cwd: ROOT, env, stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
+  const packed = path.join(out, 'win-unpacked');
+  const actual = new Set(fs.readdirSync(packed, { recursive: true })
+    .filter(file => fs.statSync(path.join(packed, file)).isFile()));
+  // NSIS adds these during installation. The VMP sidecar is optional on unsigned development builds.
+  actual.add('Uninstall Kona.exe');
+  actual.add('uninstallerIcon.ico');
+  actual.add('Kona.exe.sig');
+  const difference = [...files.filter(file => !actual.has(file)), ...[...actual].filter(file => !files.includes(file))];
+  if (difference.length) throw new Error(`Update installer/windows-files.txt to match the package: ${difference.join(', ')}`);
 }
 
 /* ── 2. Install window (Kona-Setup) ── */

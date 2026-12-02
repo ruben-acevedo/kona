@@ -333,8 +333,8 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
 
 ### Q1. Dados e segurança
 - [x] **Q1a. Desinstalar pode apagar arquivos alheios (audit 1).** O instalador aceita uma pasta "Kona" já existente com outros arquivos, e `RemoveElevated` apaga a pasta inteira. Aceitar só pasta nova, vazia ou uma instalação do Kona; na desinstalação, apagar só o que é do Kona.
-  - Feito: o desinstalador do NSIS (electron-builder) também apaga a pasta inteira (`RMDir /r $INSTDIR`), então a proteção é não deixar a pasta ter mais nada. `Engine.FolderProblem` (`installer/KonaSetup.cs`) compara a pasta com o que o Kona instala (Kona.exe, os desinstaladores, o Electron: .dll/.pak/.bin/.dat/.sig, locales, resources…). Instalar numa pasta com outros arquivos: "This folder already has other files (…). Choose an empty folder." Desinstalar com arquivos alheios: recusa e lista até 3 ("Move them somewhere else, then try again"); a parte elevada (`--remove`) confere de novo. Compilado; falta o teste do usuário (junto com o do F2).
-  - Fica de fora: a atualização automática roda o desinstalador NSIS em silêncio e ele ainda varre a pasta toda (arquivos postos à mão na pasta depois de instalar se perdem). Resolver exigiria trocar a remoção do NSIS (`customRemoveFiles`), que também cuida da troca segura de versão.
+  - O instalador, o desinstalador e o motor de atualização verificam os caminhos relativos do pacote, inclusive nas subpastas. A remoção usa a lista de arquivos do build (`installer/windows-files.txt`), recusa links no caminho e remove apenas diretórios vazios. Ao atualizar uma instalação anterior à correção, o novo motor faz a remoção seletiva.
+  - Validado no Windows com três pacotes de teste isolados, incluindo uma instalação com o desinstalador anterior. Tanto `pessoal.dat` na raiz quanto `resources/pessoal.txt` bloquearam a atualização e conservaram o conteúdo. A desinstalação manual e a silenciosa também recusaram os arquivos. Sem arquivos alheios, as duas trocas de versão e a remoção final concluíram. Um arquivo em uso provocou a restauração dos arquivos já movidos. Regressão da verificação de pasta: `tests/installer-folders.ps1`.
 - [x] **Q1b. Downloads vazam entre perfis (audit 2).** `broadcast` manda os avisos para todas as janelas e o renderer só filtra os privados. Mandar só para as janelas do perfil (ou da janela privada) dono do download e conferir o dono nas ações.
   - Feito: `downloads.js` guarda o perfil dono de cada download e só avisa as janelas dele (`windowsFor` em `main.js`; download privado só na janela privada que o fez). Pausar/continuar/cancelar/Manter/Descartar só valem vindos dessas janelas. Teste: `tests/debug/profile-windows.js` (4b) + downloads, download-danger.
 - [x] **Q1c. Apagar perfil deixa senhas, cartões e endereços (audit 3).** `profile:forget` não apaga `passwords/<perfil>.json` nem os dados do preenchimento (nem as cópias na memória); a interface deixa chaves locais como a lista de downloads.
@@ -386,7 +386,7 @@ Todo o código planejado para a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, 
   - **L4:** Windows Hello (mostrar/copiar/exportar senha), importação de CSV do Chrome e logins reais.
   - **N16:** teclas de mídia do teclado, painel de mídia do Windows e YouTube/Spotify reais.
 - **Testes manuais pontuais em itens já prontos:**
-  - **F2 / Q1a:** instalar, trocar a pasta de instalação e desinstalar (inclusive recusar pasta com arquivos alheios).
+  - **F2:** validar pela interface do instalador a escolha de pasta, a elevação e a desinstalação em Program Files. A proteção de arquivos do Q1a foi validada separadamente.
   - **L1:** reprodução com Widevine na Netflix/Spotify.
   - **N2:** arrastar abas com o mouse entre janelas/telas.
   - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
