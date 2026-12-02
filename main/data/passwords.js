@@ -13,8 +13,8 @@ const { app, ipcMain, safeStorage, dialog, clipboard, webContents, BrowserWindow
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
-const path = require('path');
 const { handleUi } = require('../ipc');
+const { profileStore, encrypt: enc, decrypt: dec } = require('./store');
 const { tl } = require('../i18n');
 const { siteOf } = require('../security/session-policy');
 
@@ -22,29 +22,13 @@ let partitionFor = () => 'persist:kona'; // webContents (window or tab) → its 
 let win = () => null;
 let broadcast = () => {};
 
-/* ───────────── Armazenamento ───────────── */
-const dir = () => path.join(app.getPath('userData'), 'passwords');
-const fileFor = (partition) => path.join(dir(), `${partition.replace(/[^a-z0-9-]/gi, '_')}.json`);
-const stores = new Map();
-function store(partition) {
-  if (!stores.has(partition)) {
-    let data = { entries: [], never: [] };
-    try { data = { ...data, ...JSON.parse(fs.readFileSync(fileFor(partition), 'utf8')) }; } catch { /* new */ }
-    // valid JSON with null or the wrong type (damaged file) must not replace the lists
-    for (const k of ['entries', 'never']) if (!Array.isArray(data[k])) data[k] = [];
-    stores.set(partition, data);
-  }
-  return stores.get(partition);
-}
+/* ───────────── Storage ───────────── */
+const vault = profileStore('passwords', ['entries', 'never']);
+const store = vault.get;
 function save(partition) {
-  fs.mkdirSync(dir(), { recursive: true });
-  const tmp = `${fileFor(partition)}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(store(partition)));
-  fs.renameSync(tmp, fileFor(partition));
+  vault.save(partition);
   broadcast('pw:changed');
 }
-const enc = (text) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text).toString('base64') : null);
-const dec = (b64) => { try { return safeStorage.decryptString(Buffer.from(b64, 'base64')); } catch { return null; } };
 
 const originOf = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : null; } catch { return null; } };
 const hostOf = (origin) => { try { return new URL(origin).hostname; } catch { return ''; } };
@@ -331,11 +315,9 @@ function registerPasswords(opts) {
 
 /** Deleted profile: its vault leaves the disk and memory, along with pending offers and lists. */
 function forgetProfile(P) {
-  stores.delete(P);
   offerOff.delete(P);
   for (const [k, v] of suggestions) if (v.P === P) suggestions.delete(k);
-  fs.rmSync(fileFor(P), { force: true });
-  fs.rmSync(`${fileFor(P)}.tmp`, { force: true });
+  vault.forget(P);
 }
 
 module.exports = { registerPasswords, verifyUser, forgetProfile };

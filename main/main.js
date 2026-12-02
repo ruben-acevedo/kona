@@ -7,6 +7,7 @@ const { createPolicy, siteKeyOf } = require('./security/session-policy');
 const { onUi, handleUi } = require('./ipc');
 const { startUpdater } = require('./updater');
 const { registerImporter } = require('./data/importer');
+const { isProfilePartition: isPartition, partitionFileName, readJSON, writeJSON } = require('./data/store');
 const { registerDownloads } = require('./features/downloads');
 const { registerContextMenu, watchPage } = require('./features/context-menu');
 const extensionsApi = require('./features/extensions');
@@ -87,7 +88,6 @@ const bgColor = () => (nativeTheme.shouldUseDarkColors ? '#161618' : '#f2f2f7');
 // Each profile has its own Chromium session (cookies, sign-ins, cache, extensions).
 // The first profile uses the original session, to keep the data that already existed.
 const DEFAULT_PARTITION = 'persist:kona';
-const isPartition = (p) => typeof p === 'string' && /^persist:kona(-[a-z0-9]{4,32})?$/.test(p);
 // Private mode: in-memory session (no "persist:"), nothing goes to disk
 const isPrivatePartition = (p) => typeof p === 'string' && /^kona-private-[a-f0-9]{12}$/.test(p);
 // Each window has its own profile (O7, as in Chrome). This is only the last one used: the profile of
@@ -364,12 +364,12 @@ const privateParent = new Map(); // private window → profile it was opened fro
 // Chromium has a single DNS for the whole of Kona (not per profile): the setting is global (O7), kept
 // in kona-global.json. The 1st time, it comes from what the first profile had.
 const globalFile = path.join(app.getPath('userData'), 'kona-global.json');
-const globalPrefs = (() => { try { return JSON.parse(fs.readFileSync(globalFile, 'utf8')) || {}; } catch { return {}; } })();
+const globalPrefs = readJSON(globalFile, {});
 const secureDnsOn = () => (typeof globalPrefs.secureDns === 'boolean' ? globalPrefs.secureDns : policy.prefsFor(DEFAULT_PARTITION).secureDns !== false);
 handleUi('dns:get', () => secureDnsOn());
 handleUi('dns:set', (_e, on) => {
   globalPrefs.secureDns = !!on;
-  try { fs.writeFileSync(globalFile, JSON.stringify(globalPrefs)); } catch { /* no space: valid until closing */ }
+  try { writeJSON(globalFile, globalPrefs); } catch { /* no space: valid until closing */ }
   applySecureDns();
   broadcast('dns:changed', globalPrefs.secureDns);
   return globalPrefs.secureDns;
@@ -438,7 +438,7 @@ function listExtensions(partition) {
 
 const extensionsPathFor = (partition) => (partition === DEFAULT_PARTITION
   ? path.join(app.getPath('userData'), 'Extensions')
-  : path.join(app.getPath('userData'), 'Extensions-perfis', partition.replace(/[^a-z0-9-]/gi, '_')));
+  : path.join(app.getPath('userData'), 'Extensions-perfis', partitionFileName(partition)));
 
 // Before installing an extension, ask for confirmation in a sheet of the UI itself
 async function beforeInstall(details) {

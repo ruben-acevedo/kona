@@ -6,6 +6,7 @@ const { app, shell, nativeImage, dialog, BrowserWindow } = require('electron');
 const { onUi, handleUi } = require('../ipc');
 const path = require('path');
 const fs = require('fs');
+const { readJSON, writeJSON } = require('../data/store');
 
 const live = new Map(); // id → DownloadItem in progress
 const held = new Map(); // id → risky download waiting for "Keep" or "Discard" (N14)
@@ -22,14 +23,15 @@ let known = null;
 const knownFile = () => path.join(app.getPath('userData'), 'downloads-known.json');
 function knownSet() {
   if (!known) {
-    try { known = new Set(JSON.parse(fs.readFileSync(knownFile(), 'utf8'))); } catch { known = new Set(); }
+    const saved = readJSON(knownFile(), []);
+    known = new Set(Array.isArray(saved) ? saved : []);
   }
   return known;
 }
 function remember(file) {
   const list = [...knownSet()].filter((f) => f !== file).concat(file).slice(-500);
   known = new Set(list);
-  fs.writeFile(knownFile(), JSON.stringify(list), () => {});
+  try { writeJSON(knownFile(), list); } catch { /* no disk: remembered until closing */ }
 }
 const isKnown = (file) => typeof file === 'string' && knownSet().has(file) && fs.existsSync(file);
 

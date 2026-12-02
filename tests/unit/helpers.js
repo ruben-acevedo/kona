@@ -14,6 +14,8 @@ function load(file, doubles = {}, globals = {}) {
   const resolve = (id) => {
     if (Object.hasOwn(doubles, id)) return doubles[id];
     if (['path', 'url', 'crypto'].includes(id)) return require(id);
+    // the shared data store runs for real, on the same doubles (fs, electron) as the module under test
+    if (id.endsWith('data/store') || id === './store') return load(path.relative(root, path.join(path.dirname(filename), id + '.js')), doubles, globals);
     throw new Error('Missing test double for ' + id);
   };
   const filename = path.join(root, file);

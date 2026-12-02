@@ -7,7 +7,7 @@ const { load, source } = require('./helpers');
 function language(saved) {
   const writes = [];
   const api = load('main/i18n.js', {
-    fs: { readFileSync: () => saved, writeFile: (_path, data) => writes.push(JSON.parse(data)) },
+    fs: { readFileSync: () => saved, mkdirSync() {}, renameSync() {}, writeFileSync: (_path, data) => writes.push(JSON.parse(data)) },
     electron: { app: { getPath: () => 'fixture', getPreferredSystemLanguages: () => ['pt-PT'] } },
     '../renderer/i18n/pt-BR.js': require('../../renderer/i18n/pt-BR'),
     '../renderer/i18n/es.js': require('../../renderer/i18n/es'),

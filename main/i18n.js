@@ -4,6 +4,7 @@
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const { writeJSON } = require('./data/store');
 
 const DICTS = { 'pt-BR': require('../renderer/i18n/pt-BR.js'), es: require('../renderer/i18n/es.js') };
 const SUPPORTED = ['en', 'pt-BR', 'es'];
@@ -24,7 +25,7 @@ function startupLanguage() {
 function setLanguage(l) {
   if (!SUPPORTED.includes(l) || l === lang) return;
   lang = l;
-  fs.writeFile(file(), JSON.stringify({ lang }), () => {});
+  try { writeJSON(file(), { lang }); } catch { /* no disk: valid until closing */ }
 }
 function tl(s, vars) {
   let r = DICTS[lang]?.[s];

@@ -2,6 +2,7 @@
 // Global Privacy Control, site permissions and downloads. Settings come from the UI (prefs:set).
 const { app, dialog, shell, session, webContents } = require('electron');
 const { onUi, handleUi } = require('../ipc');
+const { isProfilePartition, readJSON, writeJSON, debounced } = require('../data/store');
 const downloads = require('../features/downloads');
 const safe = require('./safe-browsing');
 const path = require('path');
@@ -360,19 +361,13 @@ function createPolicy(ctx) {
   // Settings are also kept on disk: an installed app (N11) opened from its shortcut, with Kona closed,
   // is born with its profile's settings (before any UI sends its own)
   const prefsFile = path.join(app.getPath('userData'), 'site-prefs.json');
-  try {
-    const saved = JSON.parse(fs.readFileSync(prefsFile, 'utf8'));
-    for (const [part, pr] of Object.entries(saved || {})) if (/^persist:kona(-[a-z0-9]{4,32})?$/.test(part)) prefsByPartition.set(part, sanitize(pr));
-  } catch { /* first time */ }
-  let saveTimer = null;
-  const savePrefs = () => {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try { fs.writeFileSync(prefsFile, JSON.stringify(Object.fromEntries(prefsByPartition))); } catch { /* no space: stays in memory */ }
-    }, 500);
-  };
+  const saved = readJSON(prefsFile, {});
+  for (const [part, pr] of Object.entries(typeof saved === 'object' ? saved : {})) if (isProfilePartition(part)) prefsByPartition.set(part, sanitize(pr));
+  const savePrefs = debounced(() => {
+    try { writeJSON(prefsFile, Object.fromEntries(prefsByPartition)); } catch { /* no space: stays in memory */ }
+  }, 500);
   onUi('prefs:set', (_e, partition, prefs) => {
-    if (typeof partition === 'string' && /^persist:kona(-[a-z0-9]{4,32})?$/.test(partition)) {
+    if (isProfilePartition(partition)) {
       prefsByPartition.set(partition, sanitize(prefs));
       savePrefs();
       ctx.onPrefs?.(partition);
@@ -396,7 +391,7 @@ function createPolicy(ctx) {
   }));
 
   // Site data (cookies grouped by site)
-  const validPartition = (p) => typeof p === 'string' && (/^persist:kona(-[a-z0-9]{4,32})?$/.test(p) || ctx.isPrivate(p));
+  const validPartition = (p) => isProfilePartition(p) || (typeof p === 'string' && ctx.isPrivate(p));
   // the padlock panel: the site (settings key) and how many cookies it keeps
   handleUi('site:info', async (_e, partition, url) => {
     const site = siteKeyOf(typeof url === 'string' ? url : '');

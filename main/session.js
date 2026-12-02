@@ -10,6 +10,7 @@ const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { onUi, handleUi } = require('./ipc');
+const { readJSON, writeJSON, debounced } = require('./data/store');
 
 const lockFile = () => path.join(app.getPath('userData'), 'session.lock');
 const dataFile = () => path.join(app.getPath('userData'), 'session-recovery.json');
@@ -24,7 +25,7 @@ function startSession() {
   try {
     crashed = fs.existsSync(lockFile());
     if (crashed) {
-      const d = JSON.parse(fs.readFileSync(dataFile(), 'utf8'));
+      const d = readJSON(dataFile(), null);
       if (Array.isArray(d?.windows) && d.windows.some((w) => w.tabs?.length)) recovered = d;
     }
   } catch { recovered = null; }
@@ -40,25 +41,12 @@ function endSession() {
 // pending change: several windows changing nonstop can't postpone the write forever.
 const SAVE_DEBOUNCE = 800;
 const SAVE_MAX_WAIT = 3000;
-let saveTimer = null;
-let pendingSince = 0;
-function save() {
-  clearTimeout(saveTimer);
-  const now = Date.now();
-  if (!pendingSince) pendingSince = now;
-  const wait = Math.max(0, Math.min(SAVE_DEBOUNCE, pendingSince + SAVE_MAX_WAIT - now));
-  saveTimer = setTimeout(() => {
-    pendingSince = 0;
-    // the primary window first (it's the one the next startup uses)
-    const all = order.map((id) => live.get(id)).filter(Boolean);
-    const windows = [...all.filter((w) => w.primary), ...all.filter((w) => !w.primary)].filter((w) => w.tabs.length || w.primary);
-    const tmp = `${dataFile()}.tmp`;
-    try {
-      fs.writeFileSync(tmp, JSON.stringify({ t: Date.now(), windows }));
-      fs.renameSync(tmp, dataFile());
-    } catch { /* try again on the next change */ }
-  }, wait);
-}
+const save = debounced(() => {
+  // the primary window first (it's the one the next startup uses)
+  const all = order.map((id) => live.get(id)).filter(Boolean);
+  const windows = [...all.filter((w) => w.primary), ...all.filter((w) => !w.primary)].filter((w) => w.tabs.length || w.primary);
+  try { writeJSON(dataFile(), { t: Date.now(), windows }); } catch { /* try again on the next change */ }
+}, SAVE_DEBOUNCE, SAVE_MAX_WAIT);
 
 const cleanTabs = (list) => (Array.isArray(list) ? list : [])
   .filter((x) => x && typeof x.url === 'string' && /^(https?|file|kona):/i.test(x.url) && x.url.length < 4000)

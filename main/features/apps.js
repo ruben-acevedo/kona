@@ -8,9 +8,9 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { onUi, handleUi } = require('../ipc');
+const { isProfilePartition: validPartition, readJSON, writeJSON } = require('../data/store');
 
 const ARG = '--kona-app=';
-const validPartition = (p) => typeof p === 'string' && /^persist:kona(-[a-z0-9]{4,32})?$/.test(p);
 const isWeb = (u) => typeof u === 'string' && /^https?:\/\/[^\s]+$/i.test(u) && u.length < 4000;
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 
@@ -20,11 +20,12 @@ const file = () => path.join(app.getPath('userData'), 'apps.json');
 let cache = null;
 function list() {
   if (cache) return cache;
-  try { cache = JSON.parse(fs.readFileSync(file(), 'utf8')).filter((a) => a && /^[a-f0-9]{12}$/.test(a.id)); } catch { cache = []; }
+  const saved = readJSON(file(), []);
+  cache = (Array.isArray(saved) ? saved : []).filter((a) => a && /^[a-f0-9]{12}$/.test(a.id));
   return cache;
 }
 function save() {
-  try { fs.writeFileSync(file(), JSON.stringify(list(), null, 1)); } catch (err) { console.error('apps: save failed', err?.message); }
+  try { writeJSON(file(), list()); } catch (err) { console.error('apps: save failed', err?.message); }
 }
 const get = (id) => list().find((a) => a.id === id) || null;
 /** The app (if any) whose scope contains the address, in the given profile. */
