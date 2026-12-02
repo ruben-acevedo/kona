@@ -1,5 +1,5 @@
-// Passkey: a página fica sabendo que não há mediação condicional, e um pedido condicional não abre a
-// janela do Windows (fica aguardando até a página cancelar). Não chama passkey de verdade.
+// Passkey: the page is told there is no conditional mediation, and a conditional request does not open the
+// Windows prompt (stays pending until the page aborts). Does not invoke a real passkey.
 const os = require('os'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pk-${process.pid}`);
 require('../../main.js');
@@ -18,10 +18,10 @@ app.whenReady().then(async () => {
     const avail = await PublicKeyCredential.isConditionalMediationAvailable();
     const ac = new AbortController();
     const p = navigator.credentials.get({ mediation: 'conditional', publicKey: { challenge: new Uint8Array(16), rpId: 'localhost' }, signal: ac.signal })
-      .then(() => 'resolveu', (e) => e.name);
+      .then(() => 'resolved', (e) => e.name);
     await new Promise((r) => setTimeout(r, 800));
     ac.abort();
-    return { condicional: avail, pedidoCondicional: await p, getNome: navigator.credentials.get.name };
+    return { conditional: avail, conditionalRequest: await p, getName: navigator.credentials.get.name };
   })()`);
   console.log('R', JSON.stringify(r));
   server.close();

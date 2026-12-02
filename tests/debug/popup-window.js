@@ -1,6 +1,6 @@
-// N3 (correção): pop-up de verdade vira janela ligada à página (não uma aba em branco); "abrir em nova
-// aba" continua virando aba; pop-up sem clique continua bloqueado. Simula o login "Entrar com…" (a
-// janela manda a resposta de volta pela window.opener) e a janela em branco preenchida pela página (Meet).
+// N3 (fix): real popup becomes a window linked to the page (not a blank tab); "open in new
+// tab" still becomes a tab; popup without click remains blocked. Simulates "Sign in with…" login (the
+// window sends the response back via window.opener) and the blank window filled by the page (Meet).
 const os = require('os'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-popwin-${process.pid}`);
 require('../../main.js');
@@ -30,17 +30,17 @@ app.whenReady().then(async () => {
   await sleep(800);
   g.focus(); g.sendInputEvent({ type: 'mouseDown', x: 700, y: 400, button: 'left', clickCount: 1 }); g.sendInputEvent({ type: 'mouseUp', x: 700, y: 400, button: 'left', clickCount: 1 }); await sleep(300);
   const click = async (sel) => { const p = await g.executeJavaScript(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: Math.round(r.x + 8), y: Math.round(r.y + 8) }; })()`); g.sendInputEvent({ type: 'mouseDown', ...p, button: 'left', clickCount: 1 }); g.sendInputEvent({ type: 'mouseUp', ...p, button: 'left', clickCount: 1 }); await sleep(1200); };
-  const state = async () => `abas: ${await js('tabs.length')} · janelas: ${BrowserWindow.getAllWindows().length} (${BrowserWindow.getAllWindows().map((w) => w.getTitle()).join(' | ')})`;
+  const state = async () => `tabs: ${await js('tabs.length')} · windows: ${BrowserWindow.getAllWindows().length} (${BrowserWindow.getAllWindows().map((w) => w.getTitle()).join(' | ')})`;
 
   await click('#blank');
-  log('pop-up em branco preenchido pela página (Meet):', await state());
+  log('blank popup filled by page (Meet):', await state());
   for (const w of BrowserWindow.getAllWindows()) if (w !== win) w.close();
   await sleep(500);
   await click('#login');
   await sleep(1500);
-  log('"Entrar com…": resposta chegou na página:', await g.executeJavaScript(`document.querySelector('#out').textContent`), '·', await state());
+  log('"Sign in with…": response arrived on page:', await g.executeJavaScript(`document.querySelector('#out').textContent`), '·', await state());
   await click('#tab');
-  log('"abrir em nova aba":', await state());
+  log('"open in new tab":', await state());
   server.close();
   app.exit(0);
 });

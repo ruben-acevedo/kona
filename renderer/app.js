@@ -81,7 +81,7 @@ const WIN_ICONS = {
   restore: '<svg viewBox="0 0 16 16"><rect x="3" y="5.5" width="7.5" height="7.5" rx="1.8"/><path d="M5.5 5.5V4.8A1.8 1.8 0 0 1 7.3 3h3.9A1.8 1.8 0 0 1 13 4.8v3.9a1.8 1.8 0 0 1-1.8 1.8h-.7"/></svg>',
 };
 
-/* ───────────── Utilidades ───────────── */
+/* ───────────── Utilities ───────────── */
 const START = 'kona://start';
 const hostOf = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
@@ -190,7 +190,7 @@ function toast(msg, action) {
   toastTimer = setTimeout(() => t.classList.remove('show'), action ? 5000 : 1800);
 }
 
-/* ───────────── Ajustes (salvos localmente) ───────────── */
+/* ───────────── Settings (saved locally) ───────────── */
 const SECTIONS = [
   { id: 'favorites', name: /*i18n*/'Favorites' },
   { id: 'frequent', name: /*i18n*/'Frequently Visited' },
@@ -218,11 +218,11 @@ const DEFAULTS = {
   customImageTone: 'dark',
   customColor: '#1e2430',
   sections: { favorites: true, frequent: false, privacy: false, reading: false },
-  // Geral
+  // General
   startup: 'newtab', searchEngine: 'google', suggestions: true, saveHistory: true, zoom: 1, sounds: true,
   // Performance: memory saver (renderer/memory-saver.js), like Chrome's
   memorySaver: true, memorySaverMode: 'balanced', keepActive: [],
-  // Privacidade (aplicadas no processo principal — ver session-policy.js)
+  // Privacy (applied in the main process — see session-policy.js)
   cookies: 'block-third-party', clearOnExit: false, gpc: true, httpsFirst: true, secureDns: true,
   safeBrowsing: true, safeBrowsingKey: '', // scam and malware protection (O2)
   permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
@@ -333,7 +333,7 @@ function applySections() {
   $('#tg-sounds').setAttribute('aria-checked', String($('#tg-sounds').classList.toggle('on', settings.sounds !== false)));
 }
 
-/* ───────────── Painel Personalizar ───────────── */
+/* ───────────── Customize panel ───────────── */
 function buildCustomize() {
   const grid = $('#wp-grid');
   grid.innerHTML =
@@ -537,7 +537,7 @@ async function captureThumb(t) {
   try {
     const img = await t.wv.capturePage();
     if (img && !img.isEmpty()) t.thumb = img.resize({ width: 480 }).toDataURL();
-  } catch { /* ignora */ }
+  } catch { /* ignore */ }
 }
 
 // Most recently used tabs: only they stay painted (instant switching);
@@ -780,7 +780,7 @@ function paintTab(t, el) {
   if (!rb.hidden && !rb.firstChild) rb.innerHTML = icon('reader');
   rb.classList.toggle('on', !!t.reader?.active);
   rb.title = t.reader?.active ? tl('Hide Reader (Ctrl+Shift+R)') : tl('Show Reader (Ctrl+Shift+R)');
-  // som: 🔊 tocando, 🔇 silenciada (clicar alterna)
+  // sound: 🔊 playing, 🔇 muted (click toggles)
   const snd = $('.snd', el);
   const muted = !!t.muted;
   snd.hidden = !(t.audible || muted);
@@ -845,7 +845,7 @@ function centerSingleTab() {
     const half = Math.min(innerWidth / 2 - s.left - 4, s.right - innerWidth / 2 - 4);
     const w = Math.min(720, Math.floor(half * 2));
     if (w >= 300) { max = w; pad = Math.round(innerWidth / 2 - w / 2 - s.left); }
-    else max = Math.min(720, s.width - 8); // estreito demais: ocupa a faixa
+    else max = Math.min(720, s.width - 8); // too narrow: fills the strip
   }
   strip.style.setProperty('--pad-l', `${pad}px`);
   strip.style.setProperty('--single-max', `${max}px`);

@@ -1,4 +1,4 @@
-// Ctrl+P perde 1–3 quadros ao abrir: qual etapa (animação da janela, lista de impressoras, PDF, webview da prévia)?
+// Ctrl+P drops 1–3 frames on open: which stage (window animation, printer list, PDF, preview webview)?
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-prj-${process.pid}`);
 const { app, BrowserWindow } = require('electron');
@@ -18,11 +18,11 @@ app.whenReady().then(async () => {
   const js = (c) => wc.executeJavaScript(c, true);
   await js(`navigate(active(), '${base}/text'); window.__orig = { preview, printers: api.print.printers }; 0`); await sleep(2500);
   const variants = {
-    'completo': '',
+    'full': '',
     ...(process.env.ONLY_FULL ? {} : {
-    'sem prévia (só a janela)': 'preview = () => {};',
-    'sem lista de impressoras': 'api.print.printers = async () => [];',
-    'sem webview (PDF gerado, não mostrado)': `preview = (now) => { setTimeout(async () => { await api.print.preview(pr.wcId, prOpts()); }, 0); };`,
+    'no preview (window only)': 'preview = () => {};',
+    'no printer list': 'api.print.printers = async () => [];',
+    'no webview (PDF generated, not shown)': `preview = (now) => { setTimeout(async () => { await api.print.preview(pr.wcId, prOpts()); }, 0); };`,
     }),
   };
   for (let round = 0; round < (Number(process.env.ROUNDS) || 2); round++) for (const [name, patch] of Object.entries(variants)) {
@@ -32,13 +32,13 @@ app.whenReady().then(async () => {
     console.log('R', name.padEnd(40), JSON.stringify(await p));
     await sleep(800); await js('closePrint(); 0'); await sleep(900);
   }
-  // trocar uma opção com a janela aberta: a prévia é refeita
+  // change an option while the window is open: preview is regenerated
   await js(`preview = __orig.preview; api.print.printers = __orig.printers; 0`);
   await js('openPrint(); 0'); await sleep(2500);
   for (let i = 0; i < 4; i++) {
     const p = js(M); await sleep(40);
     await js(`(() => { const s = document.getElementById('pr-layout'); s.value = s.value === 'portrait' ? 'landscape' : 'portrait'; s.dispatchEvent(new Event('change', { bubbles: true })); })(); 0`);
-    console.log('R trocar orientação'.padEnd(42), JSON.stringify(await p));
+    console.log('R switch orientation'.padEnd(42), JSON.stringify(await p));
     await sleep(1200);
   }
   app.exit(0);

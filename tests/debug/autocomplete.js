@@ -1,6 +1,6 @@
-// Autocompletar na barra de endereço (como o Chrome): site visitado mais de uma vez completa enquanto
-// se digita; Enter abre o completado; apagar tira a completação e não a traz de volta; site visitado
-// uma vez só não completa; com "/", completa o endereço inteiro.
+// Address bar autocomplete (like Chrome): sites visited more than once complete while
+// typing; Enter opens the completed URL; deleting removes the completion and does not bring it back;
+// sites visited only once do not complete; with "/", completes the full address.
 const os = require('os'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-ac-${process.pid}`);
 require('../../main.js');
@@ -28,21 +28,21 @@ app.whenReady().then(async () => {
   const fresh = async () => { await js(`document.querySelector('#tabs .tab.active input').blur(); focusAddress(); 0`); await sleep(300); };
 
   await fresh(); await type('mee');
-  log('"mee" →', await bar(), '· 1º item:', await js(`omnibox.items[0]?.text + ' (' + omnibox.items[0]?.kind + ')'`));
+  log('"mee" →', await bar(), '· 1st item:', await js(`omnibox.items[0]?.text + ' (' + omnibox.items[0]?.kind + ')'`));
   await type('t');
-  log('continuar digitando "t" →', await bar());
+  log('continue typing "t" →', await bar());
   await key('Backspace');
   log('Backspace →', await bar());
   await key('Backspace');
-  log('Backspace de novo →', await bar());
+  log('Backspace again →', await bar());
   await fresh(); await type('mer');
-  log('visitado 1 vez só ("mer") →', await bar());
+  log('visited only once ("mer") →', await bar());
   await fresh(); await type('127.0.0.1:' + port + '/d');
-  log('com "/" →', await bar());
+  log('with "/" →', await bar());
   await fresh(); await type('127');
   log('"127" →', await bar());
   await key('Return'); await sleep(1500);
-  log('Enter abre:', await js(`active().url`));
+  log('Enter opens:', await js(`active().url`));
   server.close();
   app.exit(0);
 });

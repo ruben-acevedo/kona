@@ -47,7 +47,7 @@ if (/^https?:$/.test(location.protocol)) {
   /** The texts describing the field: name, id, placeholder, label (each one separately, lowercase). */
   const labelsOf = (el) => {
     const parts = [el.name, el.id, el.placeholder, el.getAttribute('aria-label'), el.getAttribute('data-testid')];
-    if (el.id) { try { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) parts.push(l.textContent); } catch { /* id estranho */ } }
+    if (el.id) { try { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) parts.push(l.textContent); } catch { /* unusual id */ } }
     const wrap = el.closest('label'); if (wrap) parts.push(wrap.textContent);
     return parts.filter(Boolean).map((p) => String(p).toLowerCase().replace(/[*:]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)).filter(Boolean);
   };

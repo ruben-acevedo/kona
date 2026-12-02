@@ -1,4 +1,4 @@
-// Volta para HTTP: a aba e a barra de endereço mostram o endereço certo?
+// HTTP fallback: do the tab and address bar show the right URL?
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-fb-${process.pid}`);
 require('../../main.js');

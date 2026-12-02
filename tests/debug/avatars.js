@@ -1,5 +1,5 @@
-// Avatares dos perfis: 10 grupos na grade, a fileira com as 4 opções do grupo escolhido, trocar de
-// opção, salvar, avatar antigo (removido) vira o abacaxi de óculos, efeito ao passar o mouse, sons.
+// Profile avatars: 10 groups in the grid, the row with 4 options for the selected group, switching
+// option, saving, legacy (removed) avatar becomes the pineapple with sunglasses, hover effect, sounds.
 const os = require('os'); const path = require('path'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-avatars-${process.pid}`);
 require('../../main.js');
@@ -17,41 +17,41 @@ app.whenReady().then(async () => {
   const shot = async (n) => fs.writeFileSync(path.join(OUT, `${n}.png`), (await wc.capturePage()).toPNG());
   await js("settings.sounds = true; setLanguage('pt-BR'); 0"); await sleep(300);
 
-  // perfil antigo com um avatar que não existe mais
+  // legacy profile with an avatar that no longer exists
   await js("PROFILES.update(PROFILES.current, { avatar: { type: 'preset', id: 'montanha' } }); renderProfileButton?.(); 0").catch(() => {});
-  log('avatar antigo "montanha" → mostra:', await js("avatarHtml({ type: 'preset', id: 'montanha' }).includes('svg') ? 'desenho novo' : 'outro'"));
+  log('legacy avatar "montanha" → shows:', await js("avatarHtml({ type: 'preset', id: 'montanha' }).includes('svg') ? 'new art' : 'other'"));
 
   await js("openProfileSheet('new'); 0"); await sleep(900);
-  const st = () => js(`({ grupos: document.querySelectorAll('#pf-grid [data-group]').length, opcoes: document.querySelectorAll('#pf-variants [data-av]').length,
-    fileira: !document.querySelector('#pf-variants').hidden, escolhido: draft.avatar.id, titulo: document.querySelector('#pf-variants .pf-var-label')?.textContent })`);
-  log('novo perfil →', JSON.stringify(await st()));
+  const st = () => js(`({ groups: document.querySelectorAll('#pf-grid [data-group]').length, options: document.querySelectorAll('#pf-variants [data-av]').length,
+    row: !document.querySelector('#pf-variants').hidden, selected: draft.avatar.id, title: document.querySelector('#pf-variants .pf-var-label')?.textContent })`);
+  log('new profile →', JSON.stringify(await st()));
   await shot('sheet');
 
   await js("window.__sfxLog = []; document.querySelector('#pf-grid [data-group=\"cat\"]').click(); 0"); await sleep(500);
-  log('clicar em Gatos →', JSON.stringify(await st()), '· sounds:', await js('__sfxLog.join(" ")'));
+  log('click Cats →', JSON.stringify(await st()), '· sounds:', await js('__sfxLog.join(" ")'));
   await js("window.__sfxLog = []; document.querySelector('#pf-variants [data-av=\"cat-siamese\"]').click(); 0"); await sleep(400);
-  log('escolher Siamês →', JSON.stringify(await st()), '· a grade mostra o siamês no grupo:', await js("document.querySelector('#pf-grid [data-group=\"cat\"] img').src === AVATARS.find((a) => a.id === 'cat-siamese').src"), '· sounds:', await js('__sfxLog.join(" ")'));
+  log('choose Siamese →', JSON.stringify(await st()), '· grid shows siamese in group:', await js("document.querySelector('#pf-grid [data-group=\"cat\"] img').src === AVATARS.find((a) => a.id === 'cat-siamese').src"), '· sounds:', await js('__sfxLog.join(" ")'));
   await js("document.querySelector('#pf-grid [data-group=\"cat\"]').click(); 0"); await sleep(300);
-  log('clicar de novo em Gatos mantém o siamês:', await js('draft.avatar.id'));
+  log('clicking Cats again keeps siamese:', await js('draft.avatar.id'));
 
-  // efeito ao passar o mouse (mouse de verdade sobre um avatar da fileira)
+  // hover effect (real mouse over an avatar in the row)
   const r = await js("(() => { const b = document.querySelector('#pf-variants [data-av=\"cat-black\"]').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]; })()");
   await js('window.__sfxLog = []; 0');
   wc.sendInputEvent({ type: 'mouseMove', x: r[0], y: r[1] }); await sleep(250);
-  log('passar o mouse → transformação do ícone:', await js("getComputedStyle(document.querySelector('#pf-variants [data-av=\"cat-black\"] .avatar')).transform"),
-    '· reflexo animando:', await js("getComputedStyle(document.querySelector('#pf-variants [data-av=\"cat-black\"] .avatar'), '::after').animationName"), '· sounds:', await js('__sfxLog.join(" ")'));
+  log('hover → icon transform:', await js("getComputedStyle(document.querySelector('#pf-variants [data-av=\"cat-black\"] .avatar')).transform"),
+    '· reflection animating:', await js("getComputedStyle(document.querySelector('#pf-variants [data-av=\"cat-black\"] .avatar'), '::after').animationName"), '· sounds:', await js('__sfxLog.join(" ")'));
   await shot('hover');
 
   for (const g of ['pine', 'dog', 'soccer', 'flower', 'woman', 'man', 'halloween', 'music', 'games']) {
     await js(`document.querySelector('#pf-grid [data-group="${g}"]').click(); 0`); await sleep(120);
   }
-  log('todos os grupos abrem 4 opções:', await js("AVATAR_GROUPS.every((g) => g.items.length === 4)"), '· imagens que não carregaram:',
+  log('all groups open 4 options:', await js("AVATAR_GROUPS.every((g) => g.items.length === 4)"), '· images that failed to load:',
     await js("[...document.querySelectorAll('#profile-sheet img')].filter((i) => !i.complete || !i.naturalWidth).length"));
   await js("document.querySelector('#pf-variants [data-av=\"games-headset\"]').click(); document.getElementById('pf-name').value = 'Jogos'; saveProfile(); 0"); await sleep(900);
-  log('salvou e trocou para o perfil novo:', JSON.stringify(await js('({ nome: PROFILES.currentProfile().name, avatar: PROFILES.currentProfile().avatar.id })')));
+  log('saved and switched to new profile:', JSON.stringify(await js('({ name: PROFILES.currentProfile().name, avatar: PROFILES.currentProfile().avatar.id })')));
   await js('toggleSidebar(true); 0'); await sleep(700);
   await js('toggleProfilePop(true); 0'); await sleep(700);
   await shot('sidebar');
-  log('capturas em:', OUT);
+  log('screenshots at:', OUT);
   app.exit(0);
 });
