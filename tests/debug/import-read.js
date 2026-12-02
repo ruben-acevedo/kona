@@ -1,6 +1,6 @@
 // G2: what import finds in the browsers on this machine (read-only; changes nothing).
 const { app } = require('electron');
-const { sources, read } = require('../../importer.js');
+const { sources, read } = require('../../main/data/importer.js');
 console.log('R start');
 app.whenReady().then(() => {
   console.log('R ready');

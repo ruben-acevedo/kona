@@ -8,7 +8,7 @@ const electron = require('electron');
 for (const k of ['showOpenDialog', 'showSaveDialog', 'showMessageBox']) electron.dialog[k] = async () => ({ canceled: true, filePaths: [], filePath: '', response: 1 });
 for (const k of ['showOpenDialogSync', 'showSaveDialogSync', 'showMessageBoxSync']) electron.dialog[k] = () => undefined;
 electron.shell.openExternal = async () => {}; electron.shell.openPath = async () => ''; electron.shell.showItemInFolder = () => {};
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = electron;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

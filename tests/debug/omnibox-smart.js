@@ -3,7 +3,7 @@
 // @tabs, leaving the mode with Backspace, and a new shortcut saved in Settings. Opens no outside sites.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-omni-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

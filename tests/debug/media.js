@@ -3,7 +3,7 @@
 // in another window, private tab only in its own window, disappears on leaving the page. Saves a screenshot of the panel.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-media-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // page with generated audio (low looping tone) and media buttons registered

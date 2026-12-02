@@ -3,7 +3,7 @@
 // sites visited only once do not complete; with "/", completes the full address.
 const os = require('os'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-ac-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(`<title>${req.url}</title>${req.url}`); });

@@ -2,7 +2,7 @@
 // fundo), ouvir (inicia e para logo), Esc fecha, "Use Reader automatically" no site.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-reader-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'reader'); fs.mkdirSync(OUT, { recursive: true });

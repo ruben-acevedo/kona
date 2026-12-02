@@ -8,7 +8,7 @@ const PHASE = path.join(os.tmpdir(), 'kona-crash-recovery.phase');
 const phase = fs.existsSync(PHASE) ? 2 : 1;
 if (phase === 1) fs.rmSync(DATA, { recursive: true, force: true });
 process.env.KONA_USER_DATA = DATA;
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HANG = '<title>Hang</title><button id="b" onclick="const t=Date.now(); while (Date.now() - t < 60000) {}">hang</button>';

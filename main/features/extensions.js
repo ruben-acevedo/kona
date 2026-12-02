@@ -4,7 +4,7 @@
 // tab tracking and the bridge to the UI.
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { webContents } = require('electron');
-const { onUi, handleUi } = require('./ipc');
+const { onUi, handleUi } = require('../ipc');
 
 const managers = new Map(); // partition → ElectronChromeExtensions
 let win = () => null; // focused window
@@ -51,7 +51,7 @@ function attach(ses, partition) {
   });
   // missing APIs (chrome.commands…), in the extensions' pages and service workers
   for (const type of ['frame', 'service-worker']) {
-    ses.registerPreloadScript({ type, filePath: require('path').join(__dirname, 'extension-shims.js') });
+    ses.registerPreloadScript({ type, filePath: require('../paths').preload('extension-shims.js') });
   }
   managers.set(partition, m);
   return m;

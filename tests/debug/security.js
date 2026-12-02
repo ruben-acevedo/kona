@@ -2,7 +2,7 @@
 // WebRTC, popups para file:, IPC da interface, window.chrome nas abas).
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-sec-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

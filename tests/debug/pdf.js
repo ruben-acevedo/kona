@@ -1,7 +1,7 @@
 // L2: um PDF abre na aba (leitor do Chromium) em vez de ser baixado.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pdf-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'pdf'); fs.mkdirSync(OUT, { recursive: true });

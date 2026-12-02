@@ -4,7 +4,7 @@
 // 127.0.0.1 and localhost are different sites (each serves as the "third party" for the other).
 const os = require('os'); const path = require('path'); const http = require('http'); const https = require('https'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-sites-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 // third-party cookies need https (SameSite=None; Secure): test certificate in tests/fixtures/tls/
 app.on('certificate-error', (e, _wc, url, _err, _cert, cb) => { if (/^https:\/\/(127\.0\.0\.1|localhost):/.test(url)) { e.preventDefault(); cb(true); } });

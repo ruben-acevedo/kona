@@ -39,12 +39,20 @@ After changing the code, run `npm run windows` again to copy the new version.
 
 ## Structure
 
-- `main.js`: frameless window, popups become tabs, shortcuts inside pages
-- `preload.js`: safe bridge between the interface and the main process
+- `main/`: the main process (Node)
+  - `main.js`: the entry point (`"main"` in `package.json`): windows, tabs' sessions, popups, shortcuts inside pages
+  - `ipc.js` (messages accepted only from the interface), `i18n.js`, `session.js` (crash recovery), `updater.js`, `paths.js` (where `preload/`, `renderer/` and `assets/` are)
+  - `security/`: `session-policy.js` (permissions, HTTPS first, cookies, site settings), `safe-browsing.js`
+  - `data/`: `passwords.js`, `autofill.js` (addresses and cards), `importer.js` (from Chrome, Edge, Brave)
+  - `features/`: `apps.js` (PWAs), `context-menu.js`, `downloads.js`, `extensions.js`, `media.js`, `print.js`, `reader.js`, `screen-share.js`
+- `preload/`: scripts that run inside the interface and the web pages, not in Node
+  - `preload.js`: safe bridge between the interface and the main process
+  - `page-*.js`: preloads of every tab (Chrome compatibility, passwords, autofill, screen sharing, media), `extension-shims.js`, `reader-page.js` (injected by Reader)
 - `renderer/`: the interface (HTML, CSS and JS, no framework)
 - `installer/`: the install and uninstall windows (C#/WPF) and the NSIS hook
+- `scripts/`: start, tests, build, release; `tests/`: the suite (`harness.js`) and standalone scripts (`tests/debug/`)
 
-Code comments are in Portuguese.
+A new main-process file goes in `main/` by feature; a new page script in `preload/` (and in `registerPreloadScript` in `main/main.js`). `package.json` (`files`) and `scripts/windows.js` copy whole folders, so nothing else needs listing.
 
 To take a screenshot: `KONA_SCREENSHOT=screen.png KONA_STATE=overview npm start`
 (states: `sidebar`, `overview`, `web`, `customize`; also `KONA_THEME` and `KONA_WALLPAPER`).

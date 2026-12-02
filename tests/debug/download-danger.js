@@ -5,7 +5,7 @@ const os = require('os'); const path = require('path'); const http = require('ht
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dldanger-${process.pid}`);
 const DIR = path.join(os.tmpdir(), `kona-dldanger-files-${process.pid}`);
 fs.mkdirSync(DIR, { recursive: true });
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP insecure.test 127.0.0.1');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

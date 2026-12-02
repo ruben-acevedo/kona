@@ -4,7 +4,7 @@ process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pvj-${process.pid}`);
 const { app, BrowserWindow } = require('electron');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 const startServer = require('../fixtures/server');
-require('../../main.js');
+require('../../main/main.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const M = `new Promise((res) => { const f = []; const lo = []; let l = performance.now(); const t0 = l;
   const po = new PerformanceObserver((x) => x.getEntries().forEach((e) => lo.push({ d: Math.round(e.duration), at: Math.round(e.startTime - t0),

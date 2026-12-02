@@ -5,7 +5,7 @@
 // addresses/cards, per-site settings and everything the UI keeps for it.
 const os = require('os'); const path = require('path'); const fs = require('fs'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pw-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wins = () => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('index.html') && !w.webContents.getURL().includes('app='));

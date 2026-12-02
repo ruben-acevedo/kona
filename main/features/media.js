@@ -3,7 +3,7 @@
 // buttons (navigator.mediaSession) arrive through page-media.js; without them, play/pause acts on the
 // page's videos and audio.
 const { ipcMain, webContents } = require('electron');
-const { onUi, handleUi } = require('./ipc');
+const { onUi, handleUi } = require('../ipc');
 
 const sessions = new Map(); // webContents.id → { wcId, url, title, artist, artwork, playing, actions, priv }
 let broadcast = () => {};

@@ -11,7 +11,7 @@ const { app, ipcMain, safeStorage, webContents } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { handleUi } = require('./ipc');
+const { handleUi } = require('../ipc');
 const passwords = require('./passwords'); // Windows Hello (passwords.verifyUser)
 
 let partitionFor = () => 'persist:kona'; // webContents (window or tab) → its profile partition (O7)

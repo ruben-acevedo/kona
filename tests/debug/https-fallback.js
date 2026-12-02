@@ -1,7 +1,7 @@
 // HTTP fallback: do the tab and address bar show the right URL?
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-fb-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {

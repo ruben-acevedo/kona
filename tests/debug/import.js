@@ -3,7 +3,7 @@
 const os = require('os'); const fs = require('fs'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-import-${process.pid}`);
 process.env.KONA_WELCOME = '1'; // este teste confere a oferta do primeiro uso
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'import'); fs.mkdirSync(OUT, { recursive: true });

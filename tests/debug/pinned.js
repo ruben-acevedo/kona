@@ -3,7 +3,7 @@
 // sincroniza, fica guardada. Salva uma captura da barra.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pinned-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const page = (host, p) => `<title>${host}${p}</title><body style="font:20px sans-serif">${host}${p}

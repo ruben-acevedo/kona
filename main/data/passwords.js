@@ -14,9 +14,9 @@ const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { handleUi } = require('./ipc');
-const { tl } = require('./i18n');
-const { siteOf } = require('./session-policy');
+const { handleUi } = require('../ipc');
+const { tl } = require('../i18n');
+const { siteOf } = require('../security/session-policy');
 
 let partitionFor = () => 'persist:kona'; // webContents (window or tab) → its profile partition (O7)
 let win = () => null;

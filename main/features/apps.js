@@ -7,7 +7,7 @@ const { app, nativeImage, shell, webContents } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { onUi, handleUi } = require('./ipc');
+const { onUi, handleUi } = require('../ipc');
 
 const ARG = '--kona-app=';
 const validPartition = (p) => typeof p === 'string' && /^persist:kona(-[a-z0-9]{4,32})?$/.test(p);

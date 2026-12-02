@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const dir = path.join(os.tmpdir(), `kona-google-probe-${process.pid}`);
 process.env.KONA_USER_DATA = dir;
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EMAIL = process.env.KONA_PROBE_EMAIL || 'kona.probe.nao.existe.83127@gmail.com';

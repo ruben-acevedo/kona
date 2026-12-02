@@ -4,7 +4,7 @@
 // Intentionally runs few searches: many in a row from the same IP actually trigger the check.
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-cap-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents, session } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MODE = process.env.KONA_CAP_MODE || 'typed';

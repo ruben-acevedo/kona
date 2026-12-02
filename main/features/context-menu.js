@@ -3,8 +3,8 @@
 // need the page's or the UI's webContents: edit, copy image, save, print,
 // inspect, control video/audio and the spell checker (which uses Windows' languages).
 const { clipboard, dialog, webContents } = require('electron');
-const { onUi, handleUi } = require('./ipc');
-const { tl } = require('./i18n');
+const { onUi, handleUi } = require('../ipc');
+const { tl } = require('../i18n');
 const { contextItems } = require('./extensions');
 
 let askNext = () => {};

@@ -5,7 +5,7 @@ const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-const DICTS = { 'pt-BR': require('./renderer/i18n/pt-BR.js'), es: require('./renderer/i18n/es.js') };
+const DICTS = { 'pt-BR': require('../renderer/i18n/pt-BR.js'), es: require('../renderer/i18n/es.js') };
 const SUPPORTED = ['en', 'pt-BR', 'es'];
 let lang = 'en';
 

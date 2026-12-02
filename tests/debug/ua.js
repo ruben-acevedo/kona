@@ -1,6 +1,6 @@
 // Shows the user agent and client hints that Kona tabs send.
 process.env.KONA_USER_DATA = require('path').join(require('os').tmpdir(), 'kona-ua-probe');
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {

@@ -1,7 +1,7 @@
 // Verifica se downloads recebem a "Mark of the Web" (Zone.Identifier) no Windows.
 const os = require('os'); const fs = require('fs'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-motw-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents, session } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {

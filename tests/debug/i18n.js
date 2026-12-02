@@ -4,7 +4,7 @@
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 const DATA = path.join(os.tmpdir(), `kona-i18n-${process.pid}`);
 process.env.KONA_USER_DATA = DATA;
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let lastLang = '';

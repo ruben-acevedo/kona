@@ -3,7 +3,7 @@
 // axe-core audit (WCAG 2 AA) on several screens; high-contrast screenshot. Local server only.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-a11y-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

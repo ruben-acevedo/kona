@@ -2,7 +2,7 @@
 // it only checks the tab address) and the licenses screen (list, expand, Chromium link).
 const os = require('os'); const fs = require('fs'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-about-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'about'); fs.mkdirSync(OUT, { recursive: true });

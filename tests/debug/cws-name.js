@@ -3,7 +3,7 @@ const path = require('path');
 process.env.KONA_USER_DATA = path.join(require('os').tmpdir(), 'kona-cws-probe');
 // When opening the real app, Electron reads productName from package.json; reproduce that here
 require('electron').app.setName(require('../../package.json').productName);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {

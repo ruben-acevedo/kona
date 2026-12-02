@@ -7,8 +7,8 @@
 const os = require('os'); const path = require('path'); const https = require('https'); const http = require('http'); const fs = require('fs');
 const DATA = path.join(os.tmpdir(), `kona-autofill-${process.pid}`);
 process.env.KONA_USER_DATA = DATA;
-require('../../main.js');
-const passwords = require('../../passwords');
+require('../../main/main.js');
+const passwords = require('../../main/data/passwords');
 let helloCalls = 0;
 passwords.verifyUser = async () => { helloCalls++; return true; }; // fake Windows Hello (this test only)
 const { app, BrowserWindow, webContents } = require('electron');

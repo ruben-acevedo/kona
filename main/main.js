@@ -1,21 +1,22 @@
 const { app, BrowserWindow, nativeTheme, nativeImage, Menu, session, shell, components, ipcMain, webContents } = require('electron');
 const path = require('path');
+const paths = require('./paths');
 const fs = require('fs');
 const { installChromeWebStore, uninstallExtension } = require('electron-chrome-web-store');
-const { createPolicy, siteKeyOf } = require('./session-policy');
+const { createPolicy, siteKeyOf } = require('./security/session-policy');
 const { onUi, handleUi } = require('./ipc');
 const { startUpdater } = require('./updater');
-const { registerImporter } = require('./importer');
-const { registerDownloads } = require('./downloads');
-const { registerContextMenu, watchPage } = require('./context-menu');
-const extensionsApi = require('./extensions');
-const { registerPasswords, forgetProfile: forgetPasswords } = require('./passwords');
-const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = require('./autofill');
-const { watchReader, registerReader } = require('./reader');
-const { installShare, registerShare, shareEndedFrom } = require('./screen-share');
-const { watchMedia, registerMedia } = require('./media');
-const apps = require('./apps');
-const printing = require('./print');
+const { registerImporter } = require('./data/importer');
+const { registerDownloads } = require('./features/downloads');
+const { registerContextMenu, watchPage } = require('./features/context-menu');
+const extensionsApi = require('./features/extensions');
+const { registerPasswords, forgetProfile: forgetPasswords } = require('./data/passwords');
+const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = require('./data/autofill');
+const { watchReader, registerReader } = require('./features/reader');
+const { installShare, registerShare, shareEndedFrom } = require('./features/screen-share');
+const { watchMedia, registerMedia } = require('./features/media');
+const apps = require('./features/apps');
+const printing = require('./features/print');
 const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 
@@ -24,7 +25,7 @@ app.enableSandbox();
 
 // App icon (generated from assets/icon.svg by scripts/icons.js). Its own identity on Windows
 // makes the taskbar group and show Kona as an app, not as "Electron".
-const APP_ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon-512.png');
+const APP_ICON = paths.asset(process.platform === 'win32' ? 'icon.ico' : 'icon-512.png');
 if (process.platform === 'win32') app.setAppUserModelId('com.ruben-acevedo.kona');
 
 // Alternative data folder (useful for tests that shouldn't touch the real profile)
@@ -173,7 +174,7 @@ function createWindow(opts = {}) {
     title: appRec ? appRec.name : 'Kona',
     backgroundColor: bgColor(),
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: paths.preload('preload.js'),
       webviewTag: true,
       contextIsolation: true,
       sandbox: true,
@@ -235,7 +236,7 @@ function createWindow(opts = {}) {
   if (process.env.KONA_WALLPAPER) query.wallpaper = process.env.KONA_WALLPAPER;
   // automated tests (own data folder) don't get the first-run offers, unless they ask for them
   if (process.env.KONA_USER_DATA && !process.env.KONA_WELCOME) query.nowelcome = '1';
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query });
+  win.loadFile(paths.renderer('index.html'), { query });
   win.once('ready-to-show', () => {
     // the startup window is always maximized (restoring goes back to 1360×860); other windows follow
     // the one they came from (Ctrl+N) or open where the tab was dropped
@@ -387,11 +388,11 @@ function applySecureDns() {
 // (without it Google sign-in rejects Kona as an "insecure browser"; see page-preload.js)
 const installSession = (ses, partition) => {
   policy.install(ses, partition);
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-preload.js') });
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-passwords.js') }); // password manager
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-autofill.js') }); // addresses and cards
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-share.js') }); // screen sharing
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-media.js') }); // media control
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-preload.js') });
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-passwords.js') }); // password manager
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-autofill.js') }); // addresses and cards
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-share.js') }); // screen sharing
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-media.js') }); // media control
   installShare(ses); // Kona's screen/window/tab picker
 };
 

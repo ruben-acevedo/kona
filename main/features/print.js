@@ -5,7 +5,7 @@ const { app, dialog, session, webContents } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { handleUi } = require('./ipc');
+const { handleUi } = require('../ipc');
 
 const PREVIEW_PARTITION = 'kona-print-preview'; // the preview shows in a <webview> of this session (in memory only)
 const tmpDir = () => path.join(app.getPath('temp'), 'kona-print');

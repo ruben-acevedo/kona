@@ -14,7 +14,9 @@ const LANGS = ['pt-BR', 'es'];
 const args = process.argv.slice(2);
 
 const rendererFiles = fs.readdirSync(path.join(ROOT, 'renderer')).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => `renderer/${f}`);
-const mainFiles = fs.readdirSync(ROOT).filter((f) => f.endsWith('.js') && fs.readFileSync(path.join(ROOT, f), 'utf8').includes("require('./i18n')"));
+// main process: every module under main/ that uses tl() (require('./i18n') or '../i18n')
+const mainFiles = fs.readdirSync(path.join(ROOT, 'main'), { recursive: true }).map((f) => `main/${f.split(path.sep).join('/')}`)
+  .filter((f) => f.endsWith('.js') && /require\('\.{1,2}\/i18n'\)/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
 const files = [...rendererFiles, ...mainFiles];
 
 const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');

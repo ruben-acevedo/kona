@@ -3,8 +3,8 @@
 // malware address blocked. Then downloads the real lists and measures size and time.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-safe-${process.pid}`);
-require('../../main.js');
-const safe = require('../../safe-browsing');
+require('../../main/main.js');
+const safe = require('../../main/security/safe-browsing');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

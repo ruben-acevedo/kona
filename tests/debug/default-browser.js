@@ -3,7 +3,7 @@
 const os = require('os'); const fs = require('fs'); const path = require('path');
 const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-default-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'default'); fs.mkdirSync(OUT, { recursive: true });

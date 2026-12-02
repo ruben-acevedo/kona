@@ -1,7 +1,7 @@
 // G1: bookmark folders — new tab (folder icon and panel), sidebar (open/close), and drag-and-drop.
 const os = require('os'); const fs = require('fs'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-folders-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'folders'); fs.mkdirSync(OUT, { recursive: true });

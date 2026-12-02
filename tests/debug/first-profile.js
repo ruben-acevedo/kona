@@ -3,7 +3,7 @@
 const os = require('os'); const path = require('path'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-first-${process.pid}`);
 process.env.KONA_WELCOME = '1';
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

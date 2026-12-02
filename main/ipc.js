@@ -5,7 +5,7 @@ const { ipcMain } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-const UI_URL = pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href.toLowerCase();
+const UI_URL = pathToFileURL(require('./paths').renderer('index.html')).href.toLowerCase();
 
 function fromUi(e) {
   const f = e.senderFrame;

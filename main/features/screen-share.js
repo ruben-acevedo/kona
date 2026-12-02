@@ -4,7 +4,7 @@
 // While sharing, the UI shows the "Sharing… · Stop sharing" bar (the stop request reaches
 // the page through page-share.js, which ends the capture tracks).
 const { desktopCapturer, webContents } = require('electron');
-const { onUi } = require('./ipc');
+const { onUi } = require('../ipc');
 
 let winFor = () => null; // window hosting a tab (webContents)
 let broadcast = () => {}; // notice to every window

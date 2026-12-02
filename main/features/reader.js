@@ -4,14 +4,14 @@
 // It also reads the article aloud with Windows' voices ("Listen to Page").
 const { webContents } = require('electron');
 const fs = require('fs');
-const { tl } = require('./i18n');
+const { tl } = require('../i18n');
 const path = require('path');
-const { handleUi } = require('./ipc');
+const { handleUi } = require('../ipc');
 
 const WORLD = 1999; // isolated world for reader mode only
 const dir = path.dirname(require.resolve('@mozilla/readability/package.json'));
 const LIB = ['Readability.js', 'Readability-readerable.js'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n');
-const PAGE = fs.readFileSync(path.join(__dirname, 'reader-page.js'), 'utf8');
+const PAGE = fs.readFileSync(require('../paths').preload('reader-page.js'), 'utf8');
 
 const isTab = (wc) => wc && !wc.isDestroyed() && wc.getType() === 'webview';
 async function run(wc, code) {

@@ -1,6 +1,6 @@
 // Ad-hoc diagnostic (not part of the suite): startup timeline, webview cost, scrolling, and tab strip.
 process.env.KONA_USER_DATA = require('path').join(__dirname, '..', 'output', 'debug-profile');
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const startServer = require('../fixtures/server');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

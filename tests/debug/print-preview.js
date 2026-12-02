@@ -6,7 +6,7 @@ const os = require('os'); const path = require('path'); const http = require('ht
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-print-${process.pid}`);
 const PDF = path.join(os.tmpdir(), `kona-print-${process.pid}.pdf`);
 process.env.KONA_PDF_TARGET = PDF;
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

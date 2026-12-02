@@ -22,7 +22,7 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 const startServer = require('./fixtures/server');
-require('../main.js');
+require('../main/main.js');
 
 const SCREENS = path.join(OUT, 'screens');
 const SETTINGS_URL = 'kona://settings';

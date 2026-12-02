@@ -3,7 +3,7 @@
 // The list itself lives in the UI, per profile. For safety, open/show/drag only work for
 // files Kona itself downloaded (remembered in downloads-known.json, in the data folder).
 const { app, shell, nativeImage, dialog, BrowserWindow } = require('electron');
-const { onUi, handleUi } = require('./ipc');
+const { onUi, handleUi } = require('../ipc');
 const path = require('path');
 const fs = require('fs');
 
@@ -134,7 +134,7 @@ async function iconFor(file) {
   return iconCache.get(key);
 }
 let fallbackIcon = null;
-const appIcon = () => (fallbackIcon ||= nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon-256.png')).resize({ width: 32 }));
+const appIcon = () => (fallbackIcon ||= nativeImage.createFromPath(require('../paths').asset('icon-256.png')).resize({ width: 32 }));
 
 function registerDownloads(opts) {
   windowsFor = opts.windowsFor;

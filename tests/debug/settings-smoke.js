@@ -1,7 +1,7 @@
 const path = require('path'); const fs = require('fs');
 const OUT = path.join(__dirname, '..', 'output'); fs.mkdirSync(OUT, { recursive: true });
 process.env.KONA_USER_DATA = path.join(OUT, 'st-profile'); fs.rmSync(process.env.KONA_USER_DATA, { recursive: true, force: true });
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {

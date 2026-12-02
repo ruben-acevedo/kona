@@ -5,7 +5,7 @@
 // settings don't come along).
 const { app, nativeImage } = require('electron');
 const fs = require('fs');
-const { tl } = require('./i18n');
+const { tl } = require('../i18n');
 const os = require('os');
 const path = require('path');
 const { installExtension } = require('electron-chrome-web-store');

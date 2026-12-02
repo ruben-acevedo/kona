@@ -3,7 +3,7 @@
 // window sends the response back via window.opener) and the blank window filled by the page (Meet).
 const os = require('os'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-popwin-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const PAGE = `<!doctype html><title>Opener</title><body style="font:15px sans-serif;margin:40px">

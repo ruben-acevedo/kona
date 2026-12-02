@@ -2,7 +2,7 @@
 // video), tabs, address bar and new tab favorites; keyboard (↓, Enter, Esc) and some actions.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-ctx-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents, clipboard } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'context-menu'); fs.mkdirSync(OUT, { recursive: true });

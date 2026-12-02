@@ -2,7 +2,7 @@
 // option, saving, legacy (removed) avatar becomes the pineapple with sunglasses, hover effect, sounds.
 const os = require('os'); const path = require('path'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-avatars-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);

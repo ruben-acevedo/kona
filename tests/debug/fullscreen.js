@@ -1,7 +1,7 @@
 // L5: fullscreen — page requesting fullscreen (like the YouTube button) and F11; sound: tab playing audio and muting.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-fs-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'fullscreen'); fs.mkdirSync(OUT, { recursive: true });

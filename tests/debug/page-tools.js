@@ -2,7 +2,7 @@
 // indicador na barra, outra aba do mesmo site) e reabrir aba fechada (Ctrl+Shift+T).
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-tools-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'page-tools'); fs.mkdirSync(OUT, { recursive: true });
