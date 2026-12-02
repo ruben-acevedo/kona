@@ -1,0 +1,41 @@
+// Kona's settings: the defaults and which of them the main process applies (session-policy.js).
+// One file for both sides: the UI (window.KONA_SETTINGS, see app.js) and the main process (require),
+// so a default can't differ between them. The main process still sanitizes what the UI sends.
+(function (schema) {
+  if (typeof module === 'object' && module.exports) module.exports = schema;
+  else window.KONA_SETTINGS = schema;
+})({
+  DEFAULTS: {
+    theme: 'dark',
+    wallpaper: 'aurora',
+    customImage: null,
+    customImageTone: 'dark',
+    customColor: '#1e2430',
+    sections: { favorites: true, frequent: false, privacy: false, reading: false },
+    // General
+    startup: 'newtab', searchEngine: 'google', suggestions: true, saveHistory: true, zoom: 1, sounds: true,
+    // Performance: memory saver (renderer/memory-saver.js), like Chrome's
+    memorySaver: true, memorySaverMode: 'balanced', keepActive: [],
+    // Privacy (applied in the main process — see MAIN_KEYS)
+    cookies: 'block-third-party', // 'allow' | 'block-third-party' | 'block-all'
+    clearOnExit: false, gpc: true,
+    httpsFirst: true, // tries HTTPS before HTTP (falls back to HTTP if the site doesn't have it)
+    secureDns: true, // encrypted DNS (Quad9), which also blocks malware and phishing domains
+    safeBrowsing: true, safeBrowsingKey: '', // scam and malware protection (O2); own Google key optional
+    permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
+    sites: {}, // { "https://site.com": { camera: 'allow' | 'block', ... } }
+    siteZoom: {}, // zoom saved per site (host → factor), as in Chrome
+    offerPasswords: true, // offer to save passwords (Kona's manager)
+    autofillAddresses: true, autofillCards: true, // save and fill addresses and cards
+    reader: { size: 5, font: 'system', theme: null }, // reader mode (theme null = follows Kona's theme)
+    readerAuto: {}, // sites where reader mode opens on its own
+    popupsAllowed: [], // (old) sites with pop-ups always allowed: moved to siteRules
+    // Per-site settings (N17), for the whole site (registrable domain, with subdomains):
+    // { "site.com": { js: 'block', popups: 'allow' | 'block', cookies: 'allow' | 'block' } } (see site-info.js)
+    siteRules: {},
+    // Downloads
+    downloadDir: null, downloadAsk: false,
+  },
+  // The settings the main process applies, per profile (sent over prefs:set)
+  MAIN_KEYS: ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'safeBrowsingKey', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'],
+});

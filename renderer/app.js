@@ -211,32 +211,7 @@ const WALLPAPERS = [
   { id: 'areia', name: /*i18n*/'Sand', tone: 'light', css: 'linear-gradient(165deg, #f5efe7 0%, #e2d2bf 100%)' },
   { id: 'nevoa', name: /*i18n*/'Mist', tone: 'light', css: 'linear-gradient(180deg, #f6f6f8 0%, #e1e2e7 100%)' },
 ];
-const DEFAULTS = {
-  theme: 'dark',
-  wallpaper: 'aurora',
-  customImage: null,
-  customImageTone: 'dark',
-  customColor: '#1e2430',
-  sections: { favorites: true, frequent: false, privacy: false, reading: false },
-  // General
-  startup: 'newtab', searchEngine: 'google', suggestions: true, saveHistory: true, zoom: 1, sounds: true,
-  // Performance: memory saver (renderer/memory-saver.js), like Chrome's
-  memorySaver: true, memorySaverMode: 'balanced', keepActive: [],
-  // Privacy (applied in the main process — see session-policy.js)
-  cookies: 'block-third-party', clearOnExit: false, gpc: true, httpsFirst: true, secureDns: true,
-  safeBrowsing: true, safeBrowsingKey: '', // scam and malware protection (O2)
-  permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
-  sites: {},
-  siteZoom: {}, // zoom saved per site (host → factor), as in Chrome
-  offerPasswords: true, // offer to save passwords (Kona's manager)
-  autofillAddresses: true, autofillCards: true, // save and fill addresses and cards
-  reader: { size: 5, font: 'system', theme: null }, // reader mode (theme null = follows Kona's theme)
-  readerAuto: {}, // sites where reader mode opens on its own
-  popupsAllowed: [], // (old) sites with pop-ups always allowed: moved to siteRules
-  siteRules: {}, // per-site settings (N17): { "site.com": { js, popups, cookies } } (see site-info.js)
-  // Downloads
-  downloadDir: null, downloadAsk: false,
-};
+const { DEFAULTS, MAIN_KEYS: PREF_KEYS } = window.KONA_SETTINGS; // renderer/settings-schema.js
 
 function loadSettings() {
   try {
@@ -257,7 +232,6 @@ function reloadSettings() {
   syncPrefs();
 }
 /** Sends the main process the settings it applies (cookies, GPC, permissions, downloads). */
-const PREF_KEYS = ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'safeBrowsingKey', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'];
 function syncPrefs() {
   const p = {};
   for (const k of PREF_KEYS) p[k] = settings[k];

@@ -34,22 +34,9 @@ function osInfo() {
   return osCache;
 }
 
-const DEFAULT_PREFS = {
-  cookies: 'block-third-party', // 'allow' | 'block-third-party' | 'block-all'
-  gpc: true,
-  clearOnExit: false,
-  permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
-  sites: {}, // { "https://site.com": { camera: 'allow' | 'block', ... } }
-  // Per-site settings (N17), for the whole site (registrable domain, with subdomains):
-  // { "site.com": { js: 'block', popups: 'allow' | 'block', cookies: 'allow' | 'block' } }
-  siteRules: {},
-  downloadDir: null,
-  downloadAsk: false,
-  httpsFirst: true, // tries HTTPS before HTTP (falls back to HTTP if the site doesn't have it)
-  secureDns: true, // encrypted DNS (Quad9), which also blocks malware and phishing domains
-  safeBrowsing: true, // O2: warns before opening a scam site or one that spreads malware (safe-browsing.js)
-  safeBrowsingKey: '', // own Google Safe Browsing key (optional): Google checks too
-};
+// the defaults of the settings applied here: the same file the UI uses
+const { DEFAULTS, MAIN_KEYS } = require('../../renderer/settings-schema.js');
+const DEFAULT_PREFS = Object.fromEntries(MAIN_KEYS.map((k) => [k, DEFAULTS[k]]));
 const PERM_KINDS = Object.keys(DEFAULT_PREFS.permissions);
 const prefsByPartition = new Map();
 
