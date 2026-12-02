@@ -7,7 +7,7 @@ const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'about'); fs.mkdirSync(OUT, { recursive: true });
 let fails = 0;
-const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FALHA', msg); if (!ok) fails++; };
+const check = (ok, msg) => { console.log(ok ? 'OK  ' : 'FAIL ', msg); if (!ok) fails++; };
 app.whenReady().then(async () => {
   let win; while (!(win = BrowserWindow.getAllWindows()[0])) await sleep(50);
   const wc = win.webContents;
@@ -60,6 +60,6 @@ app.whenReady().then(async () => {
   await js(`setLanguage('pt-BR'); 0`); await sleep(1000);
   await js(`openSettings(); settingsPage.scrollTo('sobre'); 0`); await sleep(1000);
   await shot('about-pt');
-  console.log(fails ? `${fails} falha(s)` : 'tudo certo');
+  console.log(fails ? `${fails} failure(s)` : 'all good');
   app.exit(fails ? 1 : 0);
 });

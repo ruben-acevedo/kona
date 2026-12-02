@@ -1,11 +1,11 @@
-// Bateria de desempenho: cada interação da interface (abrir e fechar), com teclas e cliques de
-// verdade, numa janela maximizada. Mede os quadros da interface durante a animação.
-// Critério: pelo menos 60 fps e nenhum quadro perdido (✓); até 2 quadros perdidos (!); mais (✗).
-// Roda duas vezes: sobre uma página de texto e sobre uma página animada pesada (estresse).
+// Performance battery: every UI interaction (open and close), with real keys and
+// clicks, in a maximized window. Measures the UI frames during the animation.
+// Criterion: at least 60 fps and no dropped frame (✓); up to 2 dropped frames (!); more (✗).
+// Runs twice: over a text page and over a heavy animated page (stress).
 const os = require('os'); const path = require('path'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-fps-${process.pid}`);
 const { app, BrowserWindow, screen } = require('electron');
-// como na suíte: a janela continua desenhando mesmo se outra a cobrir
+// as in the suite: the window keeps painting even if another one covers it
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
   };
 
   let scene = '';
-  // KONA_FPS_ONLY=regex: só as interações cujo nome combina (as outras nem acontecem)
+  // KONA_FPS_ONLY=regex: only the interactions whose name matches (the others don't even happen)
   const ONLY = process.env.KONA_FPS_ONLY ? new RegExp(process.env.KONA_FPS_ONLY, 'i') : null;
   async function perf(name, action, ms = 900, target = wc) {
     if (ONLY && !ONLY.test(name)) return;
@@ -92,31 +92,31 @@ app.whenReady().then(async () => {
   const reset = async () => { for (let i = 0; i < 4; i++) { key('Escape'); await sleep(120); } await sleep(300); };
 
   const REPEAT = Number(process.env.KONA_FPS_REPEAT) || 1;
-  const SCENES = [['página de texto', '/text'], ['página animada pesada', '/heavy']];
+  const SCENES = [['text page', '/text'], ['heavy animated page', '/heavy']];
   for (const [label, page] of Array.from({ length: REPEAT }, () => SCENES).flat()) {
     scene = label;
     const url = base + page;
-    // 5 abas da mesma página
+    // 5 tabs of the same page
     await js(`navigate(active(), ${JSON.stringify(url)}); for (let i = 0; i < 4; i++) newTab(${JSON.stringify(url)}, false); activate(tabs[0].id); 0`);
     await sleep(3500);
 
-    // Abas
-    await perf('nova aba (Ctrl+T)', () => key('T', ['control']));
-    await perf('fechar aba (Ctrl+W)', () => key('W', ['control']));
-    await perf('reabrir aba fechada (Ctrl+Shift+T)', () => key('T', ['control', 'shift']));
+    // Tabs
+    await perf('new tab (Ctrl+T)', () => key('T', ['control']));
+    await perf('close tab (Ctrl+W)', () => key('W', ['control']));
+    await perf('reopen closed tab (Ctrl+Shift+T)', () => key('T', ['control', 'shift']));
     await sleep(800);
-    await perf('próxima aba (Ctrl+Tab)', () => key('Tab', ['control']));
-    await perf('aba seguinte (Ctrl+PgDn)', () => key('PageDown', ['control']));
-    await perf('última aba (Ctrl+9)', () => key('9', ['control']));
-    await perf('primeira aba (Ctrl+1)', () => key('1', ['control']));
-    await perf('mover aba para a direita (Ctrl+Shift+PgDn)', () => key('PageDown', ['control', 'shift']));
-    await perf('mover aba de volta (Ctrl+Shift+PgUp)', () => key('PageUp', ['control', 'shift']));
-    await perf('clicar em outra aba', () => mouse('#tabs .tab', 2));
-    await perf('passar o mouse pelas abas', async () => {
+    await perf('next tab (Ctrl+Tab)', () => key('Tab', ['control']));
+    await perf('next tab (Ctrl+PgDn)', () => key('PageDown', ['control']));
+    await perf('last tab (Ctrl+9)', () => key('9', ['control']));
+    await perf('first tab (Ctrl+1)', () => key('1', ['control']));
+    await perf('move tab right (Ctrl+Shift+PgDn)', () => key('PageDown', ['control', 'shift']));
+    await perf('move tab back (Ctrl+Shift+PgUp)', () => key('PageUp', ['control', 'shift']));
+    await perf('click another tab', () => mouse('#tabs .tab', 2));
+    await perf('hover over the tabs', async () => {
       const a = await pos('#tabs .tab', 0); const b = await pos('#tabs .tab', 4);
       for (let i = 0; i <= 20; i++) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(a[0] + (b[0] - a[0]) * i / 20), y: a[1] }); await sleep(30); }
     });
-    await perf('arrastar aba com o mouse', async () => {
+    await perf('drag a tab with the mouse', async () => {
       const a = await pos('#tabs .tab', 1); const b = await pos('#tabs .tab', 3);
       wc.sendInputEvent({ type: 'mouseMove', x: a[0], y: a[1] });
       wc.sendInputEvent({ type: 'mouseDown', x: a[0], y: a[1], button: 'left', clickCount: 1 });
@@ -124,115 +124,115 @@ app.whenReady().then(async () => {
       wc.sendInputEvent({ type: 'mouseUp', x: b[0], y: b[1], button: 'left', clickCount: 1 });
     }, 1100);
     await sleep(500); await js('activate(tabs[0].id); 0'); await sleep(400);
-    await perf('fixar aba', () => js('library.pin(active()); 0'));
-    await perf('desafixar aba', () => js('library.unpin(active()); 0'));
-    await perf('menu de contexto da aba (botão direito)', () => mouse('#tabs .tab', 1, 'right'));
-    await perf('menu de contexto: setas', async () => { for (let i = 0; i < 5; i++) { key('Down'); await sleep(90); } });
-    await perf('fechar menu de contexto (Esc)', () => key('Escape'));
+    await perf('pin tab', () => js('library.pin(active()); 0'));
+    await perf('unpin tab', () => js('library.unpin(active()); 0'));
+    await perf('tab context menu (right click)', () => mouse('#tabs .tab', 1, 'right'));
+    await perf('context menu: arrows', async () => { for (let i = 0; i < 5; i++) { key('Down'); await sleep(90); } });
+    await perf('close context menu (Esc)', () => key('Escape'));
     await reset();
 
-    // Visão geral e menu lateral
-    await perf('visão geral (Alt+V)', () => key('V', ['alt']));
-    await perf('visão geral: setas', async () => { for (const k of ['Right', 'Right', 'Down', 'Left']) { key(k); await sleep(120); } });
-    await perf('fechar visão geral (Esc)', () => key('Escape'));
+    // Overview and sidebar
+    await perf('overview (Alt+V)', () => key('V', ['alt']));
+    await perf('overview: arrows', async () => { for (const k of ['Right', 'Right', 'Down', 'Left']) { key(k); await sleep(120); } });
+    await perf('close overview (Esc)', () => key('Escape'));
     await reset();
-    await perf('menu lateral (Alt+Z)', () => key('Z', ['alt']));
-    await perf('menu lateral: setas (cursor deslizando)', async () => { for (let i = 0; i < 8; i++) { key('Down'); await sleep(80); } for (let i = 0; i < 4; i++) { key('Up'); await sleep(80); } }, 1300);
-    await perf('menu lateral: subtela de Favoritos', () => js("openSidebarView('bookmarks'); 0"));
-    await perf('menu lateral: voltar (Esc)', () => key('Escape'));
-    await perf('fechar menu lateral', () => js('toggleSidebar(false); 0'));
+    await perf('sidebar (Alt+Z)', () => key('Z', ['alt']));
+    await perf('sidebar: arrows (sliding cursor)', async () => { for (let i = 0; i < 8; i++) { key('Down'); await sleep(80); } for (let i = 0; i < 4; i++) { key('Up'); await sleep(80); } }, 1300);
+    await perf('sidebar: Favorites subview', () => js("openSidebarView('bookmarks'); 0"));
+    await perf('sidebar: back (Esc)', () => key('Escape'));
+    await perf('close sidebar', () => js('toggleSidebar(false); 0'));
     await reset();
-    await perf('Histórico (Ctrl+H)', () => key('H', ['control']));
-    await perf('fechar Histórico', () => js('toggleSidebar(false); 0'));
+    await perf('History (Ctrl+H)', () => key('H', ['control']));
+    await perf('close History', () => js('toggleSidebar(false); 0'));
     await reset();
     await perf('Downloads (Ctrl+J)', () => key('J', ['control']));
-    await perf('fechar Downloads', () => js('toggleSidebar(false); 0'));
+    await perf('close Downloads', () => js('toggleSidebar(false); 0'));
     await reset();
 
-    // Ferramentas da página
-    await perf('buscar na página (Ctrl+F)', () => key('F', ['control']));
-    await perf('buscar: digitar', () => type('lorem'), 1000);
-    await perf('fechar busca (Esc)', () => key('Escape'));
+    // Page tools
+    await perf('find in page (Ctrl+F)', () => key('F', ['control']));
+    await perf('find: typing', () => type('lorem'), 1000);
+    await perf('close find (Esc)', () => key('Escape'));
     await reset();
     await perf('zoom + (Ctrl+=)', () => key('=', ['control']));
     await perf('zoom − (Ctrl+-)', () => key('-', ['control']));
     await perf('zoom 100% (Ctrl+0)', () => key('0', ['control']));
-    await perf('favoritar (Ctrl+D)', () => key('D', ['control']));
-    await perf('fechar janela de favorito (Esc)', () => key('Escape'));
+    await perf('add favorite (Ctrl+D)', () => key('D', ['control']));
+    await perf('close the favorite window (Esc)', () => key('Escape'));
     await reset();
-    await perf('modo leitura (Ctrl+Shift+R)', () => key('R', ['control', 'shift']), 1200);
-    await perf('sair do modo leitura', () => key('R', ['control', 'shift']), 1200);
+    await perf('reader mode (Ctrl+Shift+R)', () => key('R', ['control', 'shift']), 1200);
+    await perf('leave reader mode', () => key('R', ['control', 'shift']), 1200);
     await reset();
-    await perf('imprimir (Ctrl+P)', () => key('P', ['control']), 1500);
-    await perf('fechar impressão', () => js('closePrint(); 0'));
-    await reset();
-
-    // Barra de endereço
-    await perf('barra de endereço (Ctrl+L)', () => key('L', ['control']));
-    await perf('digitar com sugestões', () => type('github'), 1000);
-    await perf('sugestões: setas', async () => { for (let i = 0; i < 3; i++) { key('Down'); await sleep(100); } });
-    await perf('fechar sugestões (Esc)', async () => { key('Escape'); await sleep(80); key('Escape'); });
+    await perf('print (Ctrl+P)', () => key('P', ['control']), 1500);
+    await perf('close print', () => js('closePrint(); 0'));
     await reset();
 
-    // Painéis e menus
-    await perf('painel do site (cadeado)', () => mouse('#tabs .tab.active .lock'));
-    await perf('fechar painel do site', () => key('Escape'));
+    // Address bar
+    await perf('address bar (Ctrl+L)', () => key('L', ['control']));
+    await perf('typing with suggestions', () => type('github'), 1000);
+    await perf('suggestions: arrows', async () => { for (let i = 0; i < 3; i++) { key('Down'); await sleep(100); } });
+    await perf('close suggestions (Esc)', async () => { key('Escape'); await sleep(80); key('Escape'); });
+    await reset();
+
+    // Panels and menus
+    await perf('site panel (padlock)', () => mouse('#tabs .tab.active .lock'));
+    await perf('close site panel', () => key('Escape'));
     await reset(); await js('toggleSitePop(null, null, false); 0').catch(() => {});
-    await perf('painel de mídia', () => js('toggleMediaPop(true); 0'));
-    await perf('fechar painel de mídia', () => js('toggleMediaPop(false); 0'));
-    await perf('menu de perfis', () => js('toggleProfilePop(true); 0'));
-    await perf('fechar menu de perfis', () => key('Escape'));
+    await perf('media panel', () => js('toggleMediaPop(true); 0'));
+    await perf('close media panel', () => js('toggleMediaPop(false); 0'));
+    await perf('profiles menu', () => js('toggleProfilePop(true); 0'));
+    await perf('close profiles menu', () => key('Escape'));
     await reset();
-    await perf('menu de extensões', () => js('openExtPop(); 0'));
-    await perf('fechar menu de extensões', () => js('closeExtPop(); 0'));
-    await perf('senhas', () => js('openPasswordSheet(); 0'));
-    await perf('fechar senhas', () => key('Escape'));
+    await perf('extensions menu', () => js('openExtPop(); 0'));
+    await perf('close extensions menu', () => js('closeExtPop(); 0'));
+    await perf('passwords', () => js('openPasswordSheet(); 0'));
+    await perf('close passwords', () => key('Escape'));
     await reset();
 
-    // Configurações
-    await perf('Configurações (Ctrl+,)', () => key(',', ['control']), 1200);
-    await perf('Configurações: rolar', async () => {
+    // Settings
+    await perf('Settings (Ctrl+,)', () => key(',', ['control']), 1200);
+    await perf('Settings: scroll', async () => {
       const p = await pos('body'); for (let i = 0; i < 25; i++) { wc.sendInputEvent({ type: 'mouseWheel', x: p[0], y: p[1], deltaX: 0, deltaY: -120, wheelTicksY: -1.2, canScroll: true }); await sleep(30); }
     }, 1200);
-    await perf('Configurações: licenças', () => js('openLicenses(); 0'), 1200);
-    await perf('fechar licenças', () => key('Escape'));
+    await perf('Settings: licenses', () => js('openLicenses(); 0'), 1200);
+    await perf('close licenses', () => key('Escape'));
     await reset();
-    await perf('fechar Configurações (Ctrl+W)', () => key('W', ['control']));
-    await reset();
-
-    // Nova aba: personalizar
-    await perf('nova aba para personalizar (Ctrl+T)', () => key('T', ['control']));
-    await perf('personalizar a página inicial', () => js('toggleCustomize(true); 0'));
-    await perf('fechar personalizar', () => js('toggleCustomize(false); 0'));
-    await perf('fechar a aba', () => key('W', ['control']));
+    await perf('close Settings (Ctrl+W)', () => key('W', ['control']));
     await reset();
 
-    // Janela
-    await perf('tela cheia (F11)', () => key('F11'), 1300);
-    await perf('sair da tela cheia (F11)', () => key('F11'), 1300);
+    // New tab: customize
+    await perf('new tab to customize (Ctrl+T)', () => key('T', ['control']));
+    await perf('customize the start page', () => js('toggleCustomize(true); 0'));
+    await perf('close customize', () => js('toggleCustomize(false); 0'));
+    await perf('close the tab', () => key('W', ['control']));
+    await reset();
+
+    // Window
+    await perf('full screen (F11)', () => key('F11'), 1300);
+    await perf('leave full screen (F11)', () => key('F11'), 1300);
     await sleep(600);
     if (!w.isMaximized()) w.maximize();
     await sleep(500);
   }
 
-  // Janelas novas: medidas dentro da janela que abriu
+  // New windows: measured inside the window that opened
   scene = 'janelas';
-  await perf('modo privado (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
-  await perf('sair do modo privado (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
-  for (const [name, mods] of [['janela nova (Ctrl+N)', ['control']]]) {
+  await perf('private mode (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
+  await perf('leave private mode (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
+  for (const [name, mods] of [['new window (Ctrl+N)', ['control']]]) {
     if (ONLY && !ONLY.test(name)) continue;
     const before = new Set(BrowserWindow.getAllWindows());
     key('N', mods);
     let nw; const t0 = Date.now();
     while (!(nw = BrowserWindow.getAllWindows().find((x) => !before.has(x))) && Date.now() - t0 < 5000) await sleep(20);
-    if (!nw) { results.push({ scene, name, g: 'FAIL', err: 'não abriu' }); console.log(`R ✗ [${scene}] ${name} — não abriu`); continue; }
+    if (!nw) { results.push({ scene, name, g: 'FAIL', err: 'didn’t open' }); console.log(`R ✗ [${scene}] ${name} — didn’t open`); continue; }
     while (nw.webContents.isLoading()) await sleep(20);
     await perf(name + ': primeiros quadros', async () => {}, 1200, nw.webContents);
     nw.close(); await sleep(1200);
   }
 
   const bad = results.filter((r) => r.g !== 'PASS');
-  console.log(`R ── ${results.length} interações · ${results.filter((r) => r.g === 'PASS').length} ✓ · ${results.filter((r) => r.g === 'WARN').length} ! · ${results.filter((r) => r.g === 'FAIL').length} ✗`);
+  console.log(`R ── ${results.length} interactions · ${results.filter((r) => r.g === 'PASS').length} ✓ · ${results.filter((r) => r.g === 'WARN').length} ! · ${results.filter((r) => r.g === 'FAIL').length} ✗`);
   for (const r of bad) console.log(`R    ${r.g} [${r.scene}] ${r.name}: ${r.err || `${r.fps} fps, ${r.jank} perdido(s), pior ${r.max} ms`}`);
   fs.writeFileSync(path.join(OUT, 'fps.json'), JSON.stringify({ hz: HZ, results }, null, 2));
   app.exit(0);

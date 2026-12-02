@@ -1,12 +1,12 @@
-// N17: configurações por site — painel do cadeado, JavaScript bloqueado (CSP), pop-ups permitir/bloquear,
-// cookies por site (bloquear o próprio site; permitir os de terceiros dentro de um site), a lista nas
-// Configurações e a passagem dos "pop-ups sempre permitidos" antigos. Só servidores locais:
-// 127.0.0.1 e localhost são sites diferentes (servem de "terceiro" um para o outro).
+// N17: per-site settings — padlock panel, blocked JavaScript (CSP), pop-ups allow/block,
+// per-site cookies (block the site itself; allow third-party ones inside a site), the list in
+// Settings and the migration of the old "always allowed pop-ups". Local servers only:
+// 127.0.0.1 and localhost are different sites (each serves as the "third party" for the other).
 const os = require('os'); const path = require('path'); const http = require('http'); const https = require('https'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-sites-${process.pid}`);
 require('../../main.js');
 const { app, BrowserWindow, webContents } = require('electron');
-// cookies de terceiros precisam de https (SameSite=None; Secure): certificado de teste em tests/fixtures/tls/
+// third-party cookies need https (SameSite=None; Secure): test certificate in tests/fixtures/tls/
 app.on('certificate-error', (e, _wc, url, _err, _cert, cb) => { if (/^https:\/\/(127\.0\.0\.1|localhost):/.test(url)) { e.preventDefault(); cb(true); } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);
@@ -54,25 +54,25 @@ app.whenReady().then(async () => {
 
   // ── JavaScript ──
   await go(`${A}/js`);
-  log('JS padrão → título:', await title(), '· cadeado visível (http):', await js("getComputedStyle(document.querySelector('#tabs .tab.active .lock')).display"));
+  log('JS default → title:', await title(), '· padlock visible (http):', await js("getComputedStyle(document.querySelector('#tabs .tab.active .lock')).display"));
   await openPanel();
   log('painel:', await panelText());
   await shot('panel.png');
   await panelSet('js', 'block'); await sleep(300);
-  log('   bloquear → aviso de recarregar:', await js("!!document.querySelector('#site-pop .si-reload')"), '· regra:', JSON.stringify(await js('settings.siteRules')));
+  log('   block → reload notice:', await js("!!document.querySelector('#site-pop .si-reload')"), '· rule:', JSON.stringify(await js('settings.siteRules')));
   await js("document.querySelector('#site-pop [data-si=reload]').click(); 0"); await sleep(1500);
-  log('   recarregado → título:', await title(), '(esperado: sem js) · ícone JS bloqueado:', await js("!document.querySelector('#tabs .tab.active .jsind').hidden"), '· painel fechado:', await js("!document.querySelector('#site-pop').classList.contains('show')"));
+  log('   reloaded → title:', await title(), '(expected: no js) · JS-blocked icon:', await js("!document.querySelector('#tabs .tab.active .jsind').hidden"), '· panel closed:', await js("!document.querySelector('#site-pop').classList.contains('show')"));
   await shot('js-blocked.png', 120);
   await go(`${B}/js`);
-  log('   outro site (localhost) → título:', await title(), '· ícone:', await js("!document.querySelector('#tabs .tab.active .jsind').hidden"));
+  log('   another site (localhost) → title:', await title(), '· icon:', await js("!document.querySelector('#tabs .tab.active .jsind').hidden"));
   await js("setSiteRule('127.0.0.1', 'js', ''); 0");
   await go(`${A}/js`);
-  log('   desfeito → título:', await title());
+  log('   undone → title:', await title());
 
   // ── Pop-ups ──
   const popups = () => BrowserWindow.getAllWindows().filter((x) => !x.webContents.getURL().includes('index.html')).length;
   await go(`${A}/pop`, 1500);
-  log('Pop-up sem clique, padrão → bloqueado:', await js('!!active().blockedPopups?.length'), '· janelas pop-up:', popups(), '· site no aviso:', await js('active().blockedPopupsSite'));
+  log('Pop-up without a click, default → blocked:', await js('!!active().blockedPopups?.length'), '· pop-up windows:', popups(), '· site in the notice:', await js('active().blockedPopupsSite'));
   await openPanel(); await panelSet('popups', 'allow'); await sleep(200);
   log('   permitir no painel → aviso some:', await js('!active().blockedPopups'));
   await js('toggleSitePop(null, null, false); 0');
@@ -86,12 +86,12 @@ app.whenReady().then(async () => {
 
   // ── Cookies ──
   await go(`${SA}/seta`); await go(`${SA}/read`);
-  log('Cookies, 1º site, padrão →', await body());
+  log('Cookies, 1st site, default →', await body());
   await go(`${SB}/embed`, 2000);
   const frameText = () => guest().mainFrame.frames[0]?.executeJavaScript('document.body.innerText');
-  log('   dentro de outro site (terceiro), padrão →', await frameText(), '(esperado: [])');
+  log('   inside another site (third party), default →', await frameText(), '(expected: [])');
   await openPanel(); await panelSet('cookies', 'allow'); await sleep(200);
-  log('   permitir cookies em localhost: aviso de recarregar:', await js("!!document.querySelector('#site-pop .si-reload')"));
+  log('   allow cookies on localhost: reload notice:', await js("!!document.querySelector('#site-pop .si-reload')"));
   await js("document.querySelector('#site-pop [data-si=reload]').click(); 0"); await sleep(2000);
   log('   recarregado → terceiro dentro dele:', await frameText(), '(esperado: [a=1])');
   await js("setSiteRule('127.0.0.1', 'cookies', 'block'); 0");
@@ -104,33 +104,33 @@ app.whenReady().then(async () => {
   log('   painel → contagem:', await js("document.querySelector('#si-cookie-count').textContent"));
   await js('toggleSitePop(null, null, false); 0');
 
-  // ── Configurações › Permissões de sites ──
+  // ── Settings › Site permissions ──
   await js("setSiteRule('exemplo.com', 'js', 'block'); setSiteRule('exemplo.com', 'cookies', 'block'); openSettings('permissoes'); 0"); await sleep(800);
-  log('Configurações → sites na lista:', await js("[...document.querySelectorAll('[data-rule-row]')].map((r) => r.dataset.ruleRow).join(', ')"));
+  log('Settings → sites in the list:', await js("[...document.querySelectorAll('[data-rule-row]')].map((r) => r.dataset.ruleRow).join(', ')"));
   await js("settingsPage.scrollTo('permissoes'); 0"); await sleep(900);
   await shot('settings.png', 900);
   await js("(() => { const s = document.querySelector('[data-rule-site=\"exemplo.com\"][data-rule-kind=js]'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); return 0; })()"); await sleep(200);
-  log('   mudar na lista →', JSON.stringify(await js("settings.siteRules['exemplo.com']")));
+  log('   change in the list →', JSON.stringify(await js("settings.siteRules['exemplo.com']")));
   await js("document.querySelector('[data-do=rule-forget][data-site=\"exemplo.com\"]').click(); 0"); await sleep(200);
   log('   esquecer →', JSON.stringify(await js("settings.siteRules['exemplo.com'] || null")));
-  log('   permissões de câmera etc. continuam:', await js("document.querySelectorAll('[data-perm]').length"));
+  log('   camera etc. permissions remain:', await js("document.querySelectorAll('[data-perm]').length"));
 
-  // ── "Pop-ups sempre permitidos" de antes ──
+  // ── The old "always allowed pop-ups" ──
   await js("settings.popupsAllowed = ['https://www.antigo.com.br', 'http://foo.bar.org']; migratePopupsAllowed(); 0"); await sleep(500);
-  log('Migração →', JSON.stringify(await js("({ a: settings.siteRules['antigo.com.br'], b: settings.siteRules['bar.org'], lista: settings.popupsAllowed })")));
+  log('Migration →', JSON.stringify(await js("({ a: settings.siteRules['antigo.com.br'], b: settings.siteRules['bar.org'], list: settings.popupsAllowed })")));
 
-  // ── Janela privada: o que se muda lá vale só para ela ──
+  // ── Private window: what is changed there only applies to it ──
   await js("library.switchTo('private'); 0"); await sleep(1500);
   await go(`${A}/js`);
-  log('Privada, padrão → título:', await title(), '· privada:', await js('library.isPrivate()'));
+  log('Private, default → title:', await title(), '· private:', await js('library.isPrivate()'));
   await openPanel();
-  log('   painel avisa que vale só nesta janela:', (await panelText()).includes('navegação privada'), '· sem "Configurações do site":', !(await js("!!document.querySelector('#site-pop [data-si=settings]')")));
+  log('   panel says it only applies to this window:', (await panelText()).includes('navegação privada'), '· no "Site settings":', !(await js("!!document.querySelector('#site-pop [data-si=settings]')")));
   await panelSet('js', 'block'); await sleep(200);
   await js("document.querySelector('#site-pop [data-si=reload]').click(); 0"); await sleep(1500);
-  log('   bloquear → título:', await title(), '· regras do perfil (sem 127.0.0.1):', JSON.stringify(await js("settings.siteRules['127.0.0.1'] || null")));
+  log('   block → title:', await title(), '· profile rules (without 127.0.0.1):', JSON.stringify(await js("settings.siteRules['127.0.0.1'] || null")));
   await js("library.switchTo('default'); 0"); await sleep(1500);
   await go(`${A}/js`);
-  log('   de volta ao perfil → título:', await title(), '(esperado: JS-RODOU)');
+  log('   back to the profile → title:', await title(), '(expected: JS-RODOU)');
 
   log('capturas em:', OUT);
   server.close(); sserver.close(); app.exit(0);
