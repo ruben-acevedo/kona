@@ -79,6 +79,12 @@ module.exports = [
     library.unpin(p);
     return [pinFirst, afterPinned, stays, ...moved];
   }, [true, true, true, true, 'pba', 'pba']],
+  ['Replacing the bar drops the tabs that leave, their page and their recent-use place', () => {
+    const a = newTab('https://a.test', true), b = newTab('https://b.test', true);
+    const wv = a.wv;
+    replaceTabs(tabs.filter((t) => t !== a));
+    return [tabs.includes(a), !!wv?.isConnected, mru.includes(a.id), mru.includes(b.id)];
+  }, [false, false, false, true]],
   ['Webview navigation updates history, title, favicon and fullscreen state', () => {
     const t = newTab('https://example.test', false);
     const event = (name, detail = {}) => t.wv.dispatchEvent(Object.assign(new Event(name), detail));

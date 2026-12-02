@@ -303,13 +303,10 @@ const library = {
       if (t) return t;
       const n = makeTab(p.url, { title: p.title, pinned: true });
       n.pinId = p.id;
-      tabs.splice(tabs.indexOf(n), 1);
       return n;
     });
     const gone = live.filter((t) => !keep.includes(t));
-    for (const t of gone) { t.wv?.remove(); discardParked(t); mru = mru.filter((x) => x !== t.id); }
-    const rest = tabs.filter((t) => !t.pinned);
-    tabs.splice(0, tabs.length, ...keep, ...rest);
+    replaceTabs([...keep, ...tabs.filter((t) => !t.pinned)]);
     if (!fix) return;
     if (!tabs.length) makeTab();
     if (gone.some((t) => t.id === activeId) || !active()) activate((tabs[keep.length] || tabs[0]).id);
@@ -371,9 +368,7 @@ const library = {
   /** Closes the set's tabs (pinned ones stay, except in private mode). */
   closeAllLive() {
     const keep = this.private ? [] : tabs.filter((t) => t.pinned);
-    for (const t of tabs) if (!keep.includes(t)) { t.wv?.remove(); discardParked(t); }
-    tabs.splice(0, tabs.length, ...keep);
-    mru = mru.filter((id) => keep.some((t) => t.id === id));
+    replaceTabs(keep);
   },
   openSnapshot(snap) {
     this.closeAllLive();

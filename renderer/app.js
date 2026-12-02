@@ -427,6 +427,13 @@ function makeTab(url = START, { title, index, pinned = false } = {}) {
   return t;
 }
 
+/** The bar becomes `list`, in that order: the tabs that leave lose their page and their place in the recent order. */
+function replaceTabs(list) {
+  for (const t of tabs) if (!list.includes(t)) { t.wv?.remove(); discardParked(t); }
+  tabs.splice(0, tabs.length, ...list);
+  mru = mru.filter((id) => list.some((t) => t.id === id));
+}
+
 /**
  * Puts the tab at `index` on the bar (taking it from where it was), always in its zone: pinned tabs at the
  * start, the others after them. Every change of a tab's place goes through here. true: the tab moved.
@@ -1375,7 +1382,7 @@ api?.on('tab:adopt', ({ url, title, restore, screenX, fresh: forNewWindow }) => 
   if (Number.isFinite(screenX) && typeof tabDropIndex === 'function') index = tabDropIndex(screenX - window.screenX);
   const t = makeTab(url, { title, index });
   if (restore) t.restore = restore;
-  if (fresh) { tabs.splice(tabs.indexOf(a), 1); mru = mru.filter((x) => x !== a.id); }
+  if (fresh) replaceTabs(tabs.filter((x) => x !== a));
   sfx.play('tabOpen');
   activate(t.id);
 });
