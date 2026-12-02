@@ -374,6 +374,20 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
 - [x] **P3. Botão "Photo" centralizado.** Relato (2026-11-27): em "Create your profile" › Picture, o ícone da câmera e o texto "Photo" ficam deslocados dentro do círculo; centralizar o conteúdo no botão (horizontal e vertical), como os avatares ao lado.
   - Corrigido (2026-12-01): o botão é `flex` em coluna e não centralizava o conteúdo (`align-items`/`justify-content: center`). `tests/debug/first-profile.js` mede o desvio (0 px nos dois eixos) e salva a captura ampliada.
 
+## R. Relatos de uso da 0.3.0 (2026-11-28 a 2026-11-30)
+Seis pontos do uso real. Branch `fix/field-bugs-0.3.1`.
+- [x] **R1. Texto digitado some ao trocar de aba.** Começar a digitar na barra, ir para outra aba e voltar apagava o texto.
+  - Feito: a aba guarda o rascunho (`t.draft`) quando se sai dela para outra aba e o devolve ao voltar (como o Chrome). Enter e Esc descartam; clicar na página reverte o texto; mudar de endereço também. Teste: `tests/harness.js` (sugestões).
+- [?] **R2. Menu do botão direito aparece longe do mouse.** Não reproduzido. No código o menu abre em `clientX/clientY` (aba) ou no retângulo do webview mais `params.x/y` (página), sem ancestral com `transform`. Falta saber se é o menu da aba ou o da página, e se o site estava com zoom (Ctrl+roda).
+- [x] **R3. Barra de endereço não fecha ao clicar na própria barra, fora do texto.** O clique no `.tab` tirava o foco no `mousedown`, mas o `click` focava o campo de novo.
+  - Feito: se o campo já estava em edição no `mousedown`, o `click` só fecha. Teste: `tests/harness.js` (sugestões).
+- [?] **R4. Pichau: "Acessar com Google" não abre a janelinha de login.** Não reproduzido. O popup só abre dentro de 5 s de um clique na aba (`main/main.js`, bloqueio de pop-ups). Falta ver se o ícone "pop-up bloqueado" aparece na barra e a configuração de pop-ups do site (cadeado).
+- [x] **R5. Ao abrir o Kona, digitar vai direto para a barra.** Antes só havia foco em Ctrl+T/botão de nova aba.
+  - Feito: ao abrir com aba vazia (`kona://start`), um único foco no evento `load` (sem as retentativas do `focusAddress`), só se nada mais tiver o foco. Sem teste automático (o harness já nasce focado).
+- [x] **R6. Nova aba abre as pesquisas recentes sozinha.** Deveria só selecionar a barra e sugerir ao digitar.
+  - Feito: focar a barra vazia não mostra lista; as sugestões aparecem ao digitar. O teste "new tab shows the recent searches" passou a "shows no suggestions until typing".
+- Conferido: suíte completa no Windows com as mudanças: 275 ok, 0 falhas funcionais novas. Duas verificações de `settings` ("changing the search engine…", "turning suggestions off…") falham de forma intermitente também na `main` original (1 de 3 rodadas), então não vêm daqui.
+
 ---
 
 ## Resumo do que falta (2026-12-02 · branch `release/0.3.0`)
