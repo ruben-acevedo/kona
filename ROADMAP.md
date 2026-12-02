@@ -249,9 +249,9 @@ Criado em 2026-11-26. Só funcionalidade: o Kona fazendo o que as pessoas espera
   - Antivírus: o Windows já examina todo download ao salvar (o Chromium pede); se barra, a lista mostra "Blocked by Windows: virus or unwanted program detected".
   - Testado: `tests/debug/download-danger.js` + downloads. Falta testar o bloqueio do antivírus (com o arquivo de teste EICAR, que faz o Windows Defender mostrar um alerta) — só com o usuário avisado.
 - [-] **N15. Barra de favoritos.** (descartado pelo usuário em 2026-11-26)
-- [~] **N16. Controle de mídia global e teclas de mídia.**
+- [x] **N16. Controle de mídia global e teclas de mídia.**
   - Feito: botão ♪ na barra (só quando alguma aba, de qualquer janela, tem mídia; azul enquanto toca). Painel "Playing now": capa, título e artista (do `navigator.mediaSession` do site), tocar/pausar, faixa anterior/seguinte (quando o site oferece), clicar leva à aba (troca de janela se preciso). Abas privadas só aparecem na própria janela. `media.js` + `page-media.js` (captura os botões de mídia do site com função de cara nativa). Testado: `tests/debug/media.js` + ua/smoke.
-  - Falta: teste manual do usuário das teclas de mídia do teclado e do painel de mídia do Windows (não testado automaticamente para não mexer na mídia de outros programas), e com YouTube/Spotify de verdade.
+  - Confirmado pelo usuário no Windows (2026-12-02): funciona.
 - [x] **N17. Configurações por site** (JavaScript, pop-ups, cookies).
   - Clicar no cadeado (ou no ⓘ das páginas http) abre o painel do site: conexão segura ou não, JavaScript / Pop-ups / Cookies (Padrão · Permitir · Bloquear, com o padrão escrito embaixo), as permissões já respondidas (câmera, microfone…), quantos cookies o site guarda, "Apagar dados do site", "Recarregue para aplicar" (JavaScript e cookies) e o atalho para as Configurações.
   - Vale para o site inteiro (domínio, com subdomínios); câmera/microfone etc. continuam pela origem exata. Na janela privada, o que se muda vale só até ela fechar.
@@ -290,11 +290,10 @@ Objetivo combinado: não é produto comercial, é um projeto aberto no GitHub. M
   - Site perigoso: a navegação é cancelada antes de abrir e aparece o aviso vermelho por cima da aba ("Site enganoso à frente" / "Site perigoso à frente"), com "Voltar à segurança" e "Abrir mesmo assim (não recomendado)" (libera o site até o Kona fechar). Download de endereço de malware: nem começa, com aviso.
   - Configurações › Privacidade e segurança: liga/desliga com a data das listas e quantos sites; chave própria do Google Safe Browsing opcional (aí o Google também confere, sem segurar a página).
   - `safe-browsing.js` (processo principal, no interceptador único de navegações junto com o HTTPS primeiro, só páginas e frames), `renderer/safe-ui.js`. Testado: `tests/debug/safe-browsing.js` + download-danger, downloads, site-settings. (O teste https-fallback antigo já falhava igual antes: depende de um site real.)
-- [~] **O3. Terminar o que está pela metade:** J1 (verificação do Google na 1ª busca), L4 (senhas), N16 (controle de mídia).
+- [~] **O3. Terminar o que está pela metade:** J1 (verificação do Google na 1ª busca), L4 (senhas). N16 confirmado em 2026-12-02.
   - Parado em 2026-11-27 (retomar daqui). O código dos três está feito; o que falta em cada um é verificação real, que depende do usuário:
     - J1: comparação limpa com o IP "frio": 1 busca no Chrome com perfil novo e 1 no Kona com perfil novo (não repetir buscas automáticas seguidas do mesmo IP).
     - L4: Windows Hello (mostrar/copiar/exportar senha), importar o CSV do Chrome e logins reais.
-    - N16: teclas de mídia do teclado, painel de mídia do Windows e YouTube/Spotify de verdade.
   - Roteiro de teste manual entregue em 2026-11-27; o usuário preferiu testar depois e seguir para o O4. Fica pendente do teste dele (corrigir o que aparecer).
 - [x] **O4. "Relatar um problema" e licenças.** Em Settings › About Kona (a janela principal não tem menu ⋯; o único lugar é este).
   - "Report a problem…": abre numa aba a issue nova do GitHub com o modelo (o que aconteceu, passos, o que esperava) e o ambiente preenchido: versão do Kona (e "development" fora do instalador), Chromium/Electron, Windows com versão e build ("Windows 11 25H2 (build 26200.9974)", do registro), arquitetura e idioma. Nada vai sozinho; sem sites, extensões nem histórico.
@@ -413,6 +412,10 @@ Branch `release/0.3.1` (ex-`unit-tests`, com `fix/field-bugs-0.3.1` mesclada).
   - A primeira execução completa teve 3 falhas na suíte `biblioteca` ("create a tab group", "going back to the ungrouped tabs…" e erro `#sb-groups [data-set]` não encontrado). A suíte isolada passou (30 ok) e uma segunda execução completa também passou: tratado como intermitente, sem causa identificada. Se voltar, olhar a interferência entre as suítes `sugestoes` e `biblioteca` (foco no campo de texto ao criar o grupo).
   - Não coberto em teste automático: o foco ao abrir uma aba vazia (R5) e o descarte do rascunho por Enter/Esc.
 
+## U. Teclado no menu (release 0.5.0)
+- [~] **U1. Foco e setas nas Configurações.** Abrir as Configurações (engrenagem do menu, clique ou Enter, ou Ctrl+,) fecha o menu e leva o foco para elas: ↑/↓ nas seções, → ou Enter entra, ↑/↓ nos controles, ← volta.
+- [~] **U2. Foco e setas no menu de perfis.** Clicar (ou Enter) no perfil foca o menu; ↑/↓, Home/End; Esc volta ao botão.
+
 ---
 
 ## Resumo do que falta (2026-12-02 · `main`, versão 0.3.1 publicada)
@@ -423,7 +426,6 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
 - **Verificações manuais (`O3`):**
   - **J1:** 1 busca no Chrome (perfil novo) vs. 1 busca no Kona (perfil novo) com IP "frio".
   - **L4:** Windows Hello (mostrar/copiar/exportar senha), importação de CSV do Chrome e logins reais.
-  - **N16:** teclas de mídia do teclado, painel de mídia do Windows e YouTube/Spotify reais.
 - **Testes manuais pontuais em itens já prontos:**
   - **L1:** reprodução com Widevine na Netflix/Spotify.
   - **N2:** arrastar abas com o mouse entre janelas/telas.

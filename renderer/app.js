@@ -748,6 +748,8 @@ function openSettings(section) {
   else if (a.url === START && !a.wv) { a.url = SETTINGS; a.title = 'Settings'; render(); }
   else newTab(SETTINGS, false);
   if (section) requestAnimationFrame(() => settingsPage.scrollTo(section));
+  toggleSidebar(false); // Settings takes over from the menu, focus included
+  settingsFocus(section);
 }
 
 function toggleBookmark(t = active()) {

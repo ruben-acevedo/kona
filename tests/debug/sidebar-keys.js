@@ -54,6 +54,33 @@ app.whenReady().then(async () => {
   await key('Escape'); await sleep(500);
   log('Esc again → sidebar open:', await js("document.body.classList.contains('sidebar-open')"));
 
+  // profiles menu: Enter on the profile button focuses it and the arrows walk it
+  await key('Z', ['alt']); await sleep(500);
+  await js("document.querySelector('#sb-profile').focus(); 0"); await key('Return'); await sleep(300);
+  log('Enter on profile → focus:', await where());
+  await key('Down'); log('↓ in profiles →', await where());
+  await key('Escape'); await sleep(300);
+  log('Esc → focus:', await where());
+  const click = async (sel) => {
+    const [x, y] = await js(`(() => { const b = document.querySelector('${sel}').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]; })()`);
+    for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 });
+    await sleep(500);
+  };
+  await click('#sb-profile'); log('click on profile → focus:', await where());
+  await key('Down'); log('↓ →', await where()); await key('Escape'); await sleep(300);
+  // Settings: clicking the gear moves focus there, and the arrows navigate
+  await click('#sb-settings');
+  log('click on settings → focus:', await where(), '· sidebar open:', await js("document.body.classList.contains('sidebar-open')"));
+  await key('Down'); log('↓ sections →', await where());
+  await key('Right'); log('→ into section →', await where());
+  await key('Down'); log('↓ controls →', await where());
+  await key('Left'); await key('Left'); await key('Left'); log('← back →', await where());
+  await js("activate(tabs[0].id); 0"); await sleep(300);
+  await key('Z', ['alt']); await sleep(500);
+  await js("document.querySelector('#sb-settings').focus(); 0"); await key('Return'); await sleep(500);
+  log('Enter on settings → focus:', await where());
+  await js("activate(tabs[0].id); 0"); await sleep(300);
+
   // switch tabs: click and keyboard
   await js('__sfxLog.length = 0; 0');
   const r = await js("(() => { const b = document.querySelectorAll('#tabs .tab:not(.active)')[0].getBoundingClientRect(); return [Math.round(b.left + 30), Math.round(b.top + b.height / 2)]; })()");

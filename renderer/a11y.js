@@ -40,7 +40,7 @@
     open.push({ el, opener });
     if (el.contains(document.activeElement)) return; // the code already put focus inside
     if (el.matches(PASSIVE) && !isModal(el)) return;
-    if (!isModal(el) && !keyboard) return;
+    if (!isModal(el) && !keyboard && el.id !== 'profile-pop') return; // the profiles menu takes focus from the mouse too
     // waits for the opener's code to finish (it may focus something specific right after);
     // setTimeout and not requestAnimationFrame: with the window covered, Windows pauses frames
     setTimeout(() => {
@@ -231,6 +231,8 @@
   // (setTimeout and not requestAnimationFrame: with the window covered, Windows pauses frames)
   const keepFocus = () => setTimeout(() => {
     if (!document.body.classList.contains('sidebar-open')) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && !sbEl.contains(a)) return; // Enter opened something outside the menu (profiles)
     if (!items().includes(document.activeElement) && !sbEl.querySelector('.sb-edit')) sidebarFocusFirst();
   }, 60);
 
@@ -262,4 +264,59 @@
     e.preventDefault();
     e.stopPropagation();
   });
+})();
+
+/* ───────────── Profiles menu and Settings by keyboard ─────────────
+   Profiles: ↑/↓, Home/End. Settings: ↑/↓ on the sections, → or Enter goes into the section,
+   ↑/↓ between its controls, ← back to the sections. */
+(() => {
+  const CONTROLS = 'button, input:not([type="hidden"]), select, textarea, a[href]';
+  const usable = (root, sel) => $$(sel, root).filter((el) => !el.disabled && !el.closest('[hidden]') && el.checkVisibility({ checkVisibilityCSS: true }));
+  const go = (el) => { el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'nearest' }); };
+  /** The item an ↑/↓/Home/End key leads to; null for other keys. */
+  const target = (list, cur, key) => {
+    const i = list.indexOf(cur);
+    if (key === 'ArrowDown') return list[Math.min(list.length - 1, i + 1)];
+    if (key === 'ArrowUp') return list[Math.max(0, i - 1)];
+    if (key === 'Home') return list[0];
+    if (key === 'End') return list[list.length - 1];
+    return null;
+  };
+
+  $('#profile-pop').addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const to = target(usable($('#profile-pop'), 'button'), e.target, e.key);
+    if (!to) return;
+    e.preventDefault();
+    go(to);
+  });
+
+  $('#settings').addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const el = e.target, k = e.key;
+    const main = $('#st-main');
+    const text = el.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"])');
+    if (el.matches('.st-nav-item')) {
+      const to = target($$('.st-nav-item'), el, k);
+      if (to) { go(to); settingsPage.scrollTo(to.dataset.go); }
+      else if (k === 'ArrowRight' || k === 'Enter') { settingsPage.scrollTo(el.dataset.go); usable($(`#st-${el.dataset.go}`), CONTROLS)[0]?.focus({ preventScroll: true }); }
+      else return;
+    } else if (main.contains(el)) {
+      if (text && (k === 'Home' || k === 'End' || k === 'ArrowLeft' || k === 'ArrowRight')) return;
+      const to = target(usable(main, CONTROLS), el, k);
+      const side = k === 'ArrowLeft' ? el.previousElementSibling : k === 'ArrowRight' ? el.nextElementSibling : null;
+      if (to) go(to); // on a list, the arrows move on instead of changing its value
+      else if (side && el.closest('.seg')) go(side);
+      else if (k === 'ArrowLeft') go($(`.st-nav-item[data-go="${el.closest('.st-sec').id.slice(3)}"]`));
+      else if (k === 'Enter' && el.matches('select')) el.showPicker();
+      else return;
+    } else return;
+    e.preventDefault();
+  });
+
+  /** Focus on the current section (when Settings is opened). */
+  window.settingsFocus = (section) => setTimeout(() => {
+    if (active()?.url !== SETTINGS) return;
+    go($(`.st-nav-item[data-go="${section}"]`) || $('.st-nav-item.on') || $('.st-nav-item'));
+  }, 30);
 })();
