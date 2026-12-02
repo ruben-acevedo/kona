@@ -115,7 +115,9 @@ Electron doesn’t implement every Chrome extension API. Ad blockers and extensi
 
 ## Tests
 
-Tests run natively on Windows:
+Run the isolated unit tests in Node with `npm run test:unit`. They use the built-in test runner and mocked Electron APIs. `npm run test:coverage` runs the same tests and fails below 80% of lines, branches or functions (the DOM tests take about a minute because they run in a headless Electron).
+
+Run the graphical suite natively on Windows:
 
 ```bash
 npm run test:windows                         # full suite → tests/output-windows/report.md

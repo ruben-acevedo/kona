@@ -11,6 +11,9 @@ const menuEl = $('#ctx-menu');
  * items: [{ label, run, key?, disabled?, checked?, bold? } | '-' (separador)].
  * restore: function called when closing without choosing (gives focus back to the page).
  */
+/** Where the menu starts on one axis: at the click, else on the other side of it, else sliding just enough to fit. */
+const fitMenu = (at, size, room) => (at + size + 8 <= room ? at : at - size >= 8 ? at - size : Math.max(8, room - size - 8));
+
 function showMenu(items, x, y, restore = null) {
   // separators only between groups (no doubles, none at the ends)
   const list = items.filter((it, i, a) => it !== '-' || (i > 0 && a[i - 1] !== '-' && i < a.length - 1));
@@ -27,12 +30,12 @@ function showMenu(items, x, y, restore = null) {
       </div>`)).join('');
   menuEl.classList.toggle('checks', list.some((it) => it.checked !== undefined));
   menuEl.style.left = '0px'; menuEl.style.top = '0px';
+  menuEl.scrollTop = 0; // the element is reused: a tall menu doesn't open scrolled from last time
   menuEl.classList.add('show');
   ctx.open = true;
-  // inside the window: opens up/left if it doesn't fit
+  // stays at the click; if it doesn't fit it opens to the other side, and if it fits on neither it slides just enough
   const w = menuEl.offsetWidth, h = menuEl.offsetHeight;
-  const left = x + w + 8 > innerWidth ? Math.max(8, x - w) : x;
-  const top = y + h + 8 > innerHeight ? Math.max(8, y - h) : y;
+  const left = fitMenu(x, w, innerWidth), top = fitMenu(y, h, innerHeight);
   menuEl.style.left = `${left}px`; menuEl.style.top = `${top}px`;
   menuEl.style.transformOrigin = `${x - left}px ${y - top}px`;
   menuEl.focus({ preventScroll: true });
@@ -70,6 +73,7 @@ function setSel(i) {
   $$('.ctx-item', menuEl).forEach((el) => el.classList.toggle('sel', +el.dataset.i === i));
   // screen reader: the item chosen with the arrows is announced (focus stays on the menu)
   if (i >= 0) menuEl.setAttribute('aria-activedescendant', `ctx-i${i}`); else menuEl.removeAttribute('aria-activedescendant');
+  menuEl.querySelector('.sel')?.scrollIntoView({ block: 'nearest' }); // a menu taller than the window scrolls with the arrows
 }
 
 menuEl.addEventListener('mousemove', (e) => {

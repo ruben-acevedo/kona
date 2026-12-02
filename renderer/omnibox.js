@@ -163,6 +163,9 @@ const omnibox = {
     this.otherTabs = [];
     if (!library.isPrivate()) api?.otherTabs?.().then((l) => { this.otherTabs = Array.isArray(l) ? l : []; }).catch(() => {});
     this.update(true);
+    // switching tabs: the tab is still growing (0.4 s) when the focus arrives, so the list follows it until it settles
+    const t0 = performance.now(), follow = () => { if (this.input === input && performance.now() - t0 < 500) { this.place(); requestAnimationFrame(follow); } };
+    requestAnimationFrame(follow);
   },
   close() {
     this.el.classList.remove('show');
@@ -202,6 +205,8 @@ const omnibox = {
     clearTimeout(this.timer);
     if (this.keyword) { const items = this.composeKeyword(q); this.render(items, items.length ? 0 : -1); return; }
     if (!q) {
+      // focusing an empty bar shows nothing: suggestions come when typing (as in Chrome)
+      if (focusing) { this.render([], -1); return; }
       const recent = browseHistory.recentSearches(6).map((e) => ({ kind: 'search', from: 'history', text: e.q, query: e.q }));
       this.render(recent, -1, tl('Recent searches'));
       return;

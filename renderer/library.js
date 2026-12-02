@@ -425,6 +425,17 @@ const library = {
     this.loadProfileData();
     document.body.classList.toggle('secondary', !this.primary);
     if (APP_MODE) { document.body.classList.add('app-mode'); this.openSnapshot({ tabs: [{ url: APP_MODE.url, title: APP_MODE.name }] }); return; }
+    this.openStartup();
+    // an empty tab at startup takes the cursor right away, so typing goes to the address bar (as in Chrome).
+    // On "load", not before: omnibox.js loads after this script, and the focus opens the suggestion list.
+    // A single focus, only if nothing else has it (no retries, unlike focusAddress).
+    addEventListener('load', () => {
+      const input = document.querySelector('#tabs .tab.active input');
+      if (active()?.url === START && input && document.activeElement === document.body) input.focus();
+    });
+  },
+
+  openStartup() {
     if (!this.primary) { this.openSnapshot(null); return; } // new window: a new tab (or the tab that arrived)
     const cur = tabSets.data.current;
     if (cur !== 'default') this.openSnapshot(tabSets.group(cur));

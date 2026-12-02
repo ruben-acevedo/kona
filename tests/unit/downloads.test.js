@@ -1,0 +1,136 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { load, memoryFiles } = require('./helpers');
+
+function downloads(fs = memoryFiles()) {
+  return load('main/features/downloads.js', { electron: {}, fs, '../ipc': {} });
+}
+
+test('Downloads classify the final extension case-insensitively', () => {
+  const { riskOf } = downloads();
+  assert.equal(riskOf('report.pdf.EXE'), 'file');
+  assert.equal(riskOf('report.exe.txt'), null);
+});
+
+test('Downloads detect an insecure hop even when the final URL uses HTTPS', () => {
+  const { riskOf } = downloads();
+  assert.equal(riskOf('report.pdf', ['http://example.test/', 'https://example.test/file']), 'insecure');
+  for (const host of ['localhost', '127.0.0.1', '[::1]']) assert.equal(riskOf('report.pdf', ['http://' + host]), null);
+});
+
+test('Downloads preserve the extension and skip occupied names', () => {
+  const fs = memoryFiles();
+  const { uniquePath } = downloads(fs);
+  for (const name of ['archive.tar.gz', 'archive.tar (1).gz']) fs.files.set(path.join('downloads', name), '');
+  assert.equal(uniquePath('downloads', 'archive.tar.gz'), path.join('downloads', 'archive.tar (2).gz'));
+});
+
+test('A held download can only be kept by its owning profile and becomes a known file', async () => {
+  const {EventEmitter}=require('node:events');
+  const {mockIpc}=require('./helpers');
+  const ipc=mockIpc(), fs=memoryFiles(), sent=[];
+  const owner={webContents:{send:(...a)=>sent.push(a)}};
+  fs.rm=(_file,_opts,callback)=>callback();
+  fs.writeFile=(name,data,callback)=>{fs.writeFileSync(name,data); callback();};
+  const electron={app:{getPath:k=>k},BrowserWindow:{fromWebContents:w=>w}};
+  const {registerDownloads,track}=load('main/features/downloads.js',{electron,fs,'../ipc':ipc},{process:{platform:'linux'}});
+  registerDownloads({windowsFor:()=>[owner]});
+  const file=path.join('held','setup.exe');
+  const item=Object.assign(new EventEmitter(),{getSavePath:()=>file,getURL:()=>'https://fixture.test/file',
+    getReceivedBytes:()=>10,getTotalBytes:()=>10,isPaused:()=>false,canResume:()=>false,getState:()=>'progressing',getStartTime:()=>1});
+  track(item,{partition:'work',danger:'file',finalDir:'downloads'});
+  item.emit('updated'); fs.writeFileSync(file,'sample'); item.emit('done',{},'completed');
+  assert.equal(sent.at(-1)[1].state,'dangerous');
+  assert.equal(await ipc.call('download:keep',{sender:{}},1),null);
+  const dest=await ipc.call('download:keep',{sender:owner},1);
+  assert.equal(dest,path.join('downloads','setup.exe'));
+  assert.equal(fs.readFileSync(dest),'sample');
+  assert.equal(sent.at(-1)[1].kept,true);
+  assert.deepEqual(ipc.call('download:exists',{},[dest,'other']),[true,false]);
+});
+
+function tracker(platform = 'linux') {
+  const {EventEmitter}=require('node:events');
+  const {mockIpc}=require('./helpers');
+  const ipc=mockIpc(), fs=memoryFiles(), sent=[], calls=[], gate={};
+  const win={startDrag:o=>calls.push(['drag',o]),webContents:{send:(...a)=>sent.push(a)}};
+  fs.rm=(_f,_o,cb)=>cb(); fs.writeFile=(n,d,cb)=>{fs.writeFileSync(n,d);cb();};
+  fs.copyFileSync=(a,b)=>fs.writeFileSync(b,fs.readFileSync(a)); fs.mkdirSync=()=>{};
+  const icon={isEmpty:()=>gate.emptyIcon,toDataURL:()=>'data:icon'};
+  const electron={app:{getPath:k=>k,getFileIcon:async()=>{if(gate.iconFails)throw new Error('x');return icon;}},BrowserWindow:{fromWebContents:w=>w},
+    shell:{openPath:async f=>{calls.push(['open',f]);return gate.openError||'';},showItemInFolder:f=>calls.push(['show',f])},
+    dialog:{showSaveDialog:async()=>gate.save},nativeImage:{createFromPath:()=>({resize:()=>icon})}};
+  const mod=load('main/features/downloads.js',{electron,fs,'../ipc':ipc,'../paths':{asset:n=>n}},{process:{platform}});
+  const session={downloadURL:u=>calls.push(['download',u])};
+  mod.registerDownloads({windowsFor:()=>[win],sessionFor:()=>session});
+  const item=(over={})=>Object.assign(new EventEmitter(),{getSavePath:()=>'',getFilename:()=>'a.bin',getURL:()=>'https://f.test/a',getReceivedBytes:()=>5,getTotalBytes:()=>10,
+    isPaused:()=>false,canResume:()=>true,getState:()=>'progressing',getStartTime:()=>0,pause(){calls.push(['pause']);},resume(){calls.push(['resume']);},cancel(){calls.push(['cancel']);}},over);
+  return {mod,ipc,fs,sent,calls,gate,win,item,call:(k,...a)=>ipc.call(k,{sender:win},...a)};
+}
+
+test('Downloads throttle progress, expose pause, resume and cancel to the owner and mark blocked files', () => {
+  const t=tracker();
+  const item=t.item();
+  t.mod.track(item,{partition:'p'});
+  assert.equal(t.sent[0][0],'download:start');
+  assert.equal(t.sent[0][1].name,'a.bin');
+  item.emit('updated'); item.emit('updated');
+  assert.equal(t.sent.filter(s=>s[0]==='download:progress').length,1);
+  item.isPaused=()=>true; item.emit('updated');
+  assert.equal(t.sent.filter(s=>s[0]==='download:progress').length,2);
+  t.call('download:pause',1); t.call('download:resume',1); t.call('download:cancel',1); t.call('download:pause',99);
+  assert.deepEqual(t.calls.map(c=>c[0]),['pause','resume','cancel']);
+  item.canResume=()=>false; t.call('download:resume',1);
+  assert.equal(t.calls.filter(c=>c[0]==='resume').length,1);
+  item.getSavePath=()=>'gone.bin'; item.getReceivedBytes=()=>10;
+  item.emit('done',{},'interrupted');
+  assert.equal(t.sent.at(-1)[1].state,'blocked');
+  assert.equal(t.call('download:pause',1),true);
+});
+
+test('Downloads remember completed files and only open, show, drag or serve icons for known ones', async () => {
+  const t=tracker();
+  const item=t.item({getSavePath:()=>'done.txt'});
+  t.fs.writeFileSync('done.txt','x');
+  t.mod.track(item,{partition:'p',priv:true});
+  item.emit('done',{},'completed');
+  assert.equal(t.sent.at(-1)[1].state,'completed');
+  assert.deepEqual(t.call('download:exists',['done.txt','nope',5]),[true,false,false]);
+  assert.deepEqual(t.call('download:exists','bad'),[]);
+  assert.equal(await t.call('download:open','done.txt'),true);
+  assert.equal(await t.call('download:open','nope'),false);
+  t.gate.openError='denied'; assert.equal(await t.call('download:open','done.txt'),false);
+  t.call('download:show','done.txt'); t.call('download:show','nope');
+  assert.equal(await t.call('download:icon','done.txt'),'data:icon');
+  assert.equal(await t.call('download:icon','done.txt'),'data:icon');
+  assert.equal(await t.call('download:icon','nope'),null);
+  t.gate.emptyIcon=true; t.fs.writeFileSync('x.exe','x'); t.fs.files.set('x.exe','x');
+  assert.equal(t.call('download:retry','ftp://x'),false);
+  assert.equal(t.call('download:retry','https://again.test/f'),true);
+  assert.deepEqual(t.calls.filter(c=>c[0]==='show'||c[0]==='download').map(c=>c[0]),['show','download']);
+  await t.ipc.call('download:drag',{sender:t.win},'done.txt');
+  await t.ipc.call('download:drag',{sender:t.win},'nope');
+  assert.equal(t.calls.filter(c=>c[0]==='drag').length,1);
+});
+
+test('Held downloads can be discarded and kept with a chosen path, a copy across disks and the web mark', async () => {
+  const t=tracker('win32');
+  const held=(name)=>{ const file=path.join('held',name); t.fs.writeFileSync(file,'data'); const item=t.item({getSavePath:()=>file}); t.mod.track(item,{partition:'p',danger:'file',finalDir:'dl',ask:name==='ask.exe'}); item.emit('done',{},'completed'); return item; };
+  held('one.exe');
+  assert.equal(t.call('download:discard',1),true);
+  assert.equal(t.sent.at(-1)[1].discarded,true);
+  assert.equal(t.call('download:discard',1),false);
+  held('ask.exe');
+  t.gate.save={canceled:true};
+  assert.equal(await t.call('download:keep',2),null);
+  t.gate.save={canceled:false,filePath:path.join('chosen','ask.exe')};
+  t.fs.renameSync=()=>{throw new Error('EXDEV');};
+  assert.equal(await t.call('download:keep',2),path.join('chosen','ask.exe'));
+  assert.equal(t.fs.files.has(path.join('held','ask.exe')),false);
+  assert.ok(t.fs.files.has(path.join('chosen','ask.exe:Zone.Identifier')));
+  assert.equal(await t.call('download:keep',77),null);
+  assert.match(t.mod.holdingPath('../evil.exe'),/evil\.exe$/);
+  assert.match(t.mod.holdingPath(),/download$/);
+});

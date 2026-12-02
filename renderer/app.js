@@ -611,7 +611,9 @@ function moveTabBy(t, dir) {
 }
 
 function focusAddress() {
+  const id = activeId;
   const put = () => {
+    if (activeId !== id) return; // switched away meanwhile: the new tab keeps its own focus
     const input = $('#tabs .tab.active:not(.leaving) input');
     if (input && document.activeElement !== input) { input.focus(); input.select(); }
   };
@@ -620,6 +622,9 @@ function focusAddress() {
   // later and takes it from the bar. If focus falls into nothing right after, the bar takes it back.
   for (const ms of [30, 120, 300]) setTimeout(() => { if (document.activeElement === document.body) put(); }, ms);
 }
+
+/** Switching by keyboard to an empty tab puts the cursor in its address bar, as a new tab does (no suggestions until typing). */
+const focusIfBlank = () => { if (active()?.url === START && !APP_MODE) focusAddress(); };
 
 const tabEl = (t) => $(`#tabs .tab[data-id="${t.id}"]:not(.leaving)`);
 
@@ -648,8 +653,10 @@ function createTabEl(t) {
 
   const input = $('input', el);
   let wasActive = false;
+  let wasEditing = false;
   el.addEventListener('mousedown', (e) => {
     wasActive = t.id === activeId;
+    wasEditing = document.activeElement === input; // read before the click moves the focus
     if (e.button === 1) { e.preventDefault(); closeTab(t.id); return; }
     // right click: only the menu (doesn't switch tabs nor start editing the address)
     if (e.button === 2) { if (document.activeElement !== input) e.preventDefault(); return; }
@@ -660,7 +667,9 @@ function createTabEl(t) {
   // page opened before, and the field can receive it. Clicking an inactive tab only activates it.
   el.addEventListener('click', (e) => {
     if (APP_MODE) return; // the app window has no address bar
-    if (wasActive && t.id === activeId && !e.target.closest('.x, .reload, .bm, .lock, .jsind, .appbtn, input')) input.focus();
+    if (!wasActive || t.id !== activeId || e.target.closest('.x, .reload, .bm, .lock, .jsind, .appbtn, input')) return;
+    // clicking the bar outside the text while editing closes the editing (the bar's focus would reopen it)
+    if (wasEditing) input.blur(); else input.focus();
   });
   $('.x', el).addEventListener('click', (e) => { e.stopPropagation(); closeTab(t.id); });
   $('.reload', el).addEventListener('click', () => { if (t.wv) (t.loading ? t.wv.stop() : t.wv.reload()); });
@@ -674,21 +683,37 @@ function createTabEl(t) {
   $('.aabtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleReaderPop(e.currentTarget); });
   $('.snd', el).addEventListener('mousedown', (e) => e.stopPropagation()); // doesn't switch tabs
   $('.snd', el).addEventListener('click', (e) => { e.stopPropagation(); toggleMute(t); });
+  // What was typed stays with the tab when switching away (t.draft); Enter and Esc end the edit and drop it.
+  let dropDraft = false;
   input.addEventListener('focus', () => {
     el.classList.add('editing');
-    input.value = t.url === START ? '' : t.url;
-    requestAnimationFrame(() => input.select());
+    const draft = t.draft;
+    t.draft = null;
+    input.value = draft ?? (t.url === START ? '' : t.url);
+    if (draft) input.setSelectionRange(draft.length, draft.length);
+    else requestAnimationFrame(() => input.select());
     omnibox.open(input, t);
+    if (draft) omnibox.update();
   });
-  input.addEventListener('blur', () => { el.classList.remove('editing'); paintTab(t, el); omnibox.close(); });
+  input.addEventListener('blur', () => {
+    el.classList.remove('editing');
+    const shown = t.url === START ? '' : t.url;
+    // kept only when the tab is left for another one (as Chrome); a click on the page reverts the text
+    const leaving = t.id !== activeId;
+    t.draft = !dropDraft && leaving && input.value && input.value !== shown ? input.value : null;
+    dropDraft = false;
+    paintTab(t, el);
+    omnibox.close();
+  });
   input.addEventListener('input', () => omnibox.update());
   input.addEventListener('keydown', (e) => {
     if (omnibox.key(e)) return;
-    if (e.key === 'Escape') input.blur();
+    if (e.key === 'Escape') { dropDraft = true; input.blur(); }
   });
   $('form', el).addEventListener('submit', (e) => {
     e.preventDefault();
     const choice = omnibox.choice() || { text: input.value };
+    dropDraft = true;
     input.blur();
     go(t, choice);
   });
@@ -822,7 +847,7 @@ function paintTab(t, el) {
 
   const input = $('input', el);
   input.placeholder = library.isPrivate() ? tl('Private browsing — search or enter address') : tl('Search or enter address');
-  if (document.activeElement !== input) input.value = t.url === START ? '' : t.url === SETTINGS ? tl('Settings') : hostOf(t.url);
+  if (document.activeElement !== input) input.value = t.draft ?? (t.url === START ? '' : t.url === SETTINGS ? tl('Settings') : hostOf(t.url));
   const loadKey = t.loading ? 'x' : 'reload';
   if (el.dataset.reload !== loadKey) {
     el.dataset.reload = loadKey;
@@ -1332,7 +1357,7 @@ function shortcut(key, shift) {
   // Ctrl+1…8: tab 1…8 · Ctrl+9: the last one (as in Chrome)
   else if (/^[1-9]$/.test(key) && !shift) {
     const t = key === '9' ? tabs[tabs.length - 1] : tabs[Number(key) - 1];
-    if (t && t !== a) { sfx.play('tick'); activate(t.id); }
+    if (t && t !== a) { sfx.play('tick'); activate(t.id); focusIfBlank(); }
   }
   // Ctrl+PgUp/PgDn: previous/next tab · with Shift: moves the tab left/right
   // switching tabs by keyboard plays the tick (like hovering); clicking a tab plays the selection
@@ -1341,11 +1366,13 @@ function shortcut(key, shift) {
     const i = tabs.indexOf(a);
     if (tabs.length > 1) sfx.play('tick');
     activate(tabs[(i + (key === 'pageup' ? -1 : 1) + tabs.length) % tabs.length].id);
+    focusIfBlank();
   }
   else if (key === 'tab') {
     const i = tabs.indexOf(a);
     if (tabs.length > 1) sfx.play('tick');
     activate(tabs[(i + (shift ? -1 : 1) + tabs.length) % tabs.length].id);
+    focusIfBlank();
   } else return false;
   return true;
 }

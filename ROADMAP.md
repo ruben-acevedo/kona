@@ -374,6 +374,47 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
 - [x] **P3. Botão "Photo" centralizado.** Relato (2026-11-27): em "Create your profile" › Picture, o ícone da câmera e o texto "Photo" ficam deslocados dentro do círculo; centralizar o conteúdo no botão (horizontal e vertical), como os avatares ao lado.
   - Corrigido (2026-12-01): o botão é `flex` em coluna e não centralizava o conteúdo (`align-items`/`justify-content: center`). `tests/debug/first-profile.js` mede o desvio (0 px nos dois eixos) e salva a captura ampliada.
 
+## R. Relatos de uso da 0.3.0 (2026-11-28 a 2026-11-30)
+Seis pontos do uso real. Branch `fix/field-bugs-0.3.1`.
+- [x] **R1. Texto digitado some ao trocar de aba.** Começar a digitar na barra, ir para outra aba e voltar apagava o texto.
+  - Feito: a aba guarda o rascunho (`t.draft`) quando se sai dela para outra aba e o devolve ao voltar (como o Chrome). Enter e Esc descartam; clicar na página reverte o texto; mudar de endereço também. Teste: `tests/harness.js` (sugestões).
+- [x] **R2. Menu do botão direito aparece longe do mouse.** Causa provável (o relato original não pôde ser reproduzido): o menu, quando não cabia, ia para o lado oposto do cursor e travava em 8 px da borda, ficando longe do clique.
+  - Feito: o menu fica no clique; se não cabe, abre do outro lado só quando cabe lá; se não cabe em nenhum, desliza o mínimo (`fitMenu` em `renderer/context-menu.js`). Mais alto que a janela: `max-height` com rolagem, volta ao topo ao reabrir e a seta rola até o item. Teste: `tests/unit/dom/sweep.js` (posicionamento). Falta confirmar à mão perto das bordas e com zoom na página.
+- [x] **R3. Barra de endereço não fecha ao clicar na própria barra, fora do texto.** O clique no `.tab` tirava o foco no `mousedown`, mas o `click` focava o campo de novo.
+  - Feito: se o campo já estava em edição no `mousedown`, o `click` só fecha. Teste: `tests/harness.js` (sugestões).
+- [?] **R4. Pichau: "Acessar com Google" não abre a janelinha de login.** Diagnóstico (de outra sessão, recuperado do stash `92f4191`): não é pop-up bloqueado. Em `https://www.pichau.com.br/account` o botão chama `navigator.credentials.get()` com `identity` (FedCM). O seletor de contas nativo não aparece no Electron 45.5.0 (Windows e Linux, perfil novo); o Chromium registra `UiDismissedNoEmbargo`, e desligar o FedCM não abre outro fluxo. Com um provedor FedCM local o endpoint recebe a conta, então o ponto de falha é o seletor.
+  - Sem correção no Kona: depende de o Electron suportar o seletor FedCM ou de a Pichau oferecer outro fluxo de login. Reavaliar a cada atualização do Electron.
+- [x] **R5. Ao abrir o Kona, digitar vai direto para a barra.** Antes só havia foco em Ctrl+T/botão de nova aba.
+  - Feito: ao abrir com aba vazia (`kona://start`), um único foco no evento `load` (sem as retentativas do `focusAddress`), só se nada mais tiver o foco. Sem teste automático (o harness já nasce focado).
+- [x] **R6. Nova aba abre as pesquisas recentes sozinha.** Deveria só selecionar a barra e sugerir ao digitar.
+  - Feito: focar a barra vazia não mostra lista; as sugestões aparecem ao digitar. O teste "new tab shows the recent searches" passou a "shows no suggestions until typing".
+- Conferido: suíte completa no Windows com as mudanças: 275 ok, 0 falhas funcionais novas. Duas verificações de `settings` ("changing the search engine…", "turning suggestions off…") falham de forma intermitente também na `main` original (1 de 3 rodadas), então não vêm daqui.
+
+## T. Foco ao trocar de aba (release 0.3.1)
+- [x] **T1. Ctrl+Tab (e Ctrl+Shift+Tab, Ctrl+PgUp/PgDn, Ctrl+1…9) para uma aba vazia coloca o cursor na barra.** Igual a abrir uma aba nova: a barra fica selecionada e nada é sugerido até digitar; histórico e recentes aparecem durante a digitação. Aba de página não recebe foco na barra.
+  - Feito: `focusIfBlank()` em `renderer/app.js` depois de cada troca por teclado. Teste de DOM em `tests/unit/dom/sweep.js` e, no Windows, "Ctrl+Tab onto an empty tab focuses its address bar…" (`tests/harness.js`, suíte sugestões: 15 ok, 0 falhas).
+  - Revisão ponytail: as tentativas de foco (30/120/300 ms) agora são ignoradas se a aba ativa mudou, para não puxar a barra de uma página ao passar rápido por abas. Teste de DOM cobre; não conferido na janela real.
+  - Achado no teste manual: ao trocar para uma aba à direita com texto digitado, a lista de sugestões aparecia desalinhada (a aba ainda estava se alargando, 0,4 s, quando a lista foi posicionada). Corrigido: a lista acompanha a aba até ela assentar (`omnibox.open`). Testes no Windows: "suggestions stay aligned…" (2 casos; o da aba à direita falhava com 23 px de desvio sem a correção).
+  - Fora do escopo: clicar numa aba vazia com o mouse não move o foco para a barra.
+  - Conferido: unitários 200 ok (89,87% linhas, 80,85% branches, 81,71% funções); Windows, suíte completa após a revisão: 281 ok, 0 falhas, 3 avisos de 1 quadro perdido (aba nova, biblioteca, perfis).
+
+## S. Testes unitários e correção de bugs (release 0.3.1)
+Branch `release/0.3.1` (ex-`unit-tests`, com `fix/field-bugs-0.3.1` mesclada).
+- [x] **S1. Testes unitários com 80% de cobertura.** `npm run test:unit` e `npm run test:coverage` (falha abaixo de 80% de linhas, branches ou funções). Suítes em `tests/unit/` para `main`, `preload` e `renderer` (cenários de DOM num Electron sem janela, cerca de 1 min).
+  - Resultado: 197 testes passando; 89,86% de linhas, 80,77% de branches, 81,69% de funções.
+  - Limite conhecido: as varreduras forçadas de painéis (`tests/unit/dom/sweep.js`) provam que a página não trava e nenhum erro escapa, não que cada ação faz a coisa certa. Só o `#profile-sheet` tem erros tolerados (`profiles-ui.js`).
+- [x] **S2. Seis bugs achados pelos testes, corrigidos, cada um com teste.**
+  - Listas `null` nos cofres de senhas e autofill (listar quebrava).
+  - Cartão Elo aparecia como Visa; o Elo agora é reconhecido pelas faixas de BIN (6 primeiros dígitos), antes das outras bandeiras.
+  - Cartão com mês e ano separados aceitava mês 13 e ano de 2 dígitos; tudo passa por `parseExp` (mês inválido grava 0/0).
+  - `10^300` na barra respondia Infinity.
+  - Download das listas do Safe Browsing: o timer sempre é limpo e cobre o corpo; limite de 5 min para linhas lentas.
+  - Cache de veredito do Google era por host; agora é por página.
+- [x] **S3. Revisão ponytail (nível ultra)** aplicada: limite de 5 min no download das listas, filtro de erros restrito a um painel, linhas mortas e depuração removidas dos testes, teste de DOM do rascunho da aba, mais cobertura em `context-menu`, Elo por faixa.
+- Conferido no Windows (`npm run test:windows`, cópia `app-test`): suíte da barra (`--only=sugestoes`) 14 ok, 0 falhas; suíte completa 281 ok, 0 falhas, 2 avisos de desempenho (abrir uma aba com página: 1 quadro perdido; abrir 12 abas em sequência: 6 quadros perdidos).
+  - A primeira execução completa teve 3 falhas na suíte `biblioteca` ("create a tab group", "going back to the ungrouped tabs…" e erro `#sb-groups [data-set]` não encontrado). A suíte isolada passou (30 ok) e uma segunda execução completa também passou: tratado como intermitente, sem causa identificada. Se voltar, olhar a interferência entre as suítes `sugestoes` e `biblioteca` (foco no campo de texto ao criar o grupo).
+  - Não coberto em teste automático: o foco ao abrir uma aba vazia (R5) e o descarte do rascunho por Enter/Esc.
+
 ---
 
 ## Resumo do que falta (2026-12-02 · branch `release/0.3.0`)

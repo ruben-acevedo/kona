@@ -1,0 +1,321 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { load, memoryFiles, mockIpc } = require('./helpers');
+
+test('Print preview validates page ranges, limits copies and cleans up the temporary PDF', async () => {
+  const ipc = mockIpc(), fs = memoryFiles(), options = [];
+  fs.rm = (file, _opts, done) => { fs.rmSync(file); done(); };
+  const wc = {id:8,isDestroyed:()=>false,getType:()=>'webview',getTitle:()=>'Sample',getURL:()=>'https://print.test',
+    printToPDF:async () => Buffer.from('/Type /Pages /Type /Page /Type /Page'),
+    print:(opts, done) => { options.push(opts); done(true); },
+    getPrintersAsync:async () => [{name:'Laser',isDefault:true}],
+  };
+  const electron = {webContents:{fromId:id => id === 8 ? wc : null}, app:{getPath:()=>'tmp',on(){},whenReady:()=>Promise.resolve()},
+    session:{fromPartition:()=>({webRequest:{onBeforeRequest(){}}})},BrowserWindow:{fromWebContents:()=>null},
+    dialog:{showSaveDialog:async () => ({canceled:true})}};
+  load('main/features/print.js',{electron,fs,'../ipc':ipc},{process:{env:{}}}).register();
+  const call = (name, ...args) => ipc.call('print:'+name, {}, 8, ...args);
+  assert.deepEqual(await call('printers'),[{name:'Laser',displayName:'Laser',isDefault:true}]);
+  assert.deepEqual(await call('preview',{pages:'3-'}),{error:'pages',total:2});
+  assert.equal((await call('preview',{pages:'1-2'})).pages,2);
+  assert.equal(fs.files.size,1);
+  assert.deepEqual(await call('run','Laser',{copies:105,pages:'2-'}),{ok:true,reason:''});
+  assert.equal(options[0].copies,99);
+  assert.deepEqual(options[0].pageRanges,[{from:1,to:1}]);
+  assert.equal((await call('pdf',{})).reason,'canceled');
+  call('done');
+  assert.equal(fs.files.size,0);
+});
+
+test('App manifest resolves relative URLs and uninstall removes only its profile record', async () => {
+  const fs = memoryFiles(), ipc = mockIpc(), opened = [];
+  const img = {getSize:()=>({width:64,height:64}),resize(){return this;},toPNG:()=>Buffer.from('icon'),isEmpty:()=>false,toDataURL:()=>'data:image/png;base64,YQ=='};
+  const wc = {getType:()=>'webview',getURL:()=>'https://app.test/work/',
+    executeJavaScript:async () => ({url:'https://app.test/work/',manifest:'https://app.test/manifest.json',icons:[]}),
+    session:{fetch:async () => ({ok:true,json:async()=>({name:'Notebook',start_url:'work/start',scope:'work/'})})}};
+  const electron = {app:{getPath:()=>'fixture'},nativeImage:{createFromPath:()=>img,createFromDataURL:()=>img},webContents:{fromId:()=>wc}};
+  const apps = load('main/features/apps.js',{fs,electron,'../ipc':ipc},{process:{platform:'linux',env:{}}});
+  apps.register({openAppWindow:(a,u)=>opened.push(u),appWindows:()=>[],broadcast(){}});
+  const call = (key,...args)=>ipc.call('app:'+key,{},...args);
+  const info = await call('inspect',1);
+  assert.equal(info.scope,'https://app.test/work/');
+  assert.equal(info.startUrl,'https://app.test/work/start');
+  const req = {...info,partition:'persist:kona-work',icon:img.toDataURL(),open:false};
+  const a = await call('install',req);
+  assert.equal(a.name,'Notebook');
+  assert.equal((await call('check',1,req.partition)).installed,a.id);
+  assert.equal((await call('check',1,'persist:kona-home')).installed,null);
+  call('open',a.id,'https://outside.test');
+  assert.deepEqual(opened,[info.startUrl]);
+  apps.forgetProfile(req.partition);
+  assert.deepEqual(call('list'),[]);
+});
+
+test('Media controls route actions to the playing tab and remove it on navigation', () => {
+  const ipc = mockIpc(), ipcMain = new EventEmitter(), messages = [];
+  const wc = Object.assign(new EventEmitter(),{id:3,getURL:()=>'https://video.test',getTitle:()=>'Sample',
+    isDestroyed:()=>false,send:(...args)=>messages.push(args),session:{isPersistent:()=>false}});
+  const media = load('main/features/media.js',{electron:{ipcMain,webContents:{fromId:()=>wc}},'../ipc':ipc},
+    {setInterval:()=>({}), setTimeout:()=>0});
+  media.registerMedia({broadcast(){},winFor:()=>null});
+  media.watchMedia(wc);
+  wc.emit('media-started-playing');
+  ipcMain.emit('media:state',{sender:wc},{title:'Song',artwork:'file:///bad',actions:['play',42]});
+  ipc.call('media:control',{},3,'toggle');
+  const [state] = ipc.call('media:list',{});
+  assert.deepEqual([state.title,state.artwork,state.actions,state.priv],['Song','',['play'],true]);
+  assert.deepEqual(messages.at(-1),['media:action','pause']);
+  wc.emit('media-paused');
+  wc.emit('did-start-navigation',{isMainFrame:true});
+  assert.deepEqual(ipc.call('media:list',{}),[]);
+});
+
+test('Screen sharing hands over only the selected source and stops its capture', async () => {
+  const ipc = mockIpc(), messages = [], replies = [];
+  let request;
+  const wc = {id:5,isDestroyed:()=>false,send:(...a)=>messages.push(a)};
+  const screen = {id:'screen:1',name:'Main',thumbnail:{isEmpty:()=>true}};
+  const share = load('main/features/screen-share.js',{electron:{desktopCapturer:{getSources:async()=>[screen]},
+    webContents:{fromFrame:()=>wc,fromId:()=>wc}},'../ipc':ipc});
+  share.registerShare({winFor:()=>({webContents:wc}),broadcast:(...a)=>messages.push(a)});
+  share.installShare({setDisplayMediaRequestHandler:fn=>{request=fn;}});
+  const start = () => request({frame:{url:'https://meet.test'},videoRequested:true},r=>replies.push(r));
+  await start();
+  ipc.call('share:choice',{},1,{source:'missing'});
+  await start();
+  ipc.call('share:choice',{},2,{source:screen.id,audio:true});
+  assert.deepEqual(replies,[null,{video:screen,audio:'loopback'}]);
+  ipc.call('share:stop',{},2);
+  assert.deepEqual(messages.slice(-2),[['share:stop'],['share:ended',{id:2}]]);
+});
+
+test('Reader loads its scripts once in the isolated world and ignores unsupported speech commands', async () => {
+  const ipc = mockIpc(), code = [];
+  let ready = false;
+  const wc = Object.assign(new EventEmitter(),{id:9,isDestroyed:()=>false,getType:()=>'webview',
+    executeJavaScriptInIsolatedWorld:async (world,[script]) => {
+      assert.equal(world,1999); code.push(script.code);
+      if (script.code.startsWith('typeof')) return ready;
+      ready = true; return true;
+    }});
+  const reader = load('main/features/reader.js',{fs:{readFileSync:()=>'fixture'},electron:{webContents:{fromId:()=>wc}},
+    '../ipc':ipc,'../paths':require('../../main/paths'),'../i18n':{tl:s=>s}});
+  reader.registerReader();
+  await ipc.call('reader:open',{},9,{theme:'night'});
+  await ipc.call('reader:close',{},9);
+  assert.equal(await ipc.call('reader:speech',{},9,'unknown'),null);
+  assert.equal(code.filter(c => c.includes('fixture')).length,1);
+  assert.equal(code.at(-1),'__konaReader.close()');
+});
+
+test('Context menu truncates selection and suggestions and rounds image coordinates', async () => {
+  const ipc = mockIpc(), sent = [], copied = [];
+  const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',hostWebContents:{send:(_key,p)=>sent.push(p)},copyImageAt:(...a)=>copied.push(a)});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]}});
+  menu.registerContextMenu({});
+  menu.watchPage(wc);
+  wc.emit('context-menu',{}, {selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
+  assert.equal(sent[0].params.selectionText.length,2000);
+  assert.equal(sent[0].params.dictionarySuggestions.length,5);
+  await ipc.call('ctx:do',{},4,'copyImage',{x:1.6,y:3.2});
+  assert.deepEqual(copied,[[2,3]]);
+  assert.equal(await ipc.call('ctx:do',{},4,'unsupported'),false);
+});
+
+test('Extension managers are reused per partition and menu callbacks are consumed once', () => {
+  const ipc = mockIpc(), preloads = [], clicked = [];
+  class Manager {
+    constructor(opts) { this.opts=opts; opts.session.manager=this; }
+    static fromSession(s) { return s.manager; }
+    getContextMenuItems() { return [{visible:false},{type:'separator'},{label:'Parent',submenu:[{label:'Child',click:()=>clicked.push(1)}]}]; }
+  }
+  const wc={id:3,session:{registerPreloadScript:p=>preloads.push(p.type)}};
+  const ext=load('main/features/extensions.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,
+    '../paths':require('../../main/paths'),'electron-chrome-extensions':{ElectronChromeExtensions:Manager}});
+  ext.registerExtensions({winFor:()=>null});
+  const manager=ext.attach(wc.session,'work');
+  assert.equal(ext.attach(wc.session,'work'),manager);
+  assert.deepEqual(preloads,['frame','service-worker']);
+  const items=ext.contextItems(wc,{});
+  assert.equal(items.length,2);
+  for (let i=0;i<2;i++) ipc.call('ext:menu-click',{},items[1].submenu[0].id);
+  assert.deepEqual(clicked,[1]);
+});
+
+test('Extension tabs are created by the UI, selected only on request and tracked per window', async () => {
+  const ipc = mockIpc(), sent = [], added = [];
+  class Manager {
+    constructor(opts) { this.opts = opts; opts.session.manager = this; }
+    static fromSession(s) { return s.manager; }
+    addTab(...a) { added.push(a); this.opts.selectTab(host); }
+    selectTab(wc) { added.push(['select', wc.id]); }
+  }
+  const host = {id:1, isDestroyed:()=>false, hostWebContents:{send:(...a)=>sent.push(a)}};
+  const win = {webContents:{send:(...a)=>sent.push(a)}};
+  const wc = {id:3, session:{registerPreloadScript(){}}, isDestroyed:()=>false, hostWebContents:win.webContents};
+  const ext = load('main/features/extensions.js',{electron:{webContents:{fromId:id=>id===3?wc:null}},'../ipc':ipc,
+    '../paths':require('../../main/paths'),'electron-chrome-extensions':{ElectronChromeExtensions:Manager}});
+  ext.registerExtensions({win:()=>win, winFor:()=>win, winOfPartition:()=>null});
+  const m = ext.attach(wc.session,'p');
+  const created = m.opts.createTab({url:'https://x.test', active:false});
+  assert.deepEqual(sent[0],['ext:tab-create',{id:1,url:'https://x.test',active:false}]);
+  ipc.call('ext:tab-created',{},1,3);
+  assert.deepEqual(await created,[wc,win]);
+  const opened = m.opts.createWindow({url:['https://y.test']});
+  ipc.call('ext:tab-created',{},2,3);
+  assert.equal(await opened, win);
+  const missing = m.opts.createTab({});
+  ipc.call('ext:tab-created',{},3,99);
+  await assert.rejects(missing,/tab not found/);
+  ext.trackTab(wc);
+  assert.equal(added.length,1);
+  assert.equal(sent.at(-1)[0],'ext:tab-create');
+  m.opts.selectTab(host); m.opts.removeTab(host);
+  assert.deepEqual(sent.slice(-2).map(x=>x[0]),['ext:tab-select','ext:tab-remove']);
+  assert.equal(ipc.call('ext:tab-selected',{},3),true);
+  assert.deepEqual(added.at(-1),['select',3]);
+});
+
+test('Updater checks on schedule and installs only when requested', async () => {
+  const timers=[], notices=[], actions=[], ipc=mockIpc();
+  const autoUpdater=Object.assign(new EventEmitter(),{
+    checkForUpdates:async()=>actions.push('check'), quitAndInstall:(...a)=>actions.push(a),
+  });
+  const updater=load('main/updater.js',{electron:{app:{isPackaged:true}},'electron-updater':{autoUpdater},'./ipc':ipc},
+    {process:{env:{}},setTimeout:(fn,ms)=>timers.push([fn,ms]),setInterval:(fn,ms)=>timers.push([fn,ms])});
+  updater.startUpdater(()=>({webContents:{send:(...a)=>notices.push(a)}}));
+  assert.deepEqual(timers.map(x=>x[1]),[15000,14400000]);
+  await timers[0][0]();
+  autoUpdater.emit('update-downloaded',{version:'2.0'});
+  assert.deepEqual(notices,[['update:ready',{version:'2.0'}]]);
+  ipc.call('update:install',{});
+  assert.deepEqual(actions,['check',[true,true]]);
+});
+
+test('UI IPC accepts the main interface frame and ignores a webview, a missing frame and a child frame', () => {
+  const {pathToFileURL}=require('node:url');
+  const paths=require('../../main/paths'), ipc=mockIpc();
+  const guard=load('main/ipc.js',{electron:{ipcMain:{on:ipc.onUi,handle:ipc.handleUi}},'./paths':paths});
+  const frame={url:pathToFileURL(paths.renderer('index.html')).href+'?profile=test#top'};
+  guard.handleUi('read',(_e,value)=>value);
+  const sender={getType:()=>'window',mainFrame:frame};
+  assert.equal(ipc.call('read',{sender,senderFrame:frame},42),42);
+  for (const event of [{sender,senderFrame:null},{sender,senderFrame:{...frame}},{sender:{...sender,getType:()=>'webview'},senderFrame:frame}]) {
+    assert.equal(ipc.call('read',event,42),null);
+  }
+});
+
+test('Extension command shim mirrors Chrome APIs and supplies both callback and promise forms', async () => {
+  const chrome={tabs:{}}, browser={};
+  const bridge={executeInMainWorld:({func})=>func()};
+  load('preload/extension-shims.js',{electron:{contextBridge:bridge}},{globalThis:{chrome,browser},process:{type:'service-worker'}});
+  assert.equal(browser.tabs,chrome.tabs);
+  assert.deepEqual(await browser.commands.getAll(),[]);
+  const result=await new Promise(resolve=>browser.commands.getAll(resolve));
+  assert.deepEqual(result,[]);
+  assert.equal(browser.commands.onCommand.hasListeners(),false);
+});
+
+test('Reader watcher reports article availability, non-web pages and the Esc exit', async () => {
+  const sent = [];
+  let url = 'about:blank', state = { available: true, active: false };
+  const wc = Object.assign(new EventEmitter(),{id:9,isDestroyed:()=>false,getType:()=>'webview',getURL:()=>url,
+    hostWebContents:{send:(...a)=>sent.push(a)},
+    executeJavaScriptInIsolatedWorld:async (_w,[s]) => s.code.startsWith('typeof') ? true : state});
+  const reader = load('main/features/reader.js',{fs:{readFileSync:()=>'x'},electron:{webContents:{fromId:()=>wc}},
+    '../ipc':mockIpc(),'../paths':require('../../main/paths'),'../i18n':{tl:s=>s}},{setTimeout:fn=>fn()});
+  reader.watchReader(wc);
+  wc.emit('did-stop-loading');
+  assert.deepEqual(sent.pop(),['reader:state',{id:9,available:false,active:false}]);
+  url = 'https://news.test/a';
+  wc.emit('did-stop-loading');
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(sent.pop(),['reader:state',{id:9,available:true,active:false,host:'news.test'}]);
+  state = null;
+  wc.emit('did-navigate-in-page',{},url,true);
+  wc.emit('did-navigate-in-page',{},url,false);
+  await new Promise(r => setImmediate(r));
+  assert.equal(sent.pop()[1].available,false);
+  wc.emit('console-message',{message:'__kona_reader_closed__'});
+  assert.deepEqual(sent.pop(),['reader:state',{id:9,available:true,active:false}]);
+  wc.emit('console-message',{message:'other'});
+  assert.equal(sent.length,0);
+});
+
+test('Screen sharing refuses without a window or video, shares a tab, filters Kona windows and survives reply errors', async () => {
+  const ipc = mockIpc(), messages = [], replies = [];
+  let request, host = {webContents:{send:(...a)=>messages.push(a)}};
+  const tab = {id:6,isDestroyed:()=>false,getType:()=>'webview',mainFrame:{frame:'main'}};
+  const captured = [
+    {id:'screen:1',name:'Display',thumbnail:{isEmpty:()=>false,toDataURL:()=>'data:thumb'},appIcon:null},
+    {id:'window:2',name:'Notes — Kona',thumbnail:{isEmpty:()=>true}},
+    {id:'window:3',name:'Editor',thumbnail:{isEmpty:()=>true},appIcon:{isEmpty:()=>false,toDataURL:()=>'data:icon'}},
+  ];
+  let sources = captured;
+  const share = load('main/features/screen-share.js',{electron:{desktopCapturer:{getSources:async()=>{ if (!sources) throw new Error('none'); return sources; }},
+    webContents:{fromFrame:f=>f?.bad?(()=>{throw new Error('closed');})():{id:5,isDestroyed:()=>false,send:(...a)=>messages.push(['wc',...a])},fromId:id=>id===6?tab:id===5?{id:5,isDestroyed:()=>false,send:(...a)=>messages.push(['wc',...a])}:null}},'../ipc':ipc});
+  share.registerShare({winFor:()=>host,broadcast:(...a)=>messages.push(a)});
+  share.installShare({setDisplayMediaRequestHandler:fn=>{request=fn;}});
+  const ask = (req,cb) => request({frame:{url:'https://meet.test/x'},videoRequested:true,...req},cb||(r=>replies.push(r)));
+  await ask({videoRequested:false});
+  host = null; await ask({}); host = {webContents:{send:(...a)=>messages.push(a)}};
+  assert.deepEqual(replies,[null,null]);
+  await ask({frame:{bad:true,url:'not a url'},securityOrigin:''});
+  const sourcesMessage = messages.find(m=>m[0]==='share:sources')[1];
+  assert.deepEqual(sourcesMessage.sources.map(s=>[s.id,s.type,s.thumb,s.icon]),[['screen:1','screen','data:thumb',null],['window:3','window',null,'data:icon']]);
+  ipc.call('share:choice',{},1,null);
+  await ask({audioRequested:true});
+  ipc.call('share:choice',{},2,{tab:6,audio:true});
+  assert.deepEqual(replies.at(-1),{video:tab.mainFrame,audio:'loopback'});
+  assert.deepEqual(messages.filter(m=>m[0]==='share:started').at(-1)[1],{id:2,origin:'https://meet.test',wcId:5,what:'tab'});
+  await ask({}); ipc.call('share:choice',{},3,{tab:99});
+  assert.equal(replies.at(-1),null);
+  sources = null; await ask({}); ipc.call('share:choice',{},4,{source:'screen:1'});
+  assert.equal(replies.at(-1),null);
+  sources = captured; await ask({}); ipc.call('share:choice',{},5,{source:'window:3'});
+  assert.equal(messages.filter(m=>m[0]==='share:started').at(-1)[1].what,'window');
+  ipc.call('share:choice',{},999,{});
+  ipc.call('share:stop',{},5); ipc.call('share:stop',{},123);
+  assert.ok(messages.some(m=>m[0]==='wc'&&m[1]==='share:stop'));
+  share.shareEndedFrom(5);
+  let calls = 0;
+  await ask({},()=>{ calls++; throw new Error('answered'); });
+  ipc.call('share:choice',{},6,{source:'screen:1'});
+  assert.equal(calls,2);
+});
+
+test('Context menu runs every page action, ignores bad data and edits the UI fields', async () => {
+  const ipc = mockIpc(), calls = [], saves = [];
+  const wc = {id:4,getType:()=>'webview',getTitle:()=>'a/b: "c"',getZoomFactor:()=>2,isDevToolsOpened:()=>true,devToolsWebContents:{focus:()=>calls.push('devfocus')},
+    session:{addWordToSpellCheckerDictionary:w=>calls.push('learn:'+w)},executeJavaScript:async code=>{calls.push(code);throw new Error('page gone');},
+    savePage:async(f,t)=>{saves.push([f,t]);},downloadURL:u=>calls.push('dl:'+u),inspectElement:(...a)=>calls.push('inspect:'+a),print:(o,cb)=>{calls.push('print');cb();},
+    pasteAndMatchStyle:()=>calls.push('plain'),replaceMisspelling:w=>calls.push('fix:'+w)};
+  for (const k of ['undo','redo','cut','copy','paste','selectAll']) wc[k] = () => calls.push(k);
+  let answer = {canceled:false,filePath:'out.html'};
+  const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]}});
+  menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
+  const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
+  for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
+  await act('replace',{word:'ok'}); await act('replace',{word:5}); await act('learn',{word:'kona'}); await act('learn',{});
+  await act('save',{url:'https://x.test/a.png'}); await act('save',{url:'file:///etc/passwd'}); await act('save',{url:5});
+  await act('print'); await act('inspect',{x:1,y:2}); await act('media',{x:10,y:20,what:'pip'});
+  assert.equal(await ipc.call('ctx:do',{},9,'copy'),false);
+  await act('savePage');
+  answer = {canceled:true}; await act('savePage');
+  answer = {canceled:false,filePath:'late.html'}; wc.savePage = async () => { throw new Error('disk'); }; await act('savePage');
+  wc.getTitle = () => ''; await act('savePage');
+  assert.deepEqual(saves,[['out.html','HTMLComplete']]);
+  assert.ok(calls.includes('fix:ok') && !calls.includes('fix:5') && calls.includes('learn:kona') && !calls.includes('learn:undefined'));
+  assert.ok(calls.includes('ask:https://x.test/a.png') && !calls.some(c => c.includes('passwd')));
+  assert.ok(calls.includes('title:a b   c.html') && calls.includes('title:page.html') && calls.includes('devfocus'));
+  assert.match(calls.find(c => c.includes('elementFromPoint')),/elementFromPoint\(5, 10\)/);
+  assert.equal(ipc.call('ctx:ui',{sender:wc},'cut'),true);
+  ipc.call('ctx:ui',{sender:wc},'pastePlain'); ipc.call('ctx:ui',{sender:wc},'nothing');
+  assert.equal((await ipc.call('clipboard:read',{})).length,8192);
+  ipc.call('clipboard:write',{},'y'.repeat(70000)); ipc.call('clipboard:write',{},5);
+  assert.deepEqual(calls.filter(c => c.startsWith('clip:')),['clip:65536']);
+});

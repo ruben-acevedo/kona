@@ -214,7 +214,8 @@ async function resetUI() {
   await sleep(450);
 }
 async function goStart() {
-  await js(`(() => { const t = tabs.find((x) => x.url === START); if (t) activate(t.id); else newTab(START, false); })(); 0`);
+  // clean state: text left typed in a tab by a previous check is not carried over
+  await js(`(() => { tabs.forEach((x) => { x.draft = null; }); const t = tabs.find((x) => x.url === START); if (t) activate(t.id); else newTab(START, false); })(); 0`);
   await sleep(500);
 }
 async function memoryMB() {
@@ -985,7 +986,8 @@ async function suiteOmnibox() {
   // 2nd time: the previous search shows up
   key('T', ['control']); await sleep(500);
   const recent = await omRows();
-  record(S, 'new tab shows the recent searches', recent.some((t) => t.startsWith('hello world')) ? 'PASS' : 'FAIL', JSON.stringify(recent));
+  // a new tab only selects the bar: nothing is suggested until typing
+  record(S, 'new tab shows no suggestions until typing', recent.length === 0 ? 'PASS' : 'FAIL', JSON.stringify(recent));
   // suggestions while typing
   const st = await perf(S, 'typing with suggestions (6 letters)', async () => {
     for (const ch of 'hellow') { wc.insertText(ch); await sleep(55); }
@@ -1013,11 +1015,43 @@ async function suiteOmnibox() {
   record(S, 'Enter on a suggestion searches for it and saves it to history', url2.includes('q=hel%20tutorial') && saved ? 'PASS' : 'FAIL', url2);
   // remove from history with the “×”
   key('T', ['control']); await sleep(500);
-  const xi = await js(`[...document.querySelectorAll('#omnibox .om-row')].findIndex((r) => r.innerText.trim().startsWith('hello world'))`);
-  await hover('#omnibox .om-row', xi); await sleep(150);
-  await click('#omnibox .om-row .om-x', xi); await sleep(300);
+  wc.insertText('hello'); await sleep(500);
+  // index among the “×” buttons (only history rows have one)
+  const xi = await js(`[...document.querySelectorAll('#omnibox .om-row .om-x')].findIndex((b) => b.closest('.om-row').innerText.trim().startsWith('hello world'))`);
+  if (xi < 0) record(S, 'history search is offered when typing in a new tab', 'FAIL', JSON.stringify(await omRows()));
+  else { await hover('#omnibox .om-row .om-x', xi); await sleep(150); await click('#omnibox .om-row .om-x', xi); await sleep(300); }
   const gone = await js(`!browseHistory.data.searches.some((x) => x.q === 'hello world')`);
   record(S, 'remove a search from history with the “×”', gone ? 'PASS' : 'FAIL');
+  await js(`document.activeElement.blur(); 0`); await sleep(200);
+  // what was typed stays with its tab when switching away and back
+  await click('#tabs .tab.active input'); await sleep(150); wc.insertText('draft text'); await sleep(150);
+  key('T', ['control']); await sleep(400);
+  wc.insertText('second draft'); await sleep(150); // the new tab (to the right) keeps its own text too
+  key('Tab', ['control', 'shift']); await sleep(700); // back to the tab before the new one (the tab finishes growing)
+  const kept = await js(`document.querySelector('#tabs .tab.active input').value`);
+  record(S, 'text typed in a tab is still there after switching away and back', kept === 'draft text' ? 'PASS' : 'FAIL', kept);
+  // the suggestion list sits under the tab it belongs to, not where the tab was while growing
+  const gap = await js(`(() => { const o = document.getElementById('omnibox').getBoundingClientRect(), t = document.querySelector('#tabs .tab.active').getBoundingClientRect(); return { show: document.getElementById('omnibox').classList.contains('show'), dx: Math.round(o.left - t.left), dy: Math.round(o.top - t.bottom) }; })()`);
+  record(S, 'suggestions stay aligned under the tab after switching back to typed text', gap.show && Math.abs(gap.dx) <= 2 && gap.dy >= 0 && gap.dy <= 12 ? 'PASS' : 'FAIL', JSON.stringify(gap));
+  // going to the tab on the right (narrow, then it grows and moves left): the list must end up under it as well
+  key('Tab', ['control']); await sleep(700);
+  const gapRight = await js(`(() => { const o = document.getElementById('omnibox').getBoundingClientRect(), t = document.querySelector('#tabs .tab.active').getBoundingClientRect(); return { text: document.querySelector('#tabs .tab.active input').value, show: document.getElementById('omnibox').classList.contains('show'), dx: Math.round(o.left - t.left), dy: Math.round(o.top - t.bottom) }; })()`);
+  record(S, 'suggestions stay aligned when switching to a tab on the right that has typed text', gapRight.text === 'second draft' && gapRight.show && Math.abs(gapRight.dx) <= 2 && gapRight.dy >= 0 && gapRight.dy <= 12 ? 'PASS' : 'FAIL', JSON.stringify(gapRight));
+  // a click on the bar outside the text closes the editing
+  await click('#tabs .tab.active input'); await sleep(150);
+  await click('#tabs .tab.active .title'); await sleep(300);
+  const barClosed = await js(`!document.getElementById('omnibox').classList.contains('show') && !document.querySelector('#tabs .tab.active').classList.contains('editing')`);
+  record(S, 'click on the bar outside the text closes the editing', barClosed ? 'PASS' : 'FAIL');
+  await js(`document.activeElement.blur(); 0`); await sleep(200);
+  // Ctrl+Tab onto an empty tab puts the cursor in its bar: typing goes there, with nothing suggested before it
+  await js(`(() => { tabs.forEach((x) => { x.draft = null; }); document.activeElement.blur(); const p = tabs.find((x) => x.url !== START); newTab(START, false); document.activeElement.blur(); activate(p.id); })(); 0`); await sleep(300);
+  for (let i = 0; i < 6 && !(await js('active().url === START')); i++) { key('Tab', ['control']); await sleep(250); }
+  await sleep(300);
+  const onBar = await js(`document.activeElement === document.querySelector('#tabs .tab.active input')`);
+  const rowsBefore = (await omRows()).length;
+  wc.insertText('abc'); await sleep(300);
+  const typedIn = await js(`document.querySelector('#tabs .tab.active input').value`);
+  record(S, 'Ctrl+Tab onto an empty tab focuses its address bar with no suggestions until typing', onBar && rowsBefore === 0 && typedIn === 'abc' ? 'PASS' : 'FAIL', JSON.stringify({ onBar, rowsBefore, typedIn }));
   await js(`document.activeElement.blur(); 0`); await sleep(200);
   // visited sites show up by title
   await openUrlInActiveTab(`${base}/text`); await sleep(400);
