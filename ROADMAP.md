@@ -386,7 +386,6 @@ Todo o código planejado para a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, 
   - **L4:** Windows Hello (mostrar/copiar/exportar senha), importação de CSV do Chrome e logins reais.
   - **N16:** teclas de mídia do teclado, painel de mídia do Windows e YouTube/Spotify reais.
 - **Testes manuais pontuais em itens já prontos:**
-  - **F2:** validar pela interface do instalador a escolha de pasta, a elevação e a desinstalação em Program Files. A proteção de arquivos do Q1a foi validada separadamente.
   - **L1:** reprodução com Widevine na Netflix/Spotify.
   - **N2:** arrastar abas com o mouse entre janelas/telas.
   - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
