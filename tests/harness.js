@@ -100,7 +100,7 @@ async function perf(suite, name, action, { ms = 900, target = wc, stress = false
   await sleep(40);
   await action();
   const st = stats(await pending);
-  record(suite, name + (stress ? ' [estresse]' : ''), grade(st, stress), fmt(st), st);
+  record(suite, name + (stress ? ' [stress]' : ''), grade(st, stress), fmt(st), st);
   return st;
 }
 

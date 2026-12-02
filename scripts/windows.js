@@ -91,7 +91,7 @@ function runTests() {
   const winBaseline = path.join(appDir, 'tests', 'baseline', 'win32');
   if (fs.existsSync(winBaseline)) fs.cpSync(winBaseline, path.join(ROOT, 'tests', 'baseline', 'win32'), { recursive: true });
   const { buildReport } = require('./report');
-  const { pass, warn, fail } = buildReport(passes, path.join(local, 'report.md'), 'Windows nativo');
+  const { pass, warn, fail } = buildReport(passes, path.join(local, 'report.md'), 'Native Windows');
   console.log(`\n${pass} ok · ${warn} warnings · ${fail} failures — report in tests/output-windows/report.md`);
   process.exit(fail ? 1 : 0);
 }
