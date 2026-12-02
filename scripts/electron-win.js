@@ -20,10 +20,18 @@ async function download(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
+// Arquivos sem os quais o Electron não abre. A extração é atômica (pasta temporária renomeada no
+// fim), mas uma pasta deixada pela metade por uma versão antiga deste script também é recusada.
+const REQUIRED = ['electron.exe', 'resources.pak', 'icudtl.dat', 'v8_context_snapshot.bin', 'snapshot_blob.bin',
+  'ffmpeg.dll', 'version', 'locales/en-US.pak', 'resources/default_app.asar'];
+/** A pasta tem o Electron inteiro? (usado aqui, pelo `npm run windows` e pelo empacotador) */
+const isComplete = (dir) => REQUIRED.every((f) => fs.existsSync(path.join(dir, f)));
+
 /** Garante o Electron da castLabs em <base>/electron-<versão>; devolve a pasta. */
 async function ensure(base) {
   const dir = dirFor(base);
-  if (fs.existsSync(path.join(dir, 'electron.exe'))) return dir;
+  if (isComplete(dir)) return dir;
+  if (fs.existsSync(dir)) console.log('O Electron em cache está incompleto; baixando de novo.');
   console.log(`Baixando o Electron ${VERSION} (castLabs, com Widevine) para Windows (só na primeira vez)…`);
   const sums = (await download(`${BASE_URL}/SHASUMS256.txt`)).toString('utf8');
   const expected = (sums.split('\n').find((l) => l.trim().endsWith(ASSET)) || '').trim().split(/\s+/)[0];
@@ -32,9 +40,14 @@ async function ensure(base) {
   const got = crypto.createHash('sha256').update(zip).digest('hex');
   if (got !== expected) throw new Error(`SHA-256 não confere para ${ASSET}`);
   const AdmZip = require('adm-zip');
-  fs.mkdirSync(dir, { recursive: true });
-  new AdmZip(zip).extractAllTo(dir, true);
+  // extrai ao lado e só troca no fim: uma extração interrompida nunca vira o cache "pronto"
+  const tmp = `${dir}.partial-${process.pid}`;
+  fs.rmSync(tmp, { recursive: true, force: true });
+  new AdmZip(zip).extractAllTo(tmp, true);
+  if (!isComplete(tmp)) { fs.rmSync(tmp, { recursive: true, force: true }); throw new Error(`${ASSET} veio sem arquivos essenciais`); }
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.renameSync(tmp, dir);
   return dir;
 }
 
-module.exports = { VERSION, PLAIN_VERSION, dirFor, ensure };
+module.exports = { VERSION, PLAIN_VERSION, dirFor, ensure, isComplete };

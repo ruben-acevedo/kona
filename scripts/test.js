@@ -18,6 +18,7 @@ const OUT = path.join(ROOT, 'tests', 'output');
 const PROFILE = path.join(OUT, 'profile');
 const args = process.argv.slice(2);
 const ONLY = (args.find((a) => a.startsWith('--only=')) || '').slice(7);
+require('../tests/suites').checkOnly(ONLY);
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });

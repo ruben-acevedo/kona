@@ -112,7 +112,8 @@ Tests run natively on Windows:
 ```bash
 npm run test:windows                         # full suite → tests/output-windows/report.md
 npm run test:windows -- --only=configuracoes # a single feature (suites: abertura, primeiras, paginas, abas, janela,
-                                             #   bugs, endereco, menu, biblioteca, configuracoes, sugestoes, perfis, visual)
+                                             #   bugs, endereco, menu, biblioteca, configuracoes, sugestoes, perfis, visual;
+                                             #   an unknown name is refused)
 npm test               # (alternative on WSL/Linux) → tests/output/report.md
 npm test -- --net      # includes real sites (Wikipedia, GitHub)
 npm test -- --update-baseline   # rewrites the reference screenshots
@@ -150,5 +151,7 @@ npm run dist                      # dist/Kona-Setup-<version>.exe (install windo
 npm run dist -- --installer-only  # only rebuilds the install window
 npm run dist -- --publish         # also publishes a GitHub Release (automatic updates)
 ```
+
+Publishing builds everything first, uploads the four files (`Kona-Setup`, the engine, its `.blockmap` and `latest.yml`) to a draft Release, checks they are all there and only then publishes it, so installed copies and the download link never see a partial release. If it stops halfway, run `node scripts/dist.js --publish` again: it completes the same draft. The Kona installer only accepts an empty folder (or an existing Kona install), and the uninstaller refuses to remove a folder holding files that aren't Kona's.
 
 Kona installs for all users, by default in `C:\Program Files\Kona` (the install window lets you pick another folder). Clicking **Install** asks for administrator permission; the window itself runs without elevation, so Kona opens as a normal user at the end. Details in `scripts/dist.js` and `installer/KonaSetup.cs`. Icons: `npm run icons` (from `assets/icon.svg` and `assets/icon-windows-tile.svg`).

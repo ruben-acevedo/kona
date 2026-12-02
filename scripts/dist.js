@@ -38,8 +38,8 @@ const out = path.join(work, 'dist');
 const publish = process.argv.includes('--publish');
 const installerOnly = process.argv.includes('--installer-only');
 
-if (!fs.existsSync(path.join(electronDist, 'electron.exe'))) {
-  console.error('Electron para Windows ainda não foi baixado: rode "npm run windows" uma vez.');
+if (!electronWin.isComplete(electronDist)) {
+  console.error('Electron para Windows ainda não foi baixado (ou está incompleto): rode "npm run windows" uma vez.');
   process.exit(1);
 }
 if (!installerOnly) fs.rmSync(out, { recursive: true, force: true });
@@ -98,7 +98,8 @@ if (!installerOnly) {
   fs.rmSync(path.join(ROOT, 'build-extra'), { recursive: true, force: true });
   compile({ outFile: path.join(ROOT, 'build-extra', 'Kona Uninstaller.exe'), uninstall: true });
   execFileSync('node', [path.join(__dirname, 'licenses.js')], { cwd: ROOT, stdio: 'inherit' }); // assets/licenses.json em dia
-  const r = spawnSync('npx', ['electron-builder', '--win', '--x64', '--publish', publish ? 'always' : 'never',
+  // o electron-builder só gera os arquivos; quem publica é o passo 3, com tudo pronto e conferido
+  const r = spawnSync('npx', ['electron-builder', '--win', '--x64', '--publish', 'never',
     `-c.electronDist=${electronDist}`, `-c.electronVersion=${electronWin.PLAIN_VERSION}`, `-c.directories.output=${out}`], { cwd: ROOT, env, stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
@@ -109,10 +110,48 @@ const setupName = `Kona-Setup-${pkg.version}.exe`;
 const setup = path.join(out, setupName);
 compile({ outFile: setup, engine, estimatedBytes: dirSize(path.join(out, 'win-unpacked')) });
 
-if (publish) {
-  // o electron-builder já criou o Release com o motor e o latest.yml; falta a janela de instalação
+/* ── 3. Publicar (--publish) ──
+   Tudo é gerado e conferido antes; os arquivos vão para um Release em rascunho (invisível para as
+   atualizações e para o link de download) e ele só é publicado com os quatro lá. Se algo falhar no
+   meio, rodar de novo `node scripts/dist.js --publish` completa o mesmo rascunho. */
+const releaseNotes = (v) => `**To install Kona, download \`Kona-Setup-${v}.exe\`** below and run it.
+
+Windows may show a blue "Windows protected your PC" screen the first time, because the installer isn't signed yet: click **More info → Run anyway**.
+
+Already have Kona? It updates itself — no need to download anything.
+
+<sub>The other files (\`Kona-${v}-update.exe\`, \`.blockmap\`, \`latest.yml\`) are used by the automatic updater.</sub>`;
+
+function publishRelease() {
   const { owner, repo } = pkg.build.publish[0];
-  execFileSync('gh', ['release', 'upload', `v${pkg.version}`, setup, '--clobber', '--repo', `${owner}/${repo}`], { stdio: 'inherit', env });
+  const tag = `v${pkg.version}`;
+  const gh = (args, opts = {}) => execFileSync('gh', [...args, '--repo', `${owner}/${repo}`], { cwd: ROOT, encoding: 'utf8', env, ...opts });
+  const files = [setup, engine, `${engine}.blockmap`, path.join(out, 'latest.yml')];
+  const missing = files.filter((f) => !fs.existsSync(f));
+  if (missing.length) throw new Error(`Faltam arquivos: ${missing.map((f) => path.basename(f)).join(', ')}`);
+  // o latest.yml tem de apontar para este motor (versão, nome e hash)
+  const yml = fs.readFileSync(files[3], 'utf8');
+  const sha = require('crypto').createHash('sha512').update(fs.readFileSync(engine)).digest('base64');
+  if (!yml.includes(`version: ${pkg.version}`) || !yml.includes(`path: ${path.basename(engine)}`) || !yml.includes(`sha512: ${sha}`)) {
+    throw new Error('latest.yml não confere com o motor gerado');
+  }
+  let existing = null;
+  try { existing = JSON.parse(gh(['release', 'view', tag, '--json', 'isDraft'], { stdio: ['ignore', 'pipe', 'ignore'] })); } catch { /* ainda não existe */ }
+  if (existing && !existing.isDraft) throw new Error(`O Release ${tag} já está publicado.`);
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (!existing) gh(['release', 'create', tag, '--draft', '--title', pkg.version, '--notes', releaseNotes(pkg.version), '--target', commit, ...files], { stdio: 'inherit' });
+  else gh(['release', 'upload', tag, '--clobber', ...files], { stdio: 'inherit' });
+  const assets = JSON.parse(gh(['release', 'view', tag, '--json', 'assets'])).assets.map((a) => a.name);
+  const absent = files.map((f) => path.basename(f)).filter((n) => !assets.includes(n));
+  if (absent.length) throw new Error(`O rascunho ficou sem: ${absent.join(', ')}`);
+  gh(['release', 'edit', tag, '--draft=false', '--latest', '--notes', releaseNotes(pkg.version)], { stdio: 'inherit' });
+  console.log(`\nPublicado: https://github.com/${owner}/${repo}/releases/tag/${tag}`);
+}
+if (publish) {
+  try { publishRelease(); } catch (e) {
+    console.error(`\nNão publicado: ${e.message}\nO Release continua em rascunho (ou não foi criado); corrigir e rodar de novo: node scripts/dist.js --publish`);
+    process.exit(1);
+  }
 }
 
 // traz os arquivos para dist/ do projeto

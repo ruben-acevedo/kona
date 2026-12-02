@@ -67,6 +67,7 @@ function runTests() {
   fs.mkdirSync(out, { recursive: true });
   const passes = [];
   const only = (args.find((a) => a.startsWith('--only=')) || '').slice(7);
+  require('../tests/suites').checkOnly(only);
   for (const pass of only ? ['cold'] : ['cold', 'warm']) {
     console.log(`\n━━━ Windows · passada “${pass}” ━━━`);
     const env = {

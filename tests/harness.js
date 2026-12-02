@@ -12,6 +12,7 @@ const UPDATE_BASELINE = process.env.KONA_TEST_UPDATE_BASELINE === '1';
 // --only=a,b roda só essas suítes (teste focado numa feature)
 const ONLY = (process.env.KONA_TEST_ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
 const want = (name) => !ONLY.length || ONLY.includes(name);
+require('./suites').checkOnly(ONLY.join(',')); // nome errado (ex.: --only=perfil) não passa em branco
 process.env.KONA_USER_DATA = process.env.KONA_TEST_PROFILE || path.join(OUT, 'profile');
 
 const { app, webContents, screen, session, nativeTheme } = require('electron');

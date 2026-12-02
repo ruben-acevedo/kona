@@ -345,9 +345,12 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
   - Feito: `keepSuggestion` / `forgetTab` em `passwords.js` e `autofill.js` (uma lista e uma oferta por aba; somem ao fechar a aba e 10 min sem resposta); a interface responde "dismiss" à oferta anterior quando chega outra. Testes: passwords, autofill.
 
 ### Q2. Publicação e builds
-- [ ] **Q2a. Release pela metade (audit 5).** O motor + `latest.yml` vão ao ar antes de compilar o Kona-Setup. Gerar tudo, subir como rascunho e publicar no fim.
-- [ ] **Q2b. Cache do Electron incompleto (audit 11).** `ensure()` aceita a pasta só porque existe `electron.exe`. Extrair numa pasta temporária e renomear no fim; checagem igual no launcher e no empacotador.
-- [ ] **Q2c. `--only` com nome errado passa (audit 7).** Recusar suítes desconhecidas antes de abrir o navegador.
+- [x] **Q2a. Release pela metade (audit 5).** O motor + `latest.yml` vão ao ar antes de compilar o Kona-Setup. Gerar tudo, subir como rascunho e publicar no fim.
+  - Feito: o electron-builder só gera (`--publish never`); `publishRelease` em `scripts/dist.js` confere os 4 arquivos e o `latest.yml` (versão, nome e SHA-512 do motor), cria o Release em rascunho (tag no commit atual) ou completa o rascunho existente, confere os arquivos lá e só então publica (com o texto da página, que saiu do `release.js`). Release já publicado: recusa. Testado: build completo (`latest.yml` confere) e as consultas ao GitHub; a publicação de verdade fica para a 0.3.0.
+- [x] **Q2b. Cache do Electron incompleto (audit 11).** `ensure()` aceita a pasta só porque existe `electron.exe`. Extrair numa pasta temporária e renomear no fim; checagem igual no launcher e no empacotador.
+  - Feito: `isComplete` (lista de arquivos essenciais, para não invalidar o cache atual, cujo electron.exe tem a assinatura EVS) usado por `ensure` e pelo `dist.js`; extração em `<pasta>.partial-<pid>` renomeada no fim. Testado: cache com só o electron.exe é baixado de novo e fica completo.
+- [x] **Q2c. `--only` com nome errado passa (audit 7).** Recusar suítes desconhecidas antes de abrir o navegador.
+  - Feito: `tests/suites.js` (nomes lidos dos `want('…')` do harness) usado por `scripts/test.js`, `scripts/windows.js` e o próprio harness; `--only=perfil` → "Suíte desconhecida", código 2.
 - [ ] **Q2d. Assinatura das atualizações (audit 4).** Depende da decisão do O5.
 
 ### Q3. Ajustes
