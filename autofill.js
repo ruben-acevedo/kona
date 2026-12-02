@@ -1,12 +1,12 @@
-// Preencher endereços e cartões (N9), como o Chrome.
+// Filling addresses and cards (N9), like Chrome.
 //
-// - Por perfil, em <userData>/autofill/<perfil>.json. O número do cartão fica criptografado pela
-//   proteção do Windows (safeStorage → DPAPI); a lista mostra só bandeira e 4 últimos dígitos.
-//   O código de segurança (CVV) nunca é guardado.
-// - A página (page-autofill.js, mundo isolado) avisa o campo focado; a interface mostra a lista; ao
-//   escolher, o processo principal confere a origem do frame e só então manda os dados a ele.
-//   Cartão: só em https, e depois do Windows Hello.
-// - Formulário enviado com dados novos → "Salvar endereço?" / "Salvar cartão?" (nada no modo privado).
+// - Per profile, in <userData>/autofill/<profile>.json. The card number is encrypted by
+//   Windows' protection (safeStorage → DPAPI); the list only shows the brand and the last 4 digits.
+//   The security code (CVV) is never stored.
+// - The page (page-autofill.js, isolated world) reports the focused field; the UI shows the list; when
+//   one is chosen, the main process checks the frame's origin and only then sends it the data.
+//   Card: only over https, and after Windows Hello.
+// - Form submitted with new data → "Save address?" / "Save card?" (nothing in private mode).
 const { app, ipcMain, safeStorage, webContents } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -14,9 +14,9 @@ const path = require('path');
 const { handleUi } = require('./ipc');
 const passwords = require('./passwords'); // Windows Hello (passwords.verifyUser)
 
-let partitionFor = () => 'persist:kona'; // webContents (janela ou aba) → partição do perfil dela (O7)
+let partitionFor = () => 'persist:kona'; // webContents (window or tab) → its profile partition (O7)
 let broadcast = () => {};
-// ajustes por perfil (cada janela manda os do perfil dela; O7)
+// settings per profile (each window sends its profile's; O7)
 const prefsByPart = new Map();
 const prefsOf = (P) => prefsByPart.get(P) || { addresses: true, cards: true };
 
@@ -27,7 +27,7 @@ const stores = new Map();
 function store(partition) {
   if (!stores.has(partition)) {
     let data = { addresses: [], cards: [] };
-    try { data = { ...data, ...JSON.parse(fs.readFileSync(fileFor(partition), 'utf8')) }; } catch { /* novo */ }
+    try { data = { ...data, ...JSON.parse(fs.readFileSync(fileFor(partition), 'utf8')) }; } catch { /* new */ }
     stores.set(partition, data);
   }
   return stores.get(partition);
@@ -49,12 +49,12 @@ function cleanAddress(d) {
   for (const k of ADDRESS_FIELDS) a[k] = str(d?.[k]);
   return a;
 }
-/** Um endereço que vale guardar: rua + (cidade ou CEP), ou nome + rua. */
+/** An address worth keeping: street + (city or postal code), or name + street. */
 const usefulAddress = (a) => !!a.street && !!(a.city || a.postal || a.name);
 const sameAddress = (a, b) => ['street', 'number', 'postal', 'city'].every((k) => (a[k] || '').toLowerCase() === (b[k] || '').toLowerCase())
   && (!a.name || !b.name || a.name.toLowerCase() === b.name.toLowerCase());
 
-/* cartões */
+/* cards */
 const digits = (s) => String(s || '').replace(/\D/g, '');
 function luhn(num) {
   let sum = 0;
@@ -77,7 +77,7 @@ function brandOf(n) {
   if (/^35/.test(n)) return 'JCB';
   return 'Card';
 }
-/** Validade a partir dos campos do formulário ("08/27", "08/2027", mês e ano separados). */
+/** Expiry from the form fields ("08/27", "08/2027", separate month and year). */
 function parseExp({ exp, expMonth, expYear }) {
   let m = digits(expMonth), y = digits(expYear);
   if ((!m || !y) && exp) { const p = String(exp).match(/(\d{1,2})\s*[/\-.\s]\s*(\d{2,4})/); if (p) { m = p[1]; y = p[2]; } }
@@ -88,15 +88,15 @@ function parseExp({ exp, expMonth, expYear }) {
 const publicCard = (c) => ({ id: c.id, name: c.name, brand: c.brand, last4: c.last4, expMonth: c.expMonth, expYear: c.expYear, nickname: c.nickname || '' });
 const publicAddress = (a) => ({ id: a.id, ...cleanAddress(a) });
 
-/* ───────────── Páginas ───────────── */
+/* ───────────── Pages ───────────── */
 const originOf = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : null; } catch { return null; } };
 const fromPage = (e) => e.sender.getType() === 'webview' && e.senderFrame && originOf(e.senderFrame.url);
 let seq = 0;
 const suggestions = new Map(); // id → { wcId, frame, origin, kind } | { save: {...} }
 const pending = new Map(); // webContents.id → { address, card, t }
 
-// Cada aba tem no máximo uma lista e uma oferta de salvar vivas: a nova substitui a anterior. As ofertas
-// (que guardam a senha/o cartão em claro) também somem com a aba e depois de OFFER_TTL sem resposta.
+// Each tab has at most one live list and one live save offer: the new one replaces the previous. The offers
+// (which hold the password/card in the clear) also go away with the tab and after OFFER_TTL without an answer.
 const OFFER_TTL = 10 * 60 * 1000;
 function keepSuggestion(id, sg) {
   for (const [k, v] of suggestions) if (v.wcId === sg.wcId && !!v.save === !!sg.save) suggestions.delete(k);
@@ -124,7 +124,7 @@ function offerSave(wcId) {
       const id = ++seq;
       keepSuggestion(id, { wcId, save: { kind: 'card', data: p.card, oldId: old?.id }, P });
       host.send('af:offer-save', { id, kind: 'card', update: !!old, card: { brand: brandOf(p.card.number), last4: p.card.number.slice(-4), name: p.card.name, expMonth: p.card.expMonth, expYear: p.card.expYear } });
-      return; // um balão por vez: o cartão primeiro
+      return; // one bubble at a time: the card first
     }
   }
   if (p.address && prefs.addresses) {
@@ -162,7 +162,7 @@ function registerPageChannels() {
   ipcMain.on('af:submit', (e, d) => {
     const origin = fromPage(e);
     if (!origin || !d || typeof d !== 'object') return;
-    if (!e.sender.session.isPersistent()) return; // modo privado: nada é guardado
+    if (!e.sender.session.isPersistent()) return; // private mode: nothing is kept
     const prefs = prefsOf(partitionFor(e.sender));
     let card = null, address = null;
     if (d.card && prefs.cards) {
@@ -220,7 +220,7 @@ function registerAutofill(opts) {
   registerPageChannels();
   handleUi('af:set-prefs', (e, p) => { prefsByPart.set(partitionFor(e.sender), { addresses: p?.addresses !== false, cards: p?.cards !== false }); return true; });
 
-  // escolher um item na lista: preenche só o frame que pediu, se a origem ainda for a mesma
+  // choosing an item in the list: fills only the frame that asked, if the origin is still the same
   handleUi('af:fill', async (_e, suggestId, itemId) => {
     const sg = suggestions.get(Number(suggestId));
     if (!sg?.frame || sg.frame.isDestroyed?.() || originOf(sg.frame.url) !== sg.origin || !sg.P) return false;
@@ -242,7 +242,7 @@ function registerAutofill(opts) {
     sg.frame.send('af:fill', { kind: 'card', data: { name: c.name, number, expMonth: c.expMonth, expYear: c.expYear } });
     return true;
   });
-  // balão "Salvar?"
+  // "Save?" bubble
   handleUi('af:save-answer', (_e, id, answer) => {
     const sg = suggestions.get(Number(id));
     suggestions.delete(Number(id));
@@ -267,7 +267,7 @@ function registerAutofill(opts) {
     return true;
   });
 
-  // navegou depois de enviar: hora de oferecer salvar
+  // navigated after submitting: time to offer saving
   app.on('web-contents-created', (_e, contents) => {
     if (contents.getType() !== 'webview') return;
     contents.on('did-navigate', () => { if (pending.has(contents.id)) setTimeout(() => offerSave(contents.id), 400); });
@@ -275,7 +275,7 @@ function registerAutofill(opts) {
   });
 }
 
-/** Endereços vindos da importação (Chrome/Edge/Brave): entram os que ainda não existem. */
+/** Addresses coming from the import (Chrome/Edge/Brave): only the ones that don't exist yet go in. */
 function importAddresses(list, partition) {
   const s = store(partition);
   let added = 0;
@@ -289,7 +289,7 @@ function importAddresses(list, partition) {
   return added;
 }
 
-/** Perfil apagado: endereços e cartões dele saem do disco e da memória, com as ofertas pendentes. */
+/** Deleted profile: its addresses and cards leave the disk and memory, along with pending offers. */
 function forgetProfile(P) {
   stores.delete(P);
   prefsByPart.delete(P);

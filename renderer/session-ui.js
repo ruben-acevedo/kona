@@ -1,14 +1,14 @@
 'use strict';
-// Recuperar a sessão (N6), na interface:
-// - na abertura depois de um travamento: barra "O Kona não fechou corretamente · Restaurar abas"
-//   (com "Restore tabs" ligado, restaura direto);
-// - janela reaberta (ou interface recarregada depois de travar): as abas dela voltam;
-// - aba cuja página travou: aviso no lugar da página, com "Recarregar";
-// - página que parou de responder: "Esperar" ou "Fechar página".
+// Session recovery (N6), in the UI:
+// - at startup after a crash: the "Kona didn't close properly · Restore tabs" bar
+//   (with "Restore tabs" on, restores directly);
+// - reopened window (or UI reloaded after crashing): its tabs come back;
+// - a tab whose page crashed: a notice in place of the page, with "Reload";
+// - a page that stopped responding: "Wait" or "Close page".
 
 const restoreBar = { open: false, data: null };
 
-/** Abas guardadas → esta janela. Uma janela só com a nova aba vazia é trocada; senão, as abas entram no fim. */
+/** Saved tabs → this window. A window with only the empty new tab is replaced; otherwise, the tabs go at the end. */
 function openRecoveredTabs(snap) {
   const list = (snap?.tabs || []).filter((x) => x?.url);
   if (!list.length || library.isPrivate()) return;
@@ -26,9 +26,9 @@ async function restoreSession() {
   closeRestoreBar();
   if (!data) return;
   const [mine] = data.windows;
-  // a janela principal: um grupo já voltou sozinho (fica guardado), e com "Restore tabs" as abas
-  // sem grupo também; senão elas entram aqui
-  const own = mine && (!mine.partition || mine.partition === PROFILES.currentProfile().partition); // O7: só as do próprio perfil
+  // the primary window: a group already came back on its own (it's saved), and with "Restore tabs" the
+  // ungrouped tabs too; otherwise they come in here
+  const own = mine && (!mine.partition || mine.partition === PROFILES.currentProfile().partition); // O7: only the profile's own
   if (own && mine.set === 'default' && settings.startup !== 'restore') openRecoveredTabs(mine);
   await api?.sessionRestore();
   sfx.play('select');
@@ -56,7 +56,7 @@ $('#ib-close').addEventListener('click', () => {
   closeRestoreBar();
 });
 
-// Abertura: só a 1ª janela pergunta (as outras são reabertas pelo processo principal)
+// Startup: only the 1st window asks (the others are reopened by the main process)
 (async () => {
   if (!library.primary || params.get('role') === 'secondary') return;
   const r = await api?.sessionRecovery?.();
@@ -66,14 +66,14 @@ $('#ib-close').addEventListener('click', () => {
   else showRestoreBar();
 })();
 
-// Janela reaberta depois de um travamento, ou interface recarregada: as abas que ela tinha
+// Window reopened after a crash, or UI reloaded: the tabs it had
 api?.on('session:restore-tabs', (snap) => {
-  // a principal num grupo: o grupo já voltou pela sessão guardada
+  // the primary in a group: the group already came back through the saved session
   if (library.primary && snap?.set && snap.set !== 'default') return;
   openRecoveredTabs(snap);
 });
 
-/* ───────────── Aba que travou ───────────── */
+/* ───────────── Crashed tab ───────────── */
 const tabByWcId = (id) => tabs.find((t) => { try { return t.wv?.getWebContentsId() === id; } catch { return false; } });
 function paintCrash() {
   const a = active();
@@ -92,7 +92,7 @@ $('#crash-reload').addEventListener('click', () => {
   if (!t?.crashed) return;
   t.crashed = false;
   paintCrash();
-  // o processo da página acabou: a aba renasce no mesmo endereço
+  // the page's process ended: the tab is reborn at the same address
   t.wv?.remove();
   t.wv = null;
   ensureWebview(t);
@@ -100,13 +100,13 @@ $('#crash-reload').addEventListener('click', () => {
 });
 library.onChange((what) => { if (what === 'tabs') paintCrash(); });
 
-/* ───────────── Página que parou de responder ───────────── */
+/* ───────────── Page that stopped responding ───────────── */
 let hungTab = null;
 api?.on('tab:responsive', async ({ id, ok }) => {
   const t = tabByWcId(id);
   if (!t) return;
   if (ok) {
-    // voltou a responder: o aviso some sozinho
+    // responding again: the notice goes away on its own
     if (hungTab === t && $('#ask-sheet').classList.contains('show')) answerAsk(false);
     return;
   }
@@ -122,7 +122,7 @@ api?.on('tab:responsive', async ({ id, ok }) => {
   });
   hungTab = null;
   if (!close || !tabs.includes(t)) return;
-  try { await api?.tabKill(t.wv.getWebContentsId()); } catch { /* já fechou */ }
+  try { await api?.tabKill(t.wv.getWebContentsId()); } catch { /* already closed */ }
   closeTab(t.id, { force: true });
 });
 

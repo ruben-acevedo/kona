@@ -1,7 +1,7 @@
 'use strict';
-// Sites como aplicativo (N11): o ícone "Instalar app" / "Abrir no app" da barra de endereço, a janela
-// de instalar, a seção Apps das Configurações e o menu ⋮ da janela de um app (modo app, APP_MODE).
-// Quem guarda os apps, cria os atalhos do Windows e abre as janelas é o processo principal (apps.js).
+// Sites as apps (N11): the address bar's "Install app" / "Open in app" icon, the install
+// window, the Apps section of Settings and the ⋮ menu of an app window (app mode, APP_MODE).
+// The main process keeps the apps, creates the Windows shortcuts and opens the windows (apps.js).
 
 let installedApps = [];
 const refreshApps = () => api?.apps.list().then((l) => { installedApps = l || []; settingsPage.refresh?.(); });
@@ -9,10 +9,10 @@ refreshApps();
 api?.on('apps:changed', (l) => {
   installedApps = Array.isArray(l) ? l : [];
   settingsPage.refresh?.();
-  for (const t of tabs) if (t.appState) checkApp(t); // a barra de endereço acompanha
+  for (const t of tabs) if (t.appState) checkApp(t); // the address bar follows
 });
 
-/** A página carregou: ela oferece app (manifest) ou já tem um instalado? */
+/** The page loaded: does it offer an app (manifest) or already have one installed? */
 async function checkApp(t) {
   if (APP_MODE || library.isPrivate() || !t.wv || !/^https?:\/\//.test(t.url)) return;
   let id;
@@ -24,21 +24,21 @@ async function checkApp(t) {
   if (t === active()) render();
 }
 
-/** Ícone da barra: abre no app (já instalado) ou mostra a janela de instalar. */
+/** Bar icon: opens in the app (already installed) or shows the install window. */
 function appButton(t) {
   if (t.appState?.installed) openInApp(t, t.appState.installed);
   else openInstallSheet(t);
 }
-/** Como no Chrome: a página passa para a janela do app e a aba fecha. */
+/** Like Chrome: the page moves to the app window and the tab closes. */
 function openInApp(t, id) {
   api?.apps.open(id, t.url);
   if (tabs.length > 1) closeTab(t.id);
 }
 
-/* ───────────── Janela de instalar ───────────── */
+/* ───────────── Install window ───────────── */
 const appSheet = { t: null, info: null };
 
-/** Ícone com a inicial do nome, quando o site não tem um que sirva (256 px, PNG). */
+/** Icon with the name's initial, when the site doesn't have a usable one (256 px, PNG). */
 function letterIcon(name, color) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -64,7 +64,7 @@ async function openInstallSheet(t = active()) {
   $('#app-install').disabled = true;
   openSheet('#app-sheet');
   let info = null;
-  try { info = await api?.apps.inspect(t.wv.getWebContentsId()); } catch { /* a aba fechou */ }
+  try { info = await api?.apps.inspect(t.wv.getWebContentsId()); } catch { /* the tab closed */ }
   if (appSheet.t !== t) return;
   if (!info) { closeSheet('#app-sheet'); toast(tl('This page can’t be installed as an app')); return; }
   info.icon ||= letterIcon(info.name, info.themeColor);
@@ -92,7 +92,7 @@ $('#app-cancel').addEventListener('click', () => { appSheet.t = null; closeSheet
 $('#app-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') installFromSheet(); });
 $('#app-name').addEventListener('input', () => { $('#app-install').disabled = !appSheet.info || !$('#app-name').value.trim(); });
 
-/** Itens do menu da página (botão direito) e do menu da aba. */
+/** Items of the page menu (right click) and the tab menu. */
 function appMenuItems(t) {
   if (APP_MODE || library.isPrivate() || !/^https?:\/\//.test(t?.url || '')) return [];
   const inst = installedApps.find((a) => a.partition === t.partition && t.url.startsWith(a.scope));
@@ -101,7 +101,7 @@ function appMenuItems(t) {
     : [{ label: tl('Install as app…'), run: () => openInstallSheet(t) }];
 }
 
-/* ───────────── Configurações › Apps ───────────── */
+/* ───────────── Settings › Apps ───────────── */
 function appsSettingsSection() {
   const rows = installedApps.length
     ? installedApps.map((a) => `
@@ -121,7 +121,7 @@ async function uninstallApp(id) {
   if (yes) await api?.apps.uninstall(id);
 }
 
-/* ───────────── A janela do app ───────────── */
+/* ───────────── The app window ───────────── */
 if (APP_MODE) {
   const btn = $('#btn-appmenu');
   btn.hidden = false;

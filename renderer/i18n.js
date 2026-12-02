@@ -1,17 +1,17 @@
 'use strict';
-// Idiomas da interface (N5). O texto em inglês é a própria chave: tl('Close tab') devolve a tradução
-// do idioma atual, ou o inglês se faltar. Variáveis entre chaves: tl('{n} Tabs', { n: 3 }).
-// Os dicionários ficam em renderer/i18n/<idioma>.js (os mesmos servem ao processo principal).
-// O HTML fixo da interface é traduzido aqui, guardando o original para a troca valer na hora.
+// UI languages (N5). The English text is the key itself: tl('Close tab') returns the translation
+// for the current language, or the English if missing. Variables in braces: tl('{n} Tabs', { n: 3 }).
+// The dictionaries live in renderer/i18n/<language>.js (the same ones serve the main process).
+// The UI's static HTML is translated here, keeping the original so a switch applies right away.
 
 const LANGUAGES = [
   ['en', 'English'],
   ['pt-BR', 'Português (Brasil)'],
   ['es', 'Español'],
 ];
-const LANG_KEY = 'kona:language'; // 'auto' (segue o Windows) ou um dos códigos acima
+const LANG_KEY = 'kona:language'; // 'auto' (follows Windows) or one of the codes above
 
-/** Código suportado mais próximo de um idioma do sistema (pt-PT → pt-BR, es-MX → es; resto → en). */
+/** Closest supported code for a system language (pt-PT → pt-BR, es-MX → es; the rest → en). */
 function matchLanguage(code) {
   const c = String(code || '').toLowerCase();
   if (c.startsWith('pt')) return 'pt-BR';
@@ -20,8 +20,8 @@ function matchLanguage(code) {
 }
 
 const i18n = {
-  choice: 'auto', // o que a pessoa escolheu
-  lang: 'en', // o idioma em uso
+  choice: 'auto', // what the person chose
+  lang: 'en', // the language in use
   dict: {},
   system: new URLSearchParams(location.search).get('syslang') || navigator.language,
   load() {
@@ -33,12 +33,12 @@ const i18n = {
     this.dict = (window.KONA_LOCALES && window.KONA_LOCALES[this.lang]) || {};
     document.documentElement.lang = this.lang;
   },
-  /** Formatação de datas e números no idioma da interface. */
+  /** Date and number formatting in the UI language. */
   get locale() { return this.lang === 'en' ? 'en-US' : this.lang; },
 };
 i18n.load();
 
-/** Texto traduzido. vars: { nome: valor } para as {chaves} do texto. */
+/** Translated text. vars: { name: value } for the text's {keys}. */
 function tl(s, vars) {
   let r = i18n.dict[s];
   if (typeof r !== 'string' || !r) r = s;
@@ -48,11 +48,11 @@ function tl(s, vars) {
 /** Singular/plural: tln(3, '{n} Tab', '{n} Tabs'). */
 function tln(n, one, many, vars) { return tl(n === 1 ? one : many, { n, ...vars }); }
 
-/* ── HTML fixo da interface ──
-   Só o HTML que vem no index.html (lido uma vez, antes de qualquer script desenhar algo): o que os
-   scripts desenham já passa por tl(). Assim o título de um site nunca é "traduzido" por engano. */
+/* ── UI static HTML ──
+   Only the HTML that comes in index.html (read once, before any script draws anything): what the
+   scripts draw already goes through tl(). That way a site's title is never "translated" by mistake. */
 const I18N_ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
-const i18nTexts = []; // [nó de texto, original]
+const i18nTexts = []; // [text node, original]
 const i18nAttrs = []; // [elemento, atributo, original]
 function collectStatic() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -65,7 +65,7 @@ function collectStatic() {
     for (const a of I18N_ATTRS) if (el.hasAttribute(a)) i18nAttrs.push([el, a, el.getAttribute(a)]);
   }
 }
-/** Aplica o idioma atual ao HTML fixo. */
+/** Applies the current language to the static HTML. */
 function translateDom() {
   for (const [n, src] of i18nTexts) {
     const core = src.trim();
@@ -77,13 +77,13 @@ function translateDom() {
 collectStatic();
 translateDom();
 
-/** Troca o idioma: guarda a escolha, traduz o HTML e avisa quem desenha a interface. */
+/** Switches the language: saves the choice, translates the HTML and notifies whoever draws the UI. */
 function setLanguage(choice) {
   i18n.choice = choice;
-  try { localStorage.setItem(LANG_KEY, choice); } catch { /* sem espaço */ }
+  try { localStorage.setItem(LANG_KEY, choice); } catch { /* no space */ }
   i18n.apply();
   translateDom();
   window.kona?.setLanguage?.(i18n.lang);
   if (typeof library !== 'undefined') library.changed('language');
 }
-window.kona?.setLanguage?.(i18n.lang); // o processo principal fica no mesmo idioma
+window.kona?.setLanguage?.(i18n.lang); // the main process stays in the same language

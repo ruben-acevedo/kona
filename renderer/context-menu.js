@@ -1,7 +1,7 @@
 'use strict';
-// Menu de contexto (botão direito) no estilo do Kona, com os itens do Chrome. Serve as páginas
-// (aviso "ctx:page" do processo principal, com o que está sob o mouse) e a própria interface:
-// barra de endereço, abas, favoritos da nova aba e campos de texto. Teclado: ↑/↓, Enter, Esc.
+// Context menu (right click) in Kona's style, with Chrome's items. Serves the pages
+// ("ctx:page" notice from the main process, with what's under the mouse) and the UI itself:
+// address bar, tabs, new tab favorites and text fields. Keyboard: ↑/↓, Enter, Esc.
 
 const ctx = { items: [], sel: -1, open: false, restore: null };
 const menuEl = $('#ctx-menu');
@@ -9,10 +9,10 @@ const menuEl = $('#ctx-menu');
 /* ───────────── Componente ───────────── */
 /**
  * items: [{ label, run, key?, disabled?, checked?, bold? } | '-' (separador)].
- * restore: função chamada ao fechar sem escolher (devolve o foco à página).
+ * restore: function called when closing without choosing (gives focus back to the page).
  */
 function showMenu(items, x, y, restore = null) {
-  // separadores só entre grupos (sem duplos, sem nas pontas)
+  // separators only between groups (no doubles, none at the ends)
   const list = items.filter((it, i, a) => it !== '-' || (i > 0 && a[i - 1] !== '-' && i < a.length - 1));
   if (!list.length) return;
   ctx.items = list;
@@ -29,7 +29,7 @@ function showMenu(items, x, y, restore = null) {
   menuEl.style.left = '0px'; menuEl.style.top = '0px';
   menuEl.classList.add('show');
   ctx.open = true;
-  // dentro da janela: abre para cima/esquerda se não couber
+  // inside the window: opens up/left if it doesn't fit
   const w = menuEl.offsetWidth, h = menuEl.offsetHeight;
   const left = x + w + 8 > innerWidth ? Math.max(8, x - w) : x;
   const top = y + h + 8 > innerHeight ? Math.max(8, y - h) : y;
@@ -68,7 +68,7 @@ function moveSel(dir) {
 function setSel(i) {
   ctx.sel = i;
   $$('.ctx-item', menuEl).forEach((el) => el.classList.toggle('sel', +el.dataset.i === i));
-  // leitor de tela: o item escolhido pelas setas é anunciado (o foco fica no menu)
+  // screen reader: the item chosen with the arrows is announced (focus stays on the menu)
   if (i >= 0) menuEl.setAttribute('aria-activedescendant', `ctx-i${i}`); else menuEl.removeAttribute('aria-activedescendant');
 }
 
@@ -90,7 +90,7 @@ menuEl.addEventListener('keydown', (e) => {
   e.preventDefault();
   e.stopPropagation();
 });
-// Fecha ao clicar fora (na interface ou numa página), ao rolar, redimensionar ou a janela perder o foco
+// Closes on a click outside (in the UI or a page), on scroll, resize or when the window loses focus
 document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu')) closeMenu(); }, true);
 document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu')) closeMenu(); }, { capture: true, passive: true });
 addEventListener('resize', () => closeMenu());
@@ -101,9 +101,9 @@ api?.on('win:state', ({ focused }) => { if (!focused) closeMenu(); });
 const short = (s, n = 26) => { s = s.replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const copyText = (text) => { api?.clipboardWrite(text); toast(tl('Copied')); };
 
-/** Abre um endereço numa aba nova, sem sair da aba atual (como no Chrome). */
+/** Opens an address in a new tab, without leaving the current tab (as in Chrome). */
 function openInBackground(url) {
-  if (APP_MODE) { api?.apps.toBrowser(url); return active(); } // janela de app: vai para o navegador
+  if (APP_MODE) { api?.apps.toBrowser(url); return active(); } // app window: goes to the browser
   const t = makeTab(url, { index: tabs.indexOf(active()) + 1 });
   ensureWebview(t);
   sfx.play('tabOpen');
@@ -112,7 +112,7 @@ function openInBackground(url) {
 }
 const tabOfWebContents = (id) => tabs.find((t) => { try { return t.wv?.getWebContentsId() === id; } catch { return false; } });
 
-/* ───────────── Páginas ───────────── */
+/* ───────────── Pages ───────────── */
 api?.on('ctx:page', ({ id, params: p }) => {
   const t = tabOfWebContents(id);
   if (!t?.wv) return;
@@ -121,7 +121,7 @@ api?.on('ctx:page', ({ id, params: p }) => {
   const sections = [];
   const ef = p.editFlags || {};
 
-  // corretor ortográfico (idiomas do Windows)
+  // spell checker (Windows languages)
   if (p.isEditable && p.misspelledWord) {
     sections.push([
       ...(p.dictionarySuggestions.length
@@ -191,7 +191,7 @@ api?.on('ctx:page', ({ id, params: p }) => {
       { label: tl('Search {engine} for “{q}”', { engine: engine().name, q: short(q) }), run: () => openInBackground(searchUrl(q.slice(0, 500))) },
     ]);
   }
-  // a página em si: quando o clique não foi num link, imagem, vídeo, texto ou campo
+  // the page itself: when the click wasn't on a link, image, video, text or field
   if (!sections.length || (sections.length === 1 && p.misspelledWord && !p.isEditable)) {
     sections.push([
       { label: tl('Back'), key: 'Alt+←', run: () => goBack(), disabled: !(t.canBack || t.fromStart) },
@@ -205,7 +205,7 @@ api?.on('ctx:page', ({ id, params: p }) => {
       { label: tl('View page source'), key: 'Ctrl+U', run: () => openInBackground(`view-source:${p.pageURL}`), disabled: !/^https?:/i.test(p.pageURL) },
     ]);
   }
-  // itens das extensões (chrome.contextMenus): um nível, com o nome do grupo acima dos subitens
+  // extension items (chrome.contextMenus): one level, with the group name above the subitems
   if (p.extItems?.length) {
     const flat = [];
     for (const it of p.extItems) {
@@ -222,7 +222,7 @@ api?.on('ctx:page', ({ id, params: p }) => {
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
 });
 
-/* ───────────── Abas e barra de endereço ───────────── */
+/* ───────────── Tabs and address bar ───────────── */
 function tabItems(t) {
   const web = /^https?:/i.test(t.url);
   const fav = web && !!bookmarks.find(t.url);
@@ -251,7 +251,7 @@ async function tabMenu(t, x, y, onInput) {
   const input = $(`#tabs .tab[data-id="${t.id}"] input`);
   const editing = onInput && document.activeElement === input;
   if (editing) {
-    // editando o endereço: menu de edição + colar e abrir
+    // editing the address: edit menu + paste and go
     const hasSel = input.selectionStart !== input.selectionEnd;
     showMenu([
       { label: tl('Undo'), key: 'Ctrl+Z', run: () => api.ctxUi('undo') },
@@ -279,11 +279,11 @@ async function tabMenu(t, x, y, onInput) {
   ], x, y);
 }
 
-/* ───────────── Favoritos da nova aba (e do painel de pasta) ───────────── */
+/* ───────────── New tab favorites (and the folder panel's) ───────────── */
 function renameFavorite(id) {
   closeFolderPop();
   openSidebarView('bookmarks');
-  // abre as pastas até o favorito, para a edição aparecer
+  // opens the folders down to the favorite, so the editing shows
   let parentFolders = [];
   bookmarks.walk((b, _list, depth) => { parentFolders.length = depth; if (b.folder) parentFolders[depth] = b.id; if (b.id === id) return false; return true; });
   parentFolders.filter(Boolean).forEach((f) => { if (f !== id) sb.openFolders.add(f); });
@@ -319,7 +319,7 @@ document.addEventListener('contextmenu', (e) => {
     ], e.clientX, e.clientY);
     return;
   }
-  // campos de texto da interface (buscas, configurações, nomes)
+  // UI text fields (searches, settings, names)
   const field = e.target.closest('input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), textarea');
   if (field) {
     e.preventDefault();
@@ -336,5 +336,5 @@ document.addEventListener('contextmenu', (e) => {
     ], e.clientX, e.clientY, () => field.focus());
     return;
   }
-  e.preventDefault(); // no resto da interface: nada (como antes)
+  e.preventDefault(); // everywhere else in the UI: nothing (as before)
 });

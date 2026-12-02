@@ -1,27 +1,27 @@
 'use strict';
-// Configurações por site (N17) e o painel do cadeado da barra de endereço.
-// As escolhas valem para o site inteiro (domínio registrável, com subdomínios): JavaScript, pop-ups
-// e cookies. Quem aplica é o processo principal (session-policy.js e o bloqueio de pop-ups em main.js).
-// Nas janelas privadas, o que se muda vale só até a janela fechar (fica na memória desta janela).
+// Per-site settings (N17) and the address bar's padlock panel.
+// The choices apply to the whole site (registrable domain, with subdomains): JavaScript, pop-ups
+// and cookies. The main process applies them (session-policy.js and the pop-up blocking in main.js).
+// In private windows, what is changed only lasts until the window closes (kept in this window's memory).
 
 const SITE_KINDS = [
   ['js', /*i18n*/'JavaScript', 'code'],
   ['popups', /*i18n*/'Pop-ups', 'popupBlocked'],
   ['cookies', /*i18n*/'Cookies', 'cookie'],
 ];
-const RELOAD_KINDS = new Set(['js', 'cookies']); // só valem depois de recarregar a página
-const privateSiteRules = {}; // partição privada → { site: { js, popups, cookies } }
+const RELOAD_KINDS = new Set(['js', 'cookies']); // only apply after reloading the page
+const privateSiteRules = {}; // private partition → { site: { js, popups, cookies } }
 
 function siteRulesStore() {
   return library.isPrivate() ? (privateSiteRules[library.partition()] ||= {}) : settings.siteRules;
 }
-/** A escolha guardada para o site: 'allow' | 'block' | '' (o padrão). */
+/** The choice saved for the site: 'allow' | 'block' | '' (the default). */
 function getSiteRule(site, kind) {
   if (!site) return '';
   const priv = library.isPrivate() ? privateSiteRules[library.partition()]?.[site]?.[kind] : null;
   return priv || settings.siteRules[site]?.[kind] || '';
 }
-/** Guarda (ou apaga, com value vazio) a escolha do site e avisa o processo principal. */
+/** Saves (or deletes, with an empty value) the site's choice and notifies the main process. */
 function setSiteRule(site, kind, value, { profile = false } = {}) {
   if (!site) return;
   const store = profile ? settings.siteRules : siteRulesStore();
@@ -32,7 +32,7 @@ function setSiteRule(site, kind, value, { profile = false } = {}) {
   else { saveSettings(); settingsPage.refresh?.(); }
 }
 
-// Os sites com "sempre permitir pop-ups" de antes (guardados por origem) viram configurações por site
+// The old "always allow pop-ups" sites (saved per origin) become per-site settings
 async function migratePopupsAllowed() {
   const list = settings.popupsAllowed || [];
   if (!list.length || !api) return;
@@ -46,7 +46,7 @@ async function migratePopupsAllowed() {
 migratePopupsAllowed();
 library.onChange((what) => { if (what === 'profile') migratePopupsAllowed(); });
 
-// JavaScript bloqueado: o processo principal avisa quando a página chega com a regra aplicada
+// JavaScript blocked: the main process reports when the page arrives with the rule applied
 api?.on('site:jsblocked', ({ id, url }) => {
   const t = tabs.find((x) => { try { return x.wv?.getWebContentsId() === id; } catch { return false; } });
   if (!t) return;
@@ -54,7 +54,7 @@ api?.on('site:jsblocked', ({ id, url }) => {
   render();
 });
 
-/* ───────────── Painel do cadeado ───────────── */
+/* ───────────── Padlock panel ───────────── */
 const sitePop = $('#site-pop');
 const sp = { open: false, t: null, site: '', url: '', origin: '', loaded: {} };
 
@@ -81,7 +81,7 @@ function renderSitePop() {
       <span class="si-label">${tl(label)}${hint && !getSiteRule(sp.site, k) ? `<small>${tl(hint)}</small>` : ''}</span>
       ${siteSelect(k, getSiteRule(sp.site, k))}</div>`;
   }).join('');
-  // permissões já respondidas para este endereço (câmera, microfone…): pela origem exata
+  // permissions already answered for this address (camera, microphone…): by the exact origin
   const perms = priv ? {} : (settings.sites[sp.origin] || {});
   const permRows = Object.entries(perms).map(([k, v]) => `<div class="si-row"><span class="si-ic">${icon(PERM_INFO[k]?.ic || 'info')}</span>
       <span class="si-label">${PERM_INFO[k] ? tl(PERM_INFO[k].label) : escapeHtml(k)}</span>
@@ -96,7 +96,7 @@ function renderSitePop() {
     ${rows}${permRows}
     ${changed ? `<div class="si-reload"><span>${tl('Reload to apply your changes')}</span><button class="btn-primary small" data-si="reload">${tl('Reload')}</button></div>` : ''}
     ${priv ? `<p class="si-note">${tl('In private browsing, these choices only last until you close this window.')}</p>` : ''}
-    ${settings.memorySaver ? (() => { // economia de memória: este site nunca fica inativo
+    ${settings.memorySaver ? (() => { // memory saver: this site never goes inactive
       const on = (settings.keepActive || []).includes(keepHostOf(sp.url));
       return `<button class="si-keep" data-si="keep" role="switch" aria-checked="${on}"><span data-icon="gauge"></span><span class="si-keep-label">${tl('Always keep this site active')}</span><span class="sw${on ? ' on' : ''}"><span></span></span></button>`;
     })() : ''}

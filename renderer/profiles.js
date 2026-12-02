@@ -1,24 +1,24 @@
 'use strict';
-// Perfis: dados (carrega antes do app.js). Cada perfil tem sessão própria no Chromium
-// (cookies, logins, extensões) e ajustes/histórico próprios no armazenamento local.
+// Profiles: data (loads before app.js). Each profile has its own Chromium session
+// (cookies, sign-ins, extensions) and its own settings/history in local storage.
 
-// Avatares prontos: os desenhos ficam em avatars.js (AVATAR_GROUPS, gerado). Aqui viram uma lista
-// só, com o grupo de cada um.
+// Built-in avatars: the drawings live in avatars.js (AVATAR_GROUPS, generated). Here they become a single
+// list, with each one's group.
 const AVATARS = [
   ...AVATAR_GROUPS.flatMap((g) => g.items.map((a) => ({ ...a, group: g.id }))),
 ];
 const DEFAULT_AVATAR = 'pine-glasses';
-// cada desenho vira uma imagem isolada (os degradês de dois avatares iguais na tela não se misturam)
+// each drawing becomes an isolated image (the gradients of two identical avatars on screen don't mix)
 const avatarSrc = (a) => (a.src ||= `data:image/svg+xml,${encodeURIComponent(a.svg)}`);
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** HTML do avatar: foto enviada ou desenho pronto. */
+/** Avatar HTML: uploaded photo or built-in drawing. */
 function avatarHtml(avatar, name = '', cls = '') {
   if (avatar?.type === 'image' && avatar.data) {
     return `<span class="avatar ${cls}"><img src="${esc(avatar.data)}" alt="" draggable="false" /></span>`;
   }
-  // os avatares antigos (Estrela, Montanha, a inicial…) deixaram de existir: viram o abacaxi de óculos
+  // the old avatars (Star, Mountain, the initial…) no longer exist: they become the pineapple with glasses
   const a = AVATARS.find((x) => x.id === avatar?.id) || AVATARS.find((x) => x.id === DEFAULT_AVATAR);
   return `<span class="avatar art ${cls}"><img src="${avatarSrc(a)}" alt="" draggable="false" /></span>`;
 }
@@ -32,8 +32,8 @@ const PROFILES = {
       const d = JSON.parse(localStorage.getItem(this.KEY));
       if (d?.list?.length) { this.data = d; return; }
     } catch { /* recria abaixo */ }
-    // Primeiro uso: um perfil com a sessão original (mantém logins e extensões existentes). "setup":
-    // na abertura aparece "Crie seu perfil" (nome e avatar) para a pessoa fazer o dela.
+    // First use: a profile with the original session (keeps existing sign-ins and extensions). "setup":
+    // at startup "Create your profile" (name and avatar) appears for the person to make theirs.
     this.data = { current: 'default', setup: true, list: [{ id: 'default', name: tl('Personal'), avatar: { type: 'preset', id: DEFAULT_AVATAR }, partition: 'persist:kona' }] };
     this.save();
   },
@@ -41,15 +41,15 @@ const PROFILES = {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); return true; } catch { return false; }
   },
   get list() { return this.data.list; },
-  // O perfil desta janela (O7: cada janela tem o seu). "data.current" é só o último usado, que decide
-  // o perfil da próxima abertura do Kona; uma janela aberta para outro perfil vem com ?partition=.
+  // This window's profile (O7: each window has its own). "data.current" is only the last one used, which decides
+  // the profile of Kona's next startup; a window opened for another profile comes with ?partition=.
   win: null,
   get current() { return this.win || this.data.current; },
   currentProfile() { return this.byId(this.current) || this.data.list[0]; },
   byId(id) { return this.data.list.find((p) => p.id === id); },
 
-  // photo: a única foto enviada do perfil (fica guardada mesmo com um avatar pronto escolhido;
-  // enviar outra substitui). avatar: o que aparece (pronto ou a foto).
+  // photo: the profile's only uploaded photo (kept even with a built-in avatar chosen;
+  // uploading another replaces it). avatar: what shows (built-in or the photo).
   create({ name, avatar, photo = null }) {
     const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).toLowerCase();
     const p = { id, name, avatar, photo, partition: `persist:kona-${id}` };
@@ -66,7 +66,7 @@ const PROFILES = {
   },
   remove(id) {
     this.data.list = this.data.list.filter((p) => p.id !== id);
-    // tudo o que a interface guarda do perfil: kona:<tipo>:<id> (ajustes, histórico, favoritos, downloads…)
+    // everything the UI keeps for the profile: kona:<kind>:<id> (settings, history, favorites, downloads…)
     const mine = new RegExp(`^kona:[^:]+:${id.replace(/[^a-z0-9-]/gi, '')}$`);
     for (const k of Object.keys(localStorage)) if (mine.test(k)) localStorage.removeItem(k);
     this.save();
@@ -76,7 +76,7 @@ const PROFILES = {
   finishSetup() { delete this.data.setup; this.save(); },
 };
 
-/** Chave do armazenamento local de um tipo de dado do perfil atual. */
+/** Local storage key for a kind of data of the current profile. */
 const profileKey = (kind) => `kona:${kind}:${PROFILES.current}`;
 
 PROFILES.load();

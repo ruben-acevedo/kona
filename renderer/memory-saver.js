@@ -1,17 +1,17 @@
-/* Economia de memória (O1), como a do Chrome: abas paradas há um tempo são suspensas. A página sai
-   da memória (o webview é fechado), o histórico de voltar/avançar fica guardado no processo principal
-   (tab:stash) e, ao clicar na aba, ela renasce no mesmo lugar (ensureWebview + t.restore).
-   Nunca suspende: a aba atual, aba tocando som, compartilhando a tela, com câmera/microfone liberados,
-   de site com notificações permitidas, com formulário preenchido, ou de site em "manter sempre ativo". */
-const SAVER_MODES = { // minutos parada até suspender
-  moderate: 120, // e antes disso só se o Windows estiver quase sem memória
+/* Memory saver (O1), like Chrome's: tabs idle for a while are suspended. The page leaves
+   memory (the webview is closed), the back/forward history is kept in the main process
+   (tab:stash) and, when the tab is clicked, it is reborn in the same place (ensureWebview + t.restore).
+   Never suspends: the current tab, a tab playing sound, sharing the screen, with camera/microphone allowed,
+   from a site with notifications allowed, with a filled-in form, or from a site in "always keep active". */
+const SAVER_MODES = { // idle minutes until suspending
+  moderate: 120, // and before that only if Windows is almost out of memory
   balanced: 60,
   maximum: 15,
 };
-const LOW_MEMORY = 0.12; // memória livre abaixo disto: suspende as paradas há mais tempo antes do prazo
-const LOW_MEMORY_MIN = 5; // ...mas nunca uma aba usada há menos de 5 min
+const LOW_MEMORY = 0.12; // free memory below this: suspends the longest-idle ones before the deadline
+const LOW_MEMORY_MIN = 5; // ...but never a tab used less than 5 min ago
 
-/** "Inativa para economizar memória · 120 MB liberados" (dica da aba suspensa). */
+/** "Inactive to save memory · 120 MB freed" (the suspended tab's tooltip). */
 function suspendedNote(t) {
   const mb = Math.round((t.suspended?.kb || 0) / 1024);
   return mb > 0 ? tl('Inactive to save memory · {mb} MB freed', { mb }) : tl('Inactive to save memory');
@@ -19,13 +19,13 @@ function suspendedNote(t) {
 
 const saver = (() => {
   const started = Date.now();
-  // os testes encurtam os prazos: minutos viram este tanto de milissegundos
+  // tests shorten the deadlines: minutes become this many milliseconds
   const unit = () => settings.memorySaverTestMs || 60000;
   const idleOf = (t) => Date.now() - (t.lastSeen || started);
   const hostIn = (t, list) => { const h = hostOf(t.url); return !!h && list.some((x) => h === x || h.endsWith(`.${x}`)); };
   const sharing = (t) => typeof share !== 'undefined' && [...share.active.values()].some((a) => a.wcId === t.wv?.getWebContentsId?.());
 
-  // formulário com algo digitado e não enviado (ou texto sendo editado): a aba fica viva
+  // a form with something typed and not submitted (or text being edited): the tab stays alive
   const DIRTY = `(() => {
     const changed = (e) => e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked
       : e.tagName === 'SELECT' ? [...e.options].some((o) => o.selected !== o.defaultSelected)
@@ -34,7 +34,7 @@ const saver = (() => {
   })()`;
   const dirty = (wv) => Promise.race([wv.executeJavaScript(DIRTY).catch(() => true), new Promise((r) => setTimeout(() => r(true), 1500))]);
 
-  /** Pode suspender agora (sem perguntar ao processo principal)? */
+  /** Can it suspend now (without asking the main process)? */
   function candidate(t) {
     return t.wv && !t.suspended && t !== active() && !t.loading && !isInternal(t.url) && /^https?:/.test(t.url)
       && !t.audible && !sharing(t) && !hostIn(t, settings.keepActive || []);
@@ -48,7 +48,7 @@ const saver = (() => {
     if (await dirty(wv)) return false;
     const token = await api.tabStash(id);
     if (!token) return false;
-    // mudou no meio (a pessoa voltou para a aba, ela começou a tocar som…): desiste
+    // changed midway (the person went back to the tab, it started playing sound…): give up
     if (t.wv !== wv || !candidate(t)) { api.tabStashDrop(token); return false; }
     discardParked(t);
     wv.remove();
@@ -67,11 +67,11 @@ const saver = (() => {
     busy = true;
     try {
       const limit = SAVER_MODES[settings.memorySaverMode] ?? SAVER_MODES.balanced;
-      const list = tabs.filter(candidate).sort((x, y) => idleOf(y) - idleOf(x)); // as paradas há mais tempo primeiro
+      const list = tabs.filter(candidate).sort((x, y) => idleOf(y) - idleOf(x)); // the longest-idle first
       for (const t of list) {
         const idle = idleOf(t) / unit();
         if (idle >= limit) await suspend(t);
-        else if (lowMem && idle >= LOW_MEMORY_MIN) { await suspend(t); break; } // pouca memória: uma por vez
+        else if (lowMem && idle >= LOW_MEMORY_MIN) { await suspend(t); break; } // low memory: one at a time
       }
     } finally { busy = false; }
   }
@@ -80,19 +80,19 @@ const saver = (() => {
     lowMem = !!m && m.total > 0 && m.free / m.total < LOW_MEMORY;
   }
 
-  // a aba que deixa de ser a atual começa a contar a partir de agora
+  // the tab that stops being the current one starts counting from now
   let lastActive = null;
   const watch = () => {
     const a = active();
     if (a !== lastActive) { if (lastActive) lastActive.lastSeen = Date.now(); if (a) a.lastSeen = Date.now(); lastActive = a; }
-    // aba que apareceu agora (aberta em segundo plano, vinda de outra janela): conta a partir daqui
+    // a tab that just appeared (opened in the background, coming from another window): counts from here
     for (const t of tabs) if (!t.lastSeen) t.lastSeen = Date.now();
   };
   setInterval(watch, 1000);
   let timer = null;
   const schedule = () => {
     clearInterval(timer);
-    // a cada 30 s (nos testes, a cada "minuto" encurtado)
+    // every 30 s (in tests, every shortened "minute")
     timer = setInterval(() => { checkMemory().finally(tick); }, Math.min(30000, unit()));
   };
   schedule();

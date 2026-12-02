@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Barra de ferramentas compacta: abas + endereço na mesma linha -->
+  <!-- Compact toolbar: tabs + address on the same line -->
   <header id="toolbar">
     <div class="glass group">
       <button class="tb" id="btn-sidebar" data-icon="sidebar" title="Sidebar (Alt+Z)"></button>
@@ -46,7 +46,7 @@
     </div>
   </header>
 
-  <!-- Aviso: o Kona não é o navegador padrão -->
+  <!-- Notice: Kona isn't the default browser -->
   <div id="infobar" role="status">
     <span class="ib-ic" data-icon="compass"></span>
     <span id="ib-text">Kona isn’t your default browser.</span>
@@ -54,14 +54,14 @@
     <button class="tb small" id="ib-close" data-icon="x" title="Close"></button>
   </div>
 
-  <!-- Aba cuja página travou -->
+  <!-- Tab whose page crashed -->
   <div id="crash-pane" hidden>
     <span class="cp-ic" data-icon="info"></span>
     <b>This page crashed</b>
     <p>Something made the page stop working. Reload to try again.</p>
     <button class="btn-primary" id="crash-reload">Reload</button>
   </div>
-  <!-- Proteção contra golpes e malware (O2): aviso por cima da aba, antes de abrir o site -->
+  <!-- Scam and malware protection (O2): warning over the tab, before opening the site -->
   <div id="safe-pane" role="alertdialog" aria-labelledby="safe-title" aria-describedby="safe-text" hidden>
     <div class="sp-card">
       <span class="sp-ic" data-icon="shield"></span>
@@ -72,10 +72,10 @@
       <button class="btn-link sp-go" id="safe-go">Open anyway (not recommended)</button>
     </div>
   </div>
-  <!-- Barra lateral flutuante -->
+  <!-- Floating sidebar -->
   <aside id="sidebar" class="glass panel" tabindex="-1" aria-label="Sidebar">
     <div class="sb-views">
-      <!-- Tela principal: abas, privado, grupos, biblioteca -->
+      <!-- Main view: tabs, private, groups, library -->
       <div class="sb-view" id="sbv-main">
         <div class="sb-scroll">
           <div class="sb-section" id="sb-sets"></div>
@@ -91,7 +91,7 @@
           </div>
         </div>
       </div>
-      <!-- Subtela: favoritos, lista de leitura ou histórico -->
+      <!-- Subview: favorites, reading list or history -->
       <div class="sb-view sub" id="sbv-sub">
         <header class="sb-subhead">
           <button class="tb small" id="sb-back" data-icon="back" title="Back"></button>
@@ -110,7 +110,7 @@
   </aside>
 
   <main id="main">
-    <!-- Página Inicial / nova aba -->
+    <!-- Start page / new tab -->
     <section id="start">
       <div class="wallpaper"></div>
       <div class="start-scroll">
@@ -148,7 +148,7 @@
       <button class="glass customize" id="btn-customize" data-icon="sliders" title="Customize (Ctrl+,)"></button>
     </section>
 
-    <!-- Configurações (kona://settings) -->
+    <!-- Settings (kona://settings) -->
     <section id="settings">
       <div class="st-scroll" id="st-scroll">
         <div class="st-layout">
@@ -162,7 +162,7 @@
   </main>
 
   <!-- Painel Personalizar -->
-  <!-- Controle de mídia: o que toca nas abas de todas as janelas -->
+  <!-- Media control: what plays in the tabs of every window -->
   <div id="media-pop" class="popover-pf" role="dialog" aria-label="Media"></div>
   <div id="site-pop" class="popover-pf" role="dialog" aria-label="Site information"></div>
   <div id="custom-pop" class="glass panel-pop">
@@ -186,10 +186,10 @@
     <div class="toggles"><button class="toggle" role="switch" id="tg-sounds"><span>Interface sounds</span><span class="switch"></span></button></div>
   </div>
 
-  <!-- Pasta de favoritos aberta na nova aba -->
+  <!-- Favorites folder opened on the new tab -->
   <div id="folder-pop" class="glass" role="dialog" aria-label="Folder"></div>
 
-  <!-- Visão geral das abas -->
+  <!-- Tab overview -->
   <section id="overview">
     <div class="ov-top">
       <div class="ov-title" id="ov-count"></div>
@@ -201,7 +201,7 @@
     <div class="ov-grid" id="ov-grid" tabindex="-1"></div>
   </section>
 
-  <!-- Extensões -->
+  <!-- Extensions -->
   <div id="scrim" class="scrim"></div>
   <section id="ext-sheet" class="sheet" role="dialog" aria-label="Extensions">
     <header class="sheet-head">
@@ -230,10 +230,10 @@
     </footer>
   </section>
 
-  <!-- Sugestões da barra de endereço -->
+  <!-- Address bar suggestions -->
   <div id="omnibox" role="listbox" aria-label="Suggestions"></div>
 
-  <!-- Perfis -->
+  <!-- Profiles -->
   <div id="profile-pop" class="glass popover-pf">
     <div class="pp-head">Profiles</div>
     <div id="pf-list"></div>
@@ -278,7 +278,7 @@
     </footer>
   </section>
 
-  <!-- Adicionar favorito (botão "+" da nova aba) -->
+  <!-- Add a favorite (the new tab's "+" button) -->
   <section id="fav-sheet" class="sheet small" role="dialog" aria-labelledby="fav-title">
     <div class="confirm-body left">
       <h2 id="fav-title">Add favorite</h2>
@@ -294,7 +294,7 @@
     </footer>
   </section>
 
-  <!-- Limpar histórico / dados de navegação -->
+  <!-- Clear history / browsing data -->
   <section id="clear-sheet" class="sheet small" role="dialog" aria-label="Clear">
     <div class="confirm-body left">
       <h2 id="clear-title">Clear history</h2>
@@ -316,7 +316,7 @@
     </footer>
   </section>
 
-  <!-- Dados de sites -->
+  <!-- Site data -->
   <section id="sites-sheet" class="sheet" role="dialog" aria-label="Site data">
     <header class="sheet-head">
       <div><h2>Site data</h2><p id="sites-count"></p></div>
@@ -332,7 +332,7 @@
     </footer>
   </section>
 
-  <!-- Importar de outro navegador -->
+  <!-- Import from another browser -->
   <section id="import-sheet" class="sheet" role="dialog" aria-labelledby="imp-title">
     <header class="sheet-head">
       <div><h2 id="imp-title">Import from another browser</h2><p id="imp-sub">Bring your favorites, history and extensions to Kona.</p></div>
@@ -347,7 +347,7 @@
     </footer>
   </section>
 
-  <!-- Senhas salvas (Settings → Passwords → Manage) -->
+  <!-- Saved passwords (Settings → Passwords → Manage) -->
   <section id="pw-sheet" class="sheet" role="dialog" aria-labelledby="pw-title">
     <header class="sheet-head">
       <div><h2 id="pw-title">Passwords</h2><p id="pw-count"></p></div>
@@ -362,7 +362,7 @@
     </footer>
   </section>
 
-  <!-- Busca em sites: atalhos da barra de endereço (Settings → General → Site search) -->
+  <!-- Site search: address bar shortcuts (Settings → General → Site search) -->
   <section id="ss-sheet" class="sheet" role="dialog" aria-labelledby="ss-title">
     <header class="sheet-head"><div><h2 id="ss-title">Site search</h2><p>Type the shortcut in the address bar and press Tab. Use %s where the search goes.</p></div></header>
     <div class="pf-body">
@@ -377,7 +377,7 @@
     </footer>
   </section>
 
-  <!-- Editor de endereço / cartão (Settings → Addresses and cards) -->
+  <!-- Address / card editor (Settings → Addresses and cards) -->
   <section id="af-sheet" class="sheet" role="dialog" aria-labelledby="af-title">
     <header class="sheet-head"><div><h2 id="af-title"></h2></div></header>
     <div class="pf-body" id="af-form"></div>
@@ -388,7 +388,7 @@
     </footer>
   </section>
 
-  <!-- Compartilhar a tela: o que compartilhar (tela, janela ou aba do Kona) -->
+  <!-- Screen sharing: what to share (screen, window or Kona tab) -->
   <section id="share-sheet" class="sheet share-sheet" role="dialog" aria-labelledby="share-title">
     <header class="sheet-head">
       <div><h2 id="share-title">Choose what to share</h2><p id="share-sub"></p></div>
@@ -406,7 +406,7 @@
     </footer>
   </section>
 
-  <!-- Licenças de código aberto (Settings → About Kona) -->
+  <!-- Open-source licenses (Settings → About Kona) -->
   <section id="lic-sheet" class="sheet" role="dialog" aria-labelledby="lic-title">
     <header class="sheet-head">
       <div><h2 id="lic-title">Open-source licenses</h2><p>Kona is built on these projects, each under its own license.</p></div>
@@ -415,7 +415,7 @@
     <div class="pf-body"><div class="lic-list" id="lic-list"></div></div>
   </section>
 
-  <!-- Pedido de permissão de um site -->
+  <!-- A site's permission request -->
   <section id="perm-sheet" class="sheet small" role="alertdialog">
     <div class="confirm-body">
       <div class="confirm-icon perm-icon" id="perm-icon"></div>
@@ -428,7 +428,7 @@
     </footer>
   </section>
 
-  <!-- Pré-visualização de impressão (N13) -->
+  <!-- Print preview (N13) -->
   <section id="print-sheet" class="sheet" role="dialog" aria-label="Print">
     <div class="pr-preview" id="pr-preview"><div class="pr-busy" id="pr-busy"><span class="app-spin"></span></div><p class="pr-error" id="pr-error" hidden></p></div>
     <aside class="pr-side">
@@ -458,7 +458,7 @@
     </aside>
   </section>
 
-  <!-- Instalar um site como app (N11) -->
+  <!-- Install a site as an app (N11) -->
   <section id="app-sheet" class="sheet small" role="dialog" aria-label="Install app">
     <div class="confirm-body">
       <div class="app-icon-big" id="app-icon"></div>
@@ -476,23 +476,23 @@
 
   <div id="toast" class="glass" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Enquanto compartilha a tela -->
+  <!-- While sharing the screen -->
   <div id="share-bar" class="glass" role="status"></div>
 
-  <!-- Senhas: contas para o campo focado na página e o balão "Save password?" -->
+  <!-- Passwords: accounts for the field focused on the page and the "Save password?" bubble -->
   <div id="pw-suggest" class="glass" role="listbox" aria-label="Saved passwords"></div>
   <div id="pw-bubble" class="glass" role="dialog" aria-labelledby="pwb-title"></div>
-  <!-- Endereços e cartões: lista para o campo focado e o balão "Salvar?" -->
+  <!-- Addresses and cards: list for the focused field and the "Save?" bubble -->
   <div id="af-suggest" class="glass" role="listbox" aria-label="Saved addresses and cards"></div>
   <div id="af-bubble" class="glass" role="dialog"></div>
 
-  <!-- Modo leitura: painel "Aa" (tamanho, fonte, fundo, ouvir, automático) -->
+  <!-- Reader mode: "Aa" panel (size, font, background, listen, automatic) -->
   <div id="reader-pop" class="glass" role="dialog" aria-label="Reader options"></div>
 
-  <!-- Lista de extensões (botão de quebra-cabeça) -->
+  <!-- Extensions list (puzzle button) -->
   <div id="ext-pop" class="glass" role="menu" aria-label="Extensions"></div>
 
-  <!-- Buscar na página (Ctrl+F) -->
+  <!-- Find in page (Ctrl+F) -->
   <div id="find-bar" class="glass" role="search">
     <span data-icon="search"></span>
     <input id="fb-input" placeholder="Find in page" spellcheck="false" autocomplete="off" />
@@ -502,7 +502,7 @@
     <button class="tb small" id="fb-close" data-icon="x" title="Close (Esc)"></button>
   </div>
 
-  <!-- Menu de contexto (botão direito), desenhado pelo Kona -->
+  <!-- Context menu (right click), drawn by Kona -->
   <div id="ctx-menu" role="menu" tabindex="-1"></div>
 
   <script src="i18n/pt-BR.js"></script>

@@ -1,10 +1,10 @@
 'use strict';
-// Barra de endereço mais esperta (N12): contas, busca dentro de sites (atalhos com Tab) e os atalhos
-// do Kona (@abas, @favoritos, @histórico). Aqui ficam as partes puras; a lista em si é o omnibox.js.
+// Smarter address bar (N12): calculations, search inside sites (shortcuts with Tab) and Kona's
+// shortcuts (@tabs, @favorites, @history). The pure parts live here; the list itself is omnibox.js.
 
-/* ───────────── Contas ─────────────
-   Calculadora própria (nada do que se digita é executado como código): + − × ÷ ^ %, parênteses,
-   "15% de 80". Vírgula decimal nos idiomas que a usam. */
+/* ───────────── Calculations ─────────────
+   Own calculator (nothing typed is executed as code): + − × ÷ ^ %, parentheses,
+   "15% of 80". Decimal comma in the languages that use it. */
 function calcAnswer(input) {
   let s = String(input || '').trim().toLowerCase().replace(/\s+/g, ' ');
   if (!s || s.length > 120) return null;
@@ -12,11 +12,11 @@ function calcAnswer(input) {
   // "15% de 80", "15% of 80", "15% del 80"
   const pct = /^(-?[\d.,]+)\s*%\s*(?:de|do|da|of|del)\s+(-?[\d.,]+)$/.exec(s);
   if (pct) s = `(${pct[1]})/100*(${pct[2]})`;
-  // "200 + 10%" = 220, "200 - 10%" = 180 (como as calculadoras)
+  // "200 + 10%" = 220, "200 - 10%" = 180 (like calculators)
   const plusPct = !pct && /^(.+?)\s*([+-])\s*([\d.,]+)\s*%$/.exec(s);
   if (plusPct) s = `(${plusPct[1]})*(1${plusPct[2]}(${plusPct[3]})/100)`;
   if (!/^[\d\s.,+\-*/x×÷^()%]+$/.test(s)) return null;
-  // precisa de uma conta de verdade: um número sozinho (ou "50%") não vira resposta
+  // needs a real calculation: a number alone (or "50%") doesn't become an answer
   if (!pct && !/[+\-*/x×÷^]/.test(s.replace(/^\s*-/, ''))) return null;
   const commaDecimal = i18n.lang !== 'en';
   const num = (t) => {
@@ -29,7 +29,7 @@ function calcAnswer(input) {
   const tokens = [];
   const re = /\s*([\d.,]+|[+\-*/x×÷^()%])/gy;
   let m;
-  let end = 0; // até onde o texto foi lido (a busca "grudada" volta a 0 quando termina)
+  let end = 0; // how far the text was read (the "sticky" search goes back to 0 when it ends)
   while ((m = re.exec(s))) {
     end = re.lastIndex;
     const t = m[1];
@@ -37,7 +37,7 @@ function calcAnswer(input) {
     else tokens.push({ op: { x: '*', '×': '*', '÷': '/' }[t] || t });
   }
   if (s.slice(end).trim()) return null;
-  // análise descendente: expr = termo (± termo)*; termo = fator (×÷ fator)*; fator = base (^ fator)?; base = ±base | número% | (expr)
+  // recursive descent: expr = term (± term)*; term = factor (×÷ factor)*; factor = base (^ factor)?; base = ±base | number% | (expr)
   let i = 0;
   const peek = () => tokens[i]?.op;
   function expr() {
@@ -75,9 +75,9 @@ function calcAnswer(input) {
   };
 }
 
-/* ───────────── Busca dentro de sites ─────────────
-   Cada atalho: { id, name, keyword, url (com %s no lugar do texto) }. A lista pronta acompanha o
-   idioma; editar nas Configurações guarda a lista da pessoa (settings.siteSearch). */
+/* ───────────── Search inside sites ─────────────
+   Each shortcut: { id, name, keyword, url (with %s in place of the text) }. The built-in list follows the
+   language; editing in Settings saves the person's list (settings.siteSearch). */
 function defaultSiteSearches() {
   const lang = i18n.lang;
   const wiki = lang === 'pt-BR' ? 'pt' : lang === 'es' ? 'es' : 'en';
@@ -94,13 +94,13 @@ function defaultSiteSearches() {
 const siteSearches = () => (Array.isArray(settings.siteSearch) ? settings.siteSearch : defaultSiteSearches())
   .filter((s) => s && s.name && s.keyword && /^https?:\/\/.+%s/.test(s.url || ''));
 const siteHost = (s) => { try { return new URL(s.url.replace('%s', 'x')).hostname.replace(/^(www|lista|listado)\./, ''); } catch { return ''; } };
-/** O endereço da busca no site (texto vazio: a página inicial do site). */
+/** The site search address (empty text: the site's home page). */
 function siteSearchUrl(s, q) {
   if (!q.trim()) { try { return new URL(s.url.replace('%s', '')).origin + '/'; } catch { return null; } }
   return s.url.replace('%s', encodeURIComponent(q.trim()).replace(/%20/g, '+'));
 }
 
-/* ───────────── Atalhos do Kona: só abas, só favoritos, só histórico ───────────── */
+/* ───────────── Kona shortcuts: only tabs, only favorites, only history ───────────── */
 const SCOPES = [
   { id: 'tabs', words: ['@tabs', '@abas', '@pestañas', '@pestanas'], label: /*i18n*/'Search tabs', icon: 'tabs' },
   { id: 'favorites', words: ['@favorites', '@bookmarks', '@favoritos'], label: /*i18n*/'Search favorites', icon: 'star' },
@@ -108,8 +108,8 @@ const SCOPES = [
 ];
 
 /**
- * O que o texto digitado pode virar com Tab (ou espaço depois do atalho exato):
- * { kind: 'site', site } | { kind: 'scope', scope } | null. exact: o texto é o próprio atalho.
+ * What the typed text can become with Tab (or a space after the exact shortcut):
+ * { kind: 'site', site } | { kind: 'scope', scope } | null. exact: the text is the shortcut itself.
  */
 function keywordFor(typed) {
   const q = String(typed || '').trim().toLowerCase();

@@ -1,17 +1,17 @@
-// Extensões completas (electron-chrome-extensions, MIT): APIs chrome.tabs / chrome.action /
-// chrome.contextMenus, popups e ícones com contador. A interface desenha os botões e a lista no
-// estilo do Kona (renderer/extensions-bar.js); aqui ficam um gerenciador por perfil (sessão),
-// o acompanhamento das abas e a ponte com a interface.
+// Full extensions (electron-chrome-extensions, MIT): chrome.tabs / chrome.action /
+// chrome.contextMenus APIs, popups and icons with badges. The UI draws the buttons and the list in
+// Kona's style (renderer/extensions-bar.js); here live one manager per profile (session),
+// tab tracking and the bridge to the UI.
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { webContents } = require('electron');
 const { onUi, handleUi } = require('./ipc');
 
-const managers = new Map(); // partição → ElectronChromeExtensions
-let win = () => null; // janela em foco
-let winOfPartition = () => null; // uma janela do perfil (O7: cada janela tem o seu)
-let winFor = () => null; // janela que hospeda uma aba
+const managers = new Map(); // partition → ElectronChromeExtensions
+let win = () => null; // focused window
+let winOfPartition = () => null; // a window of the profile (O7: each window has its own)
+let winFor = () => null; // window hosting a tab
 
-/** Aba nova pedida por uma extensão (chrome.tabs.create): a interface cria e devolve o webview. */
+/** New tab requested by an extension (chrome.tabs.create): the UI creates it and returns the webview. */
 const waiting = new Map();
 let reqSeq = 0;
 function createTabFromExtension(details, partition) {
@@ -28,28 +28,28 @@ function createTabFromExtension(details, partition) {
 }
 onUi('ext:tab-created', (_e, id, wcId) => { waiting.get(id)?.(Number(wcId)); waiting.delete(id); });
 
-/** A interface que hospeda a aba. Uma aba já destruída (ao fechar) não tem mais: nada a avisar. */
+/** The UI hosting the tab. A tab already destroyed (on close) has none: nothing to notify. */
 const hostOf = (wc) => { try { return wc.isDestroyed() ? null : wc.hostWebContents; } catch { return null; } };
 
-let registering = false; // trackTab em andamento: a "seleção" que vem dele não é de uma extensão
+let registering = false; // trackTab in progress: the "selection" coming from it isn't from an extension
 
-/** Cria o gerenciador de uma sessão de perfil (antes de carregar as extensões dela). */
+/** Creates a profile session's manager (before loading its extensions). */
 function attach(ses, partition) {
   if (managers.has(partition)) return managers.get(partition);
   const m = new ElectronChromeExtensions({
     session: ses,
     createTab: (details) => createTabFromExtension(details, partition),
-    // só quando uma extensão pede (chrome.tabs.update); a biblioteca também "seleciona" a 1ª aba que
-    // conhece numa janela, e isso fazia uma aba carregando em segundo plano roubar a vez da atual
+    // only when an extension asks (chrome.tabs.update); the library also "selects" the 1st tab it
+    // knows in a window, and that made a tab loading in the background steal the current one's turn
     selectTab: (wc) => { if (!registering) hostOf(wc)?.send('ext:tab-select', wc.id); },
     removeTab: (wc) => hostOf(wc)?.send('ext:tab-remove', wc.id),
-    createWindow: async (details) => { // a "janela nova" de uma extensão vira uma aba da janela em foco
+    createWindow: async (details) => { // an extension's "new window" becomes a tab of the focused window
       const url = Array.isArray(details.url) ? details.url[0] : details.url;
       const [wc] = await createTabFromExtension({ url, active: true }, partition);
       return winFor(wc);
     },
   });
-  // APIs que faltam (chrome.commands…), nas páginas e service workers das extensões
+  // missing APIs (chrome.commands…), in the extensions' pages and service workers
   for (const type of ['frame', 'service-worker']) {
     ses.registerPreloadScript({ type, filePath: require('path').join(__dirname, 'extension-shims.js') });
   }
@@ -59,7 +59,7 @@ function attach(ses, partition) {
 
 const managerOf = (ses) => ElectronChromeExtensions.fromSession(ses);
 
-/** Cada aba (webview) da sessão passa a existir para chrome.tabs. */
+/** Each tab (webview) of the session starts existing for chrome.tabs. */
 function trackTab(contents) {
   const m = managerOf(contents.session);
   const w = winFor(contents);
@@ -68,7 +68,7 @@ function trackTab(contents) {
   try { m.addTab(contents, w); } finally { registering = false; }
 }
 
-/** Itens que as extensões acrescentam ao menu do botão direito (chrome.contextMenus). */
+/** Items extensions add to the right-click menu (chrome.contextMenus). */
 const pendingClicks = new Map();
 let clickSeq = 0;
 function contextItems(contents, params) {
