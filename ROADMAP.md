@@ -312,7 +312,7 @@ Objetivo combinado: não é produto comercial, é um projeto aberto no GitHub. M
   - O Kona gasta 9% menos que o Chrome com 10 abas e fica empatado com 1 aba. O Edge gasta 13% menos que o Kona com 10 abas, quase tudo nas páginas: 1145 MB contra 1367 MB, com o mesmo número de processos.
   - O processo de vídeo (GPU) do Kona usa mais: 133 MB contra cerca de 95 MB no Chrome e no Edge, por causa dos efeitos da interface (desfoque, transparência). O processo principal usa menos: 86 MB contra 118 a 146 MB.
   - `tests/debug/memory-compare.js`: abre o Chrome e o Edge instalados e mede o Kona com o mesmo método. Leva uns 6 minutos.
-- [~] **O5. Publicar e manter atualizado** (junta o L7). Primeira Release no GitHub com a atualização automática; script de manutenção para a rotina mensal de subir o Electron/Chromium (castLabs), rodar os testes e gerar a Release. Decidir sobre a assinatura: grátis para open-source pela SignPath Foundation (pedido e aprovação) ou explicar no README como passar pelo aviso do SmartScreen. **Feito:** v0.2.0 publicada (2026-11-27), `npm run release` e `npm run update-electron`. **Falta:** decidir a assinatura.
+- [~] **O5. Publicar e manter atualizado** (junta o L7). Primeira Release no GitHub com a atualização automática; script de manutenção para a rotina mensal de subir o Electron/Chromium (castLabs), rodar os testes e gerar a Release. Decidir sobre a assinatura: grátis para open-source pela SignPath Foundation (pedido e aprovação) ou explicar no README como passar pelo aviso do SmartScreen. **Feito:** v0.2.0 (2026-11-27), v0.3.0 e v0.3.1 (2026-12-02) publicadas com `npm run release`; `npm run update-electron`; a atualização automática foi conferida na prática (Kona instalado 0.3.0 → 0.3.1 sozinho; precisa ficar aberto alguns minutos, a checagem roda 15 s depois de abrir e a cada 4 h). **Falta:** decidir a assinatura.
 - [x] **O7. Um perfil por janela (como o Chrome).** Pedido em 2026-11-27. Antes havia um "perfil atual" único para o Kona inteiro, e trocar de perfil pedia fechar as outras janelas.
   - Escolher outro perfil (menu de perfis ou Configurações › Perfis › Open): traz para a frente a janela dele, se houver; senão abre uma janela nova dele. Só troca na própria janela quando ela está sozinha e vazia (só a nova aba), ou ao apagar o perfil dela.
   - Cada janela guarda o seu perfil (`PROFILES.win`, vindo de `?partition=`; `data.current` é só o último usado, que decide a próxima abertura). A janela principal (guarda as abas e mostra os grupos) é uma por perfil; Ctrl+N abre no mesmo perfil.
@@ -375,15 +375,13 @@ Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 
   - Corrigido (2026-12-01): o botão é `flex` em coluna e não centralizava o conteúdo (`align-items`/`justify-content: center`). `tests/debug/first-profile.js` mede o desvio (0 px nos dois eixos) e salva a captura ampliada.
 
 ## R. Relatos de uso da 0.3.0 (2026-11-28 a 2026-11-30)
-Seis pontos do uso real. Branch `fix/field-bugs-0.3.1`.
+Cinco pontos do uso real, todos feitos na `0.3.1` (R1, R2, R3, R5, R6).
 - [x] **R1. Texto digitado some ao trocar de aba.** Começar a digitar na barra, ir para outra aba e voltar apagava o texto.
   - Feito: a aba guarda o rascunho (`t.draft`) quando se sai dela para outra aba e o devolve ao voltar (como o Chrome). Enter e Esc descartam; clicar na página reverte o texto; mudar de endereço também. Teste: `tests/harness.js` (sugestões).
 - [x] **R2. Menu do botão direito aparece longe do mouse.** Causa provável (o relato original não pôde ser reproduzido): o menu, quando não cabia, ia para o lado oposto do cursor e travava em 8 px da borda, ficando longe do clique.
   - Feito: o menu fica no clique; se não cabe, abre do outro lado só quando cabe lá; se não cabe em nenhum, desliza o mínimo (`fitMenu` em `renderer/context-menu.js`). Mais alto que a janela: `max-height` com rolagem, volta ao topo ao reabrir e a seta rola até o item. Teste: `tests/unit/dom/sweep.js` (posicionamento). Falta confirmar à mão perto das bordas e com zoom na página.
 - [x] **R3. Barra de endereço não fecha ao clicar na própria barra, fora do texto.** O clique no `.tab` tirava o foco no `mousedown`, mas o `click` focava o campo de novo.
   - Feito: se o campo já estava em edição no `mousedown`, o `click` só fecha. Teste: `tests/harness.js` (sugestões).
-- [?] **R4. Pichau: "Acessar com Google" não abre a janelinha de login.** Diagnóstico (de outra sessão, recuperado do stash `92f4191`): não é pop-up bloqueado. Em `https://www.pichau.com.br/account` o botão chama `navigator.credentials.get()` com `identity` (FedCM). O seletor de contas nativo não aparece no Electron 45.5.0 (Windows e Linux, perfil novo); o Chromium registra `UiDismissedNoEmbargo`, e desligar o FedCM não abre outro fluxo. Com um provedor FedCM local o endpoint recebe a conta, então o ponto de falha é o seletor.
-  - Sem correção no Kona: depende de o Electron suportar o seletor FedCM ou de a Pichau oferecer outro fluxo de login. Reavaliar a cada atualização do Electron.
 - [x] **R5. Ao abrir o Kona, digitar vai direto para a barra.** Antes só havia foco em Ctrl+T/botão de nova aba.
   - Feito: ao abrir com aba vazia (`kona://start`), um único foco no evento `load` (sem as retentativas do `focusAddress`), só se nada mais tiver o foco. Sem teste automático (o harness já nasce focado).
 - [x] **R6. Nova aba abre as pesquisas recentes sozinha.** Deveria só selecionar a barra e sugerir ao digitar.
@@ -417,9 +415,9 @@ Branch `release/0.3.1` (ex-`unit-tests`, com `fix/field-bugs-0.3.1` mesclada).
 
 ---
 
-## Resumo do que falta (2026-12-02 · branch `release/0.3.0`)
+## Resumo do que falta (2026-12-02 · `main`, versão 0.3.1 publicada)
 
-Todo o código planejado para a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, **P2** e **P3**) está concluído, empacotado (`npm run dist`) e validado na suíte nativa do Windows (**279 ok · 2 alertas · 0 falhas**). O que resta depende de decisão ou teste manual do usuário:
+Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, **P2**, **P3**) e a `0.3.1` (**R**, **S**, **T**: correções da barra de endereço, foco ao trocar de aba, menu de contexto, 6 bugs achados pelos testes e 200 testes unitários com 80% de cobertura). Validado na suíte nativa do Windows (**281 ok · 3 avisos de desempenho · 0 falhas**). O que resta depende de decisão ou teste manual do usuário:
 
 - **Decisão de assinatura (`O5` / `Q2d`):** escolher entre SignPath Foundation (grátis open-source), Certum, Azure Artifact Signing, certificado OV ou manter sem assinatura por enquanto (aviso do SmartScreen documentado no README).
 - **Verificações manuais (`O3`):**
@@ -432,3 +430,5 @@ Todo o código planejado para a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, 
   - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
   - **N20:** navegação real com leitor de tela (NVDA / Narrador).
 - **Adiado:** **N10** (traduzir páginas).
+- **Sem foco automático testado:** o foco ao abrir o Kona com aba vazia (**R5**) não tem teste automático (o harness já nasce focado); confirmado à mão em 2026-12-02.
+- **Sugestão em aberto (não pedida):** botão "Verificar atualizações" em Configurações, com log de erros do atualizador, que hoje engole os erros (`main/updater.js`).
