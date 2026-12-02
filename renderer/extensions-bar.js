@@ -1,9 +1,9 @@
 'use strict';
-// Extensões na barra de ferramentas, como no Chrome: o botão de quebra-cabeça abre a lista de
-// extensões do perfil; as fixadas aparecem direto na barra, com ícone e contador (o número de
-// anúncios bloqueados, por exemplo). Clicar abre a janelinha (popup) da extensão; o botão direito
-// traz Options, Pin/Unpin e Remove. Extensões novas já entram fixadas. A lógica de extensões
-// (APIs chrome.*, popups) está no processo principal (extensions.js).
+// Extensions on the toolbar, like Chrome: the puzzle button opens the profile's
+// extensions list; pinned ones show directly on the bar, with icon and badge (the number of
+// blocked ads, for example). Clicking opens the extension's little window (popup); right click
+// brings Options, Pin/Unpin and Remove. New extensions come in pinned. The extensions logic
+// (chrome.* APIs, popups) lives in the main process (extensions.js).
 
 const extBar = { state: null, observed: new Set(), known: null };
 const extPartition = () => (library.isPrivate() ? null : PROFILES.currentProfile().partition);
@@ -15,7 +15,7 @@ function extIconUrl(id, tabId) {
   if (a?.iconModified) q.set('t', a.iconModified);
   return `crx://extension-icon/${id}/32/2?${q}`;
 }
-/** Título e contador da extensão na aba ativa. */
+/** The extension's title and badge on the active tab. */
 function extInfo(id) {
   const a = extBar.state?.actions.find((x) => x.id === id) || {};
   const t = a.tabs?.[activeWcId()] || {};
@@ -31,7 +31,7 @@ async function refreshExtActions() {
   try { extBar.state = await api.extActionState(p); } catch { extBar.state = null; }
   renderExtBar();
 }
-// extensões novas (instaladas agora) entram fixadas; as que já existiam antes desta versão também
+// new extensions (installed now) come in pinned; the ones that existed before this version too
 function autoPin() {
   const ids = extensions.map((e) => e.id);
   if (!settings.knownExt) { settings.pinnedExt = [...new Set([...(settings.pinnedExt || []), ...ids])]; }
@@ -40,7 +40,7 @@ function autoPin() {
   saveSettings();
 }
 
-/* ───────────── Barra ───────────── */
+/* ───────────── Bar ───────────── */
 function renderExtBar() {
   const p = extPartition();
   const list = p ? extensions : [];
@@ -105,7 +105,7 @@ $('#ext-pinned').addEventListener('contextmenu', (e) => {
   extMenu(b.dataset.ext, e.clientX, e.clientY);
 });
 
-/* ───────────── Lista (quebra-cabeça) ───────────── */
+/* ───────────── List (puzzle) ───────────── */
 function renderExtPop() {
   const tab = activeWcId();
   const pins = pinnedIds();
@@ -160,24 +160,24 @@ document.addEventListener('mousedown', (e) => {
 api?.on('page:mousedown', () => closeExtPop());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && closeExtPop()) e.stopPropagation(); }, true);
 
-/* ───────────── Abas pedidas pelas extensões (chrome.tabs) ───────────── */
+/* ───────────── Tabs requested by extensions (chrome.tabs) ───────────── */
 api?.on('ext:tab-create', ({ id, url, active: focus }) => {
   const target = /^(https?|chrome-extension):/i.test(url) ? url : 'about:blank';
   const t = makeTab(target, { index: tabs.indexOf(active()) + 1 });
   ensureWebview(t);
   if (focus) activate(t.id); else render();
-  const reply = () => { try { api.extTabCreated(id, t.wv.getWebContentsId()); } catch { /* aba fechada */ } };
+  const reply = () => { try { api.extTabCreated(id, t.wv.getWebContentsId()); } catch { /* tab closed */ } };
   t.wv?.addEventListener('did-attach', reply, { once: true });
 });
 const tabByWc = (wcId) => tabs.find((t) => { try { return t.wv?.getWebContentsId() === wcId; } catch { return false; } });
 api?.on('ext:tab-select', (wcId) => { const t = tabByWc(wcId); if (t) activate(t.id); });
 api?.on('ext:tab-remove', (wcId) => { const t = tabByWc(wcId); if (t) closeTab(t.id, { force: true }); });
 
-/* ───────────── Ligações ───────────── */
+/* ───────────── Bindings ───────────── */
 api?.on('browserAction.update', () => refreshExtActions());
 api?.on('ext:changed', () => { setTimeout(async () => { await refreshExtensions(); autoPin(); refreshExtActions(); }, 50); });
 library.onChange((what) => { if (what === 'profile' || what === 'sets') { extBar.observed.clear(); setTimeout(refreshExtActions, 300); } });
-/** Chamado ao trocar de aba: contador por aba e a aba ativa para as extensões. */
+/** Called when switching tabs: per-tab badge and the active tab for the extensions. */
 function extTabChanged() {
   const id = activeWcId();
   if (id >= 0) api?.extTabSelected(id).catch(() => {});

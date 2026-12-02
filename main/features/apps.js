@@ -1,20 +1,20 @@
-// Sites instalados como aplicativo (N11). Cada app tem: nome, endereço inicial, escopo (o pedaço do
-// site que é "dele"), o perfil (partição) onde foi instalado e um ícone. No Windows ganha atalho no
-// menu Iniciar (e, se a pessoa quiser, na área de trabalho) que abre o Kona com --kona-app=<id>, e
-// identidade própria na barra de tarefas (dá para fixar como um app).
-// A janela do app é a própria interface do Kona no "modo app" (ver main.js e renderer/app-mode.js).
+// Sites installed as apps (N11). Each app has: name, start address, scope (the part of the
+// site that is "its own"), the profile (partition) where it was installed and an icon. On Windows it gets a
+// Start menu shortcut (and, if the person wants, a desktop one) that opens Kona with --kona-app=<id>, and
+// its own taskbar identity (it can be pinned like an app).
+// The app window is Kona's own UI in "app mode" (see main.js and renderer/app-mode.js).
 const { app, nativeImage, shell, webContents } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { onUi, handleUi } = require('./ipc');
+const { onUi, handleUi } = require('../ipc');
 
 const ARG = '--kona-app=';
 const validPartition = (p) => typeof p === 'string' && /^persist:kona(-[a-z0-9]{4,32})?$/.test(p);
 const isWeb = (u) => typeof u === 'string' && /^https?:\/\/[^\s]+$/i.test(u) && u.length < 4000;
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 
-/* ───────────── Lista dos apps (userData/apps.json) ───────────── */
+/* ───────────── App list (userData/apps.json) ───────────── */
 const dir = () => path.join(app.getPath('userData'), 'apps');
 const file = () => path.join(app.getPath('userData'), 'apps.json');
 let cache = null;
@@ -27,7 +27,7 @@ function save() {
   try { fs.writeFileSync(file(), JSON.stringify(list(), null, 1)); } catch (err) { console.error('apps: save failed', err?.message); }
 }
 const get = (id) => list().find((a) => a.id === id) || null;
-/** O app (se houver) cujo escopo contém o endereço, no perfil dado. */
+/** The app (if any) whose scope contains the address, in the given profile. */
 const appFor = (url, partition) => (isWeb(url) ? list().filter((a) => a.partition === partition && url.startsWith(a.scope)).sort((a, b) => b.scope.length - a.scope.length)[0] || null : null);
 const appIdFrom = (argv) => {
   const a = (argv || []).find((x) => typeof x === 'string' && x.startsWith(ARG));
@@ -35,8 +35,8 @@ const appIdFrom = (argv) => {
   return /^[a-f0-9]{12}$/.test(id) ? id : null;
 };
 
-/* ───────────── Ícones ─────────────
-   O .ico do atalho guarda as imagens em PNG (aceito pelo Windows desde o Vista). */
+/* ───────────── Icons ─────────────
+   The shortcut's .ico stores PNG images (accepted by Windows since Vista). */
 function icoFrom(img) {
   const pngs = [256, 48, 32, 16].map((s) => ({ s, buf: img.resize({ width: s, height: s, quality: 'best' }).toPNG() }));
   const head = Buffer.alloc(6 + 16 * pngs.length);
@@ -51,7 +51,7 @@ function icoFrom(img) {
   });
   return Buffer.concat([head, ...pngs.map((p) => p.buf)]);
 }
-/** Imagem quadrada 256×256 (centralizada, sem distorcer). */
+/** A 256×256 square image (centered, without distortion). */
 function squareIcon(img) {
   const { width, height } = img.getSize();
   if (!width || !height) return null;
@@ -59,14 +59,14 @@ function squareIcon(img) {
   const side = Math.min(width, height);
   return img.crop({ x: Math.floor((width - side) / 2), y: Math.floor((height - side) / 2), width: side, height: side }).resize({ width: 256, height: 256, quality: 'best' });
 }
-/** O ícone do app (64 px) para a interface. */
+/** The app icon (64 px) for the UI. */
 function iconData(id) {
   const img = nativeImage.createFromPath(iconPaths(id).png);
   return img.isEmpty() ? '' : img.resize({ width: 64, height: 64, quality: 'best' }).toDataURL();
 }
 const iconPaths = (id) => ({ png: path.join(dir(), `${id}.png`), ico: path.join(dir(), `${id}.ico`) });
 
-/* ───────────── O que a página oferece (manifest) ───────────── */
+/* ───────────── What the page offers (manifest) ───────────── */
 async function fetchWith(ses, url, timeout = 8000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeout);
@@ -98,7 +98,7 @@ async function inspect(wc) {
       const abs = (u) => { try { return new URL(u, page.manifest).href; } catch { return ''; } };
       out.name = String(m.name || m.short_name || out.name);
       const start = abs(m.start_url || '/');
-      // o endereço inicial e o escopo precisam ser do mesmo site da página (como no Chrome)
+      // the start address and the scope must be on the same site as the page (as in Chrome)
       if (isWeb(start) && new URL(start).origin === origin) out.startUrl = start;
       const scope = m.scope ? abs(m.scope) : out.startUrl.replace(/[^/]*$/, '');
       if (isWeb(scope) && new URL(scope).origin === origin && out.startUrl.startsWith(scope)) out.scope = scope;
@@ -107,7 +107,7 @@ async function inspect(wc) {
       candidates = [...icons.filter((i) => !/monochrome/.test(i.purpose || '')).map((i) => ({ src: abs(i.src), size: sizeOf(i.sizes), type: i.type || '' })), ...candidates];
     }
   }
-  // o maior ícone em PNG/JPEG/ICO (SVG não serve para o atalho); de preferência entre 144 e 512
+  // the largest PNG/JPEG/ICO icon (SVG doesn't work for the shortcut); preferably between 144 and 512
   candidates = candidates.filter((c) => isWeb(c.src) && !/svg/i.test(c.type) && !/\.svg(\?|$)/i.test(c.src));
   candidates.sort((a, b) => (b.size >= 144 && b.size <= 512 ? 1000 : 0) + b.size - ((a.size >= 144 && a.size <= 512 ? 1000 : 0) + a.size));
   for (const c of candidates.slice(0, 6)) {
@@ -121,12 +121,12 @@ async function inspect(wc) {
   return out;
 }
 
-/* ───────────── Atalhos do Windows ───────────── */
+/* ───────────── Windows shortcuts ───────────── */
 const appUserModelId = (id) => `com.ruben-acevedo.kona.app.${id}`;
-// No Kona de desenvolvimento o executável é o electron.exe: o atalho também leva a pasta do app
+// In development Kona the executable is electron.exe: the shortcut also carries the app folder
 const launchArgs = (id) => [...(app.isPackaged ? [] : [`"${app.getAppPath()}"`]), `${ARG}${id}`].join(' ');
 const shortcutDirs = () => {
-  const base = process.env.KONA_SHORTCUT_DIR; // testes: uma pasta à parte, sem mexer no menu Iniciar
+  const base = process.env.KONA_SHORTCUT_DIR; // tests: a separate folder, without touching the Start menu
   return {
     start: base ? path.join(base, 'Start Menu') : path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Kona Apps'),
     desktop: base ? path.join(base, 'Desktop') : app.getPath('desktop'),
@@ -151,21 +151,41 @@ function writeShortcuts(a) {
   return made;
 }
 function removeShortcuts(a) {
-  for (const p of a.shortcuts || []) { try { fs.rmSync(p, { force: true }); } catch { /* já não existe */ } }
-  // pasta "Kona Apps" vazia: sai do menu Iniciar
-  try { const { start } = shortcutDirs(); if (!fs.readdirSync(start).length) fs.rmdirSync(start); } catch { /* não existe */ }
+  for (const p of a.shortcuts || []) { try { fs.rmSync(p, { force: true }); } catch { /* already gone */ } }
+  // empty "Kona Apps" folder: leaves the Start menu
+  try { const { start } = shortcutDirs(); if (!fs.readdirSync(start).length) fs.rmdirSync(start); } catch { /* doesn't exist */ }
 }
 
 /* ───────────── Registro (IPC) ───────────── */
+const publicInfo = (a) => a && ({ id: a.id, name: a.name, startUrl: a.startUrl, scope: a.scope, partition: a.partition, themeColor: a.themeColor, icon: iconData(a.id), desktop: !!a.desktop });
+let hooks = { appWindows: () => [], broadcast: () => {} };
+const changed = () => hooks.broadcast('apps:changed', list().map(publicInfo));
+
+/** Uninstalls an app: shortcuts, icons, record and open windows. */
+function uninstall(id) {
+  const a = get(id);
+  if (!a) return false;
+  removeShortcuts(a);
+  for (const f of Object.values(iconPaths(id))) { try { fs.rmSync(f, { force: true }); } catch { /* already gone */ } }
+  cache = list().filter((x) => x.id !== id);
+  save();
+  for (const w of hooks.appWindows(id)) w.close();
+  changed();
+  return true;
+}
+/** Deleted profile: the apps installed in it go too. */
+function forgetProfile(partition) {
+  for (const a of list().filter((x) => x.partition === partition)) uninstall(a.id);
+}
+
 function register({ openAppWindow, openInBrowser, appWindows, broadcast }) {
-  const publicInfo = (a) => a && ({ id: a.id, name: a.name, startUrl: a.startUrl, scope: a.scope, partition: a.partition, themeColor: a.themeColor, icon: iconData(a.id), desktop: !!a.desktop });
-  const changed = () => broadcast('apps:changed', list().map(publicInfo));
+  hooks = { appWindows, broadcast };
 
   handleUi('app:inspect', (_e, wcId) => {
     const wc = webContents.fromId(Number(wcId));
     return wc && wc.getType() === 'webview' ? inspect(wc) : null;
   });
-  // a aba tem um app instalado para ela? (o ícone da barra mostra "Abrir no app")
+  // does the tab have an app installed for it? (the bar icon shows "Open in app")
   handleUi('app:check', async (_e, wcId, partition) => {
     const wc = webContents.fromId(Number(wcId));
     if (!wc || wc.getType() !== 'webview') return null;
@@ -200,18 +220,8 @@ function register({ openAppWindow, openInBrowser, appWindows, broadcast }) {
   handleUi('app:list', () => list().map(publicInfo));
   handleUi('app:get', (_e, id) => publicInfo(get(id)));
   handleUi('app:open', (_e, id, url) => { const a = get(id); if (a) openAppWindow(a, isWeb(url) && url.startsWith(a.scope) ? url : a.startUrl); return !!a; });
-  handleUi('app:uninstall', (_e, id) => {
-    const a = get(id);
-    if (!a) return false;
-    removeShortcuts(a);
-    for (const f of Object.values(iconPaths(id))) { try { fs.rmSync(f, { force: true }); } catch { /* já não existe */ } }
-    cache = list().filter((x) => x.id !== id);
-    save();
-    for (const w of appWindows(id)) w.close();
-    changed();
-    return true;
-  });
+  handleUi('app:uninstall', (_e, id) => uninstall(id));
   onUi('app:browser', (_e, url) => openInBrowser(typeof url === 'string' ? url : ''));
 }
 
-module.exports = { register, list, get, appIdFrom, appUserModelId, launchArgs, iconPaths, ARG };
+module.exports = { register, list, get, forgetProfile, appIdFrom, appUserModelId, launchArgs, iconPaths, ARG };

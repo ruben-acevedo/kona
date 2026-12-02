@@ -1,16 +1,16 @@
-// Pré-visualização de impressão (N13). A tela é da interface (renderer/print-ui.js); aqui ficam a
-// prévia (a página vira PDF com as mesmas opções que irão para a impressora), a lista de impressoras,
-// a impressão direta na impressora escolhida e o "Salvar como PDF".
+// Print preview (N13). The screen belongs to the UI (renderer/print-ui.js); here live the
+// preview (the page becomes a PDF with the same options that go to the printer), the printer list,
+// direct printing on the chosen printer and "Save as PDF".
 const { app, dialog, session, webContents } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { handleUi } = require('./ipc');
+const { handleUi } = require('../ipc');
 
-const PREVIEW_PARTITION = 'kona-print-preview'; // a prévia aparece num <webview> desta sessão (só na memória)
+const PREVIEW_PARTITION = 'kona-print-preview'; // the preview shows in a <webview> of this session (in memory only)
 const tmpDir = () => path.join(app.getPath('temp'), 'kona-print');
 const PAPER = { A4: 'A4', A3: 'A3', A5: 'A5', Letter: 'Letter', Legal: 'Legal', Tabloid: 'Tabloid' };
-// margens: as mesmas medidas na prévia e na impressora (polegadas)
+// margins: the same sizes in the preview and on the printer (inches)
 const MARGIN_IN = { default: 0.4, none: 0, minimum: 0.16 };
 
 const pageOf = (wcId) => {
@@ -18,7 +18,7 @@ const pageOf = (wcId) => {
   return wc && !wc.isDestroyed() && wc.getType() === 'webview' ? wc : null;
 };
 
-/** "1-3, 5" → [{from:0,to:2},{from:4,to:4}] (as páginas contam de 1 para a pessoa). null = inválido. */
+/** "1-3, 5" → [{from:0,to:2},{from:4,to:4}] (pages count from 1 for the person). null = invalid. */
 function parseRanges(text, total = Infinity) {
   const s = String(text || '').trim();
   if (!s) return [];
@@ -50,11 +50,11 @@ function sanitize(o = {}) {
   };
 }
 
-// cabeçalho e rodapé como os do Chrome: data e título em cima, endereço e "1/3" embaixo
+// header and footer like Chrome's: date and title at the top, address and "1/3" at the bottom
 const HF = (inner) => `<div style="font-size:8px;font-family:system-ui,sans-serif;width:100%;display:flex;justify-content:space-between;padding:0 0.4in;color:#444">${inner}</div>`;
 const pdfOptions = (o, ranges) => {
   const m = MARGIN_IN[o.margins];
-  // com cabeçalho e rodapé, o Chromium precisa de espaço em cima e embaixo para eles
+  // with header and footer, Chromium needs room at the top and bottom for them
   const tb = o.headerFooter ? Math.max(m, 0.4) : m;
   return {
     landscape: o.landscape, printBackground: o.background, scale: o.scale / 100, pageSize: o.pageSize,
@@ -67,7 +67,7 @@ const pdfOptions = (o, ranges) => {
 };
 const countPages = (buf) => (buf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
 
-// total de páginas do documento inteiro (para validar "1-3, 5" e mostrar "de N"), por aba e opções
+// total pages of the whole document (to validate "1-3, 5" and show "of N"), per tab and options
 const totals = new Map();
 async function totalPages(wc, o) {
   const key = `${wc.id}|${wc.getURL()}|${o.landscape}|${o.pageSize}|${o.margins}|${o.scale}|${o.headerFooter}`;
@@ -80,8 +80,8 @@ async function totalPages(wc, o) {
 }
 
 function register() {
-  // a sessão da prévia não guarda nada e só abre arquivos da pasta de prévias (a sessão só existe
-  // depois que o Electron fica pronto)
+  // the preview session keeps nothing and only opens files from the previews folder (the session only exists
+  // once Electron is ready)
   app.whenReady().then(() => {
     session.fromPartition(PREVIEW_PARTITION).webRequest.onBeforeRequest((d, cb) => {
       if (d.url.startsWith('file:') && !decodeURIComponent(d.url).replace(/\\/g, '/').toLowerCase().includes(tmpDir().replace(/\\/g, '/').toLowerCase())) { cb({ cancel: true }); return; }
@@ -95,10 +95,10 @@ function register() {
     return list.map((p) => ({ name: p.name, displayName: p.displayName || p.name, isDefault: !!p.isDefault }));
   });
 
-  // a prévia: PDF numa pasta temporária (a anterior desta aba é apagada)
+  // the preview: a PDF in a temporary folder (this tab's previous one is deleted)
   const lastFile = new Map();
-  const open = new Set(); // abas com a tela de imprimir aberta
-  // no Windows o PDF fica preso enquanto a prévia o mostra: tenta apagar de novo um pouco depois
+  const open = new Set(); // tabs with the print screen open
+  // on Windows the PDF stays locked while the preview shows it: try deleting again a bit later
   const discard = (f, tries = 4) => fs.rm(f, { force: true }, (err) => { if (err && tries > 1) setTimeout(() => discard(f, tries - 1), 1500); });
   handleUi('print:preview', async (_e, wcId, opts) => {
     const wc = pageOf(wcId);
@@ -113,7 +113,7 @@ function register() {
       fs.mkdirSync(tmpDir(), { recursive: true });
       const file = path.join(tmpDir(), `${crypto.randomBytes(6).toString('hex')}.pdf`);
       fs.writeFileSync(file, buf);
-      // a tela fechou enquanto o PDF era gerado: não fica arquivo para trás
+      // the screen closed while the PDF was being generated: no file is left behind
       if (!open.has(wcId)) { discard(file); return { error: 'gone' }; }
       const old = lastFile.get(wcId);
       if (old) discard(old);
@@ -131,7 +131,7 @@ function register() {
     return true;
   });
 
-  // direto na impressora escolhida, com as opções da tela (sem a janela do Windows)
+  // straight to the chosen printer, with the screen's options (without Windows' dialog)
   handleUi('print:run', async (_e, wcId, printer, opts) => {
     const wc = pageOf(wcId);
     if (!wc || typeof printer !== 'string') return { ok: false, reason: 'gone' };
@@ -149,7 +149,7 @@ function register() {
       }, (ok, reason) => resolve({ ok, reason: ok ? '' : String(reason || '') }));
     });
   });
-  // a janela de impressão do Windows (opções do driver da impressora)
+  // Windows' print dialog (the printer driver's options)
   handleUi('print:system', (_e, wcId) => { const wc = pageOf(wcId); if (wc) wc.print({}, () => {}); return !!wc; });
 
   handleUi('print:pdf', async (e, wcId, opts) => {
@@ -161,7 +161,7 @@ function register() {
     if (ranges === null) return { ok: false, reason: 'pages' };
     const { BrowserWindow } = require('electron');
     const name = `${(wc.getTitle() || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'page'}.pdf`;
-    const target = process.env.KONA_PDF_TARGET; // testes: sem a janela de salvar
+    const target = process.env.KONA_PDF_TARGET; // tests: without the save dialog
     const r = target ? { canceled: false, filePath: target } : await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {
       defaultPath: path.join(app.getPath('downloads'), name), filters: [{ name: 'PDF', extensions: ['pdf'] }],
     });
@@ -171,8 +171,8 @@ function register() {
     return { ok: true, path: r.filePath, pages: countPages(buf) };
   });
 
-  // ao fechar o Kona, as prévias que sobraram vão embora
-  app.on('will-quit', () => { try { fs.rmSync(tmpDir(), { recursive: true, force: true }); } catch { /* em uso */ } });
+  // when Kona closes, leftover previews go away
+  app.on('will-quit', () => { try { fs.rmSync(tmpDir(), { recursive: true, force: true }); } catch { /* in use */ } });
 }
 
 module.exports = { register, PREVIEW_PARTITION, parseRanges };

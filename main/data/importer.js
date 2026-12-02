@@ -1,20 +1,20 @@
-// Importar de outro navegador (Chrome, Edge, Brave): favoritos (com pastas), histórico e extensões.
-// Lê os arquivos do perfil do navegador direto do disco. O histórico (SQLite) é copiado antes de
-// abrir, para funcionar com o navegador aberto. Senhas e cookies não: o Chrome os criptografa de
-// um jeito que só ele lê. Extensões são reinstaladas da Chrome Web Store (as configurações
-// internas de cada uma não vêm).
+// Import from another browser (Chrome, Edge, Brave): favorites (with folders), history and extensions.
+// Reads the browser profile's files straight from disk. The history (SQLite) is copied before
+// opening, so it works with the browser open. Passwords and cookies don't: Chrome encrypts them in
+// a way only it can read. Extensions are reinstalled from the Chrome Web Store (each one's internal
+// settings don't come along).
 const { app, nativeImage } = require('electron');
 const fs = require('fs');
-const { tl } = require('./i18n');
+const { tl } = require('../i18n');
 const os = require('os');
 const path = require('path');
 const { installExtension } = require('electron-chrome-web-store');
 
-const WEBKIT_EPOCH_MS = 11644473600000; // o Chromium conta microssegundos desde 1601
-// as datas do Chromium passam do maior inteiro seguro do JS: a conversão para ms (Unix) é feita no SQL
+const WEBKIT_EPOCH_MS = 11644473600000; // Chromium counts microseconds since 1601
+// Chromium's dates exceed JS's largest safe integer: the conversion to ms (Unix) is done in SQL
 const T_MS = `(last_visit_time / 1000 - ${WEBKIT_EPOCH_MS})`;
 const STORE_UPDATE = /^https:\/\/clients2\.google\.com\/service\/update2\/crx/;
-const MAX_VISITS = 600; // os mesmos limites do histórico do Kona (renderer/omnibox.js)
+const MAX_VISITS = 600; // the same limits as Kona's history (renderer/omnibox.js)
 const MAX_SEARCHES = 300;
 
 function browserDirs() {
@@ -36,7 +36,7 @@ function browserDirs() {
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch { return null; } };
 
-/** Navegadores e perfis encontrados: [{ id: 'chrome:Default', browser, profile }]. */
+/** Browsers and profiles found: [{ id: 'chrome:Default', browser, profile }]. */
 function sources() {
   const out = [];
   for (const [key, browser, dir] of browserDirs()) {
@@ -51,7 +51,7 @@ function sources() {
   return out;
 }
 
-/* ───────────── Favoritos ───────────── */
+/* ───────────── Favorites ───────────── */
 let seq = 0;
 const nid = () => `i${Date.now().toString(36)}${(seq++).toString(36)}`;
 function convert(node) {
@@ -62,7 +62,7 @@ function convert(node) {
 function readBookmarks(dir) {
   const roots = readJson(path.join(dir, 'Bookmarks'))?.roots;
   if (!roots) return [];
-  // a barra de favoritos vai para o nível principal; "Outros" e "Celular" viram pastas
+  // the favorites bar goes to the top level; "Other" and "Mobile" become folders
   const list = (roots.bookmark_bar?.children || []).map(convert).filter(Boolean);
   for (const [k, title] of [['other', tl('Other favorites')], ['synced', tl('Mobile favorites')]]) {
     const f = roots[k] && convert(roots[k]);
@@ -72,7 +72,7 @@ function readBookmarks(dir) {
 }
 const countUrls = (list) => list.reduce((n, b) => n + (b.folder ? countUrls(b.children) : 1), 0);
 
-/* ───────────── Histórico ───────────── */
+/* ───────────── History ───────────── */
 function readHistory(dir) {
   const src = path.join(dir, 'History');
   if (!fs.existsSync(src)) return { visits: [], searches: [] };
@@ -81,7 +81,7 @@ function readHistory(dir) {
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(tmp, { readOnly: true });
   try {
-    // os mais recentes e os mais visitados, até o limite do Kona
+    // the most recent and the most visited, up to Kona's limit
     const recent = db.prepare(`SELECT url, title, visit_count n, ${T_MS} t FROM urls
       WHERE hidden = 0 AND url LIKE 'http%' ORDER BY last_visit_time DESC LIMIT ${Math.round(MAX_VISITS * 0.65)}`).all();
     const frequent = db.prepare(`SELECT url, title, visit_count n, ${T_MS} t FROM urls
@@ -96,7 +96,7 @@ function readHistory(dir) {
       searches = db.prepare(`SELECT k.term q, MAX(u.last_visit_time / 1000 - ${WEBKIT_EPOCH_MS}) t, COUNT(*) n FROM keyword_search_terms k
         JOIN urls u ON u.id = k.url_id GROUP BY k.normalized_term ORDER BY t DESC LIMIT ${MAX_SEARCHES}`).all()
         .filter((r) => r.q).map((r) => ({ q: String(r.q), n: Number(r.n) || 1, t: Math.max(0, Number(r.t) || 0) }));
-    } catch { /* tabela ausente em versões antigas: segue sem buscas */ }
+    } catch { /* table missing in old versions: carry on without searches */ }
     return { visits: [...byUrl.values()].sort((a, b) => b.t - a.t), searches };
   } finally {
     db.close();
@@ -104,9 +104,9 @@ function readHistory(dir) {
   }
 }
 
-/* ───────────── Endereços (preenchimento automático) ─────────────
-   Ficam em "Web Data". Os cartões não: o Chrome os tranca com uma chave que só ele abre. */
-// tipos de campo do Chrome (components/autofill/core/browser/field_types.h)
+/* ───────────── Addresses (autofill) ─────────────
+   They live in "Web Data". Cards don't: Chrome locks them with a key only it can open. */
+// Chrome's field types (components/autofill/core/browser/field_types.h)
 const ADDR_TYPES = { 7: 'name', 3: 'given', 5: 'family', 9: 'email', 14: 'tel', 60: 'org', 77: 'street-address', 30: 'line1', 31: 'line2', 33: 'city', 34: 'state', 35: 'postal', 36: 'country', 81: 'neighborhood' };
 function toAddress(f) {
   const lines = String(f['street-address'] || [f.line1, f.line2].filter(Boolean).join('\n')).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -126,7 +126,7 @@ function readAddresses(dir) {
   const db = new DatabaseSync(tmp, { readOnly: true });
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
   try {
-    // formato atual (addresses + address_type_tokens) ou o anterior (local_addresses…)
+    // current format (addresses + address_type_tokens) or the previous one (local_addresses…)
     for (const [main, tokens] of [['addresses', 'address_type_tokens'], ['local_addresses', 'local_addresses_type_tokens']]) {
       if (!tables.has(main) || !tables.has(tokens)) continue;
       const byGuid = new Map();
@@ -140,7 +140,7 @@ function readAddresses(dir) {
       const list = order.filter((g) => byGuid.has(g)).map((g) => toAddress(byGuid.get(g)));
       if (list.length) return list.slice(0, 100);
     }
-    // formato antigo (autofill_profiles + nomes, e-mails e telefones em tabelas à parte)
+    // old format (autofill_profiles + names, emails and phones in separate tables)
     if (tables.has('autofill_profiles')) {
       const one = (table, col, guid) => { try { return db.prepare(`SELECT ${col} v FROM ${table} WHERE guid = ? LIMIT 1`).get(guid)?.v || ''; } catch { return ''; } };
       return db.prepare('SELECT guid, company_name, street_address, dependent_locality, city, state, zipcode, country_code FROM autofill_profiles ORDER BY use_count DESC LIMIT 100').all()
@@ -157,7 +157,7 @@ function readAddresses(dir) {
   }
 }
 
-/* ───────────── Extensões ───────────── */
+/* ───────────── Extensions ───────────── */
 function localized(extDir, manifest, text) {
   const m = /^__MSG_(.+)__$/.exec(text || '');
   if (!m) return text || '';
@@ -177,7 +177,7 @@ function iconOf(extDir, manifest) {
   const img = nativeImage.createFromPath(path.join(extDir, icons[size]));
   return img.isEmpty() ? null : img.resize({ width: 40, quality: 'best' }).toDataURL();
 }
-/** Extensões da Chrome Web Store instaladas pela pessoa (sem as internas do navegador e sem temas). */
+/** Chrome Web Store extensions installed by the person (without the browser's internal ones and without themes). */
 function readExtensions(dir) {
   const prefs = { ...(readJson(path.join(dir, 'Preferences'))?.extensions?.settings || {}),
     ...(readJson(path.join(dir, 'Secure Preferences'))?.extensions?.settings || {}) };
@@ -200,7 +200,7 @@ function readExtensions(dir) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** O que dá para importar de uma fonte (sem mudar nada no Kona). */
+/** What can be imported from a source (without changing anything in Kona). */
 function read(id) {
   const src = sources().find((s) => s.id === id);
   if (!src) return null;
@@ -215,8 +215,8 @@ function read(id) {
 }
 
 /**
- * A extensão ainda está na Chrome Web Store? A loja responde 204 (vazio) para as que saíram dela.
- * null = não deu para saber (sem internet): a instalação tenta mesmo assim.
+ * Is the extension still in the Chrome Web Store? The store answers 204 (empty) for the ones that left it.
+ * null = couldn't tell (no internet): the install tries anyway.
  */
 async function inStore(id) {
   const url = `https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx2,crx3&x=${encodeURIComponent(`id=${id}&uc`)}&prodversion=${process.versions.chrome}`;
@@ -226,7 +226,7 @@ async function inStore(id) {
   } catch { return null; }
 }
 
-/** Liga os canais da interface. A sessão e a pasta de extensões são as do perfil da janela que pediu. */
+/** Wires the UI channels. The session and the extensions folder are those of the profile of the window that asked. */
 function registerImporter(handleUi, { sessionFor, extensionsPathFor }) {
   handleUi('import:sources', () => sources().map(({ id, browser, profile }) => ({ id, browser, profile })));
   handleUi('import:read', async (_e, id) => {

@@ -1,7 +1,7 @@
-// G3: o que o Kona lê como navegador padrão neste Windows (só leitura).
+// G3: what Kona reads as the default browser on this Windows machine (read-only).
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-defstatus-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {

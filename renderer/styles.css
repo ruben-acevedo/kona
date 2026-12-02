@@ -2,8 +2,8 @@
 :root, #start.tone-light, #toolbar.tone-light {
   --acrylic: rgba(246, 246, 249, 0.6);
   --accent: #0a7aff;
-  --accent-fill: #0071e3; /* botões com texto branco: contraste AA */
-  --accent-text: #0066cc; /* texto e ícones na cor de destaque */
+  --accent-fill: #0071e3; /* buttons with white text: AA contrast */
+  --accent-text: #0066cc; /* text and icons in the accent color */
   --text: #1d1d1f;
   --text-2: rgba(60, 60, 67, 0.76);
   --text-3: rgba(60, 60, 67, 0.5);
@@ -22,7 +22,7 @@
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.06), 0 18px 50px rgba(0, 0, 0, 0.16);
   --close: #e5484d;
   --toolbar-h: 52px;
-  --info-h: 0px; /* barra de aviso (navegador padrão), abaixo da barra de ferramentas */
+  --info-h: 0px; /* notice bar (default browser), below the toolbar */
   --top-h: calc(var(--toolbar-h) + var(--info-h));
   --sidebar-w: 260px;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
@@ -36,7 +36,7 @@
   --text-2: rgba(235, 235, 245, 0.7);
   --text-3: rgba(235, 235, 245, 0.45);
   --glass: rgba(60, 60, 66, 0.42);
-  --glass-strong: rgba(44, 44, 48, 0.9); /* opaco o bastante para o texto secundário passar de 4.5:1 sobre uma página branca */
+  --glass-strong: rgba(44, 44, 48, 0.9); /* opaque enough for secondary text to pass 4.5:1 over a white page */
   --glass-hover: rgba(255, 255, 255, 0.08);
   --glass-press: rgba(255, 255, 255, 0.14);
   --stroke: rgba(255, 255, 255, 0.08);
@@ -59,7 +59,7 @@ body {
   transition: background .3s;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
-/* foco do teclado: anel na cor de destaque (o mouse não mostra; :focus-visible decide) */
+/* keyboard focus: ring in the accent color (the mouse doesn't show it; :focus-visible decides) */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 webview:focus-visible, .tab .addr input:focus-visible, #fb-input:focus-visible { outline: none; }
 
@@ -74,14 +74,14 @@ webview:focus-visible, .tab .addr input:focus-visible, #fb-input:focus-visible {
   box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow);
 }
 
-/* ───────────── Barra de ferramentas ───────────── */
+/* ───────────── Toolbar ───────────── */
 #toolbar {
   position: fixed; inset: 0 0 auto 0; height: var(--toolbar-h); color: var(--text);
   display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px;
   z-index: 30; -webkit-app-region: drag;
 }
-/* Acrílico: UMA camada de desfoque para a barra inteira (tom + grão sutil).
-   Nas abas de site não há nada atrás da barra para desfocar: ela fica sólida e o desfoque desliga. */
+/* Acrylic: ONE blur layer for the whole bar (tone + subtle grain).
+   On site tabs there's nothing behind the bar to blur: it turns solid and the blur goes off. */
 #toolbar::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-color: var(--acrylic);
@@ -91,7 +91,7 @@ webview:focus-visible, .tab .addr input:focus-visible, #fb-input:focus-visible {
   transition: background-color .3s var(--ease);
 }
 body.on-web #toolbar::before, body.ov-open #toolbar::before { background-color: var(--bar-solid); backdrop-filter: none; }
-/* Dentro da barra o vidro já vem do acrílico: sem desfoque em dobro nos botões e na aba ativa */
+/* Inside the bar the glass already comes from the acrylic: no double blur on the buttons and the active tab */
 #toolbar .glass, #toolbar .tab.active { backdrop-filter: none; }
 #toolbar button, #toolbar input, #tabs .tab { -webkit-app-region: no-drag; }
 
@@ -106,11 +106,11 @@ body.on-web #toolbar::before, body.ov-open #toolbar::before { background-color: 
 .tb:disabled { opacity: 0.28; background: none; transform: none; }
 .tb.text { width: auto; padding: 0 14px; font-weight: 600; color: var(--accent-text); }
 .tb.small { width: 28px; height: 28px; }
-/* ícone com tamanho par num botão par: margens inteiras, o × fica no centro exato (sem meio pixel) */
+/* even icon size in an even button: whole margins, the × sits at the exact center (no half pixel) */
 .tb.small .ic { width: 18px; height: 18px; }
 .tb.on { color: var(--accent-text); }
 
-/* Controles da janela (estilo Windows, monocromáticos) */
+/* Window controls (Windows style, monochrome) */
 .winctl { display: flex; align-items: center; gap: 2px; margin-left: 4px; flex: none; }
 .wc {
   width: 38px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--text-2);
@@ -123,12 +123,12 @@ body.on-web #toolbar::before, body.ov-open #toolbar::before { background-color: 
 .wc.close:active { background: color-mix(in srgb, var(--close) 85%, #000); }
 body.blurred .wc { color: var(--text-3); }
 
-/* ───────────── Abas compactas ───────────── */
+/* ───────────── Compact tabs ───────────── */
 #tabs {
   contain: layout; flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 4px;
   padding: 0 4px 0 var(--pad-l, 4px); transition: padding-left .45s var(--ease);
 }
-/* Quando as abas não cabem, a faixa rola na horizontal (roda do mouse) com as bordas esmaecidas */
+/* When the tabs don't fit, the strip scrolls horizontally (mouse wheel) with faded edges */
 #tabs.overflowing {
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding-inline: 28px;
   mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
@@ -204,7 +204,7 @@ body.blurred .wc { color: var(--text-3); }
 .tab.active.done .progress { opacity: 0; transform: scaleX(1); transition: opacity .4s .15s, transform .2s; }
 @keyframes progress { 0% { transform: scaleX(0.05); } 30% { transform: scaleX(0.55); } 100% { transform: scaleX(0.9); } }
 
-/* ───────────── Barra lateral ───────────── */
+/* ───────────── Sidebar ───────────── */
 #sidebar {
   position: fixed; top: calc(var(--top-h) + 2px); bottom: 10px; left: 10px; width: var(--sidebar-w);
   border-radius: 18px; padding: 10px 8px; z-index: 35; display: flex; flex-direction: column; gap: 2px;
@@ -236,7 +236,7 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 .profile .pf-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .profile .ic { width: 14px; height: 14px; color: var(--text-2); flex: none; }
 
-/* Avatares de perfil */
+/* Profile avatars */
 .avatar {
   width: 24px; height: 24px; border-radius: 50%; flex: none; display: grid; place-items: center; overflow: hidden;
   color: #fff; background: var(--glass-press); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
@@ -249,8 +249,8 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 .avatar.tile { width: 46px; height: 46px; font-size: 46px; }
 .avatar.lg { width: 84px; height: 84px; font-size: 84px; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.3), 0 8px 24px rgba(0,0,0,.25); }
 .avatar.art { background: none; }
-/* Passar o mouse (ou o teclado) num avatar: o ícone pula e gira de leve, e um reflexo de luz o atravessa.
-   O desenho fica parado; quem se mexe é o ícone. */
+/* Hovering (or keyboard-focusing) an avatar: the icon hops and tilts slightly, and a glint of light crosses it.
+   The drawing stays still; what moves is the icon. */
 .avatar { position: relative; transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
 .avatar::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -261,20 +261,20 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 :is(.pf-tile, #sb-profile, .pf-row, .pf-preview):is(:hover, :focus-visible) .avatar::after { animation: avatar-glare .75s var(--ease) both; }
 @keyframes avatar-glare { from { transform: translateX(-130%); } to { transform: translateX(130%); } }
 
-/* ───────────── Área principal ───────────── */
+/* ───────────── Main area ───────────── */
 #main { position: fixed; inset: 0; }
 #start, #overview { contain: layout paint; }
 #views { position: absolute; inset: var(--top-h) 0 0 0; pointer-events: none; }
-/* Todas as páginas continuam desenhadas, empilhadas; a ativa fica por cima.
-   Trocar de aba vira um fade entre camadas prontas, sem redesenho. */
+/* Every page stays painted, stacked; the active one is on top.
+   Switching tabs becomes a fade between ready layers, with no repaint. */
 #views webview { position: absolute; inset: 0; z-index: 0; background: #fff; }
 #views webview.under { z-index: 1; }
 #views webview.active { z-index: 2; pointer-events: auto; animation: fade .22s var(--ease) both; }
 #views webview.parked { visibility: hidden; }
 
-/* ───────────── Nova aba ───────────── */
-/* A nova aba fica sempre renderizada (camada própria na GPU) e só some com opacidade:
-   voltar para ela não precisa redesenhar o fundo inteiro. */
+/* ───────────── New tab ───────────── */
+/* The new tab is always rendered (its own GPU layer) and only hides with opacity:
+   going back to it doesn't need to repaint the whole background. */
 #start {
   position: absolute; inset: 0; z-index: 3; overflow: hidden; color: var(--text);
   opacity: 0; pointer-events: none; will-change: opacity; transition: opacity .28s var(--ease);
@@ -309,7 +309,7 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 .fav-item:active .tile { transform: scale(0.94); transition-duration: .12s; }
 .fav-item .label { font-size: 12px; color: var(--text); opacity: .75; max-width: 84px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .25s; }
 .fav-item:hover .label { opacity: 1; }
-/* "+" de adicionar: quase invisível no fundo; aparece ao passar o mouse */
+/* "+" to add: almost invisible on the background; shows up on hover */
 .fav-add .tile { background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--text) 10%, transparent); }
 .fav-add .tile .ic { width: 22px; height: 22px; stroke-width: 1.6; color: var(--text); opacity: .35; transition: opacity .25s var(--ease), transform .35s var(--ease); }
 .fav-add .label { opacity: 0; }
@@ -393,7 +393,7 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 .toggle.on .switch { background: #34c759; }
 .toggle.on .switch::after { transform: translateX(14px); }
 
-/* ───────────── Visão geral das abas ───────────── */
+/* ───────────── Tab overview ───────────── */
 #overview {
   position: fixed; inset: var(--top-h) 0 0 0; z-index: 40; display: flex; flex-direction: column;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px);
@@ -419,13 +419,13 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 }
 .ov-card.current .thumb { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), var(--shadow); }
 .ov-grid:focus { outline: none; }
-/* Foco (mouse ou teclado): o cartão sobe e cresce um pouco, com anel e brilho */
+/* Focus (mouse or keyboard): the card rises and grows a little, with a ring and glow */
 .ov-card.sel .thumb {
   transform: translateY(-4px) scale(1.035);
   box-shadow: 0 0 0 3px var(--accent), 0 0 28px color-mix(in srgb, var(--accent) 38%, transparent), 0 18px 40px rgba(0, 0, 0, 0.28);
 }
 .ov-card .cap { transition: opacity .25s var(--ease); }
-/* Navegando pelo teclado, os outros cartões recuam um pouco */
+/* Navigating by keyboard, the other cards step back a little */
 .ov-grid.kb .ov-card:not(.sel) .thumb { opacity: 0.55; filter: saturate(0.8); transform: scale(0.97); }
 .ov-grid.kb .ov-card:not(.sel) .cap { opacity: 0.5; }
 .thumb.page-thumb { display: grid; place-items: center; }
@@ -447,43 +447,43 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* ───────────── Animações ───────────── */
+/* ───────────── Animations ───────────── */
 @keyframes drop { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
 @keyframes pop  { from { opacity: 0; transform: translateY(10px) scale(0.9); } }
 @keyframes fade { from { opacity: 0; } }
 
-/* Abertura do app */
+/* App startup */
 body:not(.ready) #toolbar > *, body:not(.ready) #start { opacity: 0.01; }
-/* As camadas das animações de abertura já existem (e foram desenhadas a 1%) antes de animar */
+/* The startup animation layers already exist (and were painted at 1%) before animating */
 body:not(.ready) #toolbar > *, body.booting #toolbar > * { will-change: transform, opacity; }
 body.ready #toolbar > * { animation: drop .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
 body.ready.booting #start { animation: fade .8s var(--ease) both; }
 
-/* Nova aba */
+/* New tab */
 #start.enter .start-block h2, #start.enter .start-row { animation: rise .55s var(--ease) both; animation-delay: 60ms; }
 #start.enter .fav-item, #start.enter .freq { animation: pop .55s var(--ease) both; animation-delay: calc(90ms + var(--i, 0) * 30ms); }
 #start.enter .customize { animation: fade .6s .25s var(--ease) both; }
 
-/* Troca de tema */
-/* Troca de tema: fade entre a interface antes e depois (ver applyTheme) */
+/* Theme switch */
+/* Theme switch: fade between the UI before and after (see applyTheme) */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
 
-/* Painel: itens entram em sequência */
+/* Panel: items come in in sequence */
 .panel-pop.show > * { animation: rise .4s var(--ease) both; }
 .panel-pop.show > :nth-child(2) { animation-delay: 20ms; } .panel-pop.show > :nth-child(3) { animation-delay: 40ms; }
 .panel-pop.show > :nth-child(4) { animation-delay: 60ms; } .panel-pop.show > :nth-child(5) { animation-delay: 80ms; }
 .panel-pop.show > :nth-child(6) { animation-delay: 100ms; } .panel-pop.show > :nth-child(8) { animation-delay: 120ms; }
 .panel-pop.show > :nth-child(9) { animation-delay: 140ms; }
 
-/* Barra lateral: itens deslizam junto */
+/* Sidebar: items slide along */
 #sidebar.opening #sbv-main :is(.sb-item, .sb-tab, .sb-heading) { animation: rise .45s var(--ease) both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; }
 }
 
-/* ───────────── Folhas (Extensões / confirmação) ───────────── */
+/* ───────────── Sheets (Extensions / confirmation) ───────────── */
 .scrim {
   position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.4);
   opacity: 0; pointer-events: none; transition: opacity .3s var(--ease);
@@ -554,9 +554,9 @@ body.ready.booting #start { animation: fade .8s var(--ease) both; }
 .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 18px 18px 18px; }
 .confirm-actions button { justify-content: center; height: 34px; }
 
-/* ───────────── Aquecimento da GPU ─────────────
-   Logo após abrir, cada painel é desenhado uma vez com 1% de opacidade (imperceptível).
-   Assim a GPU já compila os shaders de desfoque/bordas e a primeira abertura real fica lisa. */
+/* ───────────── GPU warm-up ─────────────
+   Right after startup, each panel is painted once at 1% opacity (imperceptible).
+   That way the GPU already compiles the blur/border shaders and the first real opening is smooth. */
 body.warming :is(#sidebar, #custom-pop, #overview, #ext-sheet, #scrim, #omnibox, #profile-pop) {
   opacity: 0.01 !important; transform: none !important; transition: none !important;
   animation: none !important; pointer-events: none !important;
@@ -565,7 +565,7 @@ body.warming #ext-sheet { transform: translate(-50%, -50%) !important; }
 body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transform: none !important; transition: none !important; }
 #warm { position: fixed; left: 40px; top: 60px; width: 420px; z-index: 1; opacity: 0.01; pointer-events: none; display: flex; gap: 8px; }
 
-/* ───────────── Sugestões da barra de endereço ───────────── */
+/* ───────────── Address bar suggestions ───────────── */
 #omnibox {
   position: fixed; z-index: 45; padding: 6px; border-radius: 16px; -webkit-app-region: no-drag;
   background: var(--glass-strong); backdrop-filter: blur(30px) saturate(180%);
@@ -577,7 +577,7 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 :root[data-theme="dark"] #omnibox { background: rgba(40, 40, 44, 0.92); }
 .om-head { font-size: 11px; font-weight: 600; color: var(--text-2); padding: 6px 10px 4px; }
 .om-row { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 6px 0 10px; border-radius: 10px; }
-/* azul um pouco mais fundo que o de destaque: texto branco com contraste ≥ 4,5:1 */
+/* a blue slightly deeper than the accent: white text with contrast ≥ 4.5:1 */
 .om-row.sel { background: #0862d0; color: #fff; }
 .om-ic { display: grid; color: var(--text-2); flex: none; }
 .om-row.sel .om-ic { color: rgba(255, 255, 255, 0.9); }
@@ -591,7 +591,7 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 .om-x:hover { background: rgba(127, 127, 127, 0.28); opacity: 1; }
 .om-x .ic { width: 12px; height: 12px; stroke-width: 2.3; }
 
-/* ───────────── Perfis ───────────── */
+/* ───────────── Profiles ───────────── */
 .popover-pf {
   position: fixed; z-index: 50; width: 260px; padding: 8px; border-radius: 16px;
   background: var(--glass-strong); backdrop-filter: blur(30px) saturate(180%); box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
@@ -628,7 +628,7 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
   transition: transform .2s var(--ease);
 }
 .pf-tile.upload:hover { transform: scale(1.07); }
-/* opções do grupo escolhido: logo abaixo da grade */
+/* options of the chosen group: right below the grid */
 .pf-variants {
   display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 14px;
   background: var(--glass-press);
@@ -640,7 +640,7 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 .pf-variants.enter .pf-tile:nth-of-type(2) { animation-delay: 30ms; } .pf-variants.enter .pf-tile:nth-of-type(3) { animation-delay: 60ms; }
 .pf-variants.enter .pf-tile:nth-of-type(4) { animation-delay: 90ms; }
 .pf-tile.sel::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--accent); }
-.pf-tile.upload { background: var(--glass-press); color: var(--text-2); display: flex; flex-direction: column; gap: 1px; font-size: 10px; font-weight: 600; }
+.pf-tile.upload { background: var(--glass-press); color: var(--text-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 10px; font-weight: 600; line-height: 1.1; }
 .pf-tile.upload .ic { width: 18px; height: 18px; }
 .pf-tile.upload:hover { color: var(--text); }
 .sheet-foot .spacer { flex: 1; }
@@ -649,7 +649,7 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 .btn-primary.danger { background: var(--close); }
 .ask-text { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
 
-/* ───────────── Favorito na aba ativa ───────────── */
+/* ───────────── Favorite on the active tab ───────────── */
 .tab .bm { display: none; width: 24px; height: 24px; border-radius: 999px; place-items: center; color: var(--text-2); flex: none; }
 .tab .bm .ic { width: 15px; height: 15px; }
 .tab .bm:hover { background: var(--glass-hover); color: var(--text); }
@@ -659,7 +659,7 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 .start-empty { margin: 4px; font-size: 12.5px; color: var(--text-2); list-style: none; }
 
 /* ───────────── Modo privado ───────────── */
-/* barra escura (como no Safari), nos dois temas */
+/* dark bar (as in Safari), in both themes */
 body.private #toolbar::before { background-color: rgba(28, 24, 40, 0.94) !important; backdrop-filter: none; }
 body.private #toolbar {
   --accent-text: #4da3ff;
@@ -677,7 +677,7 @@ body.private #private-note { display: flex; }
 #private-note b { display: block; font-size: 14px; margin-bottom: 3px; }
 #private-note p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
 
-/* ───────────── Menu lateral: telas, abas, grupos, biblioteca ───────────── */
+/* ───────────── Sidebar: views, tabs, groups, library ───────────── */
 #sidebar { padding: 8px 8px 10px; }
 .sb-views { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .sb-view {
@@ -709,7 +709,7 @@ body.private #private-note { display: flex; }
   user-select: text;
 }
 
-/* abas do conjunto atual, aninhadas */
+/* tabs of the current set, nested */
 .sb-tabs { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 14px; padding-left: 8px; border-left: 1px solid var(--stroke); max-height: 42vh; overflow-y: auto; scrollbar-width: thin; }
 .sb-tab { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 8px; border-radius: 8px; font-size: 12.5px; color: var(--text-2); text-align: left; width: 100%; }
 .sb-tab:hover { background: var(--glass-hover); color: var(--text); }
@@ -756,7 +756,7 @@ body.private #private-note { display: flex; }
 .sb-subfoot { padding-top: 8px; border-top: 0.5px solid var(--stroke); }
 .btn-secondary.wide { width: 100%; justify-content: center; }
 
-/* folha de limpar */
+/* clear sheet */
 .confirm-body.left { align-items: stretch; text-align: left; }
 .radio-list, .check-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .check-list { margin-top: 12px; padding-top: 10px; border-top: 0.5px solid var(--stroke); }
@@ -768,7 +768,7 @@ body.private #private-note { display: flex; }
 
 :is(.sb-search, .pf-input, .sb-edit)::placeholder { color: var(--text-2); opacity: 1; }
 
-/* ───────────── Configurações ───────────── */
+/* ───────────── Settings ───────────── */
 #settings {
   position: absolute; inset: 0; z-index: 3; background: var(--bg);
   opacity: 0; pointer-events: none; transition: opacity .25s var(--ease);
@@ -827,17 +827,17 @@ body.private #private-note { display: flex; }
 kbd { font: 600 11px var(--font); color: var(--text); background: var(--glass-press); border: 0.5px solid var(--stroke); border-radius: 6px; padding: 3px 7px; min-width: 64px; text-align: center; }
 @media (max-width: 980px) { .st-layout { grid-template-columns: 1fr; } .st-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
 
-/* dados de sites e permissão */
+/* site data and permission */
 .sites-list { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; min-height: 120px; }
 .perm-icon { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text); }
 .perm-icon .ic { width: 30px; height: 30px; }
 
-/* aviso com ação */
+/* notice with an action */
 #toast { display: flex; align-items: center; gap: 12px; }
 #toast.actionable { pointer-events: auto; padding-right: 8px; }
 .toast-act { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-weight: 600; font-size: 12.5px; }
 
-/* ───────────── Favoritos em pastas (menu lateral) ───────────── */
+/* ───────────── Favorites in folders (sidebar) ───────────── */
 #sb-list .sb-row[style*="--depth"] { padding-left: calc(4px + var(--depth, 0) * 16px); gap: 8px; position: relative; }
 .sb-chev { width: 12px; height: 12px; flex: none; display: grid; place-items: center; color: var(--text-2); transition: transform 0.18s ease; }
 .sb-chev .ic { width: 11px; height: 11px; stroke-width: 2.2; }
@@ -861,7 +861,7 @@ kbd { font: 600 11px var(--font); color: var(--text); background: var(--glass-pr
 .sb-bm-tools .btn-link { display: inline-flex; align-items: center; gap: 4px; }
 .sb-bm-tools .btn-link .ic { width: 12px; height: 12px; stroke-width: 2.2; }
 
-/* ───────────── Pastas de favoritos na nova aba ───────────── */
+/* ───────────── Favorite folders on the new tab ───────────── */
 .fav-folder .tile .minis { display: grid; grid-template-columns: repeat(2, 18px); grid-auto-rows: 18px; gap: 5px; }
 .fav-folder .tile .mini { display: grid; place-items: center; }
 .fav-folder .tile .mini img { width: 18px; height: 18px; border-radius: 5px; }
@@ -883,7 +883,7 @@ kbd { font: 600 11px var(--font); color: var(--text); background: var(--glass-pr
 #folder-pop .start-empty { grid-column: 1 / -1; text-align: center; margin: 8px 0; }
 .fav-folder .tile .mini.slot { border-radius: 5px; background: color-mix(in srgb, var(--text) 9%, transparent); }
 
-/* ───────────── Importar de outro navegador ───────────── */
+/* ───────────── Import from another browser ───────────── */
 .imp-body { padding-top: 4px; max-height: min(520px, calc(100vh - 220px)); overflow: auto; }
 .imp-from { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-2); margin-bottom: 4px; }
 .imp-from .st-select { flex: 1; }
@@ -916,7 +916,7 @@ kbd { font: 600 11px var(--font); color: var(--text); background: var(--glass-pr
 .imp-check .ic { width: 22px; height: 22px; stroke-width: 2.4; }
 #import-sheet .sheet-foot .hint { font-size: 11.5px; }
 
-/* ───────────── Barra de aviso: navegador padrão ───────────── */
+/* ───────────── Notice bar: default browser ───────────── */
 body.infobar-on { --info-h: 42px; --top-h: calc(var(--toolbar-h) + 42px); }
 #infobar {
   position: fixed; z-index: 30; top: var(--toolbar-h); left: 0; right: 0; height: 42px;
@@ -933,7 +933,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 #infobar #ib-close { position: absolute; right: 10px; }
 
 /* ───────────── Downloads ───────────── */
-/* botão da barra: anel de progresso em volta da seta (como no Safari) */
+/* bar button: progress ring around the arrow (as in Safari) */
 .dl-btn { position: relative; }
 .dl-btn[hidden] { display: none; }
 .dl-btn .dl-ring { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); transform: rotate(-90deg); pointer-events: none; opacity: 0; transition: opacity .25s; }
@@ -947,7 +947,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .dl-btn.bounce [data-icon] { animation: dl-bounce .6s var(--ease); }
 @keyframes dl-bounce { 0% { transform: translateY(0); } 35% { transform: translateY(3px); } 65% { transform: translateY(-2px); } 100% { transform: none; } }
 
-/* lista no menu lateral */
+/* list in the sidebar */
 .dl-row { align-items: center; }
 .dl-icon { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 7px; }
 .dl-icon img { width: 24px; height: 24px; }
@@ -969,7 +969,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .dl-row .sb-row-text .dl-status { white-space: pre-line; line-height: 1.4; }
 .dl-row.active { padding-top: 8px; padding-bottom: 8px; }
 
-/* ───────────── Menu de contexto ───────────── */
+/* ───────────── Context menu ───────────── */
 #ctx-menu {
   position: fixed; z-index: 200; min-width: 220px; max-width: 340px; padding: 5px;
   border-radius: 12px; outline: none;
@@ -993,7 +993,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .ctx-item.sel .ctx-key { color: rgba(255, 255, 255, 0.8); }
 .ctx-sep { height: 1px; margin: 4px 8px; background: var(--stroke); }
 
-/* ───────────── Buscar na página ───────────── */
+/* ───────────── Find in page ───────────── */
 #find-bar {
   position: fixed; z-index: 35; top: calc(var(--top-h) + 10px); right: 16px;
   display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 6px 0 12px; border-radius: 999px;
@@ -1005,7 +1005,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 #find-bar.show { opacity: 1; transform: none; pointer-events: auto; }
 #find-bar > [data-icon] { width: 16px; height: 16px; display: grid; place-items: center; color: var(--text-2); }
 #find-bar > [data-icon] .ic { width: 15px; height: 15px; }
-#find-bar > .tb.small .ic { width: 16px; height: 16px; } /* par no botão de 28 px: × no centro exato */
+#find-bar > .tb.small .ic { width: 16px; height: 16px; } /* even in the 28 px button: × at the exact center */
 #fb-input { width: 200px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 0 4px; }
 #fb-count { min-width: 64px; text-align: right; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; padding-right: 4px; }
 #find-bar.none #fb-count { color: var(--close); }
@@ -1013,12 +1013,12 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 #fb-prev .ic { transform: rotate(180deg); }
 #find-bar .tb.small { width: 28px; height: 28px; }
 
-/* zoom diferente do padrão, na barra de endereço */
+/* zoom other than the default, in the address bar */
 .tab .zoomind { height: 22px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--text-2); background: var(--glass-press); flex: none; font-variant-numeric: tabular-nums; }
 .tab .zoomind:hover { color: var(--text); background: var(--glass-hover); }
 .tab:not(.active) .zoomind, .tab.editing .zoomind { display: none; }
 
-/* ───────────── Extensões na barra ───────────── */
+/* ───────────── Extensions on the bar ───────────── */
 .ext-pinned { display: flex; align-items: center; }
 .ext-pinned:empty { display: none; }
 .ext-action { position: relative; }
@@ -1049,7 +1049,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .ext-pin:hover { background: var(--glass-press); opacity: 1; }
 .ext-pin.on { color: var(--accent-text); opacity: 1; }
 
-/* ───────────── Senhas ───────────── */
+/* ───────────── Passwords ───────────── */
 #pw-suggest, #af-suggest {
   position: fixed; z-index: 70; max-width: 440px; padding: 5px; border-radius: 12px;
   background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
@@ -1103,11 +1103,11 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .pw-sub { margin: 14px 8px 4px; font-size: 11.5px; font-weight: 600; color: var(--text-2); }
 .pw-row.never { min-height: 34px; }
 
-/* ───────────── Tela cheia ───────────── */
-/* vídeo (ou outro elemento) em tela cheia: só a página, sem nada do Kona */
+/* ───────────── Full screen ───────────── */
+/* video (or another element) in full screen: only the page, nothing from Kona */
 body.page-fullscreen :is(#toolbar, #sidebar, #infobar, #find-bar, #pw-suggest, #pw-bubble, #af-suggest, #af-bubble, #ext-pop, #toast, #peek-zone) { display: none !important; }
 body.page-fullscreen #views { inset: 0; }
-/* F11: a página ocupa a tela; a barra desliza ao levar o mouse ao topo */
+/* F11: the page fills the screen; the bar slides in when the mouse goes to the top */
 #peek-zone { display: none; position: fixed; z-index: 95; top: 0; left: 0; right: 0; height: 6px; }
 body.win-fullscreen:not(.page-fullscreen) #peek-zone { display: block; }
 body.win-fullscreen:not(.page-fullscreen) #views { inset: 0; }
@@ -1115,14 +1115,14 @@ body.win-fullscreen:not(.page-fullscreen) #toolbar { z-index: 96; transform: tra
 body.win-fullscreen.peek:not(.page-fullscreen) #toolbar { transform: none; }
 body.win-fullscreen #winctl { display: none; }
 
-/* som na aba */
+/* sound on the tab */
 .tab .snd { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; color: var(--text-2); flex: none; }
 .tab .snd[hidden] { display: none; }
 .tab .snd .ic { width: 14px; height: 14px; }
 .tab .snd:hover { background: var(--glass-hover); color: var(--text); }
 .tab.audible .snd { color: var(--accent-text); }
 
-/* ───────────── Modo leitura ───────────── */
+/* ───────────── Reader mode ───────────── */
 .tab .readerbtn, .tab .aabtn { display: grid; place-items: center; height: 24px; border-radius: 999px; color: var(--text-2); flex: none; }
 .tab .readerbtn { width: 26px; } .tab .readerbtn .ic { width: 16px; height: 16px; }
 .tab .readerbtn:hover, .tab .aabtn:hover { background: var(--glass-hover); color: var(--text); }
@@ -1162,19 +1162,19 @@ body.win-fullscreen #winctl { display: none; }
 .tab .popupind:hover { background: var(--glass-hover); }
 .tab.editing .popupind { display: none; }
 
-/* ───────────── Compartilhar a tela ───────────── */
-/* o topo fica fixo (cresce e encolhe só para baixo): o seletor Entire screen / Window / Kona tab não sai
-   de baixo do mouse quando a grade muda de altura */
+/* ───────────── Screen sharing ───────────── */
+/* the top stays fixed (grows and shrinks downward only): the Entire screen / Window / Kona tab selector doesn't leave
+   from under the mouse when the grid changes height */
 .share-sheet { width: min(720px, calc(100vw - 48px)); top: max(calc(var(--top-h) + 48px), 14vh); max-height: calc(100vh - max(calc(var(--top-h) + 48px), 14vh) - 24px);
   transform: translate(-50%, 12px) scale(0.97); transform-origin: top center; }
 .share-sheet.show { transform: translate(-50%, 0); }
 .share-tabs { margin: 0 22px 12px; }
-/* seletor: o indicador desliza; a grade troca de lado dentro do palco, cuja altura acompanha */
+/* selector: the indicator slides; the grid switches sides inside the stage, whose height follows */
 .share-tabs { position: relative; }
 .share-tabs button { position: relative; z-index: 1; transition: color .3s ease; color: color-mix(in srgb, var(--text) 62%, transparent); }
 .share-tabs button:hover { background: transparent; }
 .share-tabs button.on { background: transparent; box-shadow: none; color: var(--text); }
-/* o indicador desliza com uma mola suave (leve ultrapassagem e acomodação) */
+/* the indicator slides with a soft spring (slight overshoot and settling) */
 .share-ind { position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3); border-radius: 8px;
   background: var(--glass-strong); box-shadow: 0 1px 4px rgba(0,0,0,0.16), inset 0 0.5px 0 var(--rim);
   transition: transform .46s cubic-bezier(.34,1.32,.5,1); will-change: transform; }
@@ -1202,7 +1202,7 @@ body.win-fullscreen #winctl { display: none; }
 .share-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 4px rgba(255, 59, 48, .2); animation: share-pulse 1.6s ease-in-out infinite; }
 @keyframes share-pulse { 50% { box-shadow: 0 0 0 7px rgba(255, 59, 48, .05); } }
 
-/* ───────────── Várias janelas: arrastar abas ───────────── */
+/* ───────────── Several windows: dragging tabs ───────────── */
 .tab.dragging { transition: none; z-index: 5; cursor: grabbing; }
 .tab.detaching { opacity: 0.35; }
 body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; user-select: none; }
@@ -1215,10 +1215,10 @@ body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; user-selec
 #tab-ghost .tfav { display: grid; place-items: center; width: 16px; height: 16px; flex: none; }
 #tab-ghost .tfav img { width: 16px; height: 16px; border-radius: 4px; }
 #tab-ghost .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* janela secundária: os grupos de abas ficam na janela principal */
+/* secondary window: tab groups live in the primary window */
 body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 
-/* ───────────── Abas fixadas: só o ícone (a ativa abre o endereço, como as outras) ───────────── */
+/* ───────────── Pinned tabs: icon only (the active one opens the address, like the others) ───────────── */
 .tab.pinned:not(.active) {
   flex: 0 0 38px; max-width: 38px; min-width: 38px; padding: 0; justify-content: center;
 }
@@ -1227,7 +1227,7 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 .tab.pinned:hover .tfav { opacity: 1; }
 .tab.pinned + .tab:not(.pinned) { margin-left: 6px; }
 
-/* soltar um link na barra de abas: dentro da aba (contorno) ou entre abas (traço) */
+/* dropping a link on the tab strip: inside the tab (outline) or between tabs (line) */
 .tab.drop-into { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent); }
 .tab.drop-before::before, .tab.drop-after::after {
   content: ""; position: absolute; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--accent);
@@ -1236,12 +1236,12 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 .tab.drop-after::after { right: 0; }
 .tab img { -webkit-user-drag: none; }
 
-/* ───────────── Controle de mídia (♪) ───────────── */
+/* ───────────── Media control (♪) ───────────── */
 #btn-media.playing { color: var(--accent-text); }
 #media-pop { width: 340px; transform-origin: top right; transform: translateY(-6px) scale(0.98); }
 #media-pop.show { transform: none; }
 
-/* ───────────── Painel do cadeado: configurações por site (N17) ───────────── */
+/* ───────────── Padlock panel: per-site settings (N17) ───────────── */
 .tab .addr .lock { padding: 0; border: 0; background: none; width: 20px; height: 20px; border-radius: 999px; place-items: center; cursor: default; }
 .tab .addr .lock:hover { background: var(--glass-hover); color: var(--text); }
 .tab.insecure:not(.editing) .addr .lock { display: grid; }
@@ -1287,7 +1287,7 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 .md-ctl .ic { width: 16px; height: 16px; }
 .md-play .ic { fill: currentColor; }
 
-/* ───────────── Aba que travou (N6) ───────────── */
+/* ───────────── Crashed tab (N6) ───────────── */
 #crash-pane {
   position: absolute; inset: var(--top-h) 0 0 0; z-index: 3;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
@@ -1299,7 +1299,7 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 #crash-pane b { font-size: 17px; font-weight: 650; }
 #crash-pane p { margin: 0 0 6px; color: var(--text-2); font-size: 13px; max-width: 360px; }
 
-/* ───────────── Endereços e cartões (N9) ───────────── */
+/* ───────────── Addresses and cards (N9) ───────────── */
 #af-bubble .pwb-head p { margin-top: 2px; }
 .af-note { margin: 10px 0 0; font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
 .af-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
@@ -1321,7 +1321,7 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 .dl-decide { display: flex; gap: 6px; margin-top: 8px; }
 .dl-decide button { height: 26px; padding: 0 12px; font-size: 12px; }
 
-/* ───────────── Barra de endereço mais esperta (N12) ───────────── */
+/* ───────────── Smarter address bar (N12) ───────────── */
 .addr .kw-chip {
   display: inline-flex; align-items: center; gap: 5px; flex: none; height: 24px; padding: 0 9px 0 7px; margin-right: 6px;
   border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
@@ -1333,7 +1333,7 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 .om-row.om-calc .om-text { font-weight: 650; font-size: 15px; }
 .om-row.om-keyword .om-text { color: var(--accent-text); }
 .om-row.om-keyword.sel .om-text { color: inherit; }
-/* folha de atalhos */
+/* shortcuts sheet */
 .ss-head, .ss-row { display: grid; grid-template-columns: 1.1fr 0.7fr 2.4fr 28px; gap: 8px; align-items: center; }
 .ss-head { font-size: 11.5px; font-weight: 600; color: var(--text-2); padding: 0 2px 6px; }
 .ss-list { display: flex; flex-direction: column; gap: 6px; max-height: min(420px, calc(100vh - 320px)); overflow: auto; }
@@ -1341,7 +1341,7 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 .ss-tools { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
 #ss-sheet { width: min(780px, calc(100vw - 48px)); }
 
-/* ───────────── Sites como app (N11) ───────────── */
+/* ───────────── Sites as apps (N11) ───────────── */
 .tab .appbtn { display: grid; width: 24px; height: 24px; border-radius: 999px; place-items: center; color: var(--text-2); flex: none; }
 .tab .appbtn[hidden] { display: none; }
 .tab .appbtn .ic { width: 16px; height: 16px; }
@@ -1365,7 +1365,7 @@ body.secondary :is(#sb-groups-h, #sb-groups) { display: none; }
 .st-app-ic img { width: 32px; height: 32px; border-radius: 8px; }
 .st-app .st-ctrl { display: flex; align-items: center; gap: 6px; }
 
-/* A janela do app: uma faixa fina com ícone, título e ⋮ (sem abas, barra de endereço nem barra lateral) */
+/* The app window: a thin strip with icon, title and ⋮ (no tabs, address bar or sidebar) */
 body.app-mode #toolbar > .group:first-child,
 body.app-mode :is(#btn-new, #btn-overview, #btn-ext, #ext-pinned) { display: none !important; }
 body.app-mode .tab { pointer-events: none; }
@@ -1379,7 +1379,7 @@ body.app-mode .tab:hover .tfav { opacity: 1; }
 body.app-mode #tabs, body.app-mode #tabs .tab { -webkit-app-region: drag; }
 body.app-mode #tabs { padding-left: 6px !important; }
 
-/* ───────────── Pré-visualização de impressão (N13) ───────────── */
+/* ───────────── Print preview (N13) ───────────── */
 #print-sheet { width: min(1100px, 92vw); height: min(760px, 88vh); max-height: none; flex-direction: row; }
 .pr-preview { position: relative; flex: 1; min-width: 0; background: color-mix(in srgb, var(--text) 8%, transparent); }
 .pr-preview webview { position: absolute; inset: 0; width: 100%; height: 100%; }.pr-preview.bw webview { filter: grayscale(1); }
@@ -1413,8 +1413,8 @@ body.app-mode #tabs { padding-left: 6px !important; }
 .pr-side .confirm-actions { padding: 14px 20px 18px; }
 
 /* ───────────── Acessibilidade ───────────── */
-/* Janelas e menus fechados ficam só transparentes; sem "visibility" o Tab e os leitores de tela
-   ainda passavam por eles. Ao abrir, aparecem na hora; ao fechar, somem depois do fade. */
+/* Closed windows and menus used to be only transparent; without "visibility" Tab and screen readers
+   still went through them. When opening, they appear at once; when closing, they go after the fade. */
 .sheet { visibility: hidden; transition: opacity .22s var(--ease), transform .45s var(--ease), visibility 0s .22s; }
 .panel-pop, .popover-pf, #folder-pop { visibility: hidden; transition: opacity .18s, transform .3s var(--ease), visibility 0s .18s; }
 #omnibox { visibility: hidden; transition: opacity .14s var(--ease), transform .22s var(--ease), visibility 0s .14s; }
@@ -1432,8 +1432,8 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
 #sbv-sub, #sidebar.sub-open #sbv-main { visibility: hidden; transition-delay: 0s, 0s, .4s; }
 #sidebar.sub-open #sbv-sub { visibility: visible; transition-delay: 0s; }
 
-/* Alto contraste do Windows: o sistema troca as cores, mas some com sombras, desfoques e fundos
-   translúcidos. Bordas reais no lugar das sombras; seleção na cor de destaque do sistema. */
+/* Windows high contrast: the system swaps the colors, but drops shadows, blurs and translucent
+   backgrounds. Real borders instead of shadows; selection in the system accent color. */
 @media (forced-colors: active) {
   .glass, .sheet, .popover-pf, .panel-pop, #ctx-menu, #omnibox, #ext-pop, #reader-pop, #folder-pop,
   #pw-bubble, #af-bubble, #sidebar, #toast, #overview .ov-card, #infobar { border: 1px solid CanvasText; backdrop-filter: none; }
@@ -1451,11 +1451,11 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
   .scrim { background: transparent; }
 }
 
-/* texto só para leitores de tela */
+/* text only for screen readers */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
-/* ───────────── Economia de memória (O1) ───────────── */
-/* aba suspensa: ícone apagado com um anel tracejado (como as abas inativas do Chrome) */
+/* ───────────── Memory saver (O1) ───────────── */
+/* suspended tab: dimmed icon with a dashed ring (like Chrome's inactive tabs) */
 :is(.tab .tfav, .sb-tab .sb-fav) { transition: opacity .3s, filter .3s; }
 :is(.tab.suspended .tfav, .sb-tab.suspended .sb-fav) { opacity: .5; filter: grayscale(.6); }
 .tab.suspended .slot::before {
@@ -1463,7 +1463,7 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
   border: 1px dashed var(--text-2); opacity: .7; pointer-events: none;
 }
 .tab.suspended:hover .slot::before { opacity: 0; }
-/* Configurações › Desempenho: sites sempre ativos */
+/* Settings › Performance: always-active sites */
 .st-keep { display: flex; gap: 8px; align-items: center; }
 .st-keep-input { width: 230px; height: 32px; font-size: 13px; }
 .st-keep-list { padding: 0 18px 8px; }
@@ -1475,9 +1475,9 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
 .si-keep-label { flex: 1; }
 .si-keep .sw { transform: scale(.8); transform-origin: right center; }
 
-/* ───────────── Menu lateral pelo teclado: cursor de seleção ───────────── */
+/* ───────────── Sidebar by keyboard: selection cursor ───────────── */
 #sb-cursor {
-  /* a mesma seleção cinza dos itens ativos (uma só coisa selecionando, e ela desliza) */
+  /* the same gray selection as the active items (a single thing selecting, and it slides) */
   position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; pointer-events: none; opacity: 0;
   background: var(--glass-press);
   transition: transform .34s cubic-bezier(.3, 1.35, .5, 1), width .34s cubic-bezier(.3, 1.35, .5, 1), height .34s cubic-bezier(.3, 1.35, .5, 1), opacity .18s;
@@ -1485,16 +1485,16 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
 #sb-cursor.on { opacity: 1; }
 #sb-cursor.instant { transition: opacity .18s; }
 #sidebar .sb-views, #sidebar .sb-foot, #sidebar > :not(#sb-cursor) { position: relative; z-index: 1; }
-/* com o cursor, o anel de foco sai; o texto do item escolhido desliza um pouco */
+/* with the cursor, the focus ring goes away; the chosen item's text slides a little */
 #sidebar.kb-nav :focus-visible { outline: none; }
-/* navegando pelo teclado, o destaque fixo dos itens ativos sai (o negrito continua marcando a aba atual) */
+/* navigating by keyboard, the fixed highlight of active items goes away (bold still marks the current tab) */
 #sidebar :is(.sb-item, .sb-tab) { transition: background .2s; }
 #sidebar.kb-nav :is(.sb-item.active, .sb-item.set.active, .sb-tab.active) { background: transparent; }
 #sidebar :is(.sb-label, .sb-tab-title, .sb-row-title, .pf-name) { transition: transform .3s cubic-bezier(.3, 1.35, .5, 1); }
 #sidebar.kb-nav :focus-visible :is(.sb-label, .sb-tab-title, .sb-row-title, .pf-name) { transform: translateX(3px); }
 @media (forced-colors: active) { #sb-cursor { forced-color-adjust: none; background: Highlight; opacity: .35; } #sidebar.kb-nav :focus-visible { outline: 2px solid Highlight; } }
 
-/* ───────────── Proteção contra golpes e malware (O2) ───────────── */
+/* ───────────── Scam and malware protection (O2) ───────────── */
 #safe-pane {
   position: absolute; inset: var(--top-h) 0 0 0; z-index: 4; display: grid; place-items: center; padding: 24px;
   background: radial-gradient(120% 90% at 50% 0%, #c62c3b 0%, #8e1424 55%, #5a0b17 100%); color: #fff;
@@ -1515,7 +1515,7 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
 .st-safe-status { display: block; margin-top: 4px; color: var(--text-2); font-weight: 500; }
 #safe-pane :focus-visible { outline-color: #fff; }
 
-/* ───────────── Licenças de código aberto (About Kona, O4) ───────────── */
+/* ───────────── Open-source licenses (About Kona, O4) ───────────── */
 .lic-list { display: flex; flex-direction: column; gap: 2px; max-height: min(520px, calc(100vh - 220px)); overflow: hidden auto; padding-bottom: 6px; }
 .lic-sec { margin: 14px 8px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
 .lic-sec:first-child { margin-top: 2px; }

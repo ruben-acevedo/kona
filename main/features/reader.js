@@ -1,30 +1,30 @@
-// Modo leitura (como o do Safari). O Readability da Mozilla (Apache 2.0, o do Firefox) roda num mundo
-// isolado da página (os scripts do site não o alcançam): diz se a página é um artigo e monta a versão
-// limpa numa camada por cima da página (shadow DOM fechado). Sair é instantâneo, sem recarregar.
-// Também lê o artigo em voz alta com as vozes do Windows ("Listen to Page").
+// Reader mode (like Safari's). Mozilla's Readability (Apache 2.0, Firefox's) runs in a world
+// isolated from the page (the site's scripts can't reach it): tells whether the page is an article and builds the clean
+// version in a layer over the page (closed shadow DOM). Leaving is instant, without reloading.
+// It also reads the article aloud with Windows' voices ("Listen to Page").
 const { webContents } = require('electron');
 const fs = require('fs');
-const { tl } = require('./i18n');
+const { tl } = require('../i18n');
 const path = require('path');
-const { handleUi } = require('./ipc');
+const { handleUi } = require('../ipc');
 
-const WORLD = 1999; // mundo isolado só do modo leitura
+const WORLD = 1999; // isolated world for reader mode only
 const dir = path.dirname(require.resolve('@mozilla/readability/package.json'));
 const LIB = ['Readability.js', 'Readability-readerable.js'].map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n');
-const PAGE = fs.readFileSync(path.join(__dirname, 'reader-page.js'), 'utf8');
+const PAGE = fs.readFileSync(require('../paths').preload('reader-page.js'), 'utf8');
 
 const isTab = (wc) => wc && !wc.isDestroyed() && wc.getType() === 'webview';
 async function run(wc, code) {
   if (!isTab(wc)) return null;
   try {
-    // a biblioteca e o leitor entram uma vez por documento (o mundo é recriado a cada navegação)
+    // the library and the reader go in once per document (the world is recreated on every navigation)
     const ready = await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: 'typeof window.__konaReader === "object"' }]);
     if (!ready) await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${LIB}\n;\n${PAGE}\n;0` }]);
     return await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code }], true);
   } catch { return null; }
 }
 
-/** Depois de cada carregamento: avisa a interface se a página é um artigo. */
+/** After each load: tells the UI whether the page is an article. */
 function watchReader(contents) {
   const check = async () => {
     const url = contents.getURL();
@@ -34,7 +34,7 @@ function watchReader(contents) {
     contents.hostWebContents?.send('reader:state', { id: contents.id, available, active: !!st?.active, host: (() => { try { return new URL(url).hostname; } catch { return ''; } })() });
   };
   contents.on('did-stop-loading', check);
-  // Esc dentro do modo leitura (o leitor avisa pelo console do mundo isolado)
+  // Esc inside reader mode (the reader reports through the isolated world's console)
   contents.on('console-message', (e) => {
     if ((e.message || '').includes('__kona_reader_closed__')) contents.hostWebContents?.send('reader:state', { id: contents.id, available: true, active: false });
   });

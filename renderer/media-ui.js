@@ -1,13 +1,13 @@
 'use strict';
-// Controle de mídia global (N16): o botão ♪ aparece enquanto alguma aba (de qualquer janela) tem
-// vídeo ou áudio; o painel mostra cada uma com capa, título, tocar/pausar, faixa anterior/seguinte
-// (quando o site tem) e, clicando, leva à aba. As abas do modo privado só aparecem na própria janela.
+// Global media control (N16): the ♪ button shows while some tab (from any window) has
+// video or audio; the panel shows each one with artwork, title, play/pause, previous/next track
+// (when the site has them) and, when clicked, takes you to the tab. Private-mode tabs only show in their own window.
 
 const media = { list: [], open: false };
 const mediaBtn = $('#btn-media');
 const mediaPop = $('#media-pop');
 
-/** As que esta janela mostra (privadas só se a aba é desta janela). */
+/** The ones this window shows (private ones only if the tab belongs to this window). */
 function visibleMedia() {
   return media.list.filter((s) => !s.priv || tabs.some((t) => { try { return t.wv?.getWebContentsId() === s.wcId; } catch { return false; } }));
 }

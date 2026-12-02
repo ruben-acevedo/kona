@@ -1,8 +1,8 @@
 'use strict';
-// Biblioteca (por perfil): favoritos, lista de leitura, grupos de abas/sessão e modo privado.
-// Carrega antes do app.js: aqui só há dados e funções; nada roda que dependa do app.js.
+// Library (per profile): favorites, reading list, tab groups/session and private mode.
+// Loads before app.js: only data and functions here; nothing runs that depends on app.js.
 
-// Os sites que mais aparecem nas barras de favoritos dos outros navegadores (versões internacionais)
+// The sites that show up most on other browsers' favorites bars (international versions)
 const DEFAULT_BOOKMARKS = [
   ['YouTube', 'https://www.youtube.com'],
   ['Gmail', 'https://mail.google.com'],
@@ -15,7 +15,7 @@ const DEFAULT_BOOKMARKS = [
   ['ChatGPT', 'https://chatgpt.com'],
   ['Spotify', 'https://open.spotify.com'],
 ];
-// Listas padrão antigas: perfis que nunca mexeram nelas recebem a nova
+// Old default lists: profiles that never touched them get the new one
 const OLD_DEFAULT_URLS = [
   ['https://pt.wikipedia.org', 'https://github.com', 'https://www.youtube.com', 'https://developer.mozilla.org',
     'https://www.figma.com', 'https://news.ycombinator.com', 'https://www.electronjs.org', 'https://www.openstreetmap.org'],
@@ -24,17 +24,16 @@ const OLD_DEFAULT_URLS = [
     'https://chatgpt.com', 'https://open.spotify.com'],
 ].map((l) => l.join(' '));
 
-// Endereços internos antigos (antes da tradução) que ainda podem estar em sessões salvas
+// Old internal addresses (before the translation) that may still be in saved sessions
 const LEGACY_URLS = { 'kona://inicio': 'kona://start', 'kona://configuracoes': 'kona://settings' };
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const readJSON = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const writeJSON = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
 const sameUrl = (a, b) => a.replace(/\/$/, '') === b.replace(/\/$/, '');
-
-/* ───────────── Favoritos ─────────────
-   Árvore: cada item é um favorito { id, title, url } ou uma pasta { id, title, folder: true, children: [] }.
-   As listas antigas (sem pastas) já são uma árvore válida. */
+/* ───────────── Favorites ─────────────
+   Tree: each item is a favorite { id, title, url } or a folder { id, title, folder: true, children: [] }.
+   The old lists (without folders) are already a valid tree. */
 const bookmarks = {
   list: [],
   load() {
@@ -44,7 +43,7 @@ const bookmarks = {
     if (!saved) this.save();
   },
   defaults() { return DEFAULT_BOOKMARKS.map(([title, url]) => ({ id: uid(), title, url })); },
-  /** Lista ainda intocada (a padrão atual ou uma das antigas)? */
+  /** List still untouched (the current default or one of the old ones)? */
   isDefaultList(list = this.list) {
     if (list.some((b) => b.folder)) return false;
     const urls = list.map((b) => b.url).join(' ');
@@ -52,7 +51,7 @@ const bookmarks = {
   },
   save() { writeJSON(profileKey('bookmarks'), this.list); library.changed('bookmarks'); },
 
-  /** Percorre a árvore: fn(item, parentList, depth). */
+  /** Walks the tree: fn(item, parentList, depth). */
   walk(fn, list = this.list, depth = 0) {
     for (const b of list) {
       if (fn(b, list, depth) === false) return false;
@@ -60,14 +59,14 @@ const bookmarks = {
     }
     return true;
   },
-  /** { item, parent (lista que o contém) } pelo id. */
+  /** { item, parent (list containing it) } by id. */
   locate(id) {
     let hit = null;
     this.walk((b, parent) => { if (b.id === id) { hit = { item: b, parent }; return false; } return true; });
     return hit;
   },
   get(id) { return this.locate(id)?.item || null; },
-  /** Todos os favoritos (sem as pastas), em ordem. */
+  /** Every favorite (without the folders), in order. */
   all(list = this.list) { const out = []; this.walk((b) => { if (!b.folder) out.push(b); }, list); return out; },
   count(list = this.list) { return this.all(list).length; },
   find(url) { return this.all().find((b) => sameUrl(b.url, url)); },
@@ -92,7 +91,7 @@ const bookmarks = {
     this.save();
   },
   rename(id, title) { const b = this.get(id); if (b && title.trim()) { b.title = title.trim(); this.save(); } },
-  /** Pasta `ancestorId` contém `id` (ou é o próprio)? Impede mover uma pasta para dentro dela mesma. */
+  /** Does folder `ancestorId` contain `id` (or is it the same)? Prevents moving a folder into itself. */
   contains(ancestorId, id) {
     const a = this.get(ancestorId);
     if (!a) return false;
@@ -102,8 +101,8 @@ const bookmarks = {
     return found;
   },
   /**
-   * Move um item: para dentro de uma pasta (where = 'inside', no fim) ou antes/depois de outro
-   * item (where = 'before' | 'after'). targetId null = fim da lista principal.
+   * Moves an item: into a folder (where = 'inside', at the end) or before/after another
+   * item (where = 'before' | 'after'). targetId null = end of the main list.
    */
   move(id, targetId, where) {
     if (id === targetId) return false;
@@ -121,11 +120,11 @@ const bookmarks = {
     this.save();
     return true;
   },
-  /** Troca a lista inteira (importação). */
+  /** Replaces the whole list (import). */
   replace(list) { this.list = list; this.save(); },
   /**
-   * Favoritos importados: substituem a lista padrão do Kona; numa lista já personalizada, entram
-   * no fim, sem repetir endereços (pastas que ficariam vazias não entram). Retorna quantos entraram.
+   * Imported favorites: replace Kona's default list; in an already customized list, they go
+   * at the end, without repeating addresses (folders that would end up empty are skipped). Returns how many went in.
    */
   importTree(tree) {
     if (this.isDefaultList()) { this.replace(tree); return this.count(tree); }
@@ -140,7 +139,7 @@ const bookmarks = {
     this.save();
     return this.count(fresh);
   },
-  /** Liga/desliga o favorito do endereço. Retorna true se ficou favoritado. */
+  /** Toggles the favorite for the address. Returns true if it ended up favorited. */
   toggle(url, title) {
     const b = this.find(url);
     if (b) { this.remove(b.id); return false; }
@@ -149,10 +148,10 @@ const bookmarks = {
   },
 };
 
-/* ───────────── Downloads (lista por perfil) ─────────────
-   Cada item: { key, id (do processo principal, só nesta sessão), url, name, path, received, total,
+/* ───────────── Downloads (list per profile) ─────────────
+   Each item: { key, id (from the main process, only in this session), url, name, path, received, total,
    state: 'progressing' | 'completed' | 'cancelled' | 'interrupted', paused, t, priv }.
-   Os do modo privado ficam só na memória. Guarda os 100 mais recentes. */
+   Private-mode ones are kept only in memory. Keeps the 100 most recent. */
 const downloadsList = {
   items: [],
   MAX: 100,
@@ -161,10 +160,10 @@ const downloadsList = {
     this.items = Array.isArray(d) ? d : [];
   },
   save() {
-    // um download em andamento não sobrevive ao fechar o Kona: fica salvo como interrompido
+    // a download in progress doesn't survive closing Kona: saved as interrupted
     const keep = this.items.filter((x) => !x.priv).slice(0, this.MAX)
       .map((x) => (x.state === 'progressing' ? { ...x, state: 'interrupted', paused: false, id: null }
-        // arquivo arriscado sem decisão não sobrevive ao fechar o Kona (é descartado)
+        // a risky file without a decision doesn't survive closing Kona (it's discarded)
         : x.state === 'dangerous' ? { ...x, state: 'cancelled', id: null } : { ...x, id: null }));
     writeJSON(profileKey('downloads'), keep);
     library.changed('downloads');
@@ -173,7 +172,7 @@ const downloadsList = {
   get(key) { return this.items.find((x) => x.key === key); },
   active() { return this.items.filter((x) => x.state === 'progressing'); },
   add(d, priv) {
-    // a mesma chave em todas as janelas (todas recebem o mesmo aviso do download)
+    // the same key in every window (they all get the same download notice)
     if (this.get(`dl-${d.id}-${d.start}`)) return;
     this.items.unshift({ key: `dl-${d.id}-${d.start}`, ...d, priv: !!priv, t: d.start || Date.now() });
     if (this.items.length > this.MAX) this.items.length = this.MAX;
@@ -181,10 +180,10 @@ const downloadsList = {
   },
   update(d) { const x = this.byId(d.id); if (x) Object.assign(x, d); return x; },
   remove(key) { this.items = this.items.filter((x) => x.key !== key); this.save(); },
-  /** Limpa a lista (os arquivos ficam). Os em andamento continuam. */
+  /** Clears the list (the files stay). The ones in progress continue. */
   clear() { this.items = this.items.filter((x) => x.state === 'progressing'); this.save(); },
   dropPrivate() { this.items = this.items.filter((x) => !x.priv); library.changed('downloads'); },
-  /** A lista mudou em outra janela: relê, mantendo o estado ao vivo dos que estão baixando aqui. */
+  /** The list changed in another window: reread it, keeping the live state of the ones downloading here. */
   reloadShared() {
     const d = readJSON(profileKey('downloads'));
     const live = new Map(this.items.filter((x) => x.id != null && x.state === 'progressing').map((x) => [x.key, x]));
@@ -195,7 +194,7 @@ const downloadsList = {
   },
 };
 
-/* ───────────── Lista de leitura ───────────── */
+/* ───────────── Reading list ───────────── */
 const readingList = {
   items: [],
   load() { const d = readJSON(profileKey('reading')); this.items = Array.isArray(d) ? d : []; },
@@ -212,9 +211,9 @@ const readingList = {
   unread() { return this.items.filter((x) => !x.read).length; },
 };
 
-/* ───────────── Abas fixadas ─────────────
-   As mesmas em todas as janelas e em todos os grupos (como no Safari), fora do modo privado.
-   Cada uma: { id, url, title }. O endereço acompanha a navegação da aba. */
+/* ───────────── Pinned tabs ─────────────
+   The same in every window and every group (as in Safari), outside private mode.
+   Each one: { id, url, title }. The address follows the tab's navigation. */
 const pinnedTabs = {
   list: [],
   load() {
@@ -225,9 +224,9 @@ const pinnedTabs = {
   get(id) { return this.list.find((p) => p.id === id); },
 };
 
-/* ───────────── Grupos de abas e sessão ─────────────
-   "default" = as abas sem grupo. Cada grupo guarda as próprias abas (como no Safari):
-   trocar de grupo troca o conjunto de abas da barra. */
+/* ───────────── Tab groups and session ─────────────
+   "default" = the tabs without a group. Each group keeps its own tabs (as in Safari):
+   switching groups switches the set of tabs on the bar. */
 const tabSets = {
   data: null,
   load() {
@@ -248,26 +247,26 @@ const tabSets = {
   removeGroup(id) { this.data.groups = this.data.groups.filter((g) => g.id !== id); this.save(); },
 };
 
-/* ───────────── Modo app (N11) ─────────────
-   A janela de um site instalado como aplicativo: uma aba só, no perfil onde o app foi instalado,
-   fora da sessão e dos grupos. Os dados chegam no endereço da janela (ver createWindow no main.js). */
+/* ───────────── App mode (N11) ─────────────
+   The window of a site installed as an app: a single tab, in the profile where the app was installed,
+   outside the session and the groups. The data arrives in the window address (see createWindow in main.js). */
 const APP_MODE = (() => {
   const q = new URLSearchParams(location.search);
   if (!q.get('app')) return null;
   return { id: q.get('app'), partition: q.get('partition'), url: q.get('url'), scope: q.get('scope'), name: q.get('name') || '', theme: q.get('apptheme') || '' };
 })();
 
-/* ───────────── Orquestração (usa o app.js, chamado depois que tudo carregou) ───────────── */
+/* ───────────── Orchestration (uses app.js, called after everything has loaded) ───────────── */
 const library = {
-  private: null, // partição da sessão privada ativa (ou null)
+  private: null, // partition of the active private session (or null)
   listeners: new Set(),
-  // Várias janelas: só a principal guarda a sessão e mostra os grupos. As outras têm as próprias
-  // abas (só na memória), até a principal fechar e uma delas assumir (promote).
+  // Several windows: only the primary keeps the session and shows the groups. The others have their own
+  // tabs (in memory only), until the primary closes and one of them takes over (promote).
   primary: new URLSearchParams(location.search).get('role') !== 'secondary',
-  ownTabs: null, // abas desta janela secundária guardadas enquanto ela está no modo privado
+  ownTabs: null, // this secondary window's tabs, kept while it is in private mode
 
   isPrivate() { return !!this.private; },
-  /** Sessão onde as abas novas abrem: a privada (se ativa) ou a do perfil. */
+  /** Session where new tabs open: the private one (if active) or the profile's. */
   partition() { return APP_MODE?.partition || this.private || PROFILES.currentProfile().partition; },
   currentKey() { return this.private ? 'private' : tabSets.data.current; },
   onChange(fn) { this.listeners.add(fn); },
@@ -281,7 +280,7 @@ const library = {
     pinnedTabs.load();
   },
 
-  /** As abas do conjunto (as fixadas ficam de fora: são guardadas à parte). */
+  /** The set's tabs (pinned ones are left out: they're kept separately). */
   snapshot() {
     const own = tabs.filter((t) => t.url && !t.pinned);
     return {
@@ -290,11 +289,11 @@ const library = {
     };
   },
 
-  /* ── Abas fixadas ── */
+  /* ── Pinned tabs ── */
   pinnedCount() { let n = 0; while (tabs[n]?.pinned) n++; return n; },
   /**
-   * Deixa as abas fixadas desta janela iguais à lista guardada: cria as que faltam (sem carregar),
-   * fecha as que saíram, na ordem da lista. No modo privado não há abas fixadas.
+   * Makes this window's pinned tabs match the saved list: creates the missing ones (without loading),
+   * closes the ones that left, in the list's order. In private mode there are no pinned tabs.
    */
   syncPinned(fix = true) {
     const want = this.private || APP_MODE ? [] : pinnedTabs.list;
@@ -335,12 +334,12 @@ const library = {
     this.savePinned();
     if (t.wv) api?.tabPinned?.(t.wv.getWebContentsId(), false);
   },
-  /** Guarda a lista na ordem da barra (e os endereços atuais). */
+  /** Saves the list in the bar's order (and the current addresses). */
   savePinned() {
     pinnedTabs.list = tabs.filter((t) => t.pinned).map((t) => ({ id: t.pinId, url: t.url, title: t.title }));
     pinnedTabs.save();
   },
-  /** A aba fixada navegou: o endereço guardado acompanha (só o dela; as outras janelas não recarregam). */
+  /** The pinned tab navigated: the saved address follows (only its own; other windows don't reload). */
   pinnedNavigated(t) {
     const p = pinnedTabs.get(t.pinId);
     if (!p || isInternal(t.url)) return;
@@ -349,7 +348,7 @@ const library = {
     clearTimeout(this.pinTimer);
     this.pinTimer = setTimeout(() => pinnedTabs.save(), 800);
   },
-  /** Guarda as abas do conjunto atual (nunca as do modo privado). */
+  /** Saves the current set's tabs (never the private-mode ones). */
   saveCurrent() {
     if (this.private || !tabs.length) return;
     if (!this.primary) { this.ownTabs = this.snapshot(); return; }
@@ -364,14 +363,14 @@ const library = {
     this.saveTimer = setTimeout(() => { this.saveCurrent(); this.reportSession(); }, 400);
     this.changed('tabs');
   },
-  /** Para recuperar depois de um travamento: as abas desta janela (nada do modo privado). */
+  /** For recovery after a crash: this window's tabs (nothing from private mode). */
   reportSession() {
-    if (APP_MODE) return; // a janela do app não entra na recuperação de sessão
+    if (APP_MODE) return; // the app window isn't part of session recovery
     const own = this.private ? [] : tabs.filter((t) => !t.pinned && t.url && t.url !== START && !/^(data|about|view-source):/i.test(t.url));
     api?.sessionUpdate?.({ set: this.currentKey(), tabs: own.map((t) => ({ url: t.url, title: t.title })), active: Math.max(0, own.indexOf(active())) });
   },
 
-  /** Fecha as abas do conjunto (as fixadas ficam, menos no modo privado). */
+  /** Closes the set's tabs (pinned ones stay, except in private mode). */
   closeAllLive() {
     const keep = this.private ? [] : tabs.filter((t) => t.pinned);
     for (const t of tabs) if (!keep.includes(t)) { t.wv?.remove(); discardParked(t); }
@@ -388,7 +387,7 @@ const library = {
     prewarmTabs();
   },
 
-  /** Troca o conjunto de abas: 'default', id de um grupo ou 'private'. */
+  /** Switches the set of tabs: 'default', a group id or 'private'. */
   async switchTo(target) {
     if (APP_MODE || target === this.currentKey()) return;
     if (!this.private) this.saveCurrent();
@@ -398,7 +397,7 @@ const library = {
       api?.windowPrivate?.(true);
       this.openSnapshot(null);
     } else if (!this.primary) {
-      // janela secundária: só as próprias abas (os grupos ficam na janela principal)
+      // secondary window: only its own tabs (the groups live in the primary window)
       if (target !== 'default') return;
       if (this.private) await this.leavePrivate();
       this.openSnapshot(this.ownTabs);
@@ -410,7 +409,7 @@ const library = {
     }
     this.changed('sets');
   },
-  /** Sai do modo privado apagando os dados daquela sessão. */
+  /** Leaves private mode deleting that session's data. */
   async leavePrivate() {
     const p = this.private;
     this.private = null;
@@ -421,12 +420,12 @@ const library = {
     await api?.privateClose(p);
   },
 
-  /** Abertura do app: retoma o grupo atual; as abas sem grupo dependem do ajuste “Ao abrir”. */
+  /** App startup: resumes the current group; tabs without a group depend on the “On startup” setting. */
   boot() {
     this.loadProfileData();
     document.body.classList.toggle('secondary', !this.primary);
     if (APP_MODE) { document.body.classList.add('app-mode'); this.openSnapshot({ tabs: [{ url: APP_MODE.url, title: APP_MODE.name }] }); return; }
-    if (!this.primary) { this.openSnapshot(null); return; } // janela nova: uma aba nova (ou a aba que chegou)
+    if (!this.primary) { this.openSnapshot(null); return; } // new window: a new tab (or the tab that arrived)
     const cur = tabSets.data.current;
     if (cur !== 'default') this.openSnapshot(tabSets.group(cur));
     else if (settings.startup === 'restore' && tabSets.data.default.tabs.length) this.openSnapshot(tabSets.data.default);
@@ -434,8 +433,8 @@ const library = {
   },
 
   /**
-   * A janela principal fechou e esta passa a guardar a sessão. Se a principal estava num grupo, as
-   * abas sem grupo que ela tinha guardado entram aqui (em segundo plano), para nada se perder.
+   * The primary window closed and this one starts keeping the session. If the primary was in a group, the
+   * ungrouped tabs it had saved come in here (in the background), so nothing is lost.
    */
   promote() {
     if (this.primary) return;
@@ -457,7 +456,7 @@ const library = {
     this.changed('sets');
   },
 
-  /** Ao fechar a janela: guarda na hora o que ainda estava para ser guardado. */
+  /** When the window closes: save right away whatever was still pending. */
   flush() {
     clearTimeout(this.saveTimer);
     if (this.primary) this.saveCurrent();
@@ -465,8 +464,8 @@ const library = {
   },
 
   /**
-   * Outra janela mudou algo guardado (favoritos, lista de leitura, histórico, ajustes, downloads,
-   * sessão): esta janela relê, para todas mostrarem o mesmo.
+   * Another window changed something saved (favorites, reading list, history, settings, downloads,
+   * session): this window rereads it, so they all show the same.
    */
   syncFromStorage(key) {
     if (key === PROFILES.KEY) { PROFILES.load(); this.changed('profiles'); return; }
@@ -479,7 +478,7 @@ const library = {
     else if (key === profileKey('settings')) this.changed('settings');
   },
 
-  /** Troca de perfil: guarda as abas do perfil anterior e abre as do novo. */
+  /** Profile switch: saves the previous profile's tabs and opens the new one's. */
   async beforeProfileSwitch() {
     if (this.private) await this.leavePrivate();
     else this.saveCurrent();

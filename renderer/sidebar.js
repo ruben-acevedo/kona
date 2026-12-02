@@ -1,25 +1,25 @@
 'use strict';
-// Menu lateral: abas do conjunto atual, modo privado, grupos de abas e biblioteca
-// (favoritos, lista de leitura, histórico) em subtelas.
+// Sidebar: tabs of the current set, private mode, tab groups and library
+// (favorites, reading list, history) in subviews.
 
 const sb = {
-  view: null,            // subtela aberta: 'bookmarks' | 'reading' | 'history' | null
+  view: null,            // open subview: 'bookmarks' | 'reading' | 'history' | null
   editing: null,         // { kind: 'group'|'bookmark'|'newgroup'|'newfolder', id }
-  openFolders: new Set(), // pastas de favoritos abertas (fechadas por padrão)
-  drag: null,            // id do favorito/pasta sendo arrastado
+  openFolders: new Set(), // open favorite folders (closed by default)
+  drag: null,            // id of the favorite/folder being dragged
   readingFilter: 'unread',
   historyQuery: '',
   pending: false,
 };
 const sidebarOpen = () => document.body.classList.contains('sidebar-open');
 
-/* ───────────── Desenho (agrupado num quadro, só com o menu aberto) ───────────── */
+/* ───────────── Drawing (batched into a frame, only with the menu open) ───────────── */
 function renderSidebar() {
   if (sb.pending) return;
   sb.pending = true;
   requestAnimationFrame(() => {
     sb.pending = false;
-    if (!sidebarOpen()) return; // desenha ao abrir
+    if (!sidebarOpen()) return; // draws when opening
     renderMain();
     if (sb.view) renderSub();
   });
@@ -47,12 +47,12 @@ function setRow({ key, ic, label, count, actions = '' }) {
     </div>${current ? tabRows() : ''}`;
 }
 
-// Redesenhar o menu (uma aba carregou, mudou de título…) recria o campo de edição em linha: o texto
-// digitado, o foco e o cursor passam para o campo novo, e a saída do campo antigo não conta como "terminou".
+// Repainting the menu (a tab loaded, its title changed…) recreates the inline edit field: the typed
+// text, focus and caret move to the new field, and leaving the old field doesn't count as "done".
 function keepEditor(render) {
   const old = $('#sidebar .sb-edit');
   const kept = old && { kind: old.dataset.edit, value: old.value, focused: document.activeElement === old, a: old.selectionStart, b: old.selectionEnd };
-  const was = sb.rendering; // um redesenho pode chamar outro
+  const was = sb.rendering; // a repaint may trigger another
   sb.rendering = true;
   try { render(); } finally { sb.rendering = was; }
   const input = $('#sidebar .sb-edit');
@@ -126,14 +126,14 @@ function closeSidebarView() {
   $('#sidebar').classList.remove('sub-open');
   renderMain();
 }
-/** Esc no menu: fecha editor/subtela antes de fechar o menu. Retorna true se tratou. */
+/** Esc in the menu: closes the editor/subview before closing the menu. Returns true if handled. */
 function sidebarEscape() {
   if (sb.editing) { sb.editing = null; renderSidebar(); return true; }
   if (sb.view) { closeSidebarView(); return true; }
   return false;
 }
 
-// o ícone do site, como na nova aba (ícone do app, ícone grande do site, favicon e, sem nenhum, a inicial)
+// the site icon, as on the new tab (bundled icon, the site's large icon, favicon and, with none, the initial)
 const siteRowIcon = (url) => `<span class="sb-fav">${siteIcon(url)}</span>`;
 
 function renderSub() { keepEditor(renderSubNow); }
@@ -167,7 +167,7 @@ function renderSubNow() {
   }
 }
 
-/** Linhas da árvore de favoritos: pastas abrem e fecham; tudo pode ser arrastado. */
+/** Rows of the favorites tree: folders open and close; everything can be dragged. */
 function bmRows(items, depth) {
   return items.map((b) => {
     const editing = sb.editing?.kind === 'bookmark' && sb.editing.id === b.id;
@@ -202,7 +202,7 @@ function bmRows(items, depth) {
 
 const empty = (ic, title, text) => `<div class="sb-empty"><span data-icon="${ic}">${icon(ic)}</span><b>${title}</b><p>${text}</p></div>`;
 
-// datas no idioma da interface (refeitas se o idioma mudar)
+// dates in the UI language (redone if the language changes)
 let dayFmt, timeFmt;
 const makeDateFormats = () => {
   dayFmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -243,7 +243,7 @@ function renderHistory(list) {
   list.innerHTML = html;
 }
 
-/* ───────────── Interações ───────────── */
+/* ───────────── Interactions ───────────── */
 $('#sidebar').addEventListener('click', async (e) => {
   const actBtn = e.target.closest('[data-act]');
   const act = actBtn?.dataset.act;
@@ -284,7 +284,7 @@ $('#sidebar').addEventListener('click', async (e) => {
   const viewBtn = e.target.closest('[data-view]');
   if (viewBtn) openSidebarView(viewBtn.dataset.view);
 });
-// Botão do meio: abre o item numa nova aba
+// Middle button: opens the item in a new tab
 $('#sidebar').addEventListener('auxclick', (e) => {
   const row = e.target.closest('.sb-row');
   if (e.button === 1 && row?.dataset.url) { e.preventDefault(); newTab(row.dataset.url, false); }
@@ -312,7 +312,7 @@ $('#sb-subfoot').addEventListener('click', (e) => {
   if (e.target.closest('[data-act="clear-downloads"]')) { downloadsList.clear(); sfx.play('close'); }
 });
 
-// Edição em linha (novo grupo, renomear grupo/favorito): Enter salva, Esc cancela, sair do campo salva
+// Inline editing (new group, rename group/favorite): Enter saves, Esc cancels, leaving the field saves
 function commitEdit(input) {
   const ed = sb.editing;
   if (!ed) return;
@@ -376,7 +376,7 @@ async function deleteFolder(id) {
   toast(tl('Folder “{name}” deleted', { name: f.title }));
 }
 
-/* ───────────── Arrastar favoritos (reordenar e mover entre pastas) ───────────── */
+/* ───────────── Dragging favorites (reorder and move between folders) ───────────── */
 function dropTarget(e) {
   const end = e.target.closest('[data-bm-end]');
   if (end) return { id: null, where: 'end', el: end };
@@ -413,7 +413,7 @@ sbList.addEventListener('dragover', (e) => {
   e.preventDefault();
   e.dataTransfer.dropEffect = 'move';
   t.el.classList.add(t.where === 'end' ? 'drop-end' : `drop-${t.where}`);
-  // segurar sobre uma pasta fechada abre a pasta
+  // holding over a closed folder opens it
   if (t.where === 'inside' && t.el.dataset.folder && !sb.openFolders.has(t.id)) {
     if (hoverOpenTimer?.id !== t.id) {
       clearTimeout(hoverOpenTimer);
@@ -442,7 +442,7 @@ sbList.addEventListener('dragend', () => {
   $$('#sb-list .dragging').forEach((el) => el.classList.remove('dragging'));
 });
 
-/* ───────────── Limpar histórico / dados ───────────── */
+/* ───────────── Clear history / data ───────────── */
 function openClearSheet({ historyOnly = false } = {}) {
   $('#clear-title').textContent = historyOnly ? tl('Clear history') : tl('Clear browsing data');
   $('#clear-data').hidden = historyOnly;
@@ -468,11 +468,11 @@ $('#clear-yes').addEventListener('click', async () => {
   toast(historyOnly ? tl('History cleared') : tl('Browsing data cleared'));
 });
 
-/* ───────────── Ligações ───────────── */
+/* ───────────── Bindings ───────────── */
 library.onChange((what) => {
   if (what === 'bookmarks' || what === 'reading') {
     if ($('#start').classList.contains('show')) renderStartContent();
-    render(); // estrela da aba ativa
+    render(); // the active tab's star
   }
   renderSidebar();
 });

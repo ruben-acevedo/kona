@@ -2,7 +2,7 @@
 
 Status: `[ ]` pendente · `[~]` em andamento · `[x]` feito · `[?]` aguardando decisão
 
-Ordem sugerida: **A → B → C → D → E**. Os números entre parênteses são os da lista original.
+Seções A–M: primeira rodada (números entre parênteses = lista original). Depois: Roadmap 2 (N), O, Q (auditoria) e P. Concluído em `release/0.3.0`: **Q1 → P3 → Q2a–Q2c → Q3 → P1 → P2**. Restam apenas decisões/testes manuais do usuário (**O5/Q2d**, **O3**) e **N10** (adiado) — ver resumo no fim do arquivo.
 
 ---
 
@@ -10,7 +10,7 @@ Ordem sugerida: **A → B → C → D → E**. Os números entre parênteses sã
 
 - [x] **A1. Renomear para Kona (1).** Todas as referências trocadas para Kona: pasta do projeto, `package.json` (`name`, `productName`), títulos, textos, chaves de armazenamento, sessões (`persist:kona`), pasta de dados (`%APPDATA%\Kona`), pasta de desenvolvimento no Windows (`Kona-dev`), README e testes. Na Chrome Web Store aparece "Add to Kona" (vem do `productName`).
   - Decidido: sem migração dos dados atuais (ainda não estão em uso real).
-  - Repositório: https://github.com/ruben-acevedo/kona (privado; git local em `main`, ainda sem commits).
+  - Repositório: https://github.com/ruben-acevedo/kona (público desde 2026-11-25).
 
 ## B. Segurança, privacidade e login
 
@@ -57,7 +57,7 @@ Ordem sugerida: **A → B → C → D → E**. Os números entre parênteses sã
   - Build no WSL sem Wine: `scripts/wine-shim/wine` extrai o desinstalador com o leitor do próprio electron-builder.
   - Desenvolvimento (`npm run windows`) agora usa `%APPDATA%\Kona-dev`; o Kona instalado usa `%APPDATA%\Kona`.
   - Pendências que dependem do usuário:
-    - **Assinatura de código** (opcional; ver opções na conversa de 2026-11-25: SignPath Foundation grátis para código aberto, Certum Open Source barato, Azure Artifact Signing mensal, certificado OV anual); `CSC_LINK`/`CSC_KEY_PASSWORD` assinam Kona.exe e o motor; falta assinar também o Kona-Setup (signtool) antes de publicar.
+    - **Assinatura de código**: decisão acompanhada no O5 / Q2. Opções (2026-11-25): SignPath Foundation grátis para código aberto, Certum Open Source barato, Azure Artifact Signing mensal, certificado OV anual; `CSC_LINK`/`CSC_KEY_PASSWORD` assinam Kona.exe e o motor; o Kona-Setup precisa de signtool à parte.
   - Desinstalação com a mesma cara (`Desinstalar Kona.exe`, o mesmo `KonaSetup.cs` com `/define:UNINSTALL`): instalada junto com o app e registrada como o "Desinstalar" do Windows (`installer/uninstall.nsh`). Pergunta antes, tem a opção "Apagar também meus dados", mostra o progresso e se apaga ao fechar. Chamada com /S (atualizações, scripts) só repassa ao desinstalador NSIS.
   - Testado pelo usuário no Windows: instalação, atalhos, abrir e desinstalação pelas Configurações (sem sobras: pasta, registro, atalhos e o desinstalador temporário somem).
   - Repositório tornado público (2026-11-25), então os Releases servem as atualizações para qualquer pessoa.
@@ -65,7 +65,7 @@ Ordem sugerida: **A → B → C → D → E**. Os números entre parênteses sã
 - [x] **E2. README para o GitHub (9).** README "perfeito" e bonito, com o logo no título e o subtítulo "design inteligente, alta performance". Deve explicar o que é, recursos, como instalar, autoria e licença. Sem passos de desenvolvimento ou testes e sem menção à ajuda de IA.
   - Decidido: autor Rubén Acevedo, licença MIT, repositório criado pelo GitHub CLI na conta ruben-acevedo.
   - Feito: README com ícone, título, subtítulo, selos (versão, Windows, licença), botão de download, capturas reais (`assets/screenshots/`, perfil limpo), o que é, recursos, instalar (com o aviso do SmartScreen), atalhos, seus dados, autoria e licença. `LICENSE` (MIT) criado. O conteúdo técnico do README antigo foi para `docs/DESENVOLVIMENTO.md` (hoje `docs/DEVELOPMENT.md`, ver F1).
-  - Primeiro commit e push feitos em 2026-11-25. Falta publicar o primeiro Release (`npm run dist -- --publish`) para o download funcionar.
+  - Primeiro commit e push feitos em 2026-11-25. Primeiro Release: v0.2.0 (2026-11-27, ver O5).
 
 ## F. Internacionalização
 
@@ -328,6 +328,66 @@ Objetivo combinado: não é produto comercial, é um projeto aberto no GitHub. M
 - [x] **N21. Reescrever o README** com tudo o que há de novo, seguindo a filosofia do navegador: **design, funcionalidade e performance**. Pedido em 2026-11-26. Atualizar capturas de tela, recursos (pastas, importação, downloads, menu de contexto, Ctrl+F/zoom, Netflix/Spotify, PDF, extensões completas, senhas, tela cheia/som, modo leitura, compartilhar a tela, pop-ups, autocompletar…) e atalhos; sem passos de desenvolvimento nem menção à ajuda de IA.
   - Feito em 2026-11-27: recursos em Design / Intelligence / tudo de um navegador / Performance e segurança, 3 capturas novas (modo leitura, painel do site, impressão; `tests/debug/readme-shots.js`), atalhos completos e "Your data" atualizado (listas de golpes, Widevine, Report a problem).
 
+## Q. Auditoria do repositório (2026-12-01)
+Achados do `ponytail-audit.md` (duas passagens), todos conferidos no código em 2026-12-01. Vem antes do P: corrigir com a estrutura atual e só depois mover arquivos.
+
+### Q1. Dados e segurança
+- [x] **Q1a. Desinstalar pode apagar arquivos alheios (audit 1).** O instalador aceita uma pasta "Kona" já existente com outros arquivos, e `RemoveElevated` apaga a pasta inteira. Aceitar só pasta nova, vazia ou uma instalação do Kona; na desinstalação, apagar só o que é do Kona.
+  - O instalador, o desinstalador e o motor de atualização verificam os caminhos relativos do pacote, inclusive nas subpastas. A remoção usa a lista de arquivos do build (`installer/windows-files.txt`), recusa links no caminho e remove apenas diretórios vazios. Ao atualizar uma instalação anterior à correção, o novo motor faz a remoção seletiva.
+  - Validado no Windows com três pacotes de teste isolados, incluindo uma instalação com o desinstalador anterior. Tanto `pessoal.dat` na raiz quanto `resources/pessoal.txt` bloquearam a atualização e conservaram o conteúdo. A desinstalação manual e a silenciosa também recusaram os arquivos. Sem arquivos alheios, as duas trocas de versão e a remoção final concluíram. Um arquivo em uso provocou a restauração dos arquivos já movidos. Regressão da verificação de pasta: `tests/installer-folders.ps1`.
+- [x] **Q1b. Downloads vazam entre perfis (audit 2).** `broadcast` manda os avisos para todas as janelas e o renderer só filtra os privados. Mandar só para as janelas do perfil (ou da janela privada) dono do download e conferir o dono nas ações.
+  - Feito: `downloads.js` guarda o perfil dono de cada download e só avisa as janelas dele (`windowsFor` em `main.js`; download privado só na janela privada que o fez). Pausar/continuar/cancelar/Manter/Descartar só valem vindos dessas janelas. Teste: `tests/debug/profile-windows.js` (4b) + downloads, download-danger.
+- [x] **Q1c. Apagar perfil deixa senhas, cartões e endereços (audit 3).** `profile:forget` não apaga `passwords/<perfil>.json` nem os dados do preenchimento (nem as cópias na memória); a interface deixa chaves locais como a lista de downloads.
+  - Feito: `profile:forget` agora também chama `forgetProfile` de senhas e preenchimento (arquivo e memória, com ofertas pendentes), desinstala os apps do perfil e tira os ajustes dele do `site-prefs.json`; a interface apaga todas as chaves `kona:<tipo>:<id>`. Teste: `tests/debug/profile-windows.js` (7) + apps.
+- [x] **Q1d. Windows Hello "ocupado" libera (audit 9).** `verifyUser` aceita qualquer `unavailable:` (inclusive `DeviceBusy`). Liberar sem verificação só para `DeviceNotPresent` / `NotConfiguredForUser`; o resto recusa.
+  - Feito em `passwords.js` (vale para senhas e cartões); a folga de 60 s só depois de `Verified`. Entra no teste manual do L4 (Windows Hello).
+- [x] **Q1e. Senhas e cartões presos na memória (audit 10).** O mapa `suggestions` (senhas) e o equivalente do preenchimento guardam a oferta de salvar até o Kona fechar: limpar ao chegar outra oferta da mesma aba, ao fechar a aba e depois de um tempo.
+  - Feito: `keepSuggestion` / `forgetTab` em `passwords.js` e `autofill.js` (uma lista e uma oferta por aba; somem ao fechar a aba e 10 min sem resposta); a interface responde "dismiss" à oferta anterior quando chega outra. Testes: passwords, autofill.
+
+### Q2. Publicação e builds
+- [x] **Q2a. Release pela metade (audit 5).** O motor + `latest.yml` vão ao ar antes de compilar o Kona-Setup. Gerar tudo, subir como rascunho e publicar no fim.
+  - Feito: o electron-builder só gera (`--publish never`); `publishRelease` em `scripts/dist.js` confere os 4 arquivos e o `latest.yml` (versão, nome e SHA-512 do motor), cria o Release em rascunho (tag no commit atual) ou completa o rascunho existente, confere os arquivos lá e só então publica (com o texto da página, que saiu do `release.js`). Release já publicado: recusa. Testado: build completo (`latest.yml` confere) e as consultas ao GitHub; a publicação de verdade fica para a 0.3.0.
+- [x] **Q2b. Cache do Electron incompleto (audit 11).** `ensure()` aceita a pasta só porque existe `electron.exe`. Extrair numa pasta temporária e renomear no fim; checagem igual no launcher e no empacotador.
+  - Feito: `isComplete` (lista de arquivos essenciais, para não invalidar o cache atual, cujo electron.exe tem a assinatura EVS) usado por `ensure` e pelo `dist.js`; extração em `<pasta>.partial-<pid>` renomeada no fim. Testado: cache com só o electron.exe é baixado de novo e fica completo.
+- [x] **Q2c. `--only` com nome errado passa (audit 7).** Recusar suítes desconhecidas antes de abrir o navegador.
+  - Feito: `tests/suites.js` (nomes lidos dos `want('…')` do harness) usado por `scripts/test.js`, `scripts/windows.js` e o próprio harness; `--only=perfil` → "Suíte desconhecida", código 2.
+- [?] **Q2d. Assinatura das atualizações (audit 4).** Depende da decisão do O5.
+  - Analisado (2026-12-02): cada opção de certificado do O5 opera sem `.pfx` local (SignPath assina no CI via GitHub, Certum usa HSM em nuvem SimplySign, Azure Artifact Signing usa `dlib` e certificado OV usa token físico). Quando a opção for escolhida, ativar `win.verifyUpdateCodeSignature: true` + `signtoolOptions.publisherName` em `package.json`, assinar também `Kona-Setup` e `Kona Uninstaller`, e garantir que a assinatura VMP (`scripts/evs-sign.js`) rode depois do `signtool`.
+
+### Q3. Ajustes
+- [x] **Q3a. Importar senhas grava o cofre a cada linha (audit 6).** Uma gravação e um aviso no fim.
+  - Feito: `upsert(…, { persist: false })` na importação e um `save` no fim. Teste em `tests/debug/passwords.js` (6): 2000 linhas → 1 gravação, ~50 ms.
+- [x] **Q3b. Recuperação da sessão pode não salvar (audit 12).** O timer de `session.js` recomeça a cada mudança; pôr um tempo máximo entre gravações.
+  - Feito: continua juntando mudanças (800 ms de calma), mas grava no máximo 3 s depois da 1ª mudança pendente (simulação: mudanças a cada 500 ms → grava a cada ~3 s; antes, nunca enquanto durassem). Teste: crash-recovery.
+- [x] **Q3c. Função de nome de arquivo duplicada (audit 8).** `session-policy.js` passa a usar a `uniquePath` de `downloads.js`.
+  - Feito. Testes: downloads, download-danger.
+
 ## P. Próxima versão: código organizado (2026-11-27)
-- [ ] **P1. Código todo em inglês.** Comentários, nomes e textos internos que estão em português passam para inglês (código, scripts, testes e mensagens dos scripts). A interface já é traduzida pelo i18n e fica como está. Os documentos do repositório (README já em inglês; ROADMAP) a decidir.
-- [ ] **P2. Reorganizar a arquitetura.** Hoje há ~25 arquivos `.js` soltos na raiz (main, ipc, session, passwords, autofill, extensions, downloads, print, reader, page-*.js, preload…). Separar em pastas por papel: processo principal (e, dentro dele, por recurso), scripts de página (preloads `page-*`), interface (`renderer/`), e ajustar `package.json` (main, files do build), os testes e os scripts. Planejar a estrutura com o usuário antes de mover; sem mudar comportamento; suíte completa no Windows no fim.
+- [x] **P1. Código todo em inglês.** Comentários, nomes e textos internos que estão em português passam para inglês (código, scripts, testes e mensagens dos scripts). A interface já é traduzida pelo i18n e fica como está. Os documentos do repositório (README já em inglês; ROADMAP) a decidir.
+  - Feito: todos os comentários, mensagens de scripts (`test.js`, `windows.js`, `release.js`, `licenses.js`, `i18n-check.js`, `report.js`, `suites.js`), gerador de avatares (`scripts/avatars/*.py`), rótulos de relatório do `tests/harness.js` e todos os scripts em `tests/debug/` passaram para inglês.
+  - Mantidos de propósito: dicionários `renderer/i18n/`, dados/atalhos multilíngues (`page-autofill.js`, `page-passwords.js`, `@abas`/`@favoritos`/`@histórico`, redirecionamento legado `kona://configuracoes`), chaves já gravadas em perfis (`Extensions-perfis`, IDs de fundos) e IDs internos de seções/suítes (`--only=…`). `README.md` e `docs/DEVELOPMENT.md` estão em inglês; `ROADMAP.md` permanece em português como diário de trabalho.
+  - Conferido: sintaxe e imports dos 143 `.js` + scripts Python, regeneração idêntica de `renderer/avatars.js` (0 diff) e `i18n-check` (`801/801 translated` em pt-BR e es).
+- [x] **P2. Reorganizar a arquitetura.** Hoje há ~25 arquivos `.js` soltos na raiz (main, ipc, session, passwords, autofill, extensions, downloads, print, reader, page-*.js, preload…). Separar em pastas por papel: processo principal (e, dentro dele, por recurso), scripts de página (preloads `page-*`), interface (`renderer/`), e ajustar `package.json` (main, files do build), os testes e os scripts. Planejar a estrutura com o usuário antes de mover; sem mudar comportamento; suíte completa no Windows no fim.
+  - Feito: os 26 `.js` da raiz foram separados em `main/` (`main.js`, `ipc.js`, `i18n.js`, `session.js`, `updater.js` + `paths.js` centralizando os caminhos de `preload/`, `renderer/` e `assets/`), `main/security/` (`session-policy.js`, `safe-browsing.js`), `main/data/` (`passwords.js`, `autofill.js`, `importer.js`), `main/features/` (`apps.js`, `context-menu.js`, `downloads.js`, `extensions.js`, `media.js`, `print.js`, `reader.js`, `screen-share.js`) e `preload/` (`preload.js`, `page-*.js`, `extension-shims.js`, `reader-page.js`).
+  - Ajustados `package.json` (`"main": "main/main.js"`, `build.files` copiando `main/**/*` e `preload/**/*`), `scripts/windows.js`, `scripts/i18n-check.js`, `docs/DEVELOPMENT.md`, `tests/harness.js` e todos os scripts em `tests/debug/`.
+  - Conferido: todos os 143 arquivos `.js` (sintaxe, `require` relativos e caminhos de `paths.*`), `i18n-check` (801/801 em pt-BR e es), `licenses.js`, build completo do instalador (`npm run dist`: `Kona-Setup` + motor NSIS + integridade do `app.asar` + fuses + assinatura VMP da castLabs válida por 1324 dias) e **suíte completa nativa no Windows** (`npm run test:windows`: **279 ok · 2 alertas · 0 falhas** em 286 verificações, 0 erros de console, 0 processos travados e referências visuais entre 0,00% e 0,08%).
+- [x] **P3. Botão "Photo" centralizado.** Relato (2026-11-27): em "Create your profile" › Picture, o ícone da câmera e o texto "Photo" ficam deslocados dentro do círculo; centralizar o conteúdo no botão (horizontal e vertical), como os avatares ao lado.
+  - Corrigido (2026-12-01): o botão é `flex` em coluna e não centralizava o conteúdo (`align-items`/`justify-content: center`). `tests/debug/first-profile.js` mede o desvio (0 px nos dois eixos) e salva a captura ampliada.
+
+---
+
+## Resumo do que falta (2026-12-02 · branch `release/0.3.0`)
+
+Todo o código planejado para a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, **P2** e **P3**) está concluído, empacotado (`npm run dist`) e validado na suíte nativa do Windows (**279 ok · 2 alertas · 0 falhas**). O que resta depende de decisão ou teste manual do usuário:
+
+- **Decisão de assinatura (`O5` / `Q2d`):** escolher entre SignPath Foundation (grátis open-source), Certum, Azure Artifact Signing, certificado OV ou manter sem assinatura por enquanto (aviso do SmartScreen documentado no README).
+- **Verificações manuais (`O3`):**
+  - **J1:** 1 busca no Chrome (perfil novo) vs. 1 busca no Kona (perfil novo) com IP "frio".
+  - **L4:** Windows Hello (mostrar/copiar/exportar senha), importação de CSV do Chrome e logins reais.
+  - **N16:** teclas de mídia do teclado, painel de mídia do Windows e YouTube/Spotify reais.
+- **Testes manuais pontuais em itens já prontos:**
+  - **L1:** reprodução com Widevine na Netflix/Spotify.
+  - **N2:** arrastar abas com o mouse entre janelas/telas.
+  - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
+  - **N20:** navegação real com leitor de tela (NVDA / Narrador).
+- **Adiado:** **N10** (traduzir páginas).

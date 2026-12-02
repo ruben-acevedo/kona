@@ -1,7 +1,7 @@
 const path = require('path'); const fs = require('fs');
 const OUT = path.join(__dirname, '..', 'output'); fs.mkdirSync(OUT, { recursive: true });
 process.env.KONA_USER_DATA = path.join(OUT, 'st-profile'); fs.rmSync(process.env.KONA_USER_DATA, { recursive: true, force: true });
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {
@@ -11,7 +11,7 @@ app.whenReady().then(async () => {
   await sleep(3500);
   await wc.executeJavaScript('openSettings(); 0', true); await sleep(1200);
   fs.writeFileSync(path.join(OUT, 'st-page.png'), (await wc.capturePage()).toPNG());
-  console.log('R seções:', await wc.executeJavaScript(`document.querySelectorAll('.st-sec').length`));
-  console.log('R erros:', errors.length ? errors.join(' | ') : 'nenhum');
+  console.log('R sections:', await wc.executeJavaScript(`document.querySelectorAll('.st-sec').length`));
+  console.log('R errors:', errors.length ? errors.join(' | ') : 'none');
   app.exit(0);
 });

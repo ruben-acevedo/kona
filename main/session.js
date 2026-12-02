@@ -1,11 +1,11 @@
-// Recuperar a sessão depois de um travamento (N6).
+// Session recovery after a crash (N6).
 //
-// Cada janela avisa as abas dela o tempo todo; elas ficam guardadas em session-recovery.json. Um
-// marcador (session.lock) existe enquanto o Kona está aberto e some ao fechar direito: se ele ainda
-// estiver lá na abertura, o Kona fechou de forma errada (travamento, queda de energia, Windows
-// desligando) e a interface oferece "Restaurar abas" (ou restaura direto, com "Restore tabs" ligado).
-// Também: aba cuja página travou ou parou de responder, e a interface de uma janela que travou
-// (recarrega sozinha, com as abas).
+// Each window reports its tabs all the time; they are kept in session-recovery.json. A
+// marker (session.lock) exists while Kona is open and goes away on a proper close: if it's still
+// there at startup, Kona closed the wrong way (crash, power loss, Windows
+// shutting down) and the UI offers "Restore tabs" (or restores directly, with "Restore tabs" on).
+// Also: a tab whose page crashed or stopped responding, and the UI of a window that crashed
+// (reloads on its own, with its tabs).
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -14,12 +14,12 @@ const { onUi, handleUi } = require('./ipc');
 const lockFile = () => path.join(app.getPath('userData'), 'session.lock');
 const dataFile = () => path.join(app.getPath('userData'), 'session-recovery.json');
 
-let crashed = false; // a última vez não fechou direito
-let recovered = null; // { windows: [...] } da última vez (só se travou)
-const live = new Map(); // id da janela → { primary, set, tabs: [{ url, title }], active }
-let order = []; // ids na ordem de abertura
+let crashed = false; // last time it didn't close properly
+let recovered = null; // { windows: [...] } from last time (only if it crashed)
+const live = new Map(); // window id → { primary, set, tabs: [{ url, title }], active }
+let order = []; // ids in opening order
 
-/** Na abertura (antes da 1ª janela): lê o marcador e o que havia aberto. */
+/** At startup (before the 1st window): reads the marker and what was open. */
 function startSession() {
   try {
     crashed = fs.existsSync(lockFile());
@@ -28,27 +28,36 @@ function startSession() {
       if (Array.isArray(d?.windows) && d.windows.some((w) => w.tabs?.length)) recovered = d;
     }
   } catch { recovered = null; }
-  try { fs.writeFileSync(lockFile(), String(process.pid)); } catch { /* sem disco: segue */ }
+  try { fs.writeFileSync(lockFile(), String(process.pid)); } catch { /* no disk: carry on */ }
 }
 
-/** Fechou direito: sem marcador, a próxima abertura é normal. */
+/** Closed properly: without the marker, the next startup is normal. */
 function endSession() {
-  try { fs.rmSync(lockFile(), { force: true }); } catch { /* já não existe */ }
+  try { fs.rmSync(lockFile(), { force: true }); } catch { /* already gone */ }
 }
 
+// Batches consecutive changes (800 ms of quiet), but never waits more than SAVE_MAX_WAIT since the 1st
+// pending change: several windows changing nonstop can't postpone the write forever.
+const SAVE_DEBOUNCE = 800;
+const SAVE_MAX_WAIT = 3000;
 let saveTimer = null;
+let pendingSince = 0;
 function save() {
   clearTimeout(saveTimer);
+  const now = Date.now();
+  if (!pendingSince) pendingSince = now;
+  const wait = Math.max(0, Math.min(SAVE_DEBOUNCE, pendingSince + SAVE_MAX_WAIT - now));
   saveTimer = setTimeout(() => {
-    // a janela principal primeiro (é ela que a abertura seguinte usa)
+    pendingSince = 0;
+    // the primary window first (it's the one the next startup uses)
     const all = order.map((id) => live.get(id)).filter(Boolean);
     const windows = [...all.filter((w) => w.primary), ...all.filter((w) => !w.primary)].filter((w) => w.tabs.length || w.primary);
     const tmp = `${dataFile()}.tmp`;
     try {
       fs.writeFileSync(tmp, JSON.stringify({ t: Date.now(), windows }));
       fs.renameSync(tmp, dataFile());
-    } catch { /* tenta de novo na próxima mudança */ }
-  }, 800);
+    } catch { /* try again on the next change */ }
+  }, wait);
 }
 
 const cleanTabs = (list) => (Array.isArray(list) ? list : [])
@@ -60,7 +69,7 @@ const cleanTabs = (list) => (Array.isArray(list) ? list : [])
  * opts: { windowOf(webContents) → BrowserWindow, isPrimary(win), partitionOf(win), createWindow({ restoreTabs, partition }) }.
  */
 function registerSession(opts) {
-  // as abas de cada janela (a interface manda a cada mudança; janela privada manda lista vazia)
+  // each window's tabs (the UI sends them on every change; a private window sends an empty list)
   onUi('session:update', (e, snap) => {
     const w = opts.windowOf(e.sender);
     if (!w) return;
@@ -68,15 +77,15 @@ function registerSession(opts) {
     const tabs = cleanTabs(snap?.tabs);
     live.set(w.id, {
       primary: opts.isPrimary(w),
-      partition: opts.partitionOf?.(w) || null, // o perfil da janela (O7)
+      partition: opts.partitionOf?.(w) || null, // the window's profile (O7)
       set: typeof snap?.set === 'string' ? snap.set.slice(0, 40) : 'default',
       tabs,
       active: Math.max(0, Math.min(Number(snap?.active) || 0, tabs.length - 1)),
     });
     save();
   });
-  // o que a 1ª janela precisa saber na abertura
-  // (a principal do perfil de quem pergunta vem primeiro: é ela que essa janela usa)
+  // what the 1st window needs to know at startup
+  // (the primary of the asking window's profile comes first: it's the one that window uses)
   const mineFirst = (e) => {
     const w = opts.windowOf(e.sender);
     const p = w && opts.partitionOf?.(w);
@@ -85,8 +94,8 @@ function registerSession(opts) {
     return i > 0 ? [list[i], ...list.filter((_, j) => j !== i)] : list;
   };
   handleUi('session:recovery', (e) => (crashed && recovered ? { crashed: true, windows: mineFirst(e) } : { crashed }));
-  // "Restaurar abas": as outras janelas da última vez reabrem, cada uma no seu perfil; a principal
-  // fica com a 1ª da lista. A principal de outro perfil reabre as abas guardadas dele sozinha.
+  // "Restore tabs": the other windows from last time reopen, each in its profile; the primary
+  // takes the 1st of the list. Another profile's primary reopens its saved tabs on its own.
   handleUi('session:restore', (e) => {
     if (!recovered) return false;
     const w = opts.windowOf(e.sender);
@@ -100,14 +109,14 @@ function registerSession(opts) {
   handleUi('session:dismiss', () => { recovered = null; return true; });
 }
 
-/** A janela fechou normalmente: sai da lista (só as janelas abertas no travamento voltam). */
+/** The window closed normally: it leaves the list (only the windows open at the crash come back). */
 function windowClosed(id, { quitting = false } = {}) {
-  if (quitting) return; // fechando o app: a última foto fica (para "Restore tabs" já cuida a sessão)
+  if (quitting) return; // quitting the app: the last snapshot stays (the session already handles "Restore tabs")
   live.delete(id);
   order = order.filter((x) => x !== id);
   save();
 }
-/** As abas que a janela tinha (para recarregar a interface que travou). */
+/** The tabs the window had (to reload the UI that crashed). */
 const snapshotOf = (id) => live.get(id) || null;
 
 module.exports = { startSession, endSession, registerSession, windowClosed, snapshotOf };

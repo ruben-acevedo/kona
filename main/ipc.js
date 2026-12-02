@@ -1,11 +1,11 @@
-// IPC só da interface do Kona. Qualquer outra origem é ignorada: páginas, extensões e frames.
-// As páginas não têm acesso ao ipcRenderer, mas a checagem impede que um bug ou uma extensão
-// alcance os canais que apagam dados, abrem pastas ou mudam permissões.
+// IPC from Kona's UI only. Any other origin is ignored: pages, extensions and frames.
+// Pages have no access to ipcRenderer, but the check keeps a bug or an extension from
+// reaching the channels that delete data, open folders or change permissions.
 const { ipcMain } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-const UI_URL = pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href.toLowerCase();
+const UI_URL = pathToFileURL(require('./paths').renderer('index.html')).href.toLowerCase();
 
 function fromUi(e) {
   const f = e.senderFrame;

@@ -1,7 +1,7 @@
-// Preload das páginas para o gerenciador de senhas (roda num mundo isolado: os scripts do site não
-// alcançam este código nem o ipcRenderer). Avisa quando um campo de login é focado, preenche quando
-// a pessoa escolhe uma conta na interface e percebe o envio de um login para oferecer salvar.
-// Nunca pede senhas: só as recebe do processo principal depois de a pessoa escolher a conta.
+// Page preload for the password manager (runs in an isolated world: the site's scripts can't
+// reach this code nor ipcRenderer). Reports when a sign-in field gets focus, fills when
+// the person picks an account in the UI and notices a sign-in being submitted, to offer saving it.
+// Never asks for passwords: only receives them from the main process after the person picks the account.
 const { ipcRenderer } = require('electron');
 
 if (/^https?:$/.test(location.protocol)) {
@@ -11,7 +11,7 @@ if (/^https?:$/.test(location.protocol)) {
   const isUserField = (el) => el instanceof HTMLInputElement && ['text', 'email', 'tel', ''].includes(el.type)
     && (/username|email/.test(el.autocomplete) || el.type === 'email' || USER_HINT.test(`${el.name} ${el.id} ${el.placeholder} ${el.getAttribute('aria-label') || ''}`));
   const scopeOf = (el) => el.form || el.closest('[role=dialog], [role=form], main, section') || document;
-  /** Campo de usuário de um formulário: o último campo de texto/e-mail antes da senha. */
+  /** A form's username field: the last text/email field before the password. */
   function userFieldFor(pw) {
     const scope = scopeOf(pw);
     const inputs = [...scope.querySelectorAll('input')].filter((el) => !el.disabled && isVisible(el));
@@ -25,10 +25,10 @@ if (/^https?:$/.test(location.protocol)) {
       || /sign ?up|register|create (an |your )?account|criar conta|cadastr/i.test(scope.textContent?.slice(0, 2000) || '');
   };
 
-  /* foco: a interface mostra as contas salvas (e o gerador de senha em cadastros) */
+  /* focus: the UI shows the saved accounts (and the password generator on sign-ups) */
   let blurTimer = null;
   let lastField = null;
-  // logo depois de preencher, o Kona devolve o foco à página: essa volta não reabre a lista
+  // right after filling, Kona gives focus back to the page: that return doesn't reopen the list
   let quietUntil = 0;
   document.addEventListener('focusin', (e) => {
     const el = e.target;
@@ -47,7 +47,7 @@ if (/^https?:$/.test(location.protocol)) {
   }, true);
   document.addEventListener('focusout', () => { clearTimeout(blurTimer); blurTimer = setTimeout(() => ipcRenderer.send('pw:blur'), 200); }, true);
 
-  /* preencher: valor nativo + eventos, para sites com React/Vue perceberem */
+  /* filling: native value + events, so sites with React/Vue notice */
   const setValue = (el, v) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -60,7 +60,7 @@ if (/^https?:$/.test(location.protocol)) {
     const scope = scopeOf(anchor);
     const pws = passwordFields(scope);
     if (generated) {
-      // senha nova: no campo focado e no de confirmação
+      // new password: in the focused field and the confirmation one
       for (const pw of pws.length ? pws : [anchor]) if (pw === anchor || !pw.value) setValue(pw, password);
       return;
     }
@@ -70,7 +70,7 @@ if (/^https?:$/.test(location.protocol)) {
     if (pw && password) setValue(pw, password);
   });
 
-  /* envio de um login: senha preenchida + (Enter | botão | submit) */
+  /* sign-in submission: password filled + (Enter | button | submit) */
   let sentAt = 0;
   function capture(from) {
     const scope = from ? scopeOf(from) : document;
@@ -78,13 +78,13 @@ if (/^https?:$/.test(location.protocol)) {
     if (pws.length) {
       if (Date.now() - sentAt < 800) return;
       sentAt = Date.now();
-      // cadastro/troca de senha: a nova é a última preenchida
+      // sign-up/password change: the new one is the last one filled
       const pw = pws.length >= 2 ? pws[pws.length - 1] : pws[0];
       const user = userFieldFor(pws[0]);
       ipcRenderer.send('pw:submit', { username: user?.value || '', password: pw.value });
       return;
     }
-    // primeira etapa de logins em duas telas (ex.: Google): só o usuário
+    // first step of two-screen sign-ins (e.g. Google): only the username
     const u = from && (isUserField(from) ? from : [...scope.querySelectorAll('input')].find((el) => isUserField(el) && el.value && isVisible(el)));
     if (u?.value) ipcRenderer.send('pw:username', u.value);
   }

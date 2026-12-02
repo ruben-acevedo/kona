@@ -1,7 +1,7 @@
 'use strict';
-// Pré-visualização de impressão (N13): Ctrl+P abre esta tela em vez de ir direto para a janela do
-// Windows. À esquerda a prévia (a página vira PDF com as opções escolhidas, ver print.js); à direita
-// destino (impressoras ou "Salvar como PDF"), páginas, cópias, orientação, cor e mais opções.
+// Print preview (N13): Ctrl+P opens this screen instead of going straight to Windows'
+// dialog. On the left the preview (the page becomes a PDF with the chosen options, see print.js); on the right
+// destination (printers or "Save as PDF"), pages, copies, orientation, color and more options.
 
 const PDF_DEST = '__pdf__';
 const pr = { t: null, wcId: null, wv: null, seq: 0, timer: null, printers: [], pages: 0, total: 0, ok: false };
@@ -20,14 +20,14 @@ const prOpts = () => ({
 });
 const isPdfDest = () => $('#pr-dest').value === PDF_DEST;
 
-/** Abre a tela para a página da aba (PDFs e páginas internas: a janela do Windows, como antes). */
+/** Opens the screen for the tab's page (PDFs and internal pages: Windows' dialog, as before). */
 async function openPrint(t = active()) {
   if (!t?.wv || !/^https?:|^file:/i.test(t.url)) return;
   let wcId;
   try { wcId = t.wv.getWebContentsId(); } catch { return; }
   if (/\.pdf([?#]|$)/i.test(t.url)) { api?.print.system(wcId); return; }
   pr.t = t; pr.wcId = wcId; pr.ok = false;
-  // o que foi usado da última vez (como no Chrome); o resto volta ao padrão
+  // what was used last time (as in Chrome); the rest goes back to the default
   const last = settings.print || {};
   $('#pr-pages').value = 'all'; $('#pr-range').value = ''; $('#pr-range').hidden = true; $('#pr-range').classList.remove('bad');
   $('#pr-copies').value = 1;
@@ -40,13 +40,13 @@ async function openPrint(t = active()) {
   $('#pr-count').textContent = '';
   openSheet('#print-sheet');
   updateDest();
-  // a prévia (um processo novo com o leitor de PDF) só começa depois da animação de abrir a janela
-  // (.45s): criada no meio dela, a janela perdia quadros
+  // the preview (a new process with the PDF viewer) only starts after the window's opening animation
+  // (.45s): created in the middle of it, the window dropped frames
   $('#pr-busy').classList.add('show');
   preview(true, 470);
   pr.printers = (await api?.print.printers(wcId).catch(() => [])) || [];
   if (pr.t !== t) return;
-  // a "Microsoft Print to PDF" e afins ficam na lista; o destino é o último usado ou a impressora padrão
+  // "Microsoft Print to PDF" and the like stay in the list; the destination is the last one used or the default printer
   $('#pr-dest').innerHTML = `<option value="${PDF_DEST}">${tl('Save as PDF')}</option>`
     + pr.printers.map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.displayName)}</option>`).join('');
   const want = last.dest === PDF_DEST || pr.printers.some((p) => p.name === last.dest) ? last.dest : (pr.printers.find((p) => p.isDefault)?.name || PDF_DEST);
@@ -68,7 +68,7 @@ function showCount() {
   $('#pr-count').textContent = isPdfDest() ? tln(pr.pages, '{n} page', '{n} pages') : tln(sheets, '{n} sheet of paper', '{n} sheets of paper');
 }
 
-/** Gera a prévia de novo (com uma pequena espera, para não refazer a cada tecla). */
+/** Regenerates the preview (with a short wait, so it isn't redone on every key). */
 function preview(now = false, delay = now ? 0 : 350) {
   clearTimeout(pr.timer);
   pr.timer = setTimeout(async () => {
@@ -106,7 +106,7 @@ function closePrint() {
   if (!pr.t) return;
   pr.t = null; pr.seq++;
   clearTimeout(pr.timer);
-  // a prévia sai antes: enquanto ela mostra o PDF, o Windows não deixa apagá-lo
+  // the preview goes first: while it shows the PDF, Windows won't let it be deleted
   pr.wv?.remove(); pr.wv = null;
   api?.print.done(pr.wcId);
   closeSheet('#print-sheet');

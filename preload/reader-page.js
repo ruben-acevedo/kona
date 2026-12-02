@@ -1,8 +1,8 @@
-// Roda no mundo isolado da página (ver reader.js), junto com o Readability da Mozilla.
-// window.__konaReader: check() — é um artigo?; open(s) — mostra a versão limpa; close(); apply(s) —
-// tamanho, fonte e fundo; speech(cmd) — ler em voz alta (play/pause/resume/stop/status).
-// A versão limpa fica numa camada por cima da página, num shadow DOM fechado: o CSS do site não
-// interfere e a página continua intacta embaixo (sair não recarrega).
+// Runs in the page's isolated world (see reader.js), together with Mozilla's Readability.
+// window.__konaReader: check() — is it an article?; open(s) — shows the clean version; close(); apply(s) —
+// size, font and background; speech(cmd) — read aloud (play/pause/resume/stop/status).
+// The clean version sits in a layer over the page, in a closed shadow DOM: the site's CSS doesn't
+// interfere and the page stays intact underneath (leaving doesn't reload).
 (() => {
   if (window.__konaReader) return;
   const FONTS = {
@@ -74,7 +74,7 @@
     if (!host) return false;
     const t = THEMES[s.theme] || THEMES.white;
     const el = root.querySelector('.wrap');
-    // fundo e texto direto no elemento (a transição sobre a variável ficava presa no fundo anterior)
+    // background and text set directly on the element (the transition on the variable got stuck on the previous background)
     el.style.backgroundColor = t.bg; el.style.color = t.fg;
     el.style.setProperty('--bg', t.bg); el.style.setProperty('--fg', t.fg); el.style.setProperty('--muted', t.muted);
     el.style.setProperty('--link', t.link); el.style.setProperty('--rule', t.rule);
@@ -100,7 +100,7 @@
       </header>
       <div class="content">${a.content}</div>
     </div></div>`;
-    // links do artigo abrem na própria aba (como no Safari)
+    // the article's links open in the same tab (as in Safari)
     root.addEventListener('click', (e) => {
       const link = e.composedPath().find((n) => n.tagName === 'A' && n.href);
       if (link && !e.ctrlKey && !e.metaKey && e.button === 0) { e.preventDefault(); location.href = link.href; }
@@ -122,7 +122,7 @@
     return { active: false };
   }
 
-  /* Ouvir a página: lê parágrafo por parágrafo (vozes do Windows), destacando o atual */
+  /* Listen to the page: reads paragraph by paragraph (Windows voices), highlighting the current one */
   function speakNext() {
     const synth = window.speechSynthesis;
     root?.querySelectorAll('.speaking').forEach((n) => n.classList.remove('speaking'));
@@ -156,7 +156,7 @@
     return { speaking, paused };
   }
 
-  // Esc sai do modo leitura (a interface fica sabendo pela mensagem no console, ver reader.js)
+  // Esc leaves reader mode (the UI learns about it through the console message, see reader.js)
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && host) { close(); console.debug('__kona_reader_closed__'); }
   }, true);

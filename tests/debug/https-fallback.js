@@ -1,7 +1,7 @@
-// Volta para HTTP: a aba e a barra de endereço mostram o endereço certo?
+// HTTP fallback: do the tab and address bar show the right URL?
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-fb-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {
@@ -11,7 +11,7 @@ app.whenReady().then(async () => {
   for (let i = 0; i < 7; i++) {
     await sleep(1000);
     const g = webContents.fromId(await wc.executeJavaScript('active().wv.getWebContentsId()'));
-    console.log('R', i, 'wv:', g.getURL(), '· aba:', await wc.executeJavaScript('active().url'), '· barra:', await wc.executeJavaScript(`document.querySelector('.addr input')?.value`), '· título:', g.getTitle());
+    console.log('R', i, 'wv:', g.getURL(), '· tab:', await wc.executeJavaScript('active().url'), '· bar:', await wc.executeJavaScript(`document.querySelector('.addr input')?.value`), '· title:', g.getTitle());
   }
   app.exit(0);
 });

@@ -1,8 +1,8 @@
-// B2: verifica as correções de segurança no Windows (sandbox, HTTPS primeiro, DNS seguro,
-// WebRTC, popups para file:, IPC da interface, window.chrome nas abas).
+// B2: verifies security fixes on Windows (sandbox, HTTPS-First, secure DNS,
+// WebRTC, file: popups, UI IPC, window.chrome in tabs).
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-sec-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);
@@ -17,18 +17,18 @@ app.whenReady().then(async () => {
     return tab();
   };
 
-  log('IPC da interface (app:info):', (await wc.executeJavaScript('kona.appInfo()'))?.electron ? 'ok' : 'FALHOU');
+  log('UI IPC (app:info):', (await wc.executeJavaScript('kona.appInfo()'))?.electron ? 'ok' : 'FAILED');
 
   let g = await go('http://example.com/');
-  log('HTTPS primeiro (example.com):', g.getURL());
+  log('HTTPS-First (example.com):', g.getURL());
   g = await go('http://http.badssl.com/', 9000);
-  log('Volta para HTTP (http.badssl.com, só HTTP):', g.getURL(), '·', (await g.executeJavaScript('document.title')).slice(0, 40));
+  log('Fallback to HTTP (http.badssl.com, HTTP only):', g.getURL(), '·', (await g.executeJavaScript('document.title')).slice(0, 40));
 
   g = await go('https://on.quad9.net/', 6000);
-  log('DNS seguro (on.quad9.net):', /YES/i.test(await g.executeJavaScript('document.body.innerText')) ? 'usando Quad9' : 'NÃO usa Quad9');
+  log('Secure DNS (on.quad9.net):', /YES/i.test(await g.executeJavaScript('document.body.innerText')) ? 'using Quad9' : 'NOT using Quad9');
 
   g = await go('https://example.com/', 4000);
-  log('window.chrome na aba:', await g.executeJavaScript('Object.keys(window.chrome || {}).join(",")'));
+  log('window.chrome in tab:', await g.executeJavaScript('Object.keys(window.chrome || {}).join(",")'));
   const cands = await g.executeJavaScript(`new Promise((res) => {
     const pc = new RTCPeerConnection({ iceServers: [] }); const out = [];
     pc.createDataChannel('x');
@@ -36,14 +36,14 @@ app.whenReady().then(async () => {
     pc.createOffer().then((o) => pc.setLocalDescription(o));
     setTimeout(() => res(out), 4000);
   })`);
-  log('WebRTC candidatos:', JSON.stringify(cands), cands.some((c) => /^(10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.)/.test(c)) ? 'VAZA IP LOCAL' : 'sem IP local');
+  log('WebRTC candidates:', JSON.stringify(cands), cands.some((c) => /^(10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.)/.test(c)) ? 'LEAKS LOCAL IP' : 'no local IP');
 
   const before = await wc.executeJavaScript('tabs.length');
   await g.executeJavaScript(`window.open('file:///C:/Windows/win.ini'); 0`, true);
   await sleep(1500);
-  log('Popup file:// bloqueado:', (await wc.executeJavaScript('tabs.length')) === before ? 'sim' : 'NÃO');
+  log('file:// popup blocked:', (await wc.executeJavaScript('tabs.length')) === before ? 'yes' : 'NO');
 
   const procs = app.getAppMetrics().filter((m) => m.type === 'Tab');
-  log('Renderers na sandbox:', procs.map((m) => m.sandboxed).join(','));
+  log('Sandboxed renderers:', procs.map((m) => m.sandboxed).join(','));
   app.exit(0);
 });

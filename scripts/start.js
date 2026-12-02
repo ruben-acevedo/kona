@@ -1,4 +1,4 @@
-// Inicia o Kona (no WSL, com aceleração pela placa de vídeo; veja env.js).
+// Starts Kona (on WSL, with GPU acceleration; see env.js).
 const { spawn } = require('child_process');
 const path = require('path');
 const electron = require('electron');

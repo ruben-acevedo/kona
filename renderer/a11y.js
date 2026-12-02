@@ -1,9 +1,9 @@
-/* Acessibilidade (N20): foco nos diálogos e teclado na faixa de abas.
-   Fica num lugar só: as janelas continuam abrindo/fechando pela classe "show", e aqui
-   se observa essa classe para levar o foco para dentro e devolvê-lo ao fechar. */
+/* Accessibility (N20): focus in dialogs and keyboard on the tab strip.
+   It lives in one place: windows keep opening/closing through the "show" class, and here
+   that class is watched to move focus inside and give it back on close. */
 (() => {
   const DIALOGS = '.sheet, .popover-pf, .panel-pop, #folder-pop, #ext-pop, #reader-pop, #pw-bubble, #af-bubble';
-  // aparecem sozinhos (sem o usuário pedir): não tiram o foco de quem está digitando
+  // they appear on their own (without the user asking): they don't take focus from whoever is typing
   const PASSIVE = '#pw-bubble, #af-bubble, #media-pop';
   const FOCUSABLE = 'button, [href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -11,22 +11,22 @@
   const focusables = (root) => $$(FOCUSABLE, root).filter((el) => !el.disabled && !el.closest('[hidden]') && visible(el));
   const isModal = (el) => el.classList.contains('sheet');
 
-  // o teclado (e não o mouse) abriu o diálogo? Só então os pop-overs recebem o foco
+  // did the keyboard (and not the mouse) open the dialog? Only then do pop-overs get focus
   let keyboard = false;
   document.addEventListener('keydown', () => { keyboard = true; }, true);
   document.addEventListener('pointerdown', () => { keyboard = false; }, true);
 
-  // últimos elementos focados: quem abriu o diálogo é o último fora dele
+  // last focused elements: whoever opened the dialog is the last one outside it
   const history = [];
   document.addEventListener('focusin', (e) => {
     history.push(e.target);
     if (history.length > 8) history.shift();
   });
 
-  const open = []; // [{ el, opener }] na ordem em que abriram
+  const open = []; // [{ el, opener }] in the order they opened
   const topModal = () => [...open].reverse().find((d) => isModal(d.el))?.el;
 
-  /** Primeiro lugar para o foco: [autofocus], um campo de texto, o botão principal ou o primeiro botão. */
+  /** First place for focus: [autofocus], a text field, the primary button or the first button. */
   function firstStop(el) {
     const list = focusables(el);
     return list.find((x) => x.hasAttribute('autofocus'))
@@ -38,11 +38,11 @@
   function opened(el) {
     const opener = [...history].reverse().find((x) => x.isConnected && !el.contains(x)) || null;
     open.push({ el, opener });
-    if (el.contains(document.activeElement)) return; // o código já pôs o foco lá dentro
+    if (el.contains(document.activeElement)) return; // the code already put focus inside
     if (el.matches(PASSIVE) && !isModal(el)) return;
     if (!isModal(el) && !keyboard) return;
-    // espera o código de quem abriu terminar (ele pode focar algo específico logo depois);
-    // setTimeout e não requestAnimationFrame: com a janela coberta, o Windows pausa os quadros
+    // waits for the opener's code to finish (it may focus something specific right after);
+    // setTimeout and not requestAnimationFrame: with the window covered, Windows pauses frames
     setTimeout(() => {
       if (!el.classList.contains('show') || el.contains(document.activeElement)) return;
       const target = firstStop(el);
@@ -56,7 +56,7 @@
     if (i < 0) return;
     const [{ opener }] = open.splice(i, 1);
     const a = document.activeElement;
-    // só devolve se o foco estava no diálogo (ou se perdeu); clicar numa página não é desfeito
+    // only gives it back if focus was in the dialog (or got lost); clicking a page isn't undone
     if (a && a !== document.body && !el.contains(a)) return;
     if (opener?.isConnected && visible(opener)) opener.focus({ preventScroll: true });
   }
@@ -72,7 +72,7 @@
     }).observe(el, { attributes: true, attributeFilter: ['class'] });
   }
 
-  // Tab não sai de uma janela modal
+  // Tab doesn't leave a modal window
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
     const modal = topModal();
@@ -86,12 +86,12 @@
     else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
   }, true);
 
-  /* ───────────── Faixa de abas: setas, Home/End, Enter, Delete ───────────── */
+  /* ───────────── Tab strip: arrows, Home/End, Enter, Delete ───────────── */
   const strip = $('#tabs');
   const tabEls = () => $$('#tabs .tab:not(.leaving)');
   const tabOf = (el) => tabs.find((t) => String(t.id) === el.dataset.id);
 
-  /** Só uma aba entra no Tab (a focada ou a ativa); as outras pelas setas. */
+  /** Only one tab is in the Tab order (the focused or the active one); the others through the arrows. */
   function rove(target) {
     for (const el of tabEls()) el.tabIndex = el === target ? 0 : -1;
   }
@@ -100,7 +100,7 @@
     if (strip.contains(e.relatedTarget)) return;
     rove($('#tabs .tab.active:not(.leaving)'));
   });
-  // abas novas ou fechadas: mantém exatamente uma no Tab
+  // new or closed tabs: keep exactly one in the Tab order
   new MutationObserver(() => {
     if (strip.contains(document.activeElement)) return;
     rove($('#tabs .tab.active:not(.leaving)'));
@@ -119,7 +119,7 @@
     else if (e.key === 'Enter' || e.key === ' ') {
       if (!t) return;
       if (t.id !== activeId) { sfx.play('select'); activate(t.id); el.focus(); }
-      else if (!APP_MODE) $('input', el).focus(); // o campo já toca o som ao receber o foco
+      else if (!APP_MODE) $('input', el).focus(); // the field already plays the sound when it gets focus
     } else if (e.key === 'Delete') {
       if (!t) return;
       const next = list[i + 1] || list[i - 1];
@@ -131,7 +131,7 @@
   });
 })();
 
-/* ───────────── Barra de endereço: sugestões anunciadas pelas setas ───────────── */
+/* ───────────── Address bar: suggestions announced through the arrows ───────────── */
 (() => {
   const list = $('#omnibox');
   function sync() {
@@ -150,14 +150,14 @@
   new MutationObserver(sync).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
 
-/* ───────────── Menu lateral pelo teclado ─────────────
-   Alt+Z abre já no primeiro item. ↑/↓ andam entre os itens, Ctrl+↑/↓ pulam 3, Home/End vão às pontas,
-   Enter/Espaço abrem, Delete fecha a aba. Numa subtela (Favoritos, Histórico…) o foco vai para ela. */
+/* ───────────── Sidebar by keyboard ─────────────
+   Alt+Z opens it on the first item. ↑/↓ move between items, Ctrl+↑/↓ jump 3, Home/End go to the ends,
+   Enter/Space open, Delete closes the tab. In a subview (Favorites, History…) focus goes into it. */
 (() => {
   const sbEl = $('#sidebar');
   const NAV = '.sb-item, .sb-tab, .sb-row, #sb-back, #sb-subaction, #sb-tools button, #rl-filter button, #sb-subfoot button, .sb-search, #sb-profile, #sb-settings';
-  // só a tela atual do menu (na troca, as duas ficam visíveis um instante) + o rodapé (perfil, ajustes);
-  // sem olhar a opacidade: ao abrir, o menu ainda está no começo da animação
+  // only the menu's current view (while switching, both are visible for a moment) + the footer (profile, settings);
+  // without looking at opacity: when opening, the menu is still at the start of the animation
   const shown = (el) => el.checkVisibility({ checkVisibilityCSS: true }) && el.getBoundingClientRect().height > 0;
   const items = () => {
     const view = sbEl.classList.contains('sub-open') ? $('#sbv-sub') : $('#sbv-main');
@@ -169,11 +169,11 @@
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest' });
   };
-  /** Foco no primeiro item da tela visível do menu (ao abrir o menu e ao trocar de subtela). */
+  /** Focus on the first item of the menu's visible view (when opening the menu and switching subviews). */
   window.sidebarFocusFirst = () => go(items()[0]);
 
-  /* Cursor de seleção: uma pílula que desliza (com mola) até o item focado pelo teclado, no lugar
-     do anel de foco. Acompanha a rolagem e a troca de subtela; some quando o foco sai do menu. */
+  /* Selection cursor: a pill that slides (with a spring) to the keyboard-focused item, instead of
+     the focus ring. Follows scrolling and subview switches; hides when focus leaves the menu. */
   const cursor = document.createElement('div');
   cursor.id = 'sb-cursor';
   cursor.setAttribute('aria-hidden', 'true');
@@ -182,8 +182,8 @@
   function place(el, animate = true) {
     target = el;
     if (!el || !el.isConnected) { cursor.classList.remove('on'); sbEl.classList.remove('kb-nav'); return; }
-    // posição pelo layout (offsetTop…), não pelo retângulo na tela: ao abrir o menu, os itens ainda
-    // estão subindo na animação de entrada, e o cursor nasceria fora do lugar
+    // position from the layout (offsetTop…), not the on-screen rectangle: when the menu opens, the items are still
+    // rising in the entrance animation, and the cursor would be born out of place
     let x = 0, y = 0;
     for (let n = el; n && n !== sbEl; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
     for (let n = el.parentElement; n && n !== sbEl; n = n.parentElement) { x -= n.scrollLeft; y -= n.scrollTop; }
@@ -197,21 +197,21 @@
   }
   sbEl.addEventListener('focusin', (e) => {
     const el = e.target.closest?.(NAV);
-    // só pelo teclado (o mouse tem o próprio destaque ao passar por cima)
+    // keyboard only (the mouse has its own hover highlight)
     if (el && e.target.matches(':focus-visible')) {
       place(el);
-      // ao abrir o menu os itens ainda estão entrando (animação): acerta a posição quando assentam
+      // when the menu opens the items are still coming in (animation): fixes the position once they settle
       setTimeout(() => { if (target === el) place(el); }, 460);
     } else place(null);
   });
   sbEl.addEventListener('focusout', (e) => { if (!e.relatedTarget || !sbEl.contains(e.relatedTarget)) requestAnimationFrame(() => { if (!sbEl.contains(document.activeElement)) place(null); }); });
   sbEl.addEventListener('scroll', () => { if (target) place(target, false); }, true);
   sbEl.addEventListener('pointerdown', () => place(null));
-  // a subtela entra deslizando: o cursor acompanha o item até ela assentar
+  // the subview slides in: the cursor follows the item until it settles
   sbEl.addEventListener('transitionend', (e) => { if (target && e.target.classList?.contains('sb-view')) place(target); });
 
-  // O menu se redesenha sozinho (aba que terminou de carregar, contadores…): o item com o foco é
-  // trocado por um novo igual. O foco volta para o equivalente, em vez de se perder.
+  // The menu repaints on its own (a tab that finished loading, badges…): the focused item is
+  // replaced by an identical new one. Focus goes back to the equivalent, instead of getting lost.
   const sig = (el) => el.id ? `#${el.id}` : ['data-set', 'data-tab', 'data-view', 'data-key', 'data-act', 'data-i']
     .map((a) => el.getAttribute(a)).filter((v) => v != null).join('|') + `|${el.className}`;
   let lastSig = null, lastIdx = -1;
@@ -222,13 +222,13 @@
   new MutationObserver(() => {
     if (!lastSig || !document.body.classList.contains('sidebar-open')) return;
     const a = document.activeElement;
-    if (a && a !== document.body && a !== sbEl) return; // o foco não se perdeu
+    if (a && a !== document.body && a !== sbEl) return; // focus wasn't lost
     const list = items();
     go(list.find((el) => sig(el) === lastSig) || list[Math.min(lastIdx, list.length - 1)]);
   }).observe(sbEl, { childList: true, subtree: true });
   sbEl.addEventListener('focusout', (e) => { if (!sbEl.contains(e.relatedTarget) && e.relatedTarget) lastSig = null; });
-  // depois de um Enter que troca a tela do menu (abrir/fechar subtela), o foco não se perde
-  // (setTimeout e não requestAnimationFrame: com a janela coberta, o Windows pausa os quadros)
+  // after an Enter that switches the menu view (open/close a subview), focus isn't lost
+  // (setTimeout and not requestAnimationFrame: with the window covered, Windows pauses frames)
   const keepFocus = () => setTimeout(() => {
     if (!document.body.classList.contains('sidebar-open')) return;
     if (!items().includes(document.activeElement) && !sbEl.querySelector('.sb-edit')) sidebarFocusFirst();
@@ -241,13 +241,13 @@
     const i = list.indexOf(cur);
     const field = e.target.matches('input, textarea');
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (field && e.key === 'ArrowUp') return; // no campo de busca, ↑ fica com o campo
+      if (field && e.key === 'ArrowUp') return; // in the search field, ↑ stays with the field
       const step = (e.ctrlKey ? 3 : 1) * (e.key === 'ArrowDown' ? 1 : -1);
       go(list[i < 0 ? 0 : Math.max(0, Math.min(list.length - 1, i + step))]);
     } else if ((e.key === 'Home' || e.key === 'End') && !field) {
       go(e.key === 'Home' ? list[0] : list[list.length - 1]);
     } else if ((e.key === 'Enter' || e.key === ' ') && cur && !field) {
-      cur.click(); // os itens que são <div> (abas, grupos, linhas) não reagem ao Enter sozinhos
+      cur.click(); // items that are <div> (tabs, groups, rows) don't react to Enter on their own
       keepFocus();
     } else if (e.key === 'Delete' && cur?.matches('.sb-tab, .sb-row')) {
       const x = cur.querySelector('[data-act="close-tab"], [data-act="remove"], .sb-act');
@@ -256,7 +256,7 @@
       x.click();
       setTimeout(() => (items().includes(next) ? go(next) : keepFocus()), 60);
     } else if (e.key === 'Escape') {
-      keepFocus(); // Esc numa subtela volta à tela principal (sidebar.js); o foco vai junto
+      keepFocus(); // Esc in a subview goes back to the main view (sidebar.js); focus goes along
       return;
     } else return;
     e.preventDefault();

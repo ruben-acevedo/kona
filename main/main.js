@@ -1,51 +1,52 @@
 const { app, BrowserWindow, nativeTheme, nativeImage, Menu, session, shell, components, ipcMain, webContents } = require('electron');
 const path = require('path');
+const paths = require('./paths');
 const fs = require('fs');
 const { installChromeWebStore, uninstallExtension } = require('electron-chrome-web-store');
-const { createPolicy, siteKeyOf } = require('./session-policy');
+const { createPolicy, siteKeyOf } = require('./security/session-policy');
 const { onUi, handleUi } = require('./ipc');
 const { startUpdater } = require('./updater');
-const { registerImporter } = require('./importer');
-const { registerDownloads } = require('./downloads');
-const { registerContextMenu, watchPage } = require('./context-menu');
-const extensionsApi = require('./extensions');
-const { registerPasswords } = require('./passwords');
-const { registerAutofill, importAddresses } = require('./autofill');
-const { watchReader, registerReader } = require('./reader');
-const { installShare, registerShare, shareEndedFrom } = require('./screen-share');
-const { watchMedia, registerMedia } = require('./media');
-const apps = require('./apps');
-const printing = require('./print');
+const { registerImporter } = require('./data/importer');
+const { registerDownloads } = require('./features/downloads');
+const { registerContextMenu, watchPage } = require('./features/context-menu');
+const extensionsApi = require('./features/extensions');
+const { registerPasswords, forgetProfile: forgetPasswords } = require('./data/passwords');
+const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = require('./data/autofill');
+const { watchReader, registerReader } = require('./features/reader');
+const { installShare, registerShare, shareEndedFrom } = require('./features/screen-share');
+const { watchMedia, registerMedia } = require('./features/media');
+const apps = require('./features/apps');
+const printing = require('./features/print');
 const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 
-// Todos os processos de página e da interface rodam na sandbox do Chromium, como no Chrome
+// Every page and UI process runs in Chromium's sandbox, as in Chrome
 app.enableSandbox();
 
-// Ícone do app (gerado de assets/icon.svg por scripts/icons.js). A identidade própria no Windows
-// faz a barra de tarefas agrupar e mostrar o Kona como um app, e não como "Electron".
-const APP_ICON = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon-512.png');
+// App icon (generated from assets/icon.svg by scripts/icons.js). Its own identity on Windows
+// makes the taskbar group and show Kona as an app, not as "Electron".
+const APP_ICON = paths.asset(process.platform === 'win32' ? 'icon.ico' : 'icon-512.png');
 if (process.platform === 'win32') app.setAppUserModelId('com.ruben-acevedo.kona');
 
-// Pasta de dados alternativa (útil para testes sem mexer no perfil real)
+// Alternative data folder (useful for tests that shouldn't touch the real profile)
 if (process.env.KONA_USER_DATA) app.setPath('userData', process.env.KONA_USER_DATA);
 
-// Idioma (N5): o da interface vale também para as páginas do Chromium (erro, PDF, data) e para o
-// idioma que os sites recebem. Precisa ser definido antes do app ficar pronto.
+// Language (N5): the UI language also applies to Chromium's pages (error, PDF, date) and to the
+// language sites receive. Must be set before the app is ready.
 const i18nMain = require('./i18n');
 app.commandLine.appendSwitch('lang', ((l) => (l === 'en' ? 'en-US' : l))(i18nMain.startupLanguage()));
 
-// Uma instância só: abrir o Kona de novo (ou um link vindo de outro programa, quando ele é o
-// navegador padrão) abre uma aba na janela que já existe. O bloqueio é por pasta de dados, então
-// os testes (KONA_USER_DATA) não esbarram no Kona aberto.
+// Single instance: opening Kona again (or a link from another program, when it is the default
+// browser) opens a tab in the existing window. The lock is per data folder, so tests
+// (KONA_USER_DATA) don't collide with an open Kona.
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
-// Recuperar a sessão depois de um travamento (N6): marcador "aberto" + abas de todas as janelas
+// Session recovery after a crash (N6): "open" marker + tabs of every window
 const recovery = require('./session');
 if (app.hasSingleInstanceLock()) recovery.startSession();
 app.on('will-quit', () => recovery.endSession());
 
-/** Endereços e arquivos passados na linha de comando ("Kona.exe -- <link>", como o Windows chama). */
+/** Addresses and files passed on the command line ("Kona.exe -- <link>", as Windows calls it). */
 function targetsFrom(argv) {
   const sep = argv.indexOf('--');
   const args = sep >= 0 ? argv.slice(sep + 1) : argv.slice(1).filter((a) => !a.startsWith('-'));
@@ -63,11 +64,11 @@ function openTargets(list) {
   for (const url of list) w.webContents.send('tab:external', url);
 }
 app.on('second-instance', (_e, argv) => {
-  // atalho de um app instalado (N11): abre (ou traz para a frente) a janela dele
+  // shortcut of an installed app (N11): opens its window (or brings it to the front)
   const appId = apps.appIdFrom(argv);
   if (appId) { launchApp(appId); return; }
   const w = focusedWin();
-  // só janelas de app abertas: abrir o Kona abre uma janela do navegador
+  // only app windows are open: opening Kona opens a browser window
   if (!w) { pendingTargets.push(...targetsFrom(argv)); if (app.isReady()) createWindow(); return; }
   if (w.isMinimized()) w.restore();
   w.show();
@@ -75,91 +76,91 @@ app.on('second-instance', (_e, argv) => {
   openTargets(targetsFrom(argv));
 });
 
-// Rolagem suave nas páginas, como no macOS
+// Smooth scrolling on pages, as on macOS
 app.commandLine.appendSwitch('enable-smooth-scrolling');
 
-// Modo escuro por padrão; a interface ajusta depois conforme a preferência salva.
-// KONA_THEME=light|dark|system força um tema (útil para capturas de tela).
+// Dark mode by default; the UI adjusts later to the saved preference.
+// KONA_THEME=light|dark|system forces a theme (useful for screenshots).
 nativeTheme.themeSource = process.env.KONA_THEME || 'dark';
 const bgColor = () => (nativeTheme.shouldUseDarkColors ? '#161618' : '#f2f2f7');
 
-// Cada perfil tem a própria sessão do Chromium (cookies, logins, cache, extensões).
-// O primeiro perfil usa a sessão original, para manter os dados que já existiam.
+// Each profile has its own Chromium session (cookies, sign-ins, cache, extensions).
+// The first profile uses the original session, to keep the data that already existed.
 const DEFAULT_PARTITION = 'persist:kona';
 const isPartition = (p) => typeof p === 'string' && /^persist:kona(-[a-z0-9]{4,32})?$/.test(p);
-// Modo privado: sessão só em memória (sem "persist:"), nada vai para o disco
+// Private mode: in-memory session (no "persist:"), nothing goes to disk
 const isPrivatePartition = (p) => typeof p === 'string' && /^kona-private-[a-f0-9]{12}$/.test(p);
-// Cada janela tem o seu perfil (O7, como no Chrome). Este é só o último usado: o perfil de quem
-// ainda não disse o seu (ex.: a 1ª janela antes de a interface carregar).
+// Each window has its own profile (O7, as in Chrome). This is only the last one used: the profile of
+// whoever hasn't said theirs yet (e.g. the 1st window before its UI loads).
 let lastPartition = DEFAULT_PARTITION;
 
-// Identidade de navegador: sem "Electron/x" e "Kona/x" o user agent fica igual ao do Chromium.
-// Importante: isto muda o user agent PADRÃO. Substituir o user agent da sessão (setUserAgent)
-// faz o Chromium parar de enviar as client hints (Sec-CH-UA) — o Google trata "Chrome sem
-// client hints" como robô e mostra a verificação “não sou um robô”.
+// Browser identity: without "Electron/x" and "Kona/x" the user agent matches Chromium's.
+// Important: this changes the DEFAULT user agent. Replacing the session user agent (setUserAgent)
+// makes Chromium stop sending client hints (Sec-CH-UA) — Google treats "Chrome without
+// client hints" as a bot and shows the "I'm not a robot" check.
 app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|kona)\/\S+/gi, '');
-/* ───────────── Janelas ─────────────
-   O Kona pode ter várias janelas (Ctrl+N, arrastar uma aba para fora). A primeira é a "principal":
-   ela guarda a sessão e os grupos de abas. Se fechar com outras abertas, a mais antiga assume. */
-const windows = []; // em ordem de abertura
-const appWins = new Map(); // janelas de apps instalados (N11) → id do app; ficam fora da sessão e dos grupos
+/* ───────────── Windows ─────────────
+   Kona can have several windows (Ctrl+N, dragging a tab out). The first is the "primary":
+   it keeps the session and the tab groups. If it closes while others are open, the oldest takes over. */
+const windows = []; // in opening order
+const appWins = new Map(); // installed app windows (N11) → app id; kept out of the session and the groups
 let lastFocused = null;
 const alive = (w) => w && !w.isDestroyed();
-/* Perfis por janela (O7): cada janela (e janela de app) tem a partição do seu perfil. A "principal"
-   (guarda as abas e mostra os grupos) é uma por perfil: a 1ª janela aberta dele. */
-const winPart = new Map(); // BrowserWindow → partição do perfil
-const winInfo = new Map(); // BrowserWindow → { name, badge } (título e ícone na barra de tarefas)
-const primaryOf = new Map(); // partição → BrowserWindow principal dela
+/* Profiles per window (O7): each window (and app window) has its profile's partition. The "primary"
+   (keeps the tabs and shows the groups) is one per profile: its 1st open window. */
+const winPart = new Map(); // BrowserWindow → profile partition
+const winInfo = new Map(); // BrowserWindow → { name, badge } (taskbar title and icon)
+const primaryOf = new Map(); // partition → its primary BrowserWindow
 const partOfWin = (w) => winPart.get(w) || lastPartition;
-/** O perfil de quem pediu: a janela da interface ou a aba (webview) dentro dela. */
+/** The profile of the caller: the UI window or the tab (webview) inside it. */
 function partitionFor(wc) {
   if (!wc || wc.isDestroyed?.()) return null;
   const host = wc.hostWebContents || wc;
   const w = BrowserWindow.fromWebContents(host);
   return w ? partOfWin(w) : null;
 }
-/** Uma janela do navegador desse perfil (a em uso, se for dele). */
+/** A browser window of that profile (the one in use, if it belongs to it). */
 const winOfPartition = (p) => (alive(lastFocused) && windows.includes(lastFocused) && partOfWin(lastFocused) === p
   ? lastFocused : windows.find((w) => alive(w) && partOfWin(w) === p)) || null;
-/** Torna `win` a principal do perfil dela, se ele ainda não tiver uma viva. */
+/** Makes `win` its profile's primary, if the profile doesn't have a live one yet. */
 function claimPrimary(win) {
   const p = partOfWin(win);
   if (!alive(primaryOf.get(p))) primaryOf.set(p, win);
   return primaryOf.get(p) === win;
 }
 /**
- * Título e ícone de cada janela: com mais de um perfil aberto, o nome do perfil no título (aparece no Alt+Tab)
- * e o avatar do perfil sobre o ícone do Kona na barra de tarefas. Com um perfil só, nada muda.
+ * Title and icon of each window: with more than one profile open, the profile name in the title (shown in Alt+Tab)
+ * and the profile avatar over the Kona icon on the taskbar. With a single profile, nothing changes.
  */
 function updateIdentities() {
   const open = windows.filter(alive);
   const many = new Set(open.map(partOfWin)).size > 1;
   for (const w of open) {
     const info = winInfo.get(w);
-    w.webContents.send('win:identity', { profile: many && info?.name ? info.name : '' }); // entra no título da janela
+    w.webContents.send('win:identity', { profile: many && info?.name ? info.name : '' }); // goes into the window title
     if (process.platform !== 'win32') continue;
     const img = many && info?.badge ? nativeImage.createFromDataURL(info.badge) : null;
     w.setOverlayIcon(img && !img.isEmpty() ? img : null, many && info?.name ? info.name : '');
   }
 }
-/** A janela em uso (a última que teve o foco). */
+/** The window in use (the last one that had focus). */
 const focusedWin = () => (alive(lastFocused) ? lastFocused : windows.find(alive)) || null;
-/** A janela da interface que hospeda uma aba (ou a em uso, se não der para saber). */
+/** The UI window hosting a tab (or the one in use, if it can't be told). */
 const winFor = (wc) => {
   const host = wc && !wc.isDestroyed() ? (wc.hostWebContents || wc) : null;
   const w = host && BrowserWindow.fromWebContents(host);
   return (w && (windows.includes(w) || appWins.has(w)) ? w : null) || focusedWin();
 };
 const isUiContents = (wc) => windows.some((w) => alive(w) && w.webContents === wc) || [...appWins.keys()].some((w) => alive(w) && w.webContents === wc);
-/** Avisa todas as janelas (downloads, senhas, extensões…), inclusive as dos apps. */
+/** Notifies every window (downloads, passwords, extensions…), app windows included. */
 const broadcast = (channel, data) => { for (const w of [...windows, ...appWins.keys()]) if (alive(w)) w.webContents.send(channel, data); };
 
 /**
- * opts: { adopt (aba vinda de outra janela), bounds, maximize }.
- * Sem opts é a abertura do app (maximizada, como sempre).
+ * opts: { adopt (tab coming from another window), bounds, maximize }.
+ * Without opts it is the app's startup window (maximized, as always).
  */
 function createWindow(opts = {}) {
-  const appRec = opts.app || null; // janela de um app instalado (N11)
+  const appRec = opts.app || null; // installed app window (N11)
   const first = !windows.length && !appRec;
   const win = new BrowserWindow({
     width: opts.bounds?.width || (appRec ? 1180 : 1360),
@@ -173,7 +174,7 @@ function createWindow(opts = {}) {
     title: appRec ? appRec.name : 'Kona',
     backgroundColor: bgColor(),
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: paths.preload('preload.js'),
       webviewTag: true,
       contextIsolation: true,
       sandbox: true,
@@ -183,7 +184,7 @@ function createWindow(opts = {}) {
   if (appRec) {
     appWins.set(win, appRec.id);
     winPart.set(win, appRec.partition);
-    // identidade própria na barra de tarefas: ícone do app, agrupado à parte e fixável (o atalho usa o mesmo id)
+    // its own taskbar identity: app icon, grouped separately and pinnable (the shortcut uses the same id)
     if (process.platform === 'win32') {
       win.setAppDetails({
         appId: apps.appUserModelId(appRec.id), appIconPath: apps.iconPaths(appRec.id).ico, appIconIndex: 0,
@@ -198,7 +199,7 @@ function createWindow(opts = {}) {
     lastFocused = win;
     win.on('focus', () => { lastFocused = win; });
   }
-  // A interface nunca sai do index.html nem abre janelas próprias
+  // The UI never leaves index.html nor opens windows of its own
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   const winId = win.id;
@@ -207,7 +208,7 @@ function createWindow(opts = {}) {
     windows.splice(windows.indexOf(win), 1);
     recovery.windowClosed(winId, { quitting: !windows.length });
     if (lastFocused === win) lastFocused = null;
-    // a principal do perfil fechou: a mais antiga das outras dele passa a guardar a sessão
+    // the profile's primary closed: the oldest of its other windows starts keeping the session
     const part = partOfWin(win);
     winPart.delete(win);
     winInfo.delete(win);
@@ -218,41 +219,41 @@ function createWindow(opts = {}) {
     }
     updateIdentities();
   });
-  // botões laterais do mouse (voltar/avançar)
+  // side mouse buttons (back/forward)
   win.on('app-command', (_e, cmd) => {
     if (cmd === 'browser-backward' || cmd === 'browser-forward') win.webContents.send('shortcut', { key: cmd === 'browser-backward' ? 'back' : 'forward' });
   });
 
   const query = { state: first ? process.env.KONA_STATE || '' : '' };
-  query.syslang = app.getPreferredSystemLanguages?.()[0] || app.getLocale(); // idioma "automático"
-  if (!first) query.nowelcome = '1'; // as ofertas do primeiro uso só na 1ª janela
+  query.syslang = app.getPreferredSystemLanguages?.()[0] || app.getLocale(); // "automatic" language
+  if (!first) query.nowelcome = '1'; // first-run offers only in the 1st window
   if (!appRec) {
     if (primaryOf.get(partOfWin(win)) !== win) query.role = 'secondary';
-    if (opts.partition) query.partition = partOfWin(win); // o perfil da janela (sem ele, o último usado)
+    if (opts.partition) query.partition = partOfWin(win); // the window's profile (without it, the last one used)
   }
   if (appRec) Object.assign(query, { app: appRec.id, partition: appRec.partition, url: opts.appUrl || appRec.startUrl, scope: appRec.scope, name: appRec.name, apptheme: appRec.themeColor || '' });
   if (process.env.KONA_THEME) query.theme = process.env.KONA_THEME;
   if (process.env.KONA_WALLPAPER) query.wallpaper = process.env.KONA_WALLPAPER;
-  // testes automáticos (pasta de dados própria) não recebem as ofertas do primeiro uso, a não ser que peçam
+  // automated tests (own data folder) don't get the first-run offers, unless they ask for them
   if (process.env.KONA_USER_DATA && !process.env.KONA_WELCOME) query.nowelcome = '1';
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query });
+  win.loadFile(paths.renderer('index.html'), { query });
   win.once('ready-to-show', () => {
-    // a abertura do app é sempre maximizada (restaurar volta a 1360×860); as outras janelas seguem
-    // a de onde vieram (Ctrl+N) ou abrem onde a aba foi solta
+    // the startup window is always maximized (restoring goes back to 1360×860); other windows follow
+    // the one they came from (Ctrl+N) or open where the tab was dropped
     if ((first || opts.maximize) && !appRec) win.maximize();
     win.show();
     win.webContents.send('win:shown');
   });
-  // janela reaberta depois de um travamento: as abas dela voltam
+  // window reopened after a crash: its tabs come back
   if (opts.restoreTabs) win.webContents.once('did-finish-load', () => win.webContents.send('session:restore-tabs', opts.restoreTabs));
-  // a interface da janela travou: recarrega e devolve as abas que ela tinha
+  // the window's UI crashed: reload it and give back the tabs it had
   win.webContents.on('render-process-gone', (_e, d) => {
     if (d.reason === 'clean-exit' || win.isDestroyed()) return;
     const snap = recovery.snapshotOf(win.id);
     if (snap) win.webContents.once('did-finish-load', () => win.webContents.send('session:restore-tabs', snap));
     win.webContents.reload();
   });
-  // a janela foi aberta para receber esta aba: ela toma o lugar da nova aba vazia
+  // the window was opened to receive this tab: it replaces the empty new tab
   if (opts.adopt) win.webContents.once('did-finish-load', () => win.webContents.send('tab:adopt', { ...opts.adopt, fresh: true }));
 
   const sendState = () =>
@@ -264,7 +265,7 @@ function createWindow(opts = {}) {
     win.webContents.once('did-finish-load', () => setTimeout(() => openTargets(pendingTargets.splice(0)), 400));
   }
 
-  // KONA_SCREENSHOT=arquivo.png salva uma captura da janela e encerra (útil para revisar o design)
+  // KONA_SCREENSHOT=file.png saves a screenshot of the window and quits (useful to review the design)
   const shot = first && process.env.KONA_SCREENSHOT;
   if (shot) {
     win.webContents.once('did-finish-load', () => {
@@ -278,14 +279,14 @@ function createWindow(opts = {}) {
   return win;
 }
 
-/** Ctrl+N: janela nova do tamanho da atual, um pouco deslocada (ou maximizada, se a atual estiver). */
+/** Ctrl+N: new window the size of the current one, slightly offset (or maximized, if the current one is). */
 function newWindowFrom(src, adopt) {
   const b = alive(src) ? src.getNormalBounds() : null;
   return createWindow({ adopt, partition: alive(src) ? partOfWin(src) : undefined, maximize: !!src?.isMaximized(), bounds: b && { x: b.x + 30, y: b.y + 30, width: b.width, height: b.height } });
 }
 
-/* ───────────── Apps instalados (N11) ───────────── */
-/** Abre a janela do app (ou traz a que já existe para a frente; com url, ela vai para lá). */
+/* ───────────── Installed apps (N11) ───────────── */
+/** Opens the app window (or brings the existing one to the front; with url, it goes there). */
 async function openAppWindow(rec, url) {
   const open = [...appWins].find(([w, id]) => alive(w) && id === rec.id)?.[0];
   if (open) {
@@ -300,10 +301,10 @@ async function openAppWindow(rec, url) {
 function launchApp(id) {
   const rec = apps.get(id);
   if (rec) openAppWindow(rec);
-  else if (!focusedWin()) createWindow(); // app desinstalado: o atalho velho abre o Kona
+  else if (!focusedWin()) createWindow(); // app uninstalled: the old shortcut opens Kona
   else focusedWin().focus();
 }
-/** Um endereço que sai do app (link em nova janela, "Abrir no Kona"): vai para uma janela do navegador. */
+/** An address leaving the app (link in a new window, "Open in Kona"): goes to a browser window. */
 function openInBrowser(url) {
   const ok = /^https?:\/\//i.test(url) || url === 'kona://settings';
   const w = focusedWin();
@@ -322,15 +323,15 @@ apps.register({
   appWindows: (id) => [...appWins].filter(([w, x]) => alive(w) && x === id).map(([w]) => w),
 });
 
-/* ───────────── Extensões (Chrome Web Store) ───────────── */
+/* ───────────── Extensions (Chrome Web Store) ───────────── */
 const browserSession = (partition = lastPartition) => session.fromPartition(partition);
-const extApi = (ses) => ses.extensions || ses; // Electron novo expõe session.extensions
+const extApi = (ses) => ses.extensions || ses; // newer Electron exposes session.extensions
 
-/* ───────────── Client hints nas navegações ─────────────
-   O Chrome envia Sec-CH-UA / -Mobile / -Platform em toda requisição HTTPS, inclusive na navegação
-   principal. O Electron não os coloca nas navegações (só nas sub-requisições feitas pela página).
-   Para o Google, um "Chrome" cuja página chega sem essas dicas parece robô → verificação "não sou um robô".
-   Os valores vêm do próprio Chromium (navigator.userAgentData), então batem com o que as páginas veem. */
+/* ───────────── Client hints on navigations ─────────────
+   Chrome sends Sec-CH-UA / -Mobile / -Platform on every HTTPS request, including the main
+   navigation. Electron doesn't add them to navigations (only to subrequests made by the page).
+   To Google, a "Chrome" whose page arrives without these hints looks like a bot → "I'm not a robot" check.
+   The values come from Chromium itself (navigator.userAgentData), so they match what pages see. */
 let uaHints = null;
 
 async function captureUaHints(wc) {
@@ -345,7 +346,7 @@ async function captureUaHints(wc) {
   };
 }
 
-// Client hints, cookies de terceiros, GPC, permissões e downloads (ver session-policy.js)
+// Client hints, third-party cookies, GPC, permissions and downloads (see session-policy.js)
 const policy = createPolicy({
   win: () => focusedWin(),
   winFor,
@@ -353,22 +354,22 @@ const policy = createPolicy({
   parentOf: (p) => privateParent.get(p) || lastPartition,
   isPrivate: (p) => isPrivatePartition(p),
 });
-const privateParent = new Map(); // janela privada → perfil de onde foi aberta (os ajustes vêm dele)
+const privateParent = new Map(); // private window → profile it was opened from (settings come from it)
 
-/* ───────────── DNS seguro ─────────────
-   DNS criptografado (DoH) pelo Quad9: o provedor de internet não vê os sites visitados, e o Quad9
-   bloqueia domínios conhecidos de malware e phishing. Isso cobre parte do que o Safe Browsing faz
-   no Chrome. O modo "automatic" volta para o DNS do sistema se o Quad9 não responder.
-   Desligado: o mesmo padrão do Chrome (usa DoH só se o DNS do sistema oferecer). */
-// O DNS do Chromium é um só para o Kona inteiro (não dá por perfil): o ajuste é geral (O7), guardado
-// em kona-global.json. Na 1ª vez, vem do que o primeiro perfil tinha.
+/* ───────────── Secure DNS ─────────────
+   Encrypted DNS (DoH) through Quad9: the internet provider doesn't see the sites visited, and Quad9
+   blocks known malware and phishing domains. That covers part of what Safe Browsing does
+   in Chrome. "automatic" mode falls back to the system DNS if Quad9 doesn't answer.
+   Off: the same default as Chrome (uses DoH only if the system DNS offers it). */
+// Chromium has a single DNS for the whole of Kona (not per profile): the setting is global (O7), kept
+// in kona-global.json. The 1st time, it comes from what the first profile had.
 const globalFile = path.join(app.getPath('userData'), 'kona-global.json');
 const globalPrefs = (() => { try { return JSON.parse(fs.readFileSync(globalFile, 'utf8')) || {}; } catch { return {}; } })();
 const secureDnsOn = () => (typeof globalPrefs.secureDns === 'boolean' ? globalPrefs.secureDns : policy.prefsFor(DEFAULT_PARTITION).secureDns !== false);
 handleUi('dns:get', () => secureDnsOn());
 handleUi('dns:set', (_e, on) => {
   globalPrefs.secureDns = !!on;
-  try { fs.writeFileSync(globalFile, JSON.stringify(globalPrefs)); } catch { /* sem espaço: vale até fechar */ }
+  try { fs.writeFileSync(globalFile, JSON.stringify(globalPrefs)); } catch { /* no space: valid until closing */ }
   applySecureDns();
   broadcast('dns:changed', globalPrefs.secureDns);
   return globalPrefs.secureDns;
@@ -383,22 +384,22 @@ function applySecureDns() {
     ? { secureDnsMode: 'automatic', secureDnsServers: ['https://dns.quad9.net/dns-query'] }
     : { secureDnsMode: 'automatic', secureDnsServers: [] });
 }
-// Toda sessão de abas: política acima + preload que deixa window.chrome igual ao do Chrome
-// (sem isso o login do Google recusa o Kona como "navegador inseguro"; ver page-preload.js)
+// Every tab session: the policy above + a preload that makes window.chrome match Chrome's
+// (without it Google sign-in rejects Kona as an "insecure browser"; see page-preload.js)
 const installSession = (ses, partition) => {
   policy.install(ses, partition);
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-preload.js') });
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-passwords.js') }); // gerenciador de senhas
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-autofill.js') }); // endereços e cartões
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-share.js') }); // compartilhar a tela
-  ses.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'page-media.js') }); // controle de mídia
-  installShare(ses); // seletor de tela/janela/aba do Kona
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-preload.js') });
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-passwords.js') }); // password manager
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-autofill.js') }); // addresses and cards
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-share.js') }); // screen sharing
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-media.js') }); // media control
+  installShare(ses); // Kona's screen/window/tab picker
 };
 
 const pendingConfirms = new Map();
 let confirmSeq = 0;
 
-/** Resolve nomes "__MSG_x__" usando os arquivos de idioma da extensão. */
+/** Resolves "__MSG_x__" names using the extension's locale files. */
 function localize(ext, text) {
   const m = /^__MSG_(.+)__$/.exec(text || '');
   if (!m) return text || '';
@@ -409,7 +410,7 @@ function localize(ext, text) {
       const msgs = JSON.parse(fs.readFileSync(path.join(ext.path, '_locales', loc, 'messages.json'), 'utf8'));
       const hit = Object.entries(msgs).find(([k]) => k.toLowerCase() === key);
       if (hit) return hit[1].message;
-    } catch { /* tenta o próximo idioma */ }
+    } catch { /* try the next locale */ }
   }
   return text;
 }
@@ -431,7 +432,7 @@ function listExtensions(partition) {
     version: ext.version,
     description: localize(ext, ext.manifest.description),
     icon: iconFor(ext),
-    options: ext.manifest.options_ui?.page || ext.manifest.options_page || null, // página de opções
+    options: ext.manifest.options_ui?.page || ext.manifest.options_page || null, // options page
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -439,7 +440,7 @@ const extensionsPathFor = (partition) => (partition === DEFAULT_PARTITION
   ? path.join(app.getPath('userData'), 'Extensions')
   : path.join(app.getPath('userData'), 'Extensions-perfis', partition.replace(/[^a-z0-9-]/gi, '_')));
 
-// Antes de instalar uma extensão, pede confirmação numa folha da própria interface
+// Before installing an extension, ask for confirmation in a sheet of the UI itself
 async function beforeInstall(details) {
   const mainWin = focusedWin();
   if (!mainWin) return { action: 'deny' };
@@ -457,14 +458,14 @@ async function beforeInstall(details) {
   return { action: ok ? 'allow' : 'deny' };
 }
 
-/** Prepara a sessão de um perfil (uma vez): client hints, Chrome Web Store e extensões dele. */
+/** Prepares a profile's session (once): client hints, Chrome Web Store and its extensions. */
 const prepared = new Map();
 function prepareSession(partition) {
   if (!prepared.has(partition)) {
     prepared.set(partition, (async () => {
       const ses = browserSession(partition);
       installSession(ses, partition);
-      extensionsApi.attach(ses, partition); // APIs chrome.tabs/action/contextMenus e popups (antes de carregar as extensões)
+      extensionsApi.attach(ses, partition); // chrome.tabs/action/contextMenus APIs and popups (before loading the extensions)
       await installChromeWebStore({ session: ses, extensionsPath: extensionsPathFor(partition), beforeInstall });
       const notify = () => broadcast('ext:changed', partition);
       const api = extApi(ses);
@@ -477,10 +478,10 @@ function prepareSession(partition) {
 
 const setupExtensions = () => prepareSession(DEFAULT_PARTITION);
 
-/* ───────────── Navegador padrão (Windows) ─────────────
-   O instalador registra o Kona como navegador (installer/uninstall.nsh). O Windows não deixa
-   nenhum app se tornar padrão sozinho: o Kona abre Configurações já na página dele, e a pessoa
-   confirma lá. "registered" é falso no Kona de desenvolvimento (sem instalador): sem aviso. */
+/* ───────────── Default browser (Windows) ─────────────
+   The installer registers Kona as a browser (installer/uninstall.nsh). Windows doesn't let
+   any app make itself the default: Kona opens Settings right on its page, and the person
+   confirms there. "registered" is false in development Kona (no installer): no notice. */
 const regValue = (key, name) => new Promise((resolve) => {
   execFile('reg.exe', ['query', key, '/v', name], { windowsHide: true }, (err, out) => {
     if (err) return resolve(null);
@@ -492,13 +493,13 @@ handleUi('default:status', async () => {
   if (process.platform !== 'win32') return { registered: false, isDefault: false };
   const registered = !!(await regValue('HKLM\\Software\\RegisteredApplications', 'Kona')
     || await regValue('HKCU\\Software\\RegisteredApplications', 'Kona'));
-  // O Windows 11 recente grava a escolha em UserChoiceLatest\ProgId e deixa o UserChoice antigo
-  // desatualizado; versões anteriores usam só o UserChoice. Vale a primeira que existir.
+  // Recent Windows 11 writes the choice to UserChoiceLatest\ProgId and leaves the old UserChoice
+  // outdated; earlier versions only use UserChoice. The first one that exists wins.
   const base = 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https';
   const progId = (await regValue(`${base}\\UserChoiceLatest\\ProgId`, 'ProgId'))
     || (await regValue(`${base}\\UserChoiceLatest`, 'ProgId'))
     || (await regValue(`${base}\\UserChoice`, 'ProgId'));
-  // confirmação pela API do próprio Windows (AssocQueryString): o app que abre links https
+  // confirmation through Windows' own API (AssocQueryString): the app that opens https links
   const handler = app.getApplicationNameForProtocol('https://');
   return { registered, isDefault: progId === 'KonaHTML' || /^kona$/i.test(handler), progId, handler };
 });
@@ -507,31 +508,34 @@ handleUi('default:set', async () => {
   return true;
 });
 
-// Downloads: controles, abrir, ícones e arrastar (a lista fica na interface)
-registerDownloads({ broadcast, sessionFor: (wc) => browserSession(partitionFor(wc) || lastPartition) });
+// Downloads: controls, open, icons and drag (the list lives in the UI)
+// windows of a profile (including those in private mode, which also show its list) or
+// the window owning a private session
+const windowsFor = (p) => [...windows, ...appWins.keys()].filter((w) => alive(w) && (isPrivatePartition(p) ? privatePartOf.get(w) === p : partOfWin(w) === p));
+registerDownloads({ windowsFor, sessionFor: (wc) => browserSession(partitionFor(wc) || lastPartition) });
 
-// Gerenciador de senhas (salvar, preencher, gerar, importar/exportar), por perfil
+// Password manager (save, fill, generate, import/export), per profile
 registerPasswords({ win: focusedWin, broadcast, partitionFor });
 
-// Endereços e cartões (preencher e salvar), por perfil
+// Addresses and cards (fill and save), per profile
 registerAutofill({ broadcast, partitionFor });
 handleUi('import:addresses', (e, list) => importAddresses(list, partitionFor(e.sender) || lastPartition));
 
-// Modo leitura (como o do Safari)
+// Reader mode (like Safari's)
 registerReader();
 
-// Compartilhar a tela: seletor do Kona e "Stop sharing"
+// Screen sharing: Kona's picker and "Stop sharing"
 registerShare({ winFor, broadcast });
 ipcMain.on('share:ended-page', (e) => { if (e.sender.getType() === 'webview') shareEndedFrom(e.sender.id); });
 
-// Recuperar a sessão (N6): abas de cada janela, "Restaurar abas" depois de um travamento
+// Session recovery (N6): tabs of each window, "Restore tabs" after a crash
 recovery.registerSession({
   windowOf: (wc) => { const w = BrowserWindow.fromWebContents(wc); return windows.includes(w) ? w : null; },
   isPrimary: (w) => primaryOf.get(partOfWin(w)) === w,
   partitionOf: (w) => partOfWin(w),
   createWindow: (o) => createWindow(o),
 });
-// Página que parou de responder: "Fechar página" encerra o processo dela
+// Page that stopped responding: "Close page" ends its process
 handleUi('tab:kill', (e, wcId) => {
   const wc = webContents.fromId(Number(wcId));
   if (!wc || wc.hostWebContents !== e.sender) return false;
@@ -539,26 +543,26 @@ handleUi('tab:kill', (e, wcId) => {
   return true;
 });
 
-// Controle de mídia global: o painel ♪ da interface (abas de todas as janelas)
+// Global media control: the UI's ♪ panel (tabs of every window)
 registerMedia({ broadcast, winFor });
 
-// Extensões completas: botões, popups, chrome.tabs e itens no menu do botão direito
+// Full extensions: buttons, popups, chrome.tabs and items in the right-click menu
 extensionsApi.registerExtensions({ win: focusedWin, winFor, winOfPartition });
 
-// Menu de contexto (botão direito): ações nas páginas e nos campos da interface
+// Context menu (right click): actions on pages and on UI fields
 registerContextMenu({ win: focusedWin, askNextDownload: (url) => policy.askNext(url) });
 
-// Importar de outro navegador: tudo entra no perfil em uso
+// Import from another browser: everything goes into the profile in use
 registerImporter(handleUi, {
   sessionFor: (wc) => browserSession(partitionFor(wc) || lastPartition),
   extensionsPathFor: (wc) => extensionsPathFor(partitionFor(wc) || lastPartition),
 });
 
-/* ───────────── Perfis ───────────── */
+/* ───────────── Profiles ───────────── */
 /**
- * A janela diz qual é o seu perfil (ao abrir e ao trocar no lugar). info: { name, badge } para o
- * título e o ícone na barra de tarefas. Trocar no lugar só acontece com a janela sozinha (ver
- * profiles-ui.js), então ela vira a principal do perfil novo.
+ * The window says which profile it has (when opening and when switching in place). info: { name, badge } for
+ * the taskbar title and icon. Switching in place only happens with the window on its own (see
+ * profiles-ui.js), so it becomes the new profile's primary.
  */
 handleUi('profile:use', async (e, partition, info) => {
   if (!isPartition(partition)) return false;
@@ -583,12 +587,12 @@ function setIdentity(w, info) {
   winInfo.set(w, { name, badge });
   updateIdentities();
 }
-// nome e avatar do perfil da janela (o avatar vira imagem depois de carregar; muda ao editar o perfil)
+// name and avatar of the window's profile (the avatar becomes an image after loading; changes when the profile is edited)
 onUi('profile:identity', (e, info) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (w && windows.includes(w)) setIdentity(w, info);
 });
-/** Outro perfil: traz a janela dele para a frente, ou abre uma janela nova dele (O7). */
+/** Another profile: brings its window to the front, or opens a new window for it (O7). */
 handleUi('profile:open-window', async (e, partition) => {
   if (!isPartition(partition)) return false;
   const open = winOfPartition(partition);
@@ -604,7 +608,7 @@ handleUi('profile:open-window', async (e, partition) => {
   return 'opened';
 });
 
-// Apagar um perfil apaga de verdade os dados dele: cookies, logins, cache, armazenamento e extensões
+// Deleting a profile really deletes its data: cookies, sign-ins, cache, storage and extensions
 handleUi('profile:forget', async (_e, partition) => {
   if (!isPartition(partition) || windows.some((w) => alive(w) && partOfWin(w) === partition)) return false;
   const ses = browserSession(partition);
@@ -613,11 +617,15 @@ handleUi('profile:forget', async (_e, partition) => {
   await ses.clearStorageData();
   await ses.clearCache();
   fs.rmSync(extensionsPathFor(partition), { recursive: true, force: true });
+  forgetPasswords(partition);
+  forgetAutofill(partition);
+  apps.forgetProfile(partition);
+  policy.forgetPrefs(partition);
   prepared.delete(partition);
   return true;
 });
 
-/* ───────────── Dados de navegação ───────────── */
+/* ───────────── Browsing data ───────────── */
 handleUi('data:clear', async (_e, partition, { cookies = false, cache = false } = {}) => {
   if (!isPartition(partition)) return false;
   const ses = browserSession(partition);
@@ -626,11 +634,14 @@ handleUi('data:clear', async (_e, partition, { cookies = false, cache = false } 
   return true;
 });
 
-/* ───────────── Modo privado ───────────── */
+/* ───────────── Private mode ───────────── */
+const privatePartOf = new WeakMap(); // window in private mode → its private session
 handleUi('private:open', (e) => {
   const partition = `kona-private-${require('crypto').randomBytes(6).toString('hex')}`;
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (w) privatePartOf.set(w, partition);
   privateParent.set(partition, partitionFor(e.sender) || lastPartition);
-  installSession(session.fromPartition(partition), partition); // sem extensões, como no modo anônimo do Chrome
+  installSession(session.fromPartition(partition), partition); // no extensions, like Chrome's incognito mode
   return partition;
 });
 handleUi('private:close', async (_e, partition) => {
@@ -641,9 +652,9 @@ handleUi('private:close', async (_e, partition) => {
   return true;
 });
 
-/* ───────────── Sugestões de pesquisa (Google) ───────────── */
-// Feito aqui (e não na interface) por causa do CORS. Usa a sessão do perfil, como o Chrome.
-// Endpoints de sugestão (formato OpenSearch: [consulta, [sugestões]]) de cada buscador
+/* ───────────── Search suggestions (Google) ───────────── */
+// Done here (not in the UI) because of CORS. Uses the profile session, as Chrome does.
+// Suggestion endpoints (OpenSearch format: [query, [suggestions]]) of each search engine
 const SUGGEST = {
   google: (q, hl) => `https://suggestqueries.google.com/complete/search?client=firefox&ie=UTF-8&oe=UTF-8&hl=${hl}&q=${q}`,
   duckduckgo: (q) => `https://duckduckgo.com/ac/?type=list&q=${q}`,
@@ -658,10 +669,10 @@ handleUi('suggest', async (_e, q, partition, engine = 'google') => {
     ? `${process.env.KONA_SUGGEST_URL}?client=firefox&q=${encodeURIComponent(q)}`
     : SUGGEST[engine](encodeURIComponent(q), hl);
   try {
-    // As sugestões saem por uma sessão própria, só na memória e sem cookies. Pedidas pela sessão do
-    // perfil, a rajada de pedidos da digitação criava o primeiro cookie do Google de um perfil novo,
-    // e a busca seguinte (com esse cookie) caía na verificação "não sou um robô". Também é mais
-    // privado: as sugestões não ficam ligadas à conta do Google de quem está logado.
+    // Suggestions go through their own session, in memory only and without cookies. Requested through the
+    // profile session, the burst of requests while typing created the first Google cookie of a new profile,
+    // and the next search (with that cookie) hit the "I'm not a robot" check. It's also more
+    // private: suggestions aren't tied to the signed-in Google account.
     const ses = session.fromPartition('kona-suggest');
     const res = await ses.fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(2500) });
     if (!res.ok) return [];
@@ -683,7 +694,7 @@ handleUi('ext:remove', async (e, id) => {
   return listExtensions(P);
 });
 
-/* ───────────── Janela ───────────── */
+/* ───────────── Window ───────────── */
 onUi('win:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
 onUi('win:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
 onUi('win:maximize', (e) => {
@@ -696,7 +707,7 @@ onUi('theme:set', (e, value) => {
   nativeTheme.themeSource = value;
   BrowserWindow.fromWebContents(e.sender)?.setBackgroundColor(bgColor());
 });
-// Várias janelas: nova janela (Ctrl+N, "abrir link em nova janela") e mover abas entre janelas
+// Several windows: new window (Ctrl+N, "open link in new window") and moving tabs between windows
 handleUi('win:new', (e, url) => {
   const adopt = typeof url === 'string' && /^https?:\/\//i.test(url) ? { url, title: '' } : null;
   newWindowFrom(BrowserWindow.fromWebContents(e.sender), adopt);
@@ -704,26 +715,26 @@ handleUi('win:new', (e, url) => {
 });
 handleUi('win:count', () => windows.filter(alive).length);
 onUi('lang:set', (_e, lang) => i18nMain.setLanguage(lang));
-// janelas no modo privado não recebem abas de outras janelas (nem aparecem em "Mover para…")
+// windows in private mode don't receive tabs from other windows (nor show up in "Move to…")
 const privateWins = new WeakSet();
 onUi('win:private', (e, on) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (w) { if (on) privateWins.add(w); else privateWins.delete(w); }
 });
 handleUi('win:role', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return { primary: !!w && primaryOf.get(partOfWin(w)) === w }; });
-/** As outras janelas (para "Mover para…"): título da aba ativa de cada uma. */
+/** The other windows (for "Move to…"): title of each one's active tab. */
 handleUi('win:others', async (e) => {
   const me = BrowserWindow.fromWebContents(e.sender);
   const out = [];
   for (const w of windows) {
-    // abas só mudam entre janelas do mesmo perfil (O7)
+    // tabs only move between windows of the same profile (O7)
     if (!alive(w) || w === me || privateWins.has(w) || partOfWin(w) !== partOfWin(me)) continue;
     const title = await w.webContents.executeJavaScript('typeof active === "function" ? active()?.title || "" : ""').catch(() => '');
     out.push({ id: w.id, title: String(title).slice(0, 80) });
   }
   return out;
 });
-// Barra de endereço: abas das outras janelas ("Ir para a aba"); janelas privadas ficam de fora
+// Address bar: tabs of the other windows ("Switch to tab"); private windows are left out
 handleUi('win:tabs', async (e) => {
   const me = BrowserWindow.fromWebContents(e.sender);
   if (privateWins.has(me)) return [];
@@ -747,23 +758,23 @@ handleUi('win:focus-tab', (_e, winId, tabId) => {
   return true;
 });
 
-// Histórico das abas que estão mudando de janela, até a aba nova nascer (token → { index, entries })
+// History of the tabs moving between windows, until the new tab is born (token → { index, entries })
 const pendingRestores = new Map();
 const attachQueues = new WeakMap();
 const attachQueue = (contents) => { if (!attachQueues.has(contents)) attachQueues.set(contents, []); return attachQueues.get(contents); };
 /**
- * Move uma aba para outra janela. O <webview> não muda de janela: a aba renasce lá, com o histórico
- * de voltar/avançar. to: { window: id } | { point: {x, y} } (onde a aba foi solta) | { newWindow: true }.
- * Devolve true se a aba foi aceita (a janela de origem então fecha a dela).
+ * Moves a tab to another window. The <webview> doesn't change windows: the tab is reborn there, with its
+ * back/forward history. to: { window: id } | { point: {x, y} } (where the tab was dropped) | { newWindow: true }.
+ * Returns true if the tab was accepted (the source window then closes its own).
  */
-/* ───────────── Economia de memória (O1) ─────────────
-   A interface suspende abas paradas: guarda o histórico da aba (voltar/avançar), fecha a página e,
-   ao voltar, a aba renasce com o histórico de volta (o mesmo caminho do tab:move). */
+/* ───────────── Memory saver (O1) ─────────────
+   The UI suspends idle tabs: keeps the tab's history (back/forward), closes the page and,
+   when coming back, the tab is reborn with its history (the same path as tab:move). */
 const guestOf = (e, wcId) => {
   const wc = Number.isInteger(wcId) && webContents.fromId(wcId);
   return wc && !wc.isDestroyed() && wc.hostWebContents === e.sender ? wc : null;
 };
-/** Memória da aba (KB, do processo dela) e se ela precisa continuar viva (câmera/microfone, notificações). */
+/** Tab memory (KB, from its process) and whether it must stay alive (camera/microphone, notifications). */
 handleUi('tab:suspend-info', (e, wcId, partition) => {
   const wc = guestOf(e, wcId);
   if (!wc) return null;
@@ -771,7 +782,7 @@ handleUi('tab:suspend-info', (e, wcId, partition) => {
   const m = app.getAppMetrics().find((x) => x.pid === pid);
   return { kb: m?.memory?.workingSetSize || 0, keep: policy.keepAliveReason(wc, typeof partition === 'string' ? partition : partitionFor(e.sender)) };
 });
-/** Guarda o histórico da aba (sem prazo: a aba pode ficar suspensa por horas) e devolve o token. */
+/** Keeps the tab's history (no expiry: the tab can stay suspended for hours) and returns the token. */
 handleUi('tab:stash', (e, wcId) => {
   const wc = guestOf(e, wcId);
   if (!wc) return null;
@@ -782,7 +793,7 @@ handleUi('tab:stash', (e, wcId) => {
   return token;
 });
 onUi('tab:stash-drop', (_e, token) => { if (typeof token === 'string') pendingRestores.delete(token); });
-/** Memória do Windows (KB): a economia suspende mais cedo quando sobra pouca. */
+/** Windows memory (KB): the saver suspends earlier when little is left. */
 handleUi('sys:memory', () => { const m = process.getSystemMemoryInfo(); return { total: m.total, free: m.free }; });
 
 handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
@@ -801,10 +812,10 @@ handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
   }
   let target = null;
   const pt = to?.point;
-  const samePart = (w) => partOfWin(w) === partOfWin(src); // abas só entre janelas do mesmo perfil (O7)
+  const samePart = (w) => partOfWin(w) === partOfWin(src); // tabs only between windows of the same profile (O7)
   if (Number.isInteger(to?.window)) target = windows.find((w) => alive(w) && w.id === to.window && w !== src && !privateWins.has(w) && samePart(w));
   else if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
-    // solta sobre a barra de abas de outra janela → vai para ela; em qualquer outro lugar → janela nova
+    // dropped on another window's tab strip → goes to it; anywhere else → new window
     target = windows.find((w) => {
       if (!alive(w) || w === src || w.isMinimized() || privateWins.has(w) || !samePart(w)) return false;
       const b = w.getBounds();
@@ -816,23 +827,23 @@ handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
     target.webContents.send('tab:adopt', adopt);
     target.focus();
   } else if (pt) {
-    if (to.allowNew === false) return false; // a única aba da janela, solta fora: nada a fazer
+    if (to.allowNew === false) return false; // the window's only tab, dropped outside: nothing to do
     const b = src.getNormalBounds();
     const width = Math.min(b.width, 1360), height = Math.min(b.height, 860);
-    // a janela nova aparece com a aba sob o mouse
+    // the new window appears with the tab under the mouse
     createWindow({ adopt, partition: partOfWin(src), bounds: { x: Math.round(pt.x - 140), y: Math.round(pt.y - 22), width, height } });
   } else if (to?.newWindow) newWindowFrom(src, adopt);
   else return false;
   return true;
 });
-// Abas fixadas: um link para outro site abre numa aba nova (a fixada continua no site dela)
+// Pinned tabs: a link to another site opens in a new tab (the pinned one stays on its site)
 const pinnedTabs = new Set(); // webContents.id
 onUi('tab:pinned', (e, wcId, on) => {
   const wc = webContents.fromId(Number(wcId));
   if (!wc || wc.hostWebContents !== e.sender) return;
   if (on) pinnedTabs.add(wc.id); else pinnedTabs.delete(wc.id);
 });
-/** "Site" de um endereço: o domínio registrável (aproximado: exemplo.com, exemplo.com.br, exemplo.co.uk). */
+/** "Site" of an address: the registrable domain (approximate: example.com, example.com.br, example.co.uk). */
 function siteOf(url) {
   try {
     const u = new URL(url);
@@ -844,17 +855,17 @@ function siteOf(url) {
   } catch { return null; }
 }
 
-// F11: tela cheia da janela (a barra do Kona aparece ao levar o mouse ao topo)
+// F11: window full screen (Kona's bar appears when the mouse goes to the top)
 onUi('win:fullscreen', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.setFullScreen(!w.isFullScreen()); });
 onUi('win:devtools', (e) => e.sender.openDevTools({ mode: 'detach' }));
 
-// Conteúdo das abas (webviews): popups viram novas abas e atalhos sobem para a interface
-// Endereços que uma aba pode carregar ao ser criada (os digitados podem ser file: e data:)
+// Tab contents (webviews): popups become new tabs and shortcuts go up to the UI
+// Addresses a tab may load when created (typed ones may be file: and data:)
 const TAB_SCHEMES = new Set(['http:', 'https:', 'about:', 'file:', 'data:', 'chrome-extension:', 'view-source:']);
 const schemeOf = (u) => { try { return new URL(u).protocol; } catch { return ''; } };
 
 app.on('web-contents-created', (_e, contents) => {
-  // Webviews só podem nascer da interface e sempre isoladas: sem Node, sem preload próprio, na sandbox
+  // Webviews can only be born from the UI and always isolated: no Node, no own preload, in the sandbox
   if (contents.getType() === 'window') {
     contents.on('will-attach-webview', (e, prefs, params) => {
       delete prefs.preload;
@@ -864,9 +875,9 @@ app.on('web-contents-created', (_e, contents) => {
       prefs.sandbox = true;
       prefs.webSecurity = true;
       prefs.allowRunningInsecureContent = false;
-      prefs.plugins = true; // só o leitor de PDF embutido (o Electron não carrega plugins de terceiros)
+      prefs.plugins = true; // only the built-in PDF viewer (Electron doesn't load third-party plugins)
       if (!isUiContents(contents) || !TAB_SCHEMES.has(schemeOf(params.src))) { e.preventDefault(); return; }
-      // aba vinda de outra janela: nasce sem endereço e recebe o histórico inteiro (ver tab:move)
+      // tab coming from another window: born without an address and receives the whole history (see tab:move)
       const token = /^about:blank#kona-restore-(\w+)$/.exec(params.src)?.[1];
       const history = token && pendingRestores.get(token);
       if (history) {
@@ -875,7 +886,7 @@ app.on('web-contents-created', (_e, contents) => {
         attachQueue(contents).push(history);
       }
     });
-    // a aba vinda de outra janela: o histórico volta antes da primeira navegação
+    // the tab coming from another window: the history comes back before the first navigation
     contents.on('did-attach-webview', (_e, guest) => {
       const history = attachQueue(contents).shift();
       if (!history) return;
@@ -886,13 +897,13 @@ app.on('web-contents-created', (_e, contents) => {
     });
   }
   if (contents.getType() !== 'webview') return;
-  // a prévia de impressão (N13) é um PDF local: não é aba (sem extensões, menus nem pop-ups)
+  // the print preview (N13) is a local PDF: not a tab (no extensions, menus or pop-ups)
   if (contents.session === session.fromPartition(printing.PREVIEW_PARTITION)) {
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-navigate', (e) => e.preventDefault());
     return;
   }
-  watchPage(contents); // botão direito → menu do Kona
+  watchPage(contents); // right click → Kona's menu
   contents.on('will-navigate', (e) => {
     if (!pinnedTabs.has(contents.id) || !e.isMainFrame || e.isSameDocument) return;
     const from = siteOf(contents.getURL()), to = siteOf(e.url);
@@ -901,30 +912,30 @@ app.on('web-contents-created', (_e, contents) => {
     contents.hostWebContents?.send('tab:open', e.url);
   });
   contents.once('destroyed', () => pinnedTabs.delete(contents.id));
-  watchReader(contents); // modo leitura: a página é um artigo?
-  watchMedia(contents); // controle de mídia: o que toca nesta aba
-  // página que travou ou parou de responder: a interface mostra o aviso na aba
+  watchReader(contents); // reader mode: is the page an article?
+  watchMedia(contents); // media control: what plays in this tab
+  // page that crashed or stopped responding: the UI shows the notice in the tab
   contents.on('render-process-gone', (_e, d) => {
     if (d.reason !== 'clean-exit') contents.hostWebContents?.send('tab:crashed', { id: contents.id, reason: d.reason });
   });
   contents.on('unresponsive', () => contents.hostWebContents?.send('tab:responsive', { id: contents.id, ok: false }));
   contents.on('responsive', () => contents.hostWebContents?.send('tab:responsive', { id: contents.id, ok: true }));
-  // som: a aba mostra 🔊 enquanto toca (e permite silenciar)
+  // sound: the tab shows 🔊 while playing (and allows muting)
   contents.on('audio-state-changed', (e) => contents.hostWebContents?.send('tab:audio', { id: contents.id, audible: !!e.audible }));
-  extensionsApi.trackTab(contents); // a aba existe para as extensões (chrome.tabs)
-  // Ctrl + roda do mouse: zoom do site (o Kona guarda por site, como o Chrome)
+  extensionsApi.trackTab(contents); // the tab exists for extensions (chrome.tabs)
+  // Ctrl + mouse wheel: site zoom (Kona keeps it per site, like Chrome)
   contents.on('zoom-changed', (_e, dir) => contents.hostWebContents?.send('shortcut', { key: dir === 'in' ? 'zoomin' : 'zoomout' }));
-  // Não revela os IPs da rede local por WebRTC (videochamadas continuam funcionando)
+  // Doesn't reveal local network IPs through WebRTC (video calls keep working)
   contents.setWebRTCIPHandlingPolicy('default_public_interface_only');
-  // Bloqueio de pop-ups, como o Chrome: só abre (como aba) o que vem logo depois de um clique ou tecla
-  // da pessoa naquela aba; o resto é bloqueado e a interface mostra o aviso na barra de endereço.
+  // Pop-up blocking, like Chrome: only opens (as a tab) what comes right after a click or key press
+  // by the person in that tab; the rest is blocked and the UI shows the notice in the address bar.
   let lastInput = 0;
   contents.setWindowOpenHandler(({ url, disposition, features }) => {
-    // uma página não pode abrir arquivos locais nem esquemas estranhos
+    // a page can't open local files or odd schemes
     if (!(['http:', 'https:'].includes(schemeOf(url)) || url === 'about:blank')) return { action: 'deny' };
     const origin = (() => { try { return new URL(contents.getURL()).origin; } catch { return ''; } })();
-    // configurações por site (N17): "permitir" abre sempre; "bloquear" barra até o que vem de um clique
-    // (links com target=_blank clicados continuam abrindo como aba, mesmo com "bloquear")
+    // per-site settings (N17): "allow" always opens; "block" blocks even what comes from a click
+    // (clicked links with target=_blank keep opening as a tab, even with "block")
     const rule = policy.ruleForContents(contents, contents.getURL(), 'popups');
     const isPopup = disposition === 'new-window' || url === 'about:blank' || /\b(width|height|popup)\b/i.test(features || '');
     const recent = Date.now() - lastInput <= 5000;
@@ -932,9 +943,9 @@ app.on('web-contents-created', (_e, contents) => {
       contents.hostWebContents?.send('popup:blocked', { id: contents.id, url, origin, site: siteKeyOf(contents.getURL()) });
       return { action: 'deny' };
     }
-    // Pop-up de verdade (janela com tamanho, ou em branco para a página preencher — os controles de
-    // apresentação do Meet, o "Entrar com Google/Microsoft" de outros sites): janela pop-up ligada à
-    // página que a abriu, como no Chrome. Virar aba quebraria esse vínculo (abria uma aba em branco).
+    // A real pop-up (window with a size, or blank for the page to fill — Meet's presentation
+    // controls, other sites' "Sign in with Google/Microsoft"): a pop-up window tied to the
+    // page that opened it, as in Chrome. Turning it into a tab would break that link (it opened a blank tab).
     if (isPopup) {
       return {
         action: 'allow',
@@ -944,10 +955,10 @@ app.on('web-contents-created', (_e, contents) => {
         },
       };
     }
-    contents.hostWebContents?.send('tab:open', url); // "abrir em nova aba" (target=_blank): aba do Kona
+    contents.hostWebContents?.send('tab:open', url); // "open in new tab" (target=_blank): a Kona tab
     return { action: 'deny' };
   });
-  // a janela pop-up: sem menu; o que ela abrir vira aba do Kona; fecha junto se a aba que a abriu fechar
+  // the pop-up window: no menu; whatever it opens becomes a Kona tab; closes along with the tab that opened it
   contents.on('did-create-window', (popup) => {
     popup.setMenu(null);
     popup.webContents.setWindowOpenHandler(({ url }) => {
@@ -958,38 +969,38 @@ app.on('web-contents-created', (_e, contents) => {
     contents.once('destroyed', closeWithOpener);
     popup.once('closed', () => contents.removeListener('destroyed', closeWithOpener));
   });
-  // Cliques dentro das páginas não chegam ao DOM da interface: avisa para fechar menus abertos
+  // Clicks inside pages don't reach the UI's DOM: notify so open menus close
   contents.on('before-mouse-event', (_event, mouse) => {
     if (mouse.type === 'mouseDown') { lastInput = Date.now(); contents.hostWebContents?.send('page:mousedown'); }
   });
   contents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
     lastInput = Date.now();
-    // Alt+← / Alt+→: voltar e avançar (como no Chrome)
+    // Alt+← / Alt+→: back and forward (as in Chrome)
     if (input.alt && !input.control && !input.meta && (input.key === 'ArrowLeft' || input.key === 'ArrowRight')) {
       event.preventDefault();
       contents.hostWebContents?.send('shortcut', { key: input.key === 'ArrowLeft' ? 'back' : 'forward' });
       return;
     }
-    // F11: tela cheia da janela
+    // F11: window full screen
     if (input.key === 'F11' && !input.control && !input.alt) {
       event.preventDefault();
       contents.hostWebContents?.send('shortcut', { key: 'f11' });
       return;
     }
-    // F3 / Shift+F3: próxima/anterior ocorrência da busca na página
+    // F3 / Shift+F3: next/previous match of find in page
     if (input.key === 'F3' && !input.control && !input.alt) {
       event.preventDefault();
       contents.hostWebContents?.send('shortcut', { key: 'f3', shift: input.shift });
       return;
     }
-    // Ctrl+Shift+I: ferramentas de desenvolvedor da página
+    // Ctrl+Shift+I: the page's developer tools
     if (input.control && input.shift && input.key.toLowerCase() === 'i') {
       event.preventDefault();
       contents.openDevTools();
       return;
     }
-    // Alt+Z (barra lateral) e Alt+V (visão geral) também funcionam com o foco dentro de uma página
+    // Alt+Z (sidebar) and Alt+V (overview) also work with focus inside a page
     if (input.alt && !input.control && !input.meta && (input.code === 'KeyZ' || input.code === 'KeyV')) {
       event.preventDefault();
       contents.hostWebContents?.send('shortcut', { key: input.code === 'KeyZ' ? 'z' : 'v', alt: true });
@@ -1007,10 +1018,10 @@ app.on('web-contents-created', (_e, contents) => {
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  // ícones das extensões na barra (crx://extension-icon/...) servidos para a interface
+  // extension icons on the bar (crx://extension-icon/...) served to the UI
   extensionsApi.ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
-  // Widevine (Electron da castLabs): vídeo protegido de Netflix, Spotify, Prime Video, Disney+.
-  // Não segura a abertura: na 1ª vez o componente é baixado do Google em segundo plano.
+  // Widevine (castLabs' Electron): protected video from Netflix, Spotify, Prime Video, Disney+.
+  // Doesn't hold up startup: the 1st time the component is downloaded from Google in the background.
   components?.whenReady?.().catch((err) => console.error('Widevine unavailable:', err?.message || err));
   try {
     await setupExtensions();
@@ -1018,7 +1029,7 @@ app.whenReady().then(async () => {
     console.error('Failed to set up extensions:', err);
   }
   applySecureDns();
-  // aberto pelo atalho de um app (N11): só a janela dele; sem app válido, o Kona normal
+  // opened from an app shortcut (N11): only its window; without a valid app, normal Kona
   const appId = apps.appIdFrom(process.argv);
   if (appId && apps.get(appId)) await openAppWindow(apps.get(appId));
   else createWindow();

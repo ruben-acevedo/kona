@@ -1,19 +1,23 @@
-// Downloads: acompanha cada download (progresso, pausar, continuar, cancelar) e atende a lista do
-// menu lateral (abrir o arquivo, mostrar na pasta, ícone do tipo de arquivo, arrastar para fora).
-// A lista em si fica na interface, por perfil. Por segurança, abrir/mostrar/arrastar só vale para
-// arquivos que o próprio Kona baixou (lembrados em downloads-known.json, na pasta de dados).
+// Downloads: follows each download (progress, pause, resume, cancel) and serves the sidebar
+// list (open the file, show in folder, file type icon, drag out).
+// The list itself lives in the UI, per profile. For safety, open/show/drag only work for
+// files Kona itself downloaded (remembered in downloads-known.json, in the data folder).
 const { app, shell, nativeImage, dialog, BrowserWindow } = require('electron');
-const { onUi, handleUi } = require('./ipc');
+const { onUi, handleUi } = require('../ipc');
 const path = require('path');
 const fs = require('fs');
 
-const live = new Map(); // id → DownloadItem em andamento
-const held = new Map(); // id → download arriscado esperando "Manter" ou "Descartar" (N14)
+const live = new Map(); // id → DownloadItem in progress
+const held = new Map(); // id → risky download waiting for "Keep" or "Discard" (N14)
+const owner = new Map(); // id → partition of whoever downloaded it (profile or private window)
 let seq = 0;
-let broadcast = () => {};
-let sessionFor = () => null; // webContents da janela → sessão do perfil dela (O7)
+// A download's notices and actions only apply to the windows of the profile (or private window) that owns it
+let windowsFor = () => [];
+const sendTo = (id, channel, data) => { for (const w of windowsFor(owner.get(id))) w.webContents.send(channel, data); };
+const ownedBy = (e, id) => owner.has(id) && windowsFor(owner.get(id)).includes(BrowserWindow.fromWebContents(e.sender));
+let sessionFor = () => null; // window webContents → its profile session (O7)
 
-/* ───────────── Arquivos baixados pelo Kona ───────────── */
+/* ───────────── Files downloaded by Kona ───────────── */
 let known = null;
 const knownFile = () => path.join(app.getPath('userData'), 'downloads-known.json');
 function knownSet() {
@@ -29,7 +33,7 @@ function remember(file) {
 }
 const isKnown = (file) => typeof file === 'string' && knownSet().has(file) && fs.existsSync(file);
 
-/* ───────────── Acompanhar um download ───────────── */
+/* ───────────── Following a download ───────────── */
 function info(id, item) {
   const file = item.getSavePath();
   return {
@@ -46,16 +50,16 @@ function info(id, item) {
   };
 }
 
-/* ───────────── Downloads arriscados (N14) ─────────────
-   Tipos que podem rodar programas (a mesma família que o Chrome trata como perigosa) e qualquer
-   arquivo que veio sem criptografia (http, fora da própria máquina). Sem o serviço de reputação do
-   Google, o Kona avisa sempre: o arquivo fica numa pasta à parte até a pessoa escolher. O antivírus
-   do Windows já examina todo download ao ser salvo (o Chromium pede); se ele barra, o aviso é outro. */
+/* ───────────── Risky downloads (N14) ─────────────
+   Types that can run programs (the same family Chrome treats as dangerous) and any
+   file that came unencrypted (http, from outside the machine itself). Without Google's
+   reputation service, Kona always warns: the file waits in a separate folder until the person chooses. Windows'
+   antivirus already scans every download when it's saved (Chromium asks for it); if it blocks, the notice is different. */
 const RISKY = new Set(['exe', 'msi', 'msix', 'msixbundle', 'appx', 'appxbundle', 'msp', 'mst', 'bat', 'cmd', 'com', 'scr', 'pif',
   'ps1', 'psm1', 'psd1', 'vbs', 'vbe', 'vb', 'js', 'jse', 'wsf', 'wsh', 'wsc', 'ws', 'hta', 'jar', 'reg', 'lnk', 'url', 'scf',
   'cpl', 'msc', 'dll', 'sys', 'inf', 'application', 'appref-ms', 'gadget', 'iso', 'img', 'vhd', 'vhdx', 'xll', 'settingcontent-ms']);
 const isLocal = (host) => /^(localhost|127(\.\d+){3}|\[::1\])$/i.test(host);
-/** 'file' (tipo que pode rodar programas), 'insecure' (veio sem criptografia) ou null. */
+/** 'file' (a type that can run programs), 'insecure' (came unencrypted) or null. */
 function riskOf(name, urlChain = []) {
   const insecure = urlChain.some((u) => { try { const x = new URL(u); return x.protocol === 'http:' && !isLocal(x.hostname); } catch { return false; } });
   if (insecure) return 'insecure';
@@ -63,7 +67,7 @@ function riskOf(name, urlChain = []) {
   return RISKY.has(ext) ? 'file' : null;
 }
 const holdingDir = () => path.join(app.getPath('userData'), 'Downloads-holding');
-/** Onde o arquivo arriscado espera a decisão (uma pasta por download: o nome do arquivo não muda). */
+/** Where the risky file waits for the decision (one folder per download: the file name doesn't change). */
 function holdingPath(name) {
   const dir = path.join(holdingDir(), require('crypto').randomBytes(6).toString('hex'));
   fs.mkdirSync(dir, { recursive: true });
@@ -76,26 +80,27 @@ function uniquePath(dir, name) {
   for (let i = 1; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i})${ext}`);
   return file;
 }
-/** "Veio da internet" (Mark of the Web): o Windows avisa e o SmartScreen confere ao abrir. */
+/** "Came from the internet" (Mark of the Web): Windows warns and SmartScreen checks when opening. */
 function markOfTheWeb(file, url) {
   if (process.platform !== 'win32') return;
   try {
     if (fs.existsSync(`${file}:Zone.Identifier`)) return;
     fs.writeFileSync(`${file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${String(url || '').replace(/[\r\n]/g, '')}\r\n`);
-  } catch { /* disco sem fluxos alternativos (FAT/exFAT): segue sem a marca */ }
+  } catch { /* disk without alternate streams (FAT/exFAT): carry on without the mark */ }
 }
 
-/** Chamado pela política da sessão (session-policy.js) a cada download que começa. */
-function track(item, { priv = false, danger = null, finalDir = null, ask = false } = {}) {
+/** Called by the session policy (session-policy.js) for each download that starts. */
+function track(item, { partition, priv = false, danger = null, finalDir = null, ask = false } = {}) {
   const id = ++seq;
   live.set(id, item);
-  const send = (channel, data) => broadcast(channel, data);
+  owner.set(id, partition);
+  const send = (channel, data) => sendTo(id, channel, data);
   if (danger) held.set(id, { file: null, finalDir: finalDir || app.getPath('downloads'), ask, url: item.getURL(), danger });
   send('download:start', { ...info(id, item), priv, danger });
   let last = 0;
   item.on('updated', () => {
     const now = Date.now();
-    if (now - last < 200 && !item.isPaused()) return; // no máximo 5 avisos por segundo
+    if (now - last < 200 && !item.isPaused()) return; // at most 5 notices per second
     last = now;
     send('download:progress', info(id, item));
   });
@@ -103,7 +108,7 @@ function track(item, { priv = false, danger = null, finalDir = null, ask = false
     live.delete(id);
     const file = item.getSavePath();
     const h = held.get(id);
-    // baixou inteiro, mas o arquivo não está lá: o antivírus do Windows barrou
+    // fully downloaded, but the file isn't there: Windows' antivirus blocked it
     if (state === 'interrupted' && item.getTotalBytes() > 0 && item.getReceivedBytes() === item.getTotalBytes() && file && !fs.existsSync(file)) state = 'blocked';
     if (state === 'completed' && h && file) {
       h.file = file;
@@ -114,12 +119,13 @@ function track(item, { priv = false, danger = null, finalDir = null, ask = false
     held.delete(id);
     if (state === 'completed' && file) remember(file);
     send('download:done', { ...info(id, item), state });
+    owner.delete(id);
   });
 }
 
-/* ───────────── Ícones (do Windows, por tipo de arquivo) ───────────── */
+/* ───────────── Icons (from Windows, per file type) ───────────── */
 const iconCache = new Map();
-const OWN_ICON = /\.(exe|ico|lnk|url|msi|appx|msix)$/i; // estes têm ícone próprio por arquivo
+const OWN_ICON = /\.(exe|ico|lnk|url|msi|appx|msix)$/i; // these have their own icon per file
 async function iconFor(file) {
   const key = OWN_ICON.test(file) ? file : path.extname(file).toLowerCase() || file;
   if (!iconCache.has(key)) {
@@ -128,15 +134,17 @@ async function iconFor(file) {
   return iconCache.get(key);
 }
 let fallbackIcon = null;
-const appIcon = () => (fallbackIcon ||= nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon-256.png')).resize({ width: 32 }));
+const appIcon = () => (fallbackIcon ||= nativeImage.createFromPath(require('../paths').asset('icon-256.png')).resize({ width: 32 }));
 
 function registerDownloads(opts) {
-  broadcast = opts.broadcast;
-  // arquivos arriscados que ficaram sem decisão quando o Kona fechou: descartados
+  windowsFor = opts.windowsFor;
+  // risky files left without a decision when Kona closed: discarded
   fs.rm(holdingDir(), { recursive: true, force: true }, () => {});
-  // "Manter": o arquivo vai para a pasta de downloads (ou onde a pessoa escolher), com a marca de internet
+  // "Keep": the file goes to the downloads folder (or wherever the person chooses), with the internet mark
   handleUi('download:keep', async (e, id) => {
-    const h = held.get(Number(id));
+    id = Number(id);
+    if (!ownedBy(e, id)) return null;
+    const h = held.get(id);
     if (!h?.file || !fs.existsSync(h.file)) return null;
     let dest = uniquePath(h.finalDir, path.basename(h.file));
     if (h.ask) {
@@ -145,30 +153,33 @@ function registerDownloads(opts) {
       dest = r.filePath;
     }
     try { fs.renameSync(h.file, dest); } catch {
-      fs.copyFileSync(h.file, dest); // outro disco: copia (a marca é refeita abaixo)
+      fs.copyFileSync(h.file, dest); // another disk: copy (the mark is redone below)
       fs.rmSync(h.file, { force: true });
     }
     fs.rm(path.dirname(h.file), { recursive: true, force: true }, () => {});
     markOfTheWeb(dest, h.url);
     remember(dest);
-    held.delete(Number(id));
-    broadcast('download:done', { ...h.info, name: path.basename(dest), path: dest, state: 'completed', kept: true });
+    held.delete(id);
+    sendTo(id, 'download:done', { ...h.info, name: path.basename(dest), path: dest, state: 'completed', kept: true });
+    owner.delete(id);
     return dest;
   });
-  // "Descartar": apaga o arquivo
-  handleUi('download:discard', (_e, id) => {
-    const h = held.get(Number(id));
-    if (!h) return false;
+  // "Discard": deletes the file
+  handleUi('download:discard', (e, id) => {
+    id = Number(id);
+    const h = held.get(id);
+    if (!h || !ownedBy(e, id)) return false;
     if (h.file) fs.rm(path.dirname(h.file), { recursive: true, force: true }, () => {});
-    held.delete(Number(id));
-    broadcast('download:done', { ...(h.info || { id: Number(id) }), path: null, state: 'cancelled', discarded: true });
+    held.delete(id);
+    sendTo(id, 'download:done', { ...(h.info || { id }), path: null, state: 'cancelled', discarded: true });
+    owner.delete(id);
     return true;
   });
   sessionFor = opts.sessionFor;
-  const byId = (id) => live.get(Number(id));
-  handleUi('download:pause', (_e, id) => { byId(id)?.pause(); return true; });
-  handleUi('download:resume', (_e, id) => { const it = byId(id); if (it?.canResume()) it.resume(); return true; });
-  handleUi('download:cancel', (_e, id) => { byId(id)?.cancel(); return true; });
+  const byId = (e, id) => (ownedBy(e, Number(id)) ? live.get(Number(id)) : null);
+  handleUi('download:pause', (e, id) => { byId(e, id)?.pause(); return true; });
+  handleUi('download:resume', (e, id) => { const it = byId(e, id); if (it?.canResume()) it.resume(); return true; });
+  handleUi('download:cancel', (e, id) => { byId(e, id)?.cancel(); return true; });
   handleUi('download:retry', (e, url) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
     sessionFor(e.sender)?.downloadURL(url);
@@ -182,7 +193,7 @@ function registerDownloads(opts) {
     const img = await iconFor(file);
     return img && !img.isEmpty() ? img.toDataURL() : null;
   });
-  // Arrastar da lista para a área de trabalho, o Explorador ou outro programa
+  // Drag from the list to the desktop, Explorer or another program
   onUi('download:drag', async (e, file) => {
     if (!isKnown(file)) return;
     const img = await iconFor(file);
@@ -190,4 +201,4 @@ function registerDownloads(opts) {
   });
 }
 
-module.exports = { track, registerDownloads, riskOf, holdingPath };
+module.exports = { track, registerDownloads, riskOf, holdingPath, uniquePath };

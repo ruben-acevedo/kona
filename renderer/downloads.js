@@ -1,12 +1,12 @@
 'use strict';
-// Downloads: lista no menu lateral (Ctrl+J), botão com anel de progresso na barra de ferramentas
-// (aparece no primeiro download da sessão, como no Safari e no Chrome) e arrastar o arquivo para
-// fora do Kona. Os avisos de início e fim (toasts) continuam em settings.js.
+// Downloads: list in the sidebar (Ctrl+J), button with a progress ring on the toolbar
+// (appears with the session's first download, as in Safari and Chrome) and dragging the file
+// out of Kona. The start and finish notices (toasts) stay in settings.js.
 
-const dlIcons = new Map(); // caminho → dataURL do ícone do Windows (ou null)
-let dlSession = false;     // já houve download nesta sessão: o botão da barra fica visível
+const dlIcons = new Map(); // path → dataURL of the Windows icon (or null)
+let dlSession = false;     // there was a download in this session: the bar button stays visible
 
-/* ───────────── Formatação ───────────── */
+/* ───────────── Formatting ───────────── */
 function fmtBytes(n) {
   if (!(n > 0)) return '0 B';
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -22,7 +22,7 @@ function fmtLeft(s) {
 }
 const dlHost = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
-/** Texto de estado de um item ("12 MB of 80 MB · 3.2 MB/s · 20 s left", "Completed", …). */
+/** State text of an item ("12 MB of 80 MB · 3.2 MB/s · 20 s left", "Completed", …). */
 function dlStatus(x) {
   if (x.state === 'progressing') {
     const of = x.total > 0 ? tl('{got} of {total}', { got: fmtBytes(x.received), total: fmtBytes(x.total) }) : fmtBytes(x.received);
@@ -40,24 +40,24 @@ function dlStatus(x) {
   return tl('Failed');
 }
 
-/* ───────────── Eventos do processo principal ───────────── */
+/* ───────────── Main process events ───────────── */
 function trackSpeed(x, d) {
   const now = performance.now();
   if (x._lastAt && d.received >= x._lastBytes && !d.paused) {
     const inst = ((d.received - x._lastBytes) / Math.max(1, now - x._lastAt)) * 1000;
-    x.speed = x.speed ? x.speed * 0.7 + inst * 0.3 : inst; // média suave
+    x.speed = x.speed ? x.speed * 0.7 + inst * 0.3 : inst; // smoothed average
   }
   x._lastAt = now; x._lastBytes = d.received;
 }
 
-/** O download do aviso (todas as janelas recebem; uma janela aberta no meio dele o acha pela chave). */
+/** The notice's download (the owning profile's windows get it; a window opened midway finds it by key). */
 function dlFor(d) {
   const x = downloadsList.byId(d.id) || downloadsList.get(`dl-${d.id}-${d.start}`);
   if (x) x.id = d.id;
   return x;
 }
 api?.on('download:start', (d) => {
-  if (d.priv && !library.isPrivate()) return; // download do modo privado de outra janela
+  if (d.priv && !library.isPrivate()) return; // a private-mode download from another window
   downloadsList.add({ id: d.id, url: d.url, name: d.name, path: d.path, received: d.received, total: d.total, state: 'progressing', paused: false, start: d.start }, d.priv);
   dlSession = true;
   updateDlButton(true);
@@ -81,7 +81,7 @@ api?.on('download:done', (d) => {
   refreshDownloadsView();
 });
 
-/* ───────────── Botão da barra de ferramentas ───────────── */
+/* ───────────── Toolbar button ───────────── */
 function updateDlButton(bounce) {
   const btn = $('#btn-downloads');
   const active = downloadsList.active();
@@ -103,7 +103,7 @@ $('#btn-downloads').addEventListener('click', () => {
 });
 hydrateIcons($('#btn-downloads'));
 
-/* ───────────── Lista no menu lateral ───────────── */
+/* ───────────── List in the sidebar ───────────── */
 function dlIcon(x) {
   const src = x.path && dlIcons.get(x.path);
   return `<span class="dl-icon">${src ? `<img src="${src}" alt="" draggable="false" />` : icon('download')}</span>`;
@@ -115,7 +115,7 @@ function dlRowHtml(x) {
   const danger = x.state === 'dangerous';
   const blocked = x.state === 'blocked';
   const pct = x.total > 0 ? Math.min(100, (x.received / x.total) * 100) : 0;
-  // arquivo arriscado: os botões ficam numa linha própria, abaixo do aviso (a barra lateral é estreita)
+  // risky file: the buttons go on their own line, below the warning (the sidebar is narrow)
   const decide = danger ? `<span class="dl-decide">
       <button class="btn-primary dl-discard" data-dl-act="discard">${tl('Discard')}</button>
       <button class="btn-secondary dl-keep" data-dl-act="keep">${tl('Keep')}</button></span>` : '';
@@ -150,7 +150,7 @@ function refreshDownloadsView() {
   updateDlButton();
   if (sidebarOpen() && sb.view === 'downloads') renderSub();
 }
-/** Só atualiza a linha que mudou (o progresso chega várias vezes por segundo). */
+/** Only updates the row that changed (progress arrives several times per second). */
 function updateDlRow(x) {
   if (!sidebarOpen() || sb.view !== 'downloads') return;
   const row = $(`#sb-list [data-dl="${x.key}"]`);
@@ -174,7 +174,7 @@ async function loadDlIcons(items) {
 }
 let missingChecked = 0;
 async function checkMissing(items) {
-  if (Date.now() - missingChecked < 3000) return; // no máximo a cada 3 s
+  if (Date.now() - missingChecked < 3000) return; // at most every 3 s
   missingChecked = Date.now();
   const done = items.filter((x) => x.state === 'completed' && x.path);
   if (!done.length) return;
@@ -199,16 +199,16 @@ $('#sb-list').addEventListener('click', async (e) => {
   else if (act === 'retry') { downloadsList.remove(x.key); api?.downloadRetry(x.url); }
   else if (act === 'remove') { downloadsList.remove(x.key); sfx.play('tick'); }
   else if (act === 'keep') {
-    if (await api?.downloadKeep(x.id)) sfx.play('select'); // o aviso "baixado · Mostrar na pasta" vem em seguida
+    if (await api?.downloadKeep(x.id)) sfx.play('select'); // the "downloaded · Show in folder" notice comes next
   }
   else if (act === 'discard') { await api?.downloadDiscard(x.id); sfx.play('tick'); toast(tl('“{name}” discarded', { name: x.name })); }
   else if (x.state === 'completed' && !x.missing) {
-    // clicar num download concluído abre o arquivo
+    // clicking a completed download opens the file
     const ok = await api?.downloadOpen(x.path);
     if (!ok) { x.missing = true; renderSub(); toast(tl('That file was moved or deleted')); }
   }
 });
-// Arrastar um download concluído para a área de trabalho, o Explorador ou outro programa
+// Dragging a completed download to the desktop, Explorer or another program
 $('#sb-list').addEventListener('dragstart', (e) => {
   const row = e.target.closest?.('[data-dl]');
   if (!row) return;

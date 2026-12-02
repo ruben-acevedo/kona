@@ -1,5 +1,5 @@
 'use strict';
-// Configurações (kona://settings), pedido de permissão dos sites e avisos de download.
+// Settings (kona://settings), site permission requests and download notices.
 
 const PERMS = [
   ['camera', /*i18n*/'Camera', 'camera', /*i18n*/'use your camera'],
@@ -27,7 +27,7 @@ const ST_SECTIONS = [
 ];
 
 /* ───────────── Controles ───────────── */
-/** Leitores de tela: o controle da linha (interruptor, lista, campo) leva o título da linha como nome. */
+/** Screen readers: the row's control (switch, list, field) takes the row title as its name. */
 const named = (control, label) => control.replace(/<(select|input)\b(?![^>]*aria-label)|role="switch"(?![^>]*aria-label)/,
   (m) => `${m} aria-label="${String(label).replace(/<[^>]*>/g, '').replace(/"/g, '&quot;')}"`);
 const stRow = (label, desc, control, extra = '') => `
@@ -41,7 +41,7 @@ const stSwitch = (key, on = !!settings[key]) => `<button class="sw${on ? ' on' :
 const stButton = (label, act, cls = 'btn-secondary', data = '') => `<button class="${cls}" data-do="${act}" ${data}>${label}</button>`;
 
 let appInfo = null;
-// DNS seguro: geral, guardado no processo principal (vale para todos os perfis)
+// Secure DNS: global, kept in the main process (applies to every profile)
 let globalDns = settings.secureDns !== false;
 api?.dnsGet?.().then((v) => { if (typeof v === 'boolean' && v !== globalDns) { globalDns = v; if (active()?.url === SETTINGS) settingsPage.refresh(); } });
 api?.on('dns:changed', (v) => { globalDns = !!v; if (active()?.url === SETTINGS) settingsPage.refresh(); });
@@ -59,7 +59,7 @@ const settingsPage = {
     $('#st-nav').innerHTML = ST_SECTIONS.map(([id, label, ic]) =>
       `<button class="st-nav-item" data-go="${id}"><span data-icon="${ic}">${icon(ic)}</span>${tl(label)}</button>`).join('');
     this.refresh();
-    // navegação acompanha a seção visível
+    // navigation follows the visible section
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) this.mark(e.target.id.slice(3));
     }, { root: $('#st-scroll'), rootMargin: '-30% 0px -60% 0px' });
@@ -76,11 +76,11 @@ const settingsPage = {
     this.mark(id);
   },
 
-  /** Redesenha o conteúdo (preservando a rolagem). */
+  /** Repaints the content (keeping the scroll). */
   refresh() {
     if (!this.built) return;
     const scroll = $('#st-scroll').scrollTop;
-    // o teclado não perde o lugar: o mesmo controle volta a ter o foco depois de redesenhar
+    // the keyboard doesn't lose its place: the same control gets focus back after repainting
     const main = $('#st-main'), had = main.contains(document.activeElement) ? document.activeElement : null;
     const sig = (el) => el.tagName + [...el.attributes].filter((a) => a.name === 'id' || a.name === 'name' || a.name.startsWith('data-')).map((a) => `${a.name}=${a.value}`).join('|');
     const focusSig = had && sig(had), focusIdx = had ? $$('button, input, select, textarea, [tabindex]', main).indexOf(had) : -1;
@@ -130,7 +130,7 @@ const settingsPage = {
         stSelect('zoom', [[0.75, '75%'], [0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%'], [1.5, '150%']])));
   },
 
-  /** Economia de memória (O1): liga/desliga, modo (como no Chrome) e sites sempre ativos. */
+  /** Memory saver (O1): on/off, mode (like Chrome) and always-active sites. */
   performance() {
     const keep = settings.keepActive || [];
     const list = keep.length
@@ -159,7 +159,7 @@ const settingsPage = {
   },
 
   privacy() {
-    // proteção contra golpes e malware (O2): estado das listas (chega do processo principal)
+    // scam and malware protection (O2): state of the lists (comes from the main process)
     if (!safeInfo.asked) { safeInfo.asked = true; api?.safeStatus?.().then((s) => { Object.assign(safeInfo, s); this.refresh(); }); }
     const fmt = new Intl.NumberFormat(document.documentElement.lang || 'en');
     const when = safeInfo.updated ? new Intl.DateTimeFormat(document.documentElement.lang || 'en', { dateStyle: 'short', timeStyle: 'short' }).format(safeInfo.updated) : null;
@@ -199,13 +199,13 @@ const settingsPage = {
           </div>
         </div>`).join('')
       : `<p class="st-empty">${tl('No saved choices yet. When a site asks for a permission, your answer will show up here.')}</p>`;
-    // os cartões "por site" ficam dentro da seção (o espaço até a próxima vem dela)
+    // the "per site" cards stay inside the section (the space before the next one comes from it)
     return this.section('permissoes', /*i18n*/'Site permissions', rows,
       tl('What sites can do without asking. Screen sharing always asks what to share.')).replace(/<\/section>$/,
       `<div class="st-card st-sites"><h3>${tl('Choices by site')}</h3>${list}</div>${this.siteRules()}</section>`);
   },
 
-  // Configurações por site (N17): JavaScript, pop-ups e cookies, pelo site inteiro
+  // Per-site settings (N17): JavaScript, pop-ups and cookies, for the whole site
   siteRules() {
     const entries = Object.entries(settings.siteRules || {}).sort(([a], [b]) => a.localeCompare(b));
     const opts = (k) => (k === 'js' ? [['', tl('Default')], ['block', tl('Block')]] : [['', tl('Default')], ['allow', tl('Allow')], ['block', tl('Block')]]);
@@ -269,7 +269,7 @@ const settingsPage = {
   },
 };
 
-/* ───────────── Interações da página ───────────── */
+/* ───────────── Page interactions ───────────── */
 function afterSetting(key) {
   saveSettings();
   if (key === 'zoom') for (const t of tabs) applyZoom(t);
@@ -277,11 +277,11 @@ function afterSetting(key) {
   if (key === 'offerPasswords') api?.pw.setOffer(settings.offerPasswords !== false);
   if ((key === 'autofillAddresses' || key === 'autofillCards') && typeof syncAfPrefs === 'function') syncAfPrefs();
   if (key === 'sounds') { applySections(); if (settings.sounds) sfx.play('select'); }
-  if (key === 'safeBrowsing') safeInfo.asked = false; // ligou de novo: busca o estado das listas
+  if (key === 'safeBrowsing') safeInfo.asked = false; // turned on again: fetch the lists' state
   settingsPage.refresh();
 }
 
-/** "web.whatsapp.com", "https://x.com/abc" → host sem "www." (para a lista de sites sempre ativos). */
+/** "web.whatsapp.com", "https://x.com/abc" → host without "www." (for the always-active sites list). */
 function keepHostOf(text) {
   const t = String(text || '').trim().toLowerCase();
   if (!t) return '';
@@ -314,7 +314,7 @@ $('#st-main').addEventListener('input', (e) => {
 });
 $('#st-main').addEventListener('click', async (e) => {
   const sw = e.target.closest('[data-toggle]');
-  // DNS seguro: um ajuste do Kona inteiro (o Chromium tem um DNS só), não do perfil (O7)
+  // Secure DNS: a setting for the whole of Kona (Chromium has a single DNS), not the profile's (O7)
   if (sw?.dataset.toggle === 'secureDns') { globalDns = !globalDns; api?.dnsSet(globalDns); settingsPage.refresh(); return; }
   if (sw) { const k = sw.dataset.toggle; settings[k] = !settings[k]; afterSetting(k); return; }
   const th = e.target.closest('[data-theme-set]');
@@ -368,7 +368,7 @@ $('#st-nav').addEventListener('click', (e) => {
 });
 $('#sb-settings').addEventListener('click', () => openSettings());
 
-/* ───────────── Dados de sites ───────────── */
+/* ───────────── Site data ───────────── */
 let siteData = [];
 async function openSitesSheet() {
   openSheet('#sites-sheet');
@@ -407,7 +407,7 @@ $('#sites-all').addEventListener('click', async () => {
 });
 $('#sites-close').addEventListener('click', () => closeSheet('#sites-sheet'));
 
-/* ───────────── Pedido de permissão de um site ───────────── */
+/* ───────────── A site's permission request ───────────── */
 const permQueue = [];
 let permCurrent = null;
 function nextPerm() {
@@ -443,7 +443,7 @@ $('#perm-no').addEventListener('click', () => answerPerm(false));
 /* ───────────── Downloads ───────────── */
 api?.on('download:start', ({ name }) => toast(tl('Downloading “{name}”…', { name })));
 api?.on('download:done', ({ name, path, state, discarded }) => {
-  if (discarded) return; // "Descartar": a lista já avisa
+  if (discarded) return; // "Discard": the list already notifies
   if (state === 'dangerous') toast(tl('“{name}” may be dangerous. Keep it?', { name }), { label: tl('Review'), run: () => openSidebarView('downloads') });
   else if (state === 'blocked') toast(tl('Windows blocked “{name}”: virus or unwanted program detected', { name }));
   else if (state === 'completed') toast(tl('“{name}” downloaded', { name }), { label: tl('Show in folder'), run: () => api.showDownload(path) });
@@ -454,7 +454,7 @@ api?.on('download:done', ({ name, path, state, discarded }) => {
 hydrateIcons($('#perm-sheet'));
 if (active()?.url === SETTINGS) settingsPage.render();
 
-/* ───────────── Busca em sites (atalhos da barra de endereço, N12) ───────────── */
+/* ───────────── Site search (address bar shortcuts, N12) ───────────── */
 let ssDraft = [];
 function openSiteSearchSheet() {
   ssDraft = siteSearches().map((x) => ({ ...x }));

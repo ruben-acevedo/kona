@@ -1,4 +1,4 @@
-"""Gera as amostras de avatares no estilo do abacaxi do Kona (SVG 100x100) e uma página de prévia."""
+"""Builds the avatar samples in the style of Kona's pineapple (100x100 SVG) and a preview page."""
 import math, os, sys
 
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -37,7 +37,7 @@ def pineapple(p, cy=64, extra_defs=(), over='', bgc=('#14203f', '#26194a')):
             + shine(43, cy - 9, 5, 9) + over)
     return svg(p, d, body)
 
-# 1) abacaxi de óculos escuros
+# 1) pineapple with sunglasses
 def pine_glasses():
     p = 'pg'
     lens = lg(f'{p}lens', [(0, '#4a4f72'), (1, '#0e0f1a')])
@@ -74,7 +74,7 @@ def collie():
       <path d="M47.4 70.6 Q50 77.5 52.6 70.6 Z" fill="#ff7c9c"/>''' + shine(39, 42, 5, 8, -25, .12)
     return svg(p, d, body)
 
-# 3) jogador de futebol
+# 3) football player
 def footballer():
     p = 'fb'
     bd, br = bg(p, '#0c3a2b', '#176a45')
@@ -102,7 +102,7 @@ def footballer():
       <path d="M76 73.5 V77.4 M79.2 79.7 L83.2 78.2 M78 83.5 L80.4 87.3 M74 83.5 L71.6 87.3 M72.8 79.7 L68.8 78.2" stroke="#1c1c26" stroke-width="1.2"/>''' + shine(45, 50, 3.5, 7, -10, .18) + '</g>'
     return svg(p, d, body)
 
-# 4) jogador de basquete
+# 4) basketball player
 def baller():
     p = 'bb'
     bd, br = bg(p, '#3a1a10', '#713214')
@@ -157,7 +157,7 @@ def person():
       <circle cx="50" cy="44" r="16" fill="url(#{p}g)"/>''' + shine(43.5, 38, 4, 7, -25, .45)
     return svg(p, [bd, g], body)
 
-# 7) formas: órbita (três círculos que se misturam)
+# 7) shapes: orbit (three blending circles)
 def orbit():
     p = 'ob'
     bd, br = bg(p, '#12142b', '#262052')
@@ -169,7 +169,7 @@ def orbit():
       <circle cx="50" cy="61" r="19" fill="url(#{p}c)" fill-opacity=".9" style="mix-blend-mode:screen"/></g>'''
     return svg(p, d, body)
 
-# 8) formas: ondas ao pôr do sol
+# 8) shapes: waves at sunset
 def waves():
     p = 'wv'
     bd, br = bg(p, '#160f2e', '#3a1d4f')
@@ -199,9 +199,9 @@ def prism():
       <path d="M50 38 L41.5 38 L50 78 Z" fill="#fff" fill-opacity=".22"/>'''
     return svg(p, d, body)
 
-ITEMS = [('Abacaxi de óculos', pine_glasses()), ('Border collie', collie()), ('Jogador de futebol', footballer()),
-         ('Jogador de basquete', baller()), ('Girassol', sunflower()), ('Pessoa', person()),
-         ('Órbita', orbit()), ('Ondas', waves()), ('Prisma', prism())]
+ITEMS = [('Pineapple with sunglasses', pine_glasses()), ('Border collie', collie()), ('Soccer player', footballer()),
+         ('Basketball player', baller()), ('Sunflower', sunflower()), ('Person', person()),
+         ('Orbit', orbit()), ('Waves', waves()), ('Prism', prism())]
 
 if __name__ == '__main__':
     os.makedirs(os.path.join(OUT, 'svg'), exist_ok=True)
@@ -210,7 +210,7 @@ if __name__ == '__main__':
     cards = ''.join(f'''<figure><div class="big">{s}</div>
       <div class="sizes"><span class="s40">{s}</span><span class="s24">{s}</span><span class="s24 light">{s}</span></div>
       <figcaption>{n}</figcaption></figure>''' for n, s in ITEMS)
-    open(os.path.join(OUT, 'preview.html'), 'w').write(f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+    open(os.path.join(OUT, 'preview.html'), 'w').write(f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <style>body{{margin:0;padding:28px;background:#1c1c1e;color:#f5f5f7;font:14px system-ui,sans-serif}}
 .grid{{display:grid;grid-template-columns:repeat(5,1fr);gap:22px}} figure{{margin:0;text-align:center}}
 .big svg{{width:128px;height:128px;border-radius:50%;display:block;margin:0 auto}}

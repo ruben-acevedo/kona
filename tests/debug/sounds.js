@@ -1,13 +1,13 @@
-// C2: sons da interface — quais tocam em cada ação, custo por som, e o interruptor.
+// C2: UI sounds — which ones play on each action, cost per sound, and the toggle.
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-sfx-${process.pid}`);
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {
   let wc; while (!(wc = BrowserWindow.getAllWindows()[0]?.webContents)) await sleep(50);
   await sleep(3500);
-  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C erro:', e.message); });
+  wc.on('console-message', (e) => { if (e.level === 'error' || /Uncaught/.test(e.message)) console.log('C error:', e.message); });
   const js = (c) => wc.executeJavaScript(c);
   await js('window.__sfxLog = []; 0');
   const take = async (label) => console.log('R', label.padEnd(34), JSON.stringify(await js('window.__sfxLog.splice(0)')));
@@ -19,45 +19,45 @@ app.whenReady().then(async () => {
   await js('wc = null; 0').catch(() => {});
   for (let i = 0; i < 3; i++) await js(`newTab('about:blank', false); 0`);
   await sleep(800);
-  await js(`activate(tabs[0].id); 0`); await sleep(600); await take('(preparo)');
+  await js(`activate(tabs[0].id); 0`); await sleep(600); await take('(setup)');
 
   for (const b of ['#btn-sidebar', '#back', '#fwd', '#btn-new', '#btn-overview']) await hover(b);
-  await take('passar pelos 5 botões da barra');
-  await hover('#toolbar .addr'); await take('passar na barra de pesquisa');
-  await click('#toolbar .addr input'); await take('clicar na pesquisa');
+  await take('hover over 5 toolbar buttons');
+  await hover('#toolbar .addr'); await take('hover over search bar');
+  await click('#toolbar .addr input'); await take('click search bar');
   for (const k of ['K', 'o', 'n', 'a']) await key(k);
-  await take('digitar 4 letras');
-  await key('Backspace'); await take('apagar');
+  await take('type 4 letters');
+  await key('Backspace'); await take('backspace');
   await sleep(1500);
-  console.log('R sugestões na tela:', await js('[omnibox.isOpen(), omnibox.items.length, omnibox.sel, document.activeElement?.tagName]'));
-  await key('Down'); await key('Down'); await take('↓ ↓ nas sugestões');
+  console.log('R suggestions on screen:', await js('[omnibox.isOpen(), omnibox.items.length, omnibox.sel, document.activeElement?.tagName]'));
+  await key('Down'); await key('Down'); await take('↓ ↓ in suggestions');
   await key('Escape'); await key('Escape'); await sleep(300); await js('window.__sfxLog.splice(0); 0');
   await hover('.fav-item', 0); await js('window.__sfxLog.splice(0); 0');
   for (let i = 0; i < 4; i++) await hover('.fav-item', i);
-  await take('passar por 4 favoritos');
-  await hover('.fav-item', 3); await take('mexer dentro do mesmo favorito');
-  await hover('#btn-customize'); await take('passar no Personalizar');
-  await click('#btn-customize'); await take('abrir Personalizar');
-  await click('#custom-pop .wp-swatch', 2); await take('trocar o fundo');
-  await key('Escape'); await take('Esc (fecha Personalizar)');
+  await take('hover over 4 bookmarks');
+  await hover('.fav-item', 3); await take('move within same bookmark');
+  await hover('#btn-customize'); await take('hover over Customize');
+  await click('#btn-customize'); await take('open Customize');
+  await click('#custom-pop .wp-swatch', 2); await take('change wallpaper');
+  await key('Escape'); await take('Esc (closes Customize)');
 
-  await key('Z', ['alt']); await sleep(300); await take('Alt+Z (abre menu lateral)');
+  await key('Z', ['alt']); await sleep(300); await take('Alt+Z (opens sidebar)');
   await hover('#sidebar .sb-item', 0); await hover('#sidebar .sb-item', 1); await hover('#sidebar .sb-tab', 0);
-  await take('passar por 3 itens do menu');
-  await click('#sb-profile'); await take('abrir menu de perfis');
+  await take('hover over 3 sidebar items');
+  await click('#sb-profile'); await take('open profile menu');
   await key('Escape'); await key('Escape'); await take('Esc, Esc');
 
-  await key('V', ['alt']); await sleep(300); await take('Alt+V (visão geral)');
+  await key('V', ['alt']); await sleep(300); await take('Alt+V (overview)');
   await key('Right'); await key('Right'); await key('Left'); await take('→ → ←');
   await key('Return'); await take('Enter');
 
   const cost = await js(`(() => { const t = performance.now(); for (let i = 0; i < 50; i++) sfx.play('open'); return ((performance.now() - t) / 50).toFixed(3) })()`);
   await js('window.__sfxLog.splice(0); 0');
-  console.log('R custo por som (ms, na thread da interface):', cost);
+  console.log('R cost per sound (ms, on UI thread):', cost);
 
   await js(`settings.sounds = false; 0`);
   await key('V', ['alt']); await key('Right'); await key('Escape'); await hover('.fav-item', 0); await hover('.fav-item', 1);
-  await take('sons desligados');
+  await take('sounds off');
   console.log('R AudioContext:', await js(`typeof sfx`));
   app.exit(0);
 });

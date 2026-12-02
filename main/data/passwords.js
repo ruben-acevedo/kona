@@ -1,24 +1,24 @@
-// Gerenciador de senhas do Kona (como o do Chrome): salvar ao entrar num site, preencher quando a
-// pessoa escolhe a conta, gerar senha forte, importar/exportar CSV e gerenciar em Settings.
+// Kona's password manager (like Chrome's): save when signing in to a site, fill when the
+// person picks the account, generate a strong password, import/export CSV and manage in Settings.
 //
-// Segurança:
-// - As senhas ficam por perfil em <userData>/passwords/<perfil>.json, cada uma criptografada com a
-//   proteção do Windows (safeStorage → DPAPI): só a conta do Windows da pessoa consegue ler.
-// - A página nunca pede uma senha: o preload (page-passwords.js, num mundo isolado) avisa que um
-//   campo foi focado; a interface mostra as contas; ao escolher, o processo principal confere que a
-//   origem do frame bate com a da senha e só então a envia àquele frame.
-// - A origem é sempre a do frame que mandou a mensagem (e.senderFrame), nunca um valor da página.
-// - Mostrar, copiar e exportar senhas na tela de gerenciamento pedem o Windows Hello (60 s de folga).
+// Security:
+// - Passwords are kept per profile in <userData>/passwords/<profile>.json, each one encrypted with
+//   Windows' protection (safeStorage → DPAPI): only the person's Windows account can read them.
+// - The page never asks for a password: the preload (page-passwords.js, in an isolated world) reports that a
+//   field was focused; the UI shows the accounts; when one is chosen, the main process checks that the
+//   frame's origin matches the password's and only then sends it to that frame.
+// - The origin is always that of the frame that sent the message (e.senderFrame), never a value from the page.
+// - Revealing, copying and exporting passwords in the management screen ask for Windows Hello (60 s grace).
 const { app, ipcMain, safeStorage, dialog, clipboard, webContents, BrowserWindow } = require('electron');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { handleUi } = require('./ipc');
-const { tl } = require('./i18n');
-const { siteOf } = require('./session-policy');
+const { handleUi } = require('../ipc');
+const { tl } = require('../i18n');
+const { siteOf } = require('../security/session-policy');
 
-let partitionFor = () => 'persist:kona'; // webContents (janela ou aba) → partição do perfil dela (O7)
+let partitionFor = () => 'persist:kona'; // webContents (window or tab) → its profile partition (O7)
 let win = () => null;
 let broadcast = () => {};
 
@@ -29,7 +29,7 @@ const stores = new Map();
 function store(partition) {
   if (!stores.has(partition)) {
     let data = { entries: [], never: [] };
-    try { data = { ...data, ...JSON.parse(fs.readFileSync(fileFor(partition), 'utf8')) }; } catch { /* novo */ }
+    try { data = { ...data, ...JSON.parse(fs.readFileSync(fileFor(partition), 'utf8')) }; } catch { /* new */ }
     stores.set(partition, data);
   }
   return stores.get(partition);
@@ -46,7 +46,7 @@ const dec = (b64) => { try { return safeStorage.decryptString(Buffer.from(b64, '
 
 const originOf = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : null; } catch { return null; } };
 const hostOf = (origin) => { try { return new URL(origin).hostname; } catch { return ''; } };
-/** Contas que servem para uma origem: a mesma origem primeiro, depois o mesmo site (subdomínios). */
+/** Accounts that fit an origin: the same origin first, then the same site (subdomains). */
 function matches(origin, partition) {
   const host = hostOf(origin);
   const site = siteOf(host);
@@ -56,7 +56,8 @@ function matches(origin, partition) {
 }
 const publicEntry = (e, origin) => ({ id: e.id, username: e.username, origin: e.origin, host: hostOf(e.origin), exact: !origin || e.origin === origin, used: e.used || 0, updated: e.updated || 0 });
 
-function upsert({ origin, username, password }, partition) {
+/** Saves or updates an account. `persist: false` leaves the write to the caller (import). */
+function upsert({ origin, username, password }, partition, { persist = true } = {}) {
   const s = store(partition);
   const now = Date.now();
   const old = s.entries.find((e) => e.origin === origin && e.username === username);
@@ -65,7 +66,7 @@ function upsert({ origin, username, password }, partition) {
   if (old) Object.assign(old, { pass, updated: now });
   else s.entries.push({ id: crypto.randomUUID(), origin, username, pass, created: now, updated: now, used: 0 });
   s.never = s.never.filter((o) => o !== origin);
-  save(partition);
+  if (persist) save(partition);
   return old ? 'updated' : 'saved';
 }
 
@@ -82,16 +83,18 @@ if ("$avail" -ne 'Available') { Write-Output "unavailable:$avail"; exit }
 $r = Await ([Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync($env:KONA_HELLO_MSG)) ([Windows.Security.Credentials.UI.UserConsentVerificationResult])
 Write-Output "$r"
 `;
-/** Pede o Windows Hello (PIN, digital ou rosto). Sem Windows Hello configurado, segue liberado. */
+// No Windows Hello on the computer or the account: allowed through (L4 decision). Any other state
+// (busy, blocked by policy…) is a temporary or deliberate failure and refuses.
+const HELLO_ABSENT = new Set(['unavailable:DeviceNotPresent', 'unavailable:NotConfiguredForUser']);
+/** Asks for Windows Hello (PIN, fingerprint or face). Without Windows Hello set up, allowed through. */
 function verifyUser() {
   if (Date.now() < authUntil) return Promise.resolve(true);
   if (process.platform !== 'win32') return Promise.resolve(true);
   return new Promise((resolve) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', HELLO_PS], { windowsHide: true, timeout: 120000, env: { ...process.env, KONA_HELLO_MSG: tl('Kona wants to show or export your saved passwords.') } }, (err, out) => {
       const r = String(out || '').trim();
-      const ok = !err && (r === 'Verified' || r.startsWith('unavailable:'));
-      if (ok) authUntil = Date.now() + 60000;
-      resolve(ok);
+      if (!err && r === 'Verified') { authUntil = Date.now() + 60000; resolve(true); return; }
+      resolve(!err && HELLO_ABSENT.has(r));
     });
   });
 }
@@ -113,11 +116,24 @@ function parseCsv(text) {
 }
 const csvCell = (v) => (/[",\n\r]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
-/* ───────────── Páginas (preload page-passwords.js) ───────────── */
+/* ───────────── Pages (preload page-passwords.js) ───────────── */
 const fromPage = (e) => e.sender.getType() === 'webview' && e.senderFrame && originOf(e.senderFrame.url);
 const pending = new Map(); // webContents.id → { origin, username, password, t, frame }
 let suggestSeq = 0;
-const suggestions = new Map(); // id → { wcId, frame, origin }
+const suggestions = new Map(); // id → { wcId, frame, origin } | { wcId, save }
+
+// Each tab has at most one live list and one live save offer: the new one replaces the previous. The offers
+// (which hold the password/card in the clear) also go away with the tab and after OFFER_TTL without an answer.
+const OFFER_TTL = 10 * 60 * 1000;
+function keepSuggestion(id, sg) {
+  for (const [k, v] of suggestions) if (v.wcId === sg.wcId && !!v.save === !!sg.save) suggestions.delete(k);
+  suggestions.set(id, sg);
+  if (sg.save) setTimeout(() => suggestions.delete(id), OFFER_TTL).unref?.();
+}
+function forgetTab(wcId) {
+  pending.delete(wcId);
+  for (const [k, v] of suggestions) if (v.wcId === wcId) suggestions.delete(k);
+}
 
 function offerSave(wcId) {
   const p = pending.get(wcId);
@@ -126,7 +142,7 @@ function offerSave(wcId) {
   const P = partitionFor(webContents.fromId(wcId));
   if (!P) return;
   const s = store(P);
-  // senha gerada pelo Kona e usada no cadastro: salva direto, como o Chrome
+  // password generated by Kona and used at sign-up: saved directly, as Chrome does
   if (p.generated) {
     upsert({ origin: p.origin, username: p.username, password: p.password }, P);
     webContents.fromId(wcId)?.hostWebContents?.send('pw:saved', { host: hostOf(p.origin) });
@@ -134,15 +150,15 @@ function offerSave(wcId) {
   }
   if (s.never.includes(p.origin)) return;
   const same = s.entries.find((e) => e.origin === p.origin && e.username === p.username);
-  if (same && dec(same.pass) === p.password) { same.used = Date.now(); save(P); return; } // já salva
+  if (same && dec(same.pass) === p.password) { same.used = Date.now(); save(P); return; } // already saved
   const host = webContents.fromId(wcId)?.hostWebContents;
   const id = ++suggestSeq;
-  suggestions.set(id, { save: p, P });
+  keepSuggestion(id, { wcId, save: p, P });
   host?.send('pw:offer-save', { id, wcId, host: hostOf(p.origin), username: p.username, update: !!same || (!p.username && matches(p.origin, P).length === 1) });
 }
 
 function registerPageChannels() {
-  // campo de login focado: a interface mostra as contas (sem senhas) e o gerador em cadastros
+  // sign-in field focused: the UI shows the accounts (without passwords) and the generator on sign-ups
   ipcMain.on('pw:focus', (e, info) => {
     const origin = fromPage(e);
     if (!origin || !info || typeof info !== 'object') return;
@@ -153,14 +169,14 @@ function registerPageChannels() {
     const offerGenerate = !!info.newPassword && info.fieldType === 'password';
     if (!accounts.length && !offerGenerate) return;
     const id = ++suggestSeq;
-    suggestions.set(id, { wcId: e.sender.id, frame: e.senderFrame, origin, P });
+    keepSuggestion(id, { wcId: e.sender.id, frame: e.senderFrame, origin, P });
     e.sender.hostWebContents?.send('pw:suggest', {
       id, wcId: e.sender.id, top: e.senderFrame === e.sender.mainFrame, rect: info.rect, accounts,
       generate: offerGenerate ? generatePassword() : null, never: s.never.includes(origin),
     });
   });
   ipcMain.on('pw:blur', (e) => { e.sender.hostWebContents?.send('pw:suggest-hide', e.sender.id); });
-  // login enviado: guarda para oferecer salvar depois que a página seguir (navegar) ou em 2 s (sites de uma página só)
+  // sign-in submitted: kept to offer saving once the page moves on (navigates) or in 2 s (single-page sites)
   ipcMain.on('pw:submit', (e, data) => {
     const origin = fromPage(e);
     if (!origin || !data || typeof data.password !== 'string' || !data.password || data.password.length > 512) return;
@@ -172,7 +188,7 @@ function registerPageChannels() {
     const wcId = e.sender.id;
     setTimeout(() => offerSave(wcId), 2000);
   });
-  // primeira etapa de logins em duas telas (ex.: Google): o usuário, sem senha
+  // first step of two-screen sign-ins (e.g. Google): the username, without a password
   ipcMain.on('pw:username', (e, username) => {
     const origin = fromPage(e);
     if (!origin || typeof username !== 'string' || !username || username.length > 256) return;
@@ -180,13 +196,13 @@ function registerPageChannels() {
   });
 }
 
-/* ───────────── Ajuste "Offer to save passwords" (vem da interface) ───────────── */
-// por perfil: cada janela manda o ajuste do perfil dela (O7)
-const offerOff = new Set(); // partições com "Offer to save passwords" desligado
+/* ───────────── "Offer to save passwords" setting (comes from the UI) ───────────── */
+// per profile: each window sends its profile's setting (O7)
+const offerOff = new Set(); // partitions with "Offer to save passwords" off
 const settingsOffer = (P) => !offerOff.has(P);
 
 function generatePassword() {
-  // 15 caracteres, como o Chrome: letras maiúsculas e minúsculas, números e símbolos, sem ambíguos
+  // 15 characters, like Chrome: upper and lower case letters, digits and symbols, no ambiguous ones
   const sets = ['abcdefghijkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '-_.!@#$%'];
   const all = sets.join('');
   const pick = (s) => s[crypto.randomInt(s.length)];
@@ -203,7 +219,7 @@ function registerPasswords(opts) {
   registerPageChannels();
   handleUi('pw:set-offer', (e, on) => { const P = partitionFor(e.sender); if (on) offerOff.delete(P); else offerOff.add(P); return true; });
 
-  // escolher uma conta (ou a senha gerada) na lista: preenche só o frame que pediu, se a origem bater
+  // choosing an account (or the generated password) in the list: fills only the frame that asked, if the origin matches
   handleUi('pw:fill', (_e, suggestId, accountId, generated) => {
     const sg = suggestions.get(Number(suggestId));
     if (!sg?.frame || sg.frame.isDestroyed?.()) return false;
@@ -231,7 +247,7 @@ function registerPasswords(opts) {
     save(sg.P);
     return true;
   });
-  // balão "Save password?": salvar (com o usuário que a pessoa pode ter editado) ou nunca neste site
+  // "Save password?" bubble: save (with the username the person may have edited) or never on this site
   handleUi('pw:save-answer', (_e, id, answer, username) => {
     const sg = suggestions.get(Number(id));
     suggestions.delete(Number(id));
@@ -286,9 +302,10 @@ function registerPasswords(opts) {
       const origin = originOf((row[iUrl] || '').trim());
       const password = row[iPass] || '';
       if (!origin || !password) { skipped++; continue; }
-      const res = upsert({ origin, username: iUser === undefined ? '' : (row[iUser] || '').trim(), password }, P);
+      const res = upsert({ origin, username: iUser === undefined ? '' : (row[iUser] || '').trim(), password }, P, { persist: false });
       if (res === 'saved') added++; else if (res === 'updated') updated++; else skipped++;
     }
+    if (added || updated) save(P); // one write (and one notice) for the whole file
     return { added, updated, skipped };
   });
   handleUi('pw:export', async (e) => {
@@ -302,12 +319,21 @@ function registerPasswords(opts) {
     return { count: store(P).entries.length };
   });
 
-  // navegou depois de enviar o login: hora de oferecer salvar
+  // navigated after submitting the sign-in: time to offer saving
   app.on('web-contents-created', (_e, contents) => {
     if (contents.getType() !== 'webview') return;
     contents.on('did-navigate', () => { const p = pending.get(contents.id); if (p?.password) setTimeout(() => offerSave(contents.id), 400); });
-    contents.on('destroyed', () => pending.delete(contents.id));
+    contents.on('destroyed', () => forgetTab(contents.id));
   });
 }
 
-module.exports = { registerPasswords, verifyUser };
+/** Deleted profile: its vault leaves the disk and memory, along with pending offers and lists. */
+function forgetProfile(P) {
+  stores.delete(P);
+  offerOff.delete(P);
+  for (const [k, v] of suggestions) if (v.P === P) suggestions.delete(k);
+  fs.rmSync(fileFor(P), { force: true });
+  fs.rmSync(`${fileFor(P)}.tmp`, { force: true });
+}
+
+module.exports = { registerPasswords, verifyUser, forgetProfile };

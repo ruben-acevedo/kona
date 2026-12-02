@@ -1,15 +1,15 @@
-// Diagnóstico do B1: abre o login do Google, digita um e-mail e mostra a resposta da página.
-// KONA_PROBE_EMAIL=… e-mail (padrão: endereço inexistente)
-// KONA_PROBE_MODE=lista separada por vírgula, para testar hipóteses via CDP:
-//   firefox  → user agent do Firefox
-//   brands   → client hints com "Google Chrome" nas marcas
-//   chromeobj→ window.chrome com app/csi/loadTimes/runtime como no Chrome
+// B1 diagnostics: opens Google sign-in, types an email, and shows the page response.
+// KONA_PROBE_EMAIL=… email (default: nonexistent address)
+// KONA_PROBE_MODE=comma-separated list, to test hypotheses via CDP:
+//   firefox  → Firefox user agent
+//   brands   → client hints with "Google Chrome" in brands
+//   chromeobj→ window.chrome with app/csi/loadTimes/runtime like in Chrome
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const dir = path.join(os.tmpdir(), `kona-google-probe-${process.pid}`);
 process.env.KONA_USER_DATA = dir;
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EMAIL = process.env.KONA_PROBE_EMAIL || 'kona.probe.nao.existe.83127@gmail.com';
@@ -52,18 +52,18 @@ app.whenReady().then(async () => {
   if (MODES.includes('chromeobj')) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: CHROME_STUB });
   await g.loadURL(URL).catch(() => {});
   await sleep(4000);
-  console.log('MODOS', MODES.join(',') || '(nenhum)');
-  console.log('PAGINA', await g.executeJavaScript('JSON.stringify({ chrome: Object.keys(window.chrome || {}), csiStr: String(window.chrome?.csi), lt: window.chrome?.loadTimes?.().connectionInfo, ua: navigator.userAgent, brands: navigator.userAgentData?.brands.map((b) => b.brand) })'));
+  console.log('MODES', MODES.join(',') || '(none)');
+  console.log('PAGE', await g.executeJavaScript('JSON.stringify({ chrome: Object.keys(window.chrome || {}), csiStr: String(window.chrome?.csi), lt: window.chrome?.loadTimes?.().connectionInfo, ua: navigator.userAgent, brands: navigator.userAgentData?.brands.map((b) => b.brand) })'));
   for (let i = 0; i < 40 && !(await g.executeJavaScript(`!!document.querySelector('input[type=email]')`)); i++) await sleep(500);
   await g.executeJavaScript(`document.querySelector('input[type=email]')?.focus(); 0`);
   await g.insertText(EMAIL);
-  console.log('CAMPO', await g.executeJavaScript(`JSON.stringify([document.querySelector('input[type=email]')?.value, document.activeElement?.tagName])`));
+  console.log('FIELD', await g.executeJavaScript(`JSON.stringify([document.querySelector('input[type=email]')?.value, document.activeElement?.tagName])`));
   await sleep(500);
   await g.executeJavaScript(`(document.querySelector('#identifierNext button') || [...document.querySelectorAll('button')].find(b => /next|avançar|próxima|siguiente/i.test(b.innerText)))?.click(); 0`);
   await sleep(7000);
   const url = g.getURL();
-  console.log('RESULTADO', /rejected/.test(url) ? 'BLOQUEADO' : 'PASSOU', url.split('?')[0]);
-  console.log('TEXTO', (await g.executeJavaScript('document.body.innerText')).replace(/\s+/g, ' ').slice(0, 250));
+  console.log('RESULT', /rejected/.test(url) ? 'BLOCKED' : 'PASSED', url.split('?')[0]);
+  console.log('TEXT', (await g.executeJavaScript('document.body.innerText')).replace(/\s+/g, ' ').slice(0, 250));
   const out = path.join(__dirname, '..', 'output-windows'); fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, `google-login-${MODES.join('+') || 'base'}.png`), (await wc.capturePage()).toPNG());
   app.exit(0);

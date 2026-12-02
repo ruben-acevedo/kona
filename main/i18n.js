@@ -1,21 +1,21 @@
-// Idiomas no processo principal (N5): diálogos, Windows Hello, modo leitura, importação.
-// Usa os mesmos dicionários da interface (renderer/i18n/<idioma>.js); a interface avisa o idioma
-// em uso, e ele fica guardado para a próxima abertura (as páginas do Chromium dependem dele: --lang).
+// Languages in the main process (N5): dialogs, Windows Hello, reader mode, import.
+// Uses the same dictionaries as the UI (renderer/i18n/<language>.js); the UI reports the language
+// in use, and it's saved for the next startup (Chromium's pages depend on it: --lang).
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-const DICTS = { 'pt-BR': require('./renderer/i18n/pt-BR.js'), es: require('./renderer/i18n/es.js') };
+const DICTS = { 'pt-BR': require('../renderer/i18n/pt-BR.js'), es: require('../renderer/i18n/es.js') };
 const SUPPORTED = ['en', 'pt-BR', 'es'];
 let lang = 'en';
 
 const file = () => path.join(app.getPath('userData'), 'language.json');
-/** O idioma salvo (antes do app ficar pronto), para o Chromium abrir já nele. */
+/** The saved language (before the app is ready), so Chromium opens in it right away. */
 function startupLanguage() {
   try {
     const l = JSON.parse(fs.readFileSync(file(), 'utf8')).lang;
     if (SUPPORTED.includes(l)) lang = l;
-  } catch { /* 1ª abertura: segue o sistema, a interface confirma depois */
+  } catch { /* 1st startup: follows the system, the UI confirms later */
     const sys = String(app.getPreferredSystemLanguages?.()[0] || '').toLowerCase();
     lang = sys.startsWith('pt') ? 'pt-BR' : sys.startsWith('es') ? 'es' : 'en';
   }

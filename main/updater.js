@@ -1,6 +1,6 @@
-// Atualização automática (só no app instalado). Procura uma versão nova nos Releases do GitHub
-// ao abrir e a cada 4 horas, baixa em segundo plano e instala quando o Kona é fechado.
-// A interface só recebe um aviso de que a atualização está pronta.
+// Automatic updates (installed app only). Looks for a new version in the GitHub Releases
+// at startup and every 4 hours, downloads in the background and installs when Kona closes.
+// The UI only gets a notice that the update is ready.
 const { app } = require('electron');
 const { onUi } = require('./ipc');
 
@@ -13,11 +13,11 @@ function startUpdater(win) {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('update-downloaded', (info) => win()?.webContents.send('update:ready', { version: info.version }));
-  // "Reiniciar agora" no aviso: fecha, instala e abre o Kona de novo (as abas voltam como estavam)
+  // "Restart now" in the notice: closes, installs and opens Kona again (the tabs come back as they were)
   onUi('update:install', () => autoUpdater.quitAndInstall(true, true));
-  autoUpdater.on('error', () => { /* sem rede ou sem versão publicada: tenta de novo mais tarde */ });
+  autoUpdater.on('error', () => { /* no network or no published version: try again later */ });
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
-  setTimeout(check, 15000); // depois que o app terminou de abrir
+  setTimeout(check, 15000); // after the app finished opening
   setInterval(check, EVERY);
 }
 

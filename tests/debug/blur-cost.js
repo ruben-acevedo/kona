@@ -1,6 +1,6 @@
-// Custo do desfoque do menu lateral por cima de uma página animada (com e sem backdrop-filter).
+// Cost of sidebar blur over an animated page (with and without backdrop-filter).
 process.env.KONA_USER_DATA = require('path').join(__dirname, '..', 'output', 'blur-profile');
-require('../../main.js');
+require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
 const startServer = require('../fixtures/server');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -11,12 +11,12 @@ app.whenReady().then(async () => {
   await sleep(3000);
   const js = (c) => wc.executeJavaScript(c, true);
   await js(`navigate(active(), ${JSON.stringify(base + '/heavy')}); 0`); await sleep(2000);
-  for (const [label, css] of [['com desfoque 30px', ''], ['desfoque 12px', 'blur(12px)'], ['sem desfoque', 'none']]) {
+  for (const [label, css] of [['with 30px blur', ''], ['12px blur', 'blur(12px)'], ['no blur', 'none']]) {
     await js(`document.getElementById('sidebar').style.backdropFilter = ${JSON.stringify(css)}; toggleSidebar(false); 0`); await sleep(500);
     const p = js(M); await sleep(30); await js('toggleSidebar(true); 0');
-    console.log('R abrir menu', label, JSON.stringify(await p));
+    console.log('R open sidebar', label, JSON.stringify(await p));
     await sleep(600);
-    console.log('R menu parado sobre página animada', label, JSON.stringify(await js(M)));
+    console.log('R sidebar idle over animated page', label, JSON.stringify(await js(M)));
   }
   app.exit(0);
 });

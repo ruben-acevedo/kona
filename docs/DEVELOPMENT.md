@@ -39,12 +39,20 @@ After changing the code, run `npm run windows` again to copy the new version.
 
 ## Structure
 
-- `main.js`: frameless window, popups become tabs, shortcuts inside pages
-- `preload.js`: safe bridge between the interface and the main process
+- `main/`: the main process (Node)
+  - `main.js`: the entry point (`"main"` in `package.json`): windows, tabs' sessions, popups, shortcuts inside pages
+  - `ipc.js` (messages accepted only from the interface), `i18n.js`, `session.js` (crash recovery), `updater.js`, `paths.js` (where `preload/`, `renderer/` and `assets/` are)
+  - `security/`: `session-policy.js` (permissions, HTTPS first, cookies, site settings), `safe-browsing.js`
+  - `data/`: `passwords.js`, `autofill.js` (addresses and cards), `importer.js` (from Chrome, Edge, Brave)
+  - `features/`: `apps.js` (PWAs), `context-menu.js`, `downloads.js`, `extensions.js`, `media.js`, `print.js`, `reader.js`, `screen-share.js`
+- `preload/`: scripts that run inside the interface and the web pages, not in Node
+  - `preload.js`: safe bridge between the interface and the main process
+  - `page-*.js`: preloads of every tab (Chrome compatibility, passwords, autofill, screen sharing, media), `extension-shims.js`, `reader-page.js` (injected by Reader)
 - `renderer/`: the interface (HTML, CSS and JS, no framework)
 - `installer/`: the install and uninstall windows (C#/WPF) and the NSIS hook
+- `scripts/`: start, tests, build, release; `tests/`: the suite (`harness.js`) and standalone scripts (`tests/debug/`)
 
-Code comments are in Portuguese.
+A new main-process file goes in `main/` by feature; a new page script in `preload/` (and in `registerPreloadScript` in `main/main.js`). `package.json` (`files`) and `scripts/windows.js` copy whole folders, so nothing else needs listing.
 
 To take a screenshot: `KONA_SCREENSHOT=screen.png KONA_STATE=overview npm start`
 (states: `sidebar`, `overview`, `web`, `customize`; also `KONA_THEME` and `KONA_WALLPAPER`).
@@ -112,7 +120,8 @@ Tests run natively on Windows:
 ```bash
 npm run test:windows                         # full suite → tests/output-windows/report.md
 npm run test:windows -- --only=configuracoes # a single feature (suites: abertura, primeiras, paginas, abas, janela,
-                                             #   bugs, endereco, menu, biblioteca, configuracoes, sugestoes, perfis, visual)
+                                             #   bugs, endereco, menu, biblioteca, configuracoes, sugestoes, perfis, visual;
+                                             #   an unknown name is refused)
 npm test               # (alternative on WSL/Linux) → tests/output/report.md
 npm test -- --net      # includes real sites (Wikipedia, GitHub)
 npm test -- --update-baseline   # rewrites the reference screenshots
@@ -150,5 +159,7 @@ npm run dist                      # dist/Kona-Setup-<version>.exe (install windo
 npm run dist -- --installer-only  # only rebuilds the install window
 npm run dist -- --publish         # also publishes a GitHub Release (automatic updates)
 ```
+
+Publishing builds everything first, uploads the four files (`Kona-Setup`, the engine, its `.blockmap` and `latest.yml`) to a draft Release, checks they are all there and only then publishes it, so installed copies and the download link never see a partial release. If it stops halfway, run `node scripts/dist.js --publish` again: it completes the same draft. The Kona installer only accepts an empty folder (or an existing Kona install), and the uninstaller refuses to remove a folder holding files that aren't Kona's.
 
 Kona installs for all users, by default in `C:\Program Files\Kona` (the install window lets you pick another folder). Clicking **Install** asks for administrator permission; the window itself runs without elevation, so Kona opens as a normal user at the end. Details in `scripts/dist.js` and `installer/KonaSetup.cs`. Icons: `npm run icons` (from `assets/icon.svg` and `assets/icon-windows-tile.svg`).

@@ -1,11 +1,11 @@
-// Gera assets/licenses.json: as licenças de tudo o que vai dentro do app (O4).
+// Builds assets/licenses.json: the licenses of everything that goes inside the app (O4).
 //
 //   node scripts/licenses.js
 //
-// Entram as dependências de produção (diretas e indiretas, como o npm as instala) com o texto da
-// licença de cada uma, e as fontes de dados usadas pelo Kona. O Chromium tem o próprio arquivo
-// (LICENSES.chromium.html, ao lado do Kona.exe), aberto pela tela de licenças.
-// Rodado pelo scripts/dist.js antes de empacotar; o resultado fica no repositório.
+// It includes the production dependencies (direct and indirect, as npm installs them) with each one's
+// license text, and the data sources Kona uses. Chromium has its own file
+// (LICENSES.chromium.html, next to Kona.exe), opened by the licenses screen.
+// Run by scripts/dist.js before packaging; the result is kept in the repository.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -41,12 +41,12 @@ const repoUrl = (p) => {
   const r = typeof p.repository === 'string' ? p.repository : p.repository?.url || '';
   const gh = r.match(/github(?:\.com[/:]|:)([^/]+\/[^/.#]+)/);
   if (gh) return `https://github.com/${gh[1]}`;
-  if (/^[\w.-]+\/[\w.-]+$/.test(r)) return `https://github.com/${r}`; // "dono/repo"
+  if (/^[\w.-]+\/[\w.-]+$/.test(r)) return `https://github.com/${r}`; // "owner/repo"
   return p.homepage || `https://www.npmjs.com/package/${p.name}`;
 };
 
 const dirs = execFileSync('npm', ['ls', '--omit=dev', '--all', '--parseable'], { cwd: ROOT, encoding: 'utf8' })
-  .trim().split('\n').slice(1); // a 1ª linha é o próprio Kona
+  .trim().split('\n').slice(1); // the 1st line is Kona itself
 const seen = new Set();
 const packages = [];
 for (const dir of dirs) {
@@ -57,22 +57,22 @@ for (const dir of dirs) {
   const file = fs.readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f));
   const license = typeof p.license === 'string' ? p.license : (p.licenses || []).map((l) => l.type || l).join(' OR ');
   let text = file ? fs.readFileSync(path.join(dir, file), 'utf8').trim() : '';
-  if (!text && license === 'MIT') text = MIT(authorOf(p) || `${p.name} contributors`).trim(); // pacote sem o arquivo
-  if (!text) throw new Error(`${id}: sem texto de licença (${license || 'licença desconhecida'})`);
+  if (!text && license === 'MIT') text = MIT(authorOf(p) || `${p.name} contributors`).trim(); // package without the file
+  if (!text) throw new Error(`${id}: no license text (${license || 'unknown license'})`);
   packages.push({ name: p.name, version: p.version, license, url: repoUrl(p), text });
 }
 packages.sort((a, b) => a.name.replace(/^@/, '').localeCompare(b.name.replace(/^@/, '')));
 
-// Listas abertas da proteção contra golpes e malware (safe-browsing.js)
+// Open lists of the scam and malware protection (safe-browsing.js)
 const data = [
   { name: 'URLhaus (malware-filter)', license: 'CC0-1.0 / MIT', url: 'https://gitlab.com/malware-filter/urlhaus-filter', note: 'Malicious URLs from abuse.ch URLhaus, packaged by malware-filter.' },
   { name: 'OpenPhish Community Feed', license: 'OpenPhish terms of use', url: 'https://openphish.com/', note: 'Free phishing feed for non-commercial use.' },
   { name: 'Phishing.Database', license: 'MIT', url: 'https://github.com/mitchellkrogza/Phishing.Database', note: 'Active phishing domains.' },
 ];
 
-// O próprio Kona e o Electron (a mesma licença vale para a versão da castLabs, com o Widevine)
+// Kona itself and Electron (the same license applies to castLabs' build, with Widevine)
 const kona = { name: 'Kona', license: 'MIT', url: 'https://github.com/ruben-acevedo/kona', text: fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8').trim() };
 const electron = { name: 'Electron', license: 'MIT', url: 'https://github.com/electron/electron', text: fs.readFileSync(path.join(ROOT, 'node_modules/electron/dist/LICENSE'), 'utf8').trim() };
 
 fs.writeFileSync(OUT, `${JSON.stringify({ kona, electron, packages, data }, null, 1)}\n`);
-console.log(`assets/licenses.json: ${packages.length} pacotes, ${data.length} fontes de dados`);
+console.log(`assets/licenses.json: ${packages.length} packages, ${data.length} data sources`);

@@ -1,11 +1,11 @@
-// Servidor local com páginas de teste determinísticas (sem depender da internet).
+// Local server with deterministic test pages (doesn't depend on the internet).
 const http = require('http');
 
-const WORDS = ('navegador janela página texto rolagem desempenho camada vidro desfoque aba barra '
-  + 'conteúdo leitura parágrafo tipografia movimento quadro animação interface usuário sistema '
-  + 'memória processo cor tema fundo transição suave elegante rápido leve estável').split(' ');
+const WORDS = ('browser window page text scrolling performance layer glass blur tab bar '
+  + 'content reading paragraph typography motion frame animation interface user system '
+  + 'memory process color theme background transition smooth elegant fast light stable').split(' ');
 
-// Gerador pseudoaleatório fixo: o texto é sempre o mesmo entre execuções
+// Fixed pseudorandom generator: the text is always the same between runs
 function rng(seed) {
   return () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 }
@@ -17,7 +17,7 @@ function paragraph(rand, n = 70) {
 }
 
 const page = (title, body, head = '') => `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>${title}</title>
+<html lang="en"><head><meta charset="utf-8"><title>${title}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">${head}</head>
 <body>${body}</body></html>`;
 
@@ -25,13 +25,13 @@ function textPage() {
   const rand = rng(42);
   let body = '';
   for (let s = 1; s <= 12; s++) {
-    body += `<h2 id="s${s}">Seção ${s}</h2>`;
+    body += `<h2 id="s${s}">Section ${s}</h2>`;
     for (let p = 0; p < 6; p++) body += `<p>${paragraph(rand)}</p>`;
-    if (s % 3 === 0) body += `<figure><div class="fig"></div><figcaption>Figura ${s / 3}</figcaption></figure>`;
+    if (s % 3 === 0) body += `<figure><div class="fig"></div><figcaption>Figure ${s / 3}</figcaption></figure>`;
   }
-  return page('Artigo de teste', `
-    <header id="sticky">Kona · artigo de teste</header>
-    <main><h1>Um artigo longo para medir rolagem</h1>${body}</main>`, `
+  return page('Test article', `
+    <header id="sticky">Kona · test article</header>
+    <main><h1>A long article to measure scrolling</h1>${body}</main>`, `
     <meta name="theme-color" content="#f4efe6">
     <style>
       body { margin: 0; font: 17px/1.65 Georgia, serif; color: #222; background: #fff; }
@@ -48,9 +48,9 @@ function heavyPage() {
   let cards = '';
   for (let i = 0; i < 360; i++) {
     const h = Math.floor(rand() * 360);
-    cards += `<div class="card" style="--h:${h}"><div class="img"></div><b>Cartão ${i + 1}</b><p>${paragraph(rand, 18)}</p>${i % 12 === 0 ? '<i class="spin"></i>' : ''}</div>`;
+    cards += `<div class="card" style="--h:${h}"><div class="img"></div><b>Card ${i + 1}</b><p>${paragraph(rand, 18)}</p>${i % 12 === 0 ? '<i class="spin"></i>' : ''}</div>`;
   }
-  return page('Página pesada', `<h1>Página pesada</h1><canvas id="c" width="900" height="160"></canvas><div class="grid">${cards}</div>
+  return page('Heavy page', `<h1>Heavy page</h1><canvas id="c" width="900" height="160"></canvas><div class="grid">${cards}</div>
     <script>
       const c = document.getElementById('c').getContext('2d'); let t = 0;
       (function draw() { t += 0.03; c.clearRect(0, 0, 900, 160);
@@ -70,9 +70,9 @@ function heavyPage() {
     </style>`);
 }
 
-const fixedPage = () => page('Cabeçalho fixo', `
-  <header id="fixed">Menu fixo do site</header>
-  <main>${Array.from({ length: 40 }, (_, i) => `<p>Linha ${i + 1} do conteúdo.</p>`).join('')}</main>`, `
+const fixedPage = () => page('Fixed header', `
+  <header id="fixed">The site's fixed menu</header>
+  <main>${Array.from({ length: 40 }, (_, i) => `<p>Line ${i + 1} of the content.</p>`).join('')}</main>`, `
   <style>
     body { margin: 0; font: 15px system-ui; }
     #fixed { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: #c0392b; color: #fff;
@@ -80,12 +80,12 @@ const fixedPage = () => page('Cabeçalho fixo', `
     main { padding: 70px 20px 20px; }
   </style>`);
 
-const popupPage = () => page('Popup', `<button id="open" onclick="window.open('/text')">Abrir janela</button>`);
+const popupPage = () => page('Popup', `<button id="open" onclick="window.open('/text')">Open window</button>`);
 
-// Sugestões falsas no formato do Google (client=firefox): [consulta, [sugestões]]
+// Fake suggestions in Google's format (client=firefox): [query, [suggestions]]
 function suggestRoute(url) {
   const q = new URL(url, 'http://x').searchParams.get('q') || '';
-  return JSON.stringify([q, [`${q} tutorial`, `${q} significado`, `${q} 2026`, `${q} download`]]);
+  return JSON.stringify([q, [`${q} tutorial`, `${q} meaning`, `${q} 2026`, `${q} download`]]);
 }
 
 const ROUTES = {
@@ -93,15 +93,15 @@ const ROUTES = {
   '/heavy': heavyPage,
   '/fixed': fixedPage,
   '/popup': popupPage,
-  '/blank': () => page('Em branco', ''),
-  '/geo': () => page('Localização', '<p>Página que pede a localização.</p>'),
+  '/blank': () => page('Blank', ''),
+  '/geo': () => page('Location', '<p>A page that asks for the location.</p>'),
 };
 
 module.exports = function startServer() {
   return new Promise((resolve) => {
     const cache = {};
     const srv = http.createServer((req, res) => {
-      // Páginas dinâmicas das Configurações (cookies de terceiros, GPC, permissão, download)
+      // Dynamic pages for Settings (third-party cookies, GPC, permission, download)
       const port = srv.address().port;
       const u = req.url.split('?')[0];
       if (u === '/setcookie') {
@@ -111,17 +111,17 @@ module.exports = function startServer() {
       }
       if (u === '/3p') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(page('Terceiros', `<p>Imagem de outro site:</p><img id="tp" src="http://localhost:${port}/setcookie?${Date.now()}">`));
+        res.end(page('Third parties', `<p>Image from another site:</p><img id="tp" src="http://localhost:${port}/setcookie?${Date.now()}">`));
         return;
       }
       if (u === '/echo') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(page('Eco', `<pre id="h">${JSON.stringify(req.headers).replace(/</g, '&lt;')}</pre>`));
+        res.end(page('Echo', `<pre id="h">${JSON.stringify(req.headers).replace(/</g, '&lt;')}</pre>`));
         return;
       }
       if (u === '/file.txt') {
-        res.writeHead(200, { 'content-type': 'text/plain', 'content-disposition': 'attachment; filename="kona-teste.txt"' });
-        res.end('arquivo de teste do Kona\n');
+        res.writeHead(200, { 'content-type': 'text/plain', 'content-disposition': 'attachment; filename="kona-test.txt"' });
+        res.end('Kona test file\n');
         return;
       }
       if (req.url.startsWith('/complete/search')) {

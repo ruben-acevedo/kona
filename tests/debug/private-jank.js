@@ -1,10 +1,10 @@
-// Ctrl+Shift+N (entrar/sair do modo privado) perde 1 quadro: o que acontece no quadro longo.
+// Ctrl+Shift+N (entering/exiting private mode) drops 1 frame: what happens in the long frame.
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pvj-${process.pid}`);
 const { app, BrowserWindow } = require('electron');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 const startServer = require('../fixtures/server');
-require('../../main.js');
+require('../../main/main.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const M = `new Promise((res) => { const f = []; const lo = []; let l = performance.now(); const t0 = l;
   const po = new PerformanceObserver((x) => x.getEntries().forEach((e) => lo.push({ d: Math.round(e.duration), at: Math.round(e.startTime - t0),
@@ -23,7 +23,7 @@ app.whenReady().then(async () => {
   for (let i = 0; i < 6; i++) {
     const p = js(M); await sleep(40);
     wc.sendInputEvent({ type: 'keyDown', keyCode: 'N', modifiers: ['control', 'shift'] }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'N', modifiers: ['control', 'shift'] });
-    console.log('R', i % 2 ? 'sair ' : 'entrar', JSON.stringify(await p));
+    console.log('R', i % 2 ? 'exit ' : 'enter', JSON.stringify(await p));
     await sleep(800);
   }
   app.exit(0);

@@ -1,9 +1,9 @@
 'use strict';
-// Ferramentas da página, como no Chrome: buscar na página (Ctrl+F), zoom por site (Ctrl+ / Ctrl− /
-// Ctrl+0 / Ctrl+roda do mouse; aparece na barra de endereço quando não é o padrão) e reabrir a
-// última aba fechada (Ctrl+Shift+T).
+// Page tools, like Chrome: find in page (Ctrl+F), per-site zoom (Ctrl+ / Ctrl− /
+// Ctrl+0 / Ctrl+mouse wheel; shows in the address bar when it isn't the default) and reopening the
+// last closed tab (Ctrl+Shift+T).
 
-/* ───────────── Buscar na página ───────────── */
+/* ───────────── Find in page ───────────── */
 const findBar = {
   el: $('#find-bar'),
   input: $('#fb-input'),
@@ -23,7 +23,7 @@ const findBar = {
   close(refocus = true) {
     if (!this.isOpen()) return false;
     this.el.classList.remove('show');
-    try { this.tab?.wv?.stopFindInPage('keepSelection'); } catch { /* aba já fechada */ }
+    try { this.tab?.wv?.stopFindInPage('keepSelection'); } catch { /* tab already closed */ }
     if (refocus) this.tab?.wv?.focus();
     this.tab = null;
     this.setCount(null);
@@ -42,7 +42,7 @@ const findBar = {
     this.el.classList.toggle('none', !!r && r.matches === 0);
     c.textContent = !r ? '' : r.matches ? tl('{i} of {n}', { i: r.activeMatchOrdinal, n: r.matches }) : tl('No results');
   },
-  /** Chamado ao criar o webview de uma aba. */
+  /** Called when a tab's webview is created. */
   watch(t, wv) {
     wv.addEventListener('found-in-page', (e) => { if (this.tab === t && this.isOpen()) this.setCount(e.result); });
     wv.addEventListener('did-navigate', () => { if (this.tab === t) this.close(false); });
@@ -65,9 +65,9 @@ function zoomFor(url) {
   const h = zoomHost(url);
   return (h && settings.siteZoom?.[h]) || settings.zoom || 1;
 }
-/** Aplica o zoom guardado do site (ou o padrão) no webview da aba. */
+/** Applies the site's saved zoom (or the default) to the tab's webview. */
 function applyZoom(t) {
-  try { t.wv?.setZoomFactor(zoomFor(t.url)); } catch { /* webview ainda não pronto */ }
+  try { t.wv?.setZoomFactor(zoomFor(t.url)); } catch { /* webview not ready yet */ }
 }
 function setSiteZoom(t, factor) {
   const h = zoomHost(t.url);
@@ -77,7 +77,7 @@ function setSiteZoom(t, factor) {
   if (Math.abs(factor - (settings.zoom || 1)) < 0.001) delete settings.siteZoom[h];
   else settings.siteZoom[h] = factor;
   saveSettings();
-  for (const o of tabs) if (zoomHost(o.url) === h) applyZoom(o); // todas as abas do mesmo site, como no Chrome
+  for (const o of tabs) if (zoomHost(o.url) === h) applyZoom(o); // every tab of the same site, as in Chrome
   render();
   toast(tl('Zoom {n}%', { n: Math.round(factor * 100) }));
 }
@@ -90,7 +90,7 @@ function zoomStep(dir) {
 }
 const zoomReset = () => { const t = active(); if (t) setSiteZoom(t, settings.zoom || 1); };
 
-/* ───────────── Reabrir aba fechada ───────────── */
+/* ───────────── Reopen closed tab ───────────── */
 const closedTabs = [];
 function rememberClosed(t, index) {
   if (library.isPrivate() || isInternal(t.url) || !t.url) return;
@@ -104,17 +104,17 @@ function reopenClosedTab() {
   sfx.play('tabOpen');
   activate(t.id);
 }
-// trocar de grupo, de perfil ou entrar no modo privado: a lista é daquele conjunto de abas
+// switching groups, profiles or entering private mode: the list belongs to that set of tabs
 library.onChange((what) => { if (what === 'sets' || what === 'profile') closedTabs.length = 0; });
 
-/* ───────────── Som nas abas ───────────── */
+/* ───────────── Sound on tabs ───────────── */
 api?.on('tab:audio', ({ id, audible }) => {
   const t = tabs.find((x) => { try { return x.wv?.getWebContentsId() === id; } catch { return false; } });
   if (!t) return;
   t.audible = audible;
   render();
 });
-/** Silenciar/reativar o som da aba (🔊 na aba, menu da aba). */
+/** Mutes/unmutes the tab's sound (🔊 on the tab, tab menu). */
 function toggleMute(t) {
   if (!t?.wv) return;
   t.muted = !t.muted;
@@ -123,7 +123,7 @@ function toggleMute(t) {
   render();
 }
 
-/* ───────────── Tela cheia (F11): a barra aparece ao levar o mouse ao topo ───────────── */
+/* ───────────── Full screen (F11): the bar appears when the mouse goes to the top ───────────── */
 const peekZone = document.createElement('div');
 peekZone.id = 'peek-zone';
 document.body.appendChild(peekZone);
@@ -132,14 +132,14 @@ const peek = (on) => {
   clearTimeout(peekTimer);
   if (on) document.body.classList.add('peek');
   else peekTimer = setTimeout(() => {
-    // fica enquanto o endereço está sendo editado ou um menu está aberto
+    // stays while the address is being edited or a menu is open
     if (document.activeElement?.closest?.('#toolbar') || ctx?.open) return;
     document.body.classList.remove('peek');
   }, 450);
 };
 peekZone.addEventListener('mouseenter', () => peek(true));
-// a barra desliza por baixo do mouse (sem "entrar" nela): sair da faixa do topo também esconde,
-// a não ser que o mouse esteja sobre a barra (aí o mouseenter dela cancela o tempo)
+// the bar slides under the mouse (without "entering" it): leaving the top strip also hides it,
+// unless the mouse is over the bar (then its mouseenter cancels the timer)
 peekZone.addEventListener('mouseleave', () => peek(false));
 document.addEventListener('mousemove', (e) => { if (document.body.classList.contains('peek') && e.target.closest?.('#toolbar')) peek(true); });
 api?.on('page:mousedown', () => { if (document.body.classList.contains('peek')) { clearTimeout(peekTimer); document.body.classList.remove('peek'); } });
@@ -148,7 +148,7 @@ $('#toolbar').addEventListener('mouseleave', () => peek(false));
 $('#toolbar').addEventListener('focusin', () => { if (document.body.classList.contains('win-fullscreen')) peek(true); });
 $('#toolbar').addEventListener('focusout', () => peek(false));
 
-/* ───────────── Pop-ups bloqueados (como o Chrome) ───────────── */
+/* ───────────── Blocked pop-ups (like Chrome) ───────────── */
 const popupHost = (o) => { try { return new URL(o).host; } catch { return o; } };
 api?.on('popup:blocked', ({ id, url, origin, site }) => {
   const t = tabs.find((x) => { try { return x.wv?.getWebContentsId() === id; } catch { return false; } });

@@ -1,14 +1,14 @@
 'use strict';
-// Compartilhar a tela (como no Chrome): seletor com tela inteira, janelas e abas do Kona, "Also share
-// system audio", e a barra "Sharing… · Stop sharing" enquanto dura. A captura em si fica em screen-share.js.
-// Trocar de opção é animado: o indicador desliza, a grade sai para um lado e a nova entra do outro.
+// Screen sharing (like Chrome): picker with entire screen, windows and Kona tabs, "Also share
+// system audio", and the "Sharing… · Stop sharing" bar while it lasts. The capture itself lives in screen-share.js.
+// Switching options is animated: the indicator slides, the grid leaves to one side and the new one comes in from the other.
 
 const share = { req: null, kind: 'screen', pick: null, active: new Map() };
 const shareHost = (o) => { try { return new URL(o).host; } catch { return o || tl('This site'); } };
 const SHARE_KINDS = ['screen', 'window', 'tab'];
 const SHARE_EASE = 'cubic-bezier(.32,.72,0,1)';
 
-/** O indicador do seletor desliza até a opção escolhida (como o controle segmentado do macOS/iOS). */
+/** The picker's indicator slides to the chosen option (like the macOS/iOS segmented control). */
 function moveShareIndicator(instant) {
   const ind = $('#share-tabs .share-ind');
   if (instant) ind.style.transition = 'none';
@@ -17,7 +17,7 @@ function moveShareIndicator(instant) {
   $$('#share-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.kind === share.kind));
 }
 
-/** Itens entram um depois do outro, de leve. */
+/** Items come in one after another, gently. */
 function revealShareItems() {
   $$('#share-grid .share-item').forEach((el, i) => el.animate(
     [{ opacity: 0, transform: 'translateY(6px) scale(.97)' }, { opacity: 1, transform: 'none' }],
@@ -26,8 +26,8 @@ function revealShareItems() {
 }
 
 /**
- * Troca de opção (passar o mouse ou clicar): a grade sai para um lado, a nova entra do outro e a altura
- * acompanha. Trocas rápidas seguidas não se acumulam: a mais recente vence e interrompe a anterior.
+ * Switching options (hover or click): the grid leaves to one side, the new one comes in from the other and the height
+ * follows. Quick consecutive switches don't pile up: the latest wins and interrupts the previous one.
  */
 let switchToken = 0;
 async function switchShareKind(kind, { sound = true } = {}) {
@@ -44,7 +44,7 @@ async function switchShareKind(kind, { sound = true } = {}) {
   grid.getAnimations().forEach((a) => a.cancel());
   await grid.animate([{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: `translateX(${-dir * 18}px)`, filter: 'blur(2px)' }],
     { duration: 110, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished.catch(() => {});
-  if (token !== switchToken) return; // outra troca já começou
+  if (token !== switchToken) return; // another switch already started
   await renderShareGrid();
   if (token !== switchToken) return;
   grid.getAnimations().forEach((a) => a.cancel());
@@ -61,10 +61,10 @@ async function renderShareGrid() {
   if (!r) return;
   let items = [];
   if (share.kind === 'tab') {
-    // abas do Kona com página (miniaturas capturadas uma vez por pedido: ir e voltar não recaptura)
+    // Kona tabs with a page (thumbnails captured once per request: going back and forth doesn't recapture)
     r.tabItems ||= await Promise.all(tabs.filter((t) => t.wv && /^https?:/.test(t.url)).map(async (t) => {
       let thumb = null;
-      try { const img = await t.wv.capturePage(); if (!img.isEmpty()) thumb = img.resize({ width: 320 }).toDataURL(); } catch { /* aba estacionada */ }
+      try { const img = await t.wv.capturePage(); if (!img.isEmpty()) thumb = img.resize({ width: 320 }).toDataURL(); } catch { /* parked tab */ }
       return { id: `tab:${t.wv.getWebContentsId()}`, name: t.title || hostOf(t.url), thumb, icon: t.favicon };
     }));
     if (share.req !== r || share.kind !== 'tab') return;
@@ -81,7 +81,7 @@ async function renderShareGrid() {
 }
 
 api?.on('share:pick', (req) => {
-  // um pedido por vez: o anterior é cancelado
+  // one request at a time: the previous one is cancelled
   if (share.req) api.shareChoice(share.req.id, null);
   share.req = req; share.pick = null; share.kind = 'screen';
   $('#share-sub').textContent = `${shareHost(req.origin)} wants to share the contents of your screen.`;
@@ -107,10 +107,10 @@ function answerShare(go) {
   if (!go || !share.pick) { api.shareChoice(r.id, null); sfx.play('close'); return; }
   const audio = $('#share-audio').checked;
   api.shareChoice(r.id, share.pick.startsWith('tab:') ? { tab: Number(share.pick.slice(4)), audio } : { source: share.pick, audio });
-  sfx.play('tabOpen'); // começou a compartilhar
+  sfx.play('tabOpen'); // started sharing
 }
-// Passar o mouse já troca de opção (o tique de passar o mouse vem de sounds.js); uma pequena espera
-// evita trocar à toa quando o mouse só atravessa o seletor. Clicar também troca, na hora.
+// Hovering already switches the option (the hover tick comes from sounds.js); a short wait
+// avoids switching for nothing when the mouse just crosses the picker. Clicking switches too, right away.
 let hoverTimer = null;
 $('#share-tabs').addEventListener('pointerover', (e) => {
   const b = e.target.closest('[data-kind]');
@@ -119,7 +119,7 @@ $('#share-tabs').addEventListener('pointerover', (e) => {
 });
 $('#share-tabs').addEventListener('pointerleave', () => clearTimeout(hoverTimer));
 $('#share-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-kind]'); if (b) { clearTimeout(hoverTimer); switchShareKind(b.dataset.kind); } });
-// escolher um item só muda a seleção (sem redesenhar: as miniaturas ficam paradas)
+// choosing an item only changes the selection (no repaint: the thumbnails stay still)
 $('#share-grid').addEventListener('click', (e) => {
   const b = e.target.closest('[data-src]');
   if (!b) return;
@@ -132,7 +132,7 @@ $('#share-go').addEventListener('click', () => answerShare(true));
 $('#share-cancel').addEventListener('click', () => answerShare(false));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && share.req) { e.stopPropagation(); answerShare(false); } }, true);
 
-/* ───────────── Barra "Sharing…" ───────────── */
+/* ───────────── "Sharing…" bar ───────────── */
 function renderShareBar() {
   const bar = $('#share-bar');
   const list = [...share.active.entries()];
@@ -146,7 +146,7 @@ function renderShareBar() {
 }
 api?.on('share:started', (a) => { share.active.set(a.id, a); renderShareBar(); });
 api?.on('share:ended', ({ id }) => {
-  // o site parou sozinho: som de fechar (o "Stop sharing" já tocou o dele)
+  // the site stopped on its own: closing sound (the "Stop sharing" already played its own)
   if (share.active.has(id) && !share.stopping) sfx.play('close');
   share.stopping = false;
   share.active.delete(id);

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# "wine" falso para o electron-builder no WSL.
-# O build só chama o wine para um passo: rodar o "gerador" (um instalador compilado só para
-# escrever o desinstalador). Em vez de rodar o .exe, extraímos o desinstalador de dentro dele com o
-# leitor do próprio electron-builder (o mesmo usado no macOS) e o gravamos onde o build espera:
-# <pasta>/<nome>.__uninstaller.exe
+# Fake "wine" for electron-builder on WSL.
+# The build only calls wine for one step: running the "generator" (an installer compiled just to
+# write the uninstaller). Instead of running the .exe, we extract the uninstaller from inside it with
+# electron-builder's own reader (the same one used on macOS) and write it where the build expects:
+# <folder>/<name>.__uninstaller.exe
 exe="$1"
 case "$exe" in
   *.exe) ;;

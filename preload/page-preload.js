@@ -1,15 +1,15 @@
-// Preload das páginas (abas). Roda antes dos scripts de cada página.
+// Page (tab) preload. Runs before each page's scripts.
 //
-// O Chrome expõe em toda página window.chrome.app, .csi e .loadTimes. No Electron o objeto vem
-// vazio, e o login do Google usa isso para identificar um navegador embutido: recusa com
-// "This browser or app may not be secure". Recriamos esses três como no Chrome.
+// Chrome exposes window.chrome.app, .csi and .loadTimes on every page. In Electron the object comes
+// empty, and Google sign-in uses that to spot an embedded browser: it refuses with
+// "This browser or app may not be secure". We recreate those three as in Chrome.
 const { contextBridge } = require('electron');
 
 contextBridge.executeInMainWorld({
   func: () => {
     const c = window.chrome || {};
     if (c.app && c.csi && c.loadTimes) return;
-    // funções com cara de nativas (toString igual ao das funções internas do Chrome)
+    // native-looking functions (toString like Chrome's internal functions)
     const toStr = Function.prototype.toString;
     const natives = new WeakSet();
     const native = (name, fn) => {
@@ -64,11 +64,11 @@ contextBridge.executeInMainWorld({
   },
 });
 
-// Passkeys: o Kona não tem a lista de preenchimento onde o Chrome sugere passkeys sem interromper
-// ("mediação condicional"). Sem ela, o pedido silencioso do login do Google virava a janela de
-// passkey do Windows, aberta sozinha. Aqui as páginas são informadas de que esse modo não existe
-// (e um pedido condicional fica aguardando, sem abrir janela, até a página cancelar). A passkey
-// continua funcionando quando a pessoa escolhe "Use a passkey".
+// Passkeys: Kona doesn't have the autofill list where Chrome suggests passkeys without interrupting
+// ("conditional mediation"). Without it, Google sign-in's silent request turned into Windows'
+// passkey dialog, opening on its own. Here pages are told that this mode doesn't exist
+// (and a conditional request waits, without opening a dialog, until the page cancels it). Passkeys
+// keep working when the person chooses "Use a passkey".
 contextBridge.executeInMainWorld({
   func: () => {
     const PKC = window.PublicKeyCredential;
@@ -92,13 +92,13 @@ contextBridge.executeInMainWorld({
         return get(options);
       };
       Object.defineProperty(wrapped, 'name', { value: 'get' });
-      try { Object.defineProperty(Object.getPrototypeOf(creds), 'get', { value: wrapped, writable: true, configurable: true }); } catch { /* sem acesso: segue sem */ }
+      try { Object.defineProperty(Object.getPrototypeOf(creds), 'get', { value: wrapped, writable: true, configurable: true }); } catch { /* no access: carry on without */ }
     }
   },
 });
 
-// Compartilhar a tela: guarda as capturas abertas pela página para o "Stop sharing" do Kona
-// encerrá-las (evento vindo de page-share.js) e avisa quando todas acabaram.
+// Screen sharing: keeps the captures opened by the page so Kona's "Stop sharing" can
+// end them (event coming from page-share.js) and reports when they have all ended.
 contextBridge.executeInMainWorld({
   func: () => {
     const md = navigator.mediaDevices;
