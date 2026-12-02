@@ -425,6 +425,24 @@ Branch `release/0.3.1` (ex-`unit-tests`, com `fix/field-bugs-0.3.1` mesclada).
   - Considerado e não escolhido: painel que abre o próprio site da IA (ChatGPT, Gemini, Claude) com a conta da pessoa.
 - Retomar só se surgir um caminho gratuito e permitido para consumidor (o Google insinuou novidades para dezembro de 2026). O histórico do plano está no git (`bc1fbdd`).
 
+## W. Refatoração de arquitetura (release 0.3.3, branch `release/0.3.3`, 2026-12-02)
+Revisão de arquitetura com foco em módulos "profundos" (interface pequena, muito comportamento atrás), nos arquivos que mais mudam. Sem funcionalidade nova; a 0.3.3 só sai quando a refatoração inteira estiver pronta. Cada etapa testada nos testes unitários e no Windows nativo (scripts e suítes do que ela afeta).
+- [x] **W1. Profile Store** (`8a1e4f6`): `main/data/store.js` é dono da regra de partição de perfil (antes 5 cópias da regex), da leitura tolerante, da escrita atômica (.tmp + rename), do debounce com espera máxima, dos arquivos por perfil e da criptografia `safeStorage`. Senhas e autofill deixaram de ter cópias idênticas do armazenamento. `site-prefs.json`, `apps.json`, `kona-global.json`, `language.json` e `downloads-known.json` passaram a ser gravados de forma atômica (antes um travamento no meio da gravação podia corromper o arquivo). Testes: `tests/unit/store.test.js` numa pasta temporária real.
+- [x] **W2. Settings Schema** (`5575555`): `renderer/settings-schema.js` guarda os padrões das configurações e quais o processo principal aplica; a UI carrega como script e o main faz `require` (como os dicionários de idioma). Antes os padrões estavam repetidos em `app.js` e `session-policy.js`. O `sanitize()` continua no main (é a validação do que a UI envia).
+- [x] **W3. Barra de endereço** (`ade2bdb`): foco, digitação, Esc e Enter do campo de cada aba saíram de `app.js` (`createTabEl`) para `omnibox.js`, por eventos delegados de `#tabs` (funciona também para abas criadas antes de o script carregar).
+- [x] **W4. Posição das abas** (`8cfee67`): `placeTab(t, index)` é o único lugar que muda a posição de uma aba, sempre na sua zona (fixadas primeiro). Usado ao criar, fixar, desafixar, arrastar e em Ctrl+Shift+PgUp/PgDn.
+- [x] **W5. Histórico** (`9a6cd72`): `browseHistory` saiu de `omnibox.js` para `renderer/history.js`, com testes unitários próprios.
+- [x] **W6. Uma regra de "site"** (`73be00b`): o `main.js` tinha um `siteOf` aproximado para manter a aba fixada no site, diferente do de `session-policy.js` (ex.: `github.io`, `vercel.app`); agora usa a regra única. Também traduziu os últimos comentários em português que sobraram da P1.
+- [x] **W7. Lista de abas** (`f975c6a`): `replaceTabs(list)` troca a barra inteira (abas fixadas sincronizadas, fechar as abas de um grupo, aba adotada em janela nova). Toda escrita em `tabs` e no `mru` agora acontece em `app.js` (`makeTab`, `placeTab`, `replaceTabs`, `closeTab`, `activate`); os outros arquivos só leem.
+- [-] **Não feitos, por decisão:**
+  - Gerar os ~120 métodos do `preload/preload.js` a partir de uma tabela: cada canal continuaria com uma linha, alguns métodos tratam os argumentos (`!!on`), e a mudança renomearia 120+ chamadas; o preload é a lista explícita do que a UI pode pedir ao main (proteção de segurança).
+  - Mover a parte de extensões do `main.js` para `main/features/extensions.js`: depende de janelas, partições e sessões do `main.js`, que viriam como ganchos; a interface cresceria sem ganho.
+  - Passar os campos que cada recurso guarda na aba (`t.reader`, `t.muted`, …) por uma interface: são estado de cada recurso.
+- **Resultados:** 211 testes unitários passando (cobertura ~89,9% linhas, ~80,7% ramos). No Windows: passwords, autofill, apps, i18n, crash-recovery, downloads, autocomplete, omnibox-smart, import, smoke, pinned, tab-shortcuts, windows, group-repro e as suítes `configuracoes`, `endereco`, `sugestoes`, `abas` e `biblioteca` passaram.
+- [ ] **W8. Bug que já existia:** em `tests/debug/profile-windows.js`, "profile 2’s download only in its window" falha (o download não aparece em nenhuma das janelas); falha igual na `main` (2 execuções).
+- [ ] **W9. Teste instável:** a suíte `biblioteca`, rodada logo depois de `abas`, falhou 1 vez em 5 ao criar um grupo (o texto digitado pelo teste não foi para o campo do nome); passou nas outras 4, na branch e na `main`.
+- [ ] **W10. Antes de publicar a 0.3.3:** bateria completa no Windows (`npm run test:windows`, PC parado), juntar `release/0.3.3` na `main` e `npm run release`.
+
 ---
 
 ## Resumo do que falta (2026-12-02 · `main`, versão 0.3.1 publicada)
@@ -432,6 +450,8 @@ Branch `release/0.3.1` (ex-`unit-tests`, com `fix/field-bugs-0.3.1` mesclada).
 Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, **P2**, **P3**) e a `0.3.1` (**R**, **S**, **T**: correções da barra de endereço, foco ao trocar de aba, menu de contexto, 6 bugs achados pelos testes e 200 testes unitários com 80% de cobertura). Validado na suíte nativa do Windows (**281 ok · 3 avisos de desempenho · 0 falhas**). O que resta depende de decisão ou teste manual do usuário:
 
 **0.3.2:** correções de teclado (**U1**, **U2**). A IA (seção V) foi descontinuada.
+
+**0.3.3 (em andamento, `release/0.3.3`):** refatoração de arquitetura (**W**); falta **W8**, **W9** e **W10**.
 
 - **Decisão de assinatura (`O5` / `Q2d`):** escolher entre SignPath Foundation (grátis open-source), Certum, Azure Artifact Signing, certificado OV ou manter sem assinatura por enquanto (aviso do SmartScreen documentado no README).
 - **Verificações manuais (`O3`):**
