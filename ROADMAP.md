@@ -412,119 +412,18 @@ Branch `release/0.3.1` (ex-`unit-tests`, com `fix/field-bugs-0.3.1` mesclada).
   - A primeira execução completa teve 3 falhas na suíte `biblioteca` ("create a tab group", "going back to the ungrouped tabs…" e erro `#sb-groups [data-set]` não encontrado). A suíte isolada passou (30 ok) e uma segunda execução completa também passou: tratado como intermitente, sem causa identificada. Se voltar, olhar a interferência entre as suítes `sugestoes` e `biblioteca` (foco no campo de texto ao criar o grupo).
   - Não coberto em teste automático: o foco ao abrir uma aba vazia (R5) e o descarte do rascunho por Enter/Esc.
 
-## U. Teclado no menu (release 0.5.0)
+## U. Teclado no menu (release 0.3.2)
 - [~] **U1. Foco e setas nas Configurações.** Abrir as Configurações (engrenagem do menu, clique ou Enter, ou Ctrl+,) fecha o menu e leva o foco para elas: ↑/↓ nas seções, → ou Enter entra, ↑/↓ nos controles, ← volta.
 - [~] **U2. Foco e setas no menu de perfis.** Clicar (ou Enter) no perfil foca o menu; ↑/↓, Home/End; Esc volta ao botão.
 
-## V. IA no Kona (release 0.5.0)
-Planejado em 2026-12-02 e revisado no mesmo dia. `release/0.5.0` local. Esta seção é a única fonte do plano de IA.
-
-### Visão e princípios
-O Kona é o navegador com IA que ajuda de verdade sem vigiar o usuário.
-- **Só nuvem, sem modelo local:** o Kona continua leve em memória.
-- **IA sob demanda:** só lê a página quando o usuário pede, nunca em segundo plano. Modo privado e sites sensíveis ficam fora do alcance.
-- **Transparência:** o painel diz que o conteúdo vai para o provedor escolhido, e qual modelo e plano respondem.
-- **Fluidez como identidade:** a resposta começa a aparecer logo, o texto flui, nada trava a interface; a IA é uma camada do design (vidro, sons, transições).
-- **A culpa não pode cair no Kona:** separar a espera do provedor e explicar erros em linguagem clara.
-- **Modelo certo para cada tarefa:** no futuro, pequeno e rápido no trabalho de fundo, maior no chat.
-
-### Escopo das versões
-- **0.5.0:** teclado (U1, U2) + IA com **V0, V1, V2, V3 e V4** (conectar, conversar, validar o modelo, lista remota, ler a página) + V7.
-- **Depois (0.5.x ou 0.6.0):** **V5** (Groq) e **V6** (pagos).
-- **V4 é obrigatória antes de qualquer publicação:** sem ela, um modelo renomeado ou aposentado pelo Google quebra a IA de quem já instalou até sair outra versão.
-
-### Decisões
-- **Painel Alt+X:** cartão de vidro à direita, com o visual e a animação do menu do Alt+Z. **Não fecha ao clicar na página** (ao contrário do menu lateral): só com Alt+X ou o botão de recolher dentro do painel.
-- **A página encolhe** e fica ao lado do painel, sem ficar coberta (como o painel lateral do Chrome e do Edge). O painel desliza e a página muda de largura uma vez só (no início ou no fim da animação, o que for mais suave no Windows), nunca a cada quadro. Janela estreita (abaixo de ~900 px): o painel volta a flutuar por cima.
-- **Conversa por aba:** fechar a aba apaga a conversa, que não é gravada no disco. Limite aceito: a aba que muda de janela (`tab:move`) perde a conversa.
-- **Chave por perfil**, como as senhas (O7): cada perfil conecta a sua. Apagar o perfil apaga a chave.
-- **Onde a IA não existe:** modo privado e janelas de app (N11). Alt+X não faz nada nelas.
-- **Público:** inclui o leigo, que nunca criou uma chave de API.
-- Primeiro só o **Gemini 4 Hydrogen** (grátis); o usuário testa como leigo, sem criar chave antes. Sem reserva gratuita na 0.5.0: cota esgotada ou conta recusada precisam de mensagem clara.
-- "Entrar com Google" para usar assinatura não é permitido hoje: a conexão é por chave, com tutorial guiado. O Kona não clica nem preenche nada na página do Google.
-- Aviso antes de conectar: no plano grátis o Google pode usar o conteúdo enviado.
-- Chave de provedor pago é cobrada à parte da assinatura; o assistente avisa (V6).
-- **Texto do botão:** "Connect an agent" foi o pedido; "agent" promete algo que age sozinho e o painel é um chat. Alternativas: "Connect AI", "Set up AI". O usuário decide ao ver a V0.
-
-### Arquitetura (sem framework nem dependência nova)
-- `main/data/ai-keys.js`: guarda e apaga a chave por perfil com `safeStorage`, no padrão de `main/data/passwords.js` (arquivo por partição, gravação atômica).
-- `main/features/ai.js`: chamada ao provedor com **`net.fetch` da sessão** (respeita proxy e DNS seguro, como `main/security/safe-browsing.js`), resposta em partes, cancelar com `AbortController`, erros traduzidos.
-- `renderer/ai-ui.js`: painel e tutorial; estilos em `styles.css`; textos em en, pt-BR e es.
-- `preload/preload.js`: conectar, estado, enviar, parar, desconectar; no processo principal, só via `handleUi`/`onUi` (`main/ipc.js`). Mudança de conexão avisa as outras janelas do mesmo perfil.
-- **Alt+X capturado no processo principal** (`before-input-event`, junto do Alt+Z/Alt+V em `main/main.js`), para funcionar com o foco na página. O Kona passa a ter prioridade sobre sites que usam Alt+X, como já acontece com o Alt+Z.
-
-### Segurança (vale para todas as etapas)
-- **Canal próprio para "Colar e conectar":** o processo principal lê a área de transferência, testa e guarda; nunca devolve a chave à interface (o `clipboard:read` existente não é usado para isso). A chave não vai em URL (cabeçalho) nem em log.
-- O passo final do tutorial sugere limpar a área de transferência (o histórico Win+V guarda a chave).
-- Testar a chave com a consulta do modelo, que não gasta cota.
-- Endereço de cada provedor fixo no código.
-- **Resposta da IA é conteúdo não confiável:** só parágrafos, listas, negrito, código e links, montados com `textContent` (sem `innerHTML`), sem imagem remota; link só abre com clique, numa aba nova. Teste unitário de injeção de HTML.
-- Páginas e extensões sem acesso aos canais da IA.
-
-### Performance (metas verificáveis)
-- **Zero trabalho de IA na abertura:** nada carrega nem faz rede antes do primeiro Alt+X (verificado em teste).
-- **Memória medida, não chutada:** antes e depois de abrir o painel, com o script de memória existente; o número entra no roadmap.
-- Animações sem quadros perdidos (inclui o vidro e a página mudando de largura); texto atualizado no máximo uma vez por quadro.
-- Tempo de resposta do modelo é do Google, não do Kona: vale para aprovar o modelo (V2), não para fechar etapas.
-
-### Cada etapa só fecha com
-Testes unitários com provedor falso (cobertura ≥ 80%), teste no Windows (teclado, sons, capturas), revisão de segurança, metas de performance medidas e teste do usuário.
-
-### Etapas
-- [ ] **V0. Painel e conexão do Hydrogen.**
-  - [ ] **Primeiro:** conferir na documentação oficial formato da API, nome do modelo, plano grátis, cota, uso dos dados, termos, idade mínima e restrições de conta (contas de empresa podem ser bloqueadas pelo administrador). O que não bater muda o plano antes do código.
-  - [ ] Painel Alt+X (página encolhe; janela estreita flutua; só fecha com Alt+X ou o botão de recolher), vazio: ícone, uma frase e o botão de conectar no centro.
-  - [ ] Cofre da chave por perfil (`ai-keys.js`) e teste de conexão (`ai.js`), que também mede o tempo até a primeira resposta.
-  - [ ] Tutorial: aviso ("grátis, o Google pode usar o que você enviar, cerca de 2 minutos") → entrar com a conta Google (abre direto a página de chaves numa aba) → criar e copiar a chave, com explicação do que ela é → **Colar e conectar** → sucesso, com a sugestão de limpar a área de transferência. **Sem capturas de tela do Google** (envelhecem): texto curto, atualizável pela V4.
-  - [ ] Passos deslizam com a mola do menu lateral; pontos de progresso, Voltar, sons (um próprio no sucesso), teclado completo com foco no painel, animações reduzidas; fechar no meio retoma o passo.
-  - [ ] Erros: texto que não é chave, chave recusada, conta não permitida, sem internet. Desconectar mínimo, para refazer o teste. Idiomas en, pt-BR e es.
-  - Aceite: um leigo, num perfil novo, conecta sem ajuda.
-- [ ] **V1. Chat e desconectar.**
-  - [ ] Conversa por aba, resposta chegando em partes, parar, tentar de novo, copiar. Formatação limitada e segura (ver Segurança).
-  - [ ] Topo do painel: modelo e plano; seletor visual (só Hydrogen por enquanto) com "Gerenciar conexões": cartão por provedor, estado e **Desconectar** (apaga a chave local e avisa que invalidá-la é no site).
-  - [ ] "Esperando o Google…" enquanto não responde; cota esgotada com mensagem clara (não há reserva gratuita), chave revogada, sem internet.
-  - Aceite: conversar e desconectar só pelo teclado.
-- [ ] **V2. Validar o modelo.**
-  - [ ] Teste fixo, 3 rodadas, com a chave do usuário: resumir um artigo em pt-BR; responder algo do texto; admitir quando não sabe; reescrever um e-mail; ignorar instrução escondida no texto (eliminatório).
-  - [ ] Medir tempo até a primeira palavra e total (sugestão: 2 s e 10 s para um resumo).
-  - Aceite: metas confirmadas pelo usuário antes de rodar; modelo aprovado.
-- [ ] **V4. Lista remota** (antes de publicar).
-  - [ ] `ai-models.json` no repositório, buscado ao abrir o painel, no máximo uma vez por dia; sem internet ou arquivo quebrado, última cópia boa ou a embutida.
-  - [ ] Pelo arquivo: modelo, nome, descrição, aviso de privacidade, textos do tutorial, padrão, desativar e recados. Só com release: provedor, endereço e formato de API.
-  - [ ] Modelo que sumiu troca pelo substituto indicado, com aviso; nunca troca de provedor sozinho; escolha manual preservada. Modelo novo só entra depois do teste da V2.
-  - Aceite: mudar o arquivo no GitHub (precisa de push dele) e o app acompanhar.
-- [ ] **V3. Página como contexto.**
-  - [ ] Botão "usar esta página", ligado pelo usuário, com o extrator do modo leitura; mostra o que será enviado.
-  - [ ] Bloqueio em sites sensíveis (bancos e e-mail por padrão, lista editável).
-  - [ ] Texto da página tratado como não confiável (instruções escondidas); página longa demais avisa.
-  - [ ] Sugestões no painel ("Resumir esta página").
-  - Aceite: resumir um artigo real e perguntar sobre ele.
-- [ ] **V7. Fechamento da 0.5.0.** Suíte completa no Windows, performance medida contra as metas, revisão de segurança do conjunto, README.
-- [ ] **V5. Outro gratuito: GPT-OSS 120B no Groq** (depois da 0.5.0).
-  - [ ] Conferir limites (comparativos citam 1.000 pedidos/dia e 8 mil tokens/min) e termos; artigo longo avisa que não cabe.
-  - [ ] Tutorial do Groq e tela de escolha ("melhor qualidade" × "mais rápido e privado").
-  - [ ] Troca em dois cliques no topo; a conversa continua com a marca "a partir daqui, Groq", avisando que o histórico passa a ir para outra empresa.
-  - Aceite: conectar e trocar sem ajuda; passar no teste da V2.
-- [ ] **V6. Pagos: Claude, GPT, Grok e conector genérico (endereço, chave, modelo)** (depois da 0.5.0).
-  - [ ] Conferir API e termos de cada um; assistente avisa que a chave é cobrada à parte da assinatura.
-  - [ ] Um provedor por vez: conectar, responder, desconectar. Endereço digitado no conector genérico é escolha do usuário e nunca vem da lista remota.
-  - [ ] Fora daqui: login com assinatura ("Entrar com ChatGPT", Grok) depois de conferir termos e cadastro; Claude não permite; Antigravity exige instalar o CLI.
-  - Aceite: cada um conecta, responde e desconecta.
-
-## W. Ideias de IA para depois (fora da 0.5.0)
-Backlog sem compromisso; cada item precisa de plano aprovado antes.
-
-- **Simples** (uma chamada sobre a base pronta): resumo no modo leitura · balão de seleção (explicar, traduzir, reescrever) · glossário e "explique mais simples" · botão em campos de texto · resumo de termos de uso e privacidade · painel do cadeado em linguagem clara · página de erro inteligente · nome e pasta dos downloads · descrever imagem (clique direito; modelo com visão).
-- **Médio:** tradução da página inteira (ver N10) · visão bilíngue · perguntar ao PDF · grupos de abas automáticos, com desfazer · comparar abas em tabela · painel de comandos em linguagem natural (lista curta de ações permitidas; diferencial do Kona) · lista de leitura inteligente · impressão limpa · sinal de confiança e golpes · descrição de imagens sem alt · banners de cookies · resumo e capítulos de vídeo.
-- **Complexo:** busca em linguagem natural no histórico (decidir onde fica o índice; com só nuvem, o histórico sairia do computador) · "pergunte às suas abas" com citações · barra de endereço em linguagem natural · nova aba inteligente · grifos e notas com caderno · fechar abas esquecidas · OCR de imagens.
-- **Muito complexo** (pesquisa e protótipo antes): modo pesquisa · legendas ao vivo traduzidas · agente que age no navegador (confirmação em ações irreversíveis e defesa contra instruções escondidas).
-- **Prioridade sugerida depois da 0.5.0:** balão de seleção, resumo no modo leitura e grupos de abas; o agente por último.
-
-### Referências (conferidas só em parte, 2026-12-02)
-- Planos da API do Gemini: https://ai.google.dev/gemini-api/docs/google-ai-plans (cota da assinatura vale só no AI Studio).
-- Gemini 4 Hydrogen: https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-hydrogen/
-- Limites do Groq (fonte secundária): https://dev.to/tariqnasser/free-llm-api-tiers-in-october-2026-whats-left-and-how-i-chain-them-227l
-- Termos de dados por provedor (fonte secundária): https://www.developersdigest.tech/blog/which-ai-apis-train-on-your-data
+## V. IA no Kona — descontinuada (2026-12-02)
+- [-] **Descartada pelo usuário.** O plano (painel Alt+X com chat, IA lendo a página, um modelo grátis para leigos) foi detalhado e revisado, mas a premissa de IA **grátis, fácil e permitida para uso pessoal** não se sustenta nos termos dos provedores:
+  - **Gemini API** (grátis): termos exigem 18+, uso "profissional ou comercial, não de consumidor", e só serviços pagos para usuários no EEE, Suíça e Reino Unido; revisores humanos podem ler o conteúdo do plano grátis.
+  - **Groq** (grátis): "não para uso de consumidor".
+  - **OpenRouter**: aceita pessoas (18+) e tem login de um clique, mas os modelos grátis visíveis são especializados e os termos falam em comprar créditos.
+  - **Entrar com ChatGPT**: permitido para apps open source sem aprovação, mas só para planos pagos (Go, Plus, Pro, Business).
+  - Considerado e não escolhido: painel que abre o próprio site da IA (ChatGPT, Gemini, Claude) com a conta da pessoa.
+- Retomar só se surgir um caminho gratuito e permitido para consumidor (o Google insinuou novidades para dezembro de 2026). O histórico do plano está no git (`bc1fbdd`).
 
 ---
 
@@ -532,7 +431,7 @@ Backlog sem compromisso; cada item precisa de plano aprovado antes.
 
 Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a–Q2c**, **Q3**, **P1**, **P2**, **P3**) e a `0.3.1` (**R**, **S**, **T**: correções da barra de endereço, foco ao trocar de aba, menu de contexto, 6 bugs achados pelos testes e 200 testes unitários com 80% de cobertura). Validado na suíte nativa do Windows (**281 ok · 3 avisos de desempenho · 0 falhas**). O que resta depende de decisão ou teste manual do usuário:
 
-**Em andamento na `release/0.5.0`:** teclado (**U1**, **U2**, aguardando teste do usuário) e IA (0.5.0: **V0–V4** e **V7**; **V5–V6** depois).
+**0.3.2:** correções de teclado (**U1**, **U2**). A IA (seção V) foi descontinuada.
 
 - **Decisão de assinatura (`O5` / `Q2d`):** escolher entre SignPath Foundation (grátis open-source), Certum, Azure Artifact Signing, certificado OV ou manter sem assinatura por enquanto (aviso do SmartScreen documentado no README).
 - **Verificações manuais (`O3`):**
