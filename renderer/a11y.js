@@ -298,7 +298,8 @@
     const text = el.matches('textarea, input:not([type="checkbox"], [type="radio"], [type="range"])');
     if (el.matches('.st-nav-item')) {
       const to = target($$('.st-nav-item'), el, k);
-      if (to) { go(to); settingsPage.scrollTo(to.dataset.go); }
+      // the nav is sticky: focus without scrolling, so the smooth scroll to the section isn't cancelled
+      if (to) { to.focus({ preventScroll: true }); settingsPage.scrollTo(to.dataset.go); }
       else if (k === 'ArrowRight' || k === 'Enter') { settingsPage.scrollTo(el.dataset.go); usable($(`#st-${el.dataset.go}`), CONTROLS)[0]?.focus({ preventScroll: true }); }
       else return;
     } else if (main.contains(el)) {
@@ -317,6 +318,6 @@
   /** Focus on the current section (when Settings is opened). */
   window.settingsFocus = (section) => setTimeout(() => {
     if (active()?.url !== SETTINGS) return;
-    go($(`.st-nav-item[data-go="${section}"]`) || $('.st-nav-item.on') || $('.st-nav-item'));
+    ($(`.st-nav-item[data-go="${section}"]`) || $('.st-nav-item.on') || $('.st-nav-item'))?.focus({ preventScroll: true });
   }, 30);
 })();
