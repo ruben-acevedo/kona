@@ -439,8 +439,8 @@ Revisão de arquitetura com foco em módulos "profundos" (interface pequena, mui
   - Mover a parte de extensões do `main.js` para `main/features/extensions.js`: depende de janelas, partições e sessões do `main.js`, que viriam como ganchos; a interface cresceria sem ganho.
   - Passar os campos que cada recurso guarda na aba (`t.reader`, `t.muted`, …) por uma interface: são estado de cada recurso.
 - **Resultados:** 211 testes unitários passando (cobertura ~89,9% linhas, ~80,7% ramos). No Windows: passwords, autofill, apps, i18n, crash-recovery, downloads, autocomplete, omnibox-smart, import, smoke, pinned, tab-shortcuts, windows, group-repro e as suítes `configuracoes`, `endereco`, `sugestoes`, `abas` e `biblioteca` passaram.
-- [ ] **W8. Bug que já existia:** em `tests/debug/profile-windows.js`, "profile 2’s download only in its window" falha (o download não aparece em nenhuma das janelas); falha igual na `main` (2 execuções).
-- [ ] **W9. Teste instável:** a suíte `biblioteca`, rodada logo depois de `abas`, falhou 1 vez em 5 ao criar um grupo (o texto digitado pelo teste não foi para o campo do nome); passou nas outras 4, na branch e na `main`.
+- [x] **W8. Falso alarme do teste:** em `tests/debug/profile-windows.js`, o download do perfil 2 chegava só à janela dele, mas o teste procurava o nome exato `work-report.txt`. O arquivo vai para a pasta Downloads real e, depois de execuções anteriores, se chamava `work-report (8).txt`. Agora o teste acha o download pelo endereço e apaga o arquivo no final; os 16 checks passam no Windows.
+- [x] **W9. Teste instável:** a suíte `biblioteca`, rodada logo depois de `abas`, falhou 1 vez em 5 ao criar um grupo, porque o texto era digitado após uma espera fixa de 200 ms, antes de o campo do nome ter foco. Agora `tests/harness.js` espera o foco no campo antes de digitar. A criação do grupo passou nas 3 execuções de `abas`+`biblioteca` no Windows cujo resultado ficou registrado (houve outras 2 sem resultado salvo). Nelas sobraram só falhas de fluidez (fps) em checks de desempenho, que variam a cada execução.
 - [ ] **W10. Antes de publicar a 0.3.3:** bateria completa no Windows (`npm run test:windows`, PC parado), juntar `release/0.3.3` na `main` e `npm run release`.
 
 ---
@@ -451,7 +451,7 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
 
 **0.3.2:** correções de teclado (**U1**, **U2**). A IA (seção V) foi descontinuada.
 
-**0.3.3 (em andamento, `release/0.3.3`):** refatoração de arquitetura (**W**); falta **W8**, **W9** e **W10**.
+**0.3.3 (em andamento, `release/0.3.3`):** refatoração de arquitetura (**W**); falta só o **W10**.
 
 - **Decisão de assinatura (`O5` / `Q2d`):** escolher entre SignPath Foundation (grátis open-source), Certum, Azure Artifact Signing, certificado OV ou manter sem assinatura por enquanto (aviso do SmartScreen documentado no README).
 - **Verificações manuais (`O3`):**

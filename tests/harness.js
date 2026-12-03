@@ -747,7 +747,9 @@ async function suiteLibrary() {
   record(S, 'clicking a tab in the menu activates it', (await js('active().url')).endsWith('/text') ? 'PASS' : 'FAIL');
 
   // group: create through the UI
-  await click('[data-act="new-group"]'); await sleep(200);
+  await click('[data-act="new-group"]');
+  // type only once the name field has focus (a fixed wait sometimes lost the text)
+  await until(() => js(`document.activeElement?.matches('#sidebar .sb-edit')`), 3000);
   wc.insertText('Trip'); key('Return'); await sleep(900);
   const g = await js(`({ key: library.currentKey(), name: tabSets.group(library.currentKey())?.name, tabs: tabs.length, start: active().url === START })`);
   record(S, 'create a tab group (opens with a new tab)', g.name === 'Trip' && g.tabs === 1 && g.start ? 'PASS' : 'FAIL', JSON.stringify(g));

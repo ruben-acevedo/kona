@@ -53,11 +53,15 @@ app.whenReady().then(async () => {
   check(others1.length === 0 && others3.length === 1, '"Move to window" only lists windows of the same profile');
 
   // 4b) download in profile 2: only its windows receive it (Q1b)
-  await js(w2, `newTab('http://127.0.0.1:${server.address().port}/file', true); 0`);
-  let got2 = false; for (let i = 0; i < 50 && !got2; i++) { await sleep(200); got2 = await js(w2, `downloadsList.items.some((x) => x.name === 'work-report.txt')`); }
+  // found by address: the file lands in the real Downloads folder, where earlier runs make it "work-report (n).txt"
+  const fileUrl = `http://127.0.0.1:${server.address().port}/file`;
+  const mine = `downloadsList.items.find((x) => x.url === ${JSON.stringify(fileUrl)})`;
+  await js(w2, `newTab(${JSON.stringify(fileUrl)}, true); 0`);
+  let got2 = null; for (let i = 0; i < 50 && !got2?.path; i++) { await sleep(200); got2 = await js(w2, mine); }
   await sleep(800);
-  const got1 = await js(w1, `downloadsList.items.some((x) => x.name === 'work-report.txt')`);
-  check(got2 && !got1, `profile 2’s download only in its window (profile 2: ${got2}, profile 1: ${got1})`);
+  const got1 = await js(w1, `!!${mine}`);
+  check(!!got2 && !got1, `profile 2’s download only in its window (profile 2: ${!!got2}, profile 1: ${got1})`);
+  if (got2?.path) fs.rmSync(got2.path, { force: true });
 
   // 5) deleting profile 2 with windows open: refused
   const r = await js(w1, `window.kona.profileForget(PROFILES.byId(window.__B).partition)`);
