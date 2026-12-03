@@ -442,7 +442,7 @@ Revisão de arquitetura com foco em módulos "profundos" (interface pequena, mui
 - [x] **W8. Falso alarme do teste:** em `tests/debug/profile-windows.js`, o download do perfil 2 chegava só à janela dele, mas o teste procurava o nome exato `work-report.txt`. O arquivo vai para a pasta Downloads real e, depois de execuções anteriores, se chamava `work-report (8).txt`. Agora o teste acha o download pelo endereço e apaga o arquivo no final; os 16 checks passam no Windows.
 - [x] **W9. Teste instável:** a suíte `biblioteca`, rodada logo depois de `abas`, falhou 1 vez em 5 ao criar um grupo, porque o texto era digitado após uma espera fixa de 200 ms, antes de o campo do nome ter foco. Agora `tests/harness.js` espera o foco no campo antes de digitar. A criação do grupo passou nas 3 execuções de `abas`+`biblioteca` no Windows cujo resultado ficou registrado (houve outras 2 sem resultado salvo). Nelas sobraram só falhas de fluidez (fps) em checks de desempenho, que variam a cada execução.
 - [x] **Revisão (ponytail-review) do commit `291c2c8`:** nada a corrigir. O caminho do arquivo existe desde o início do download (a pasta de destino é definida antes de ele começar). A remoção do arquivo vem depois de uma espera de 800 ms, e o download de teste tem só 2 bytes. Se o campo do grupo nunca receber o foco, a espera dura no máximo 3 s e o check registra a falha.
-- [ ] **W10. Antes de publicar a 0.3.3:** bateria completa no Windows (`npm run test:windows`, PC parado), juntar `release/0.3.3` na `main` e `npm run release`.
+- [x] **W10. Publicação da 0.3.3:** bateria completa no Windows com 285 ok, 1 aviso (1 quadro atrasado ao trocar para as abas sem grupo) e 0 falhas. Depois, `release/0.3.3` junta na `main` e `npm run release` publica.
 
 ---
 
@@ -452,7 +452,7 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
 
 **0.3.2:** correções de teclado (**U1**, **U2**). A IA (seção V) foi descontinuada.
 
-**0.3.3 (em andamento, `release/0.3.3`):** refatoração de arquitetura (**W**); falta só o **W10**.
+**0.3.3 (publicada):** refatoração de arquitetura (**W1–W10**), concluída.
 
 - **Decisão de assinatura (`O5` / `Q2d`):** escolher entre SignPath Foundation (grátis open-source), Certum, Azure Artifact Signing, certificado OV ou manter sem assinatura por enquanto (aviso do SmartScreen documentado no README).
 - **Verificações manuais (`O3`):**
