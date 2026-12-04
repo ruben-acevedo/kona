@@ -67,6 +67,7 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
 - PDFs right in the tab, find in page, full screen and per-tab mute.
 - Import favorites, history and extensions from **Chrome, Edge and Brave**.
 - **Profiles** that are truly separate (each with its own sign-ins, extensions, history and settings), and private browsing that deletes everything when you leave.
+- **Translate pages** with Google Translate in one click, or always for a language.
 - **English, Portuguese and Spanish**, and fully usable from the keyboard and with a screen reader.
 
 ### Performance and security
@@ -88,7 +89,7 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
     <td align="center"><sub>Sidebar (Alt+Z)</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/screenshots/reader.png" alt="Reader showing a Wikipedia article in a clean, dark layout" /></td>
+    <td width="50%"><img src="assets/screenshots/reader.png" alt="Reader showing a travel magazine article about Hawaii, with a big photo, in a clean, dark layout" /></td>
     <td width="50%"><img src="assets/screenshots/site-panel.png" alt="Site panel from the lock icon, with JavaScript, pop-ups and cookies settings" /></td>
   </tr>
   <tr>
@@ -156,6 +157,7 @@ Besides the sites you open, Kona only connects to:
 - Quad9’s secure DNS, which you can turn off in Settings;
 - the public scam and malware lists, downloaded every few hours (the sites you visit are checked on your computer and never sent);
 - Google, once, to download the Widevine component that plays protected video;
+- Google Translate, only when you translate a page (its text is sent to Google);
 - the Chrome Web Store, when you install extensions;
 - GitHub, to check for updates.
 

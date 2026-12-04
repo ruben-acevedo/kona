@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Salt &amp; Ember — Comida lenta para semanas rápidas</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<style>
+  @font-face { font-family: "Inter"; src: url(/fonts/inter.woff2) format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4ece0; color: #2b1d16; font-family: "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  header { display: flex; align-items: center; gap: 32px; padding: 26px 56px; font-size: 15px; font-weight: 500; }
+  .logo { font: italic 700 30px/1 Georgia, serif; margin-right: auto; }
+  .logo span { color: #c4532d; font-style: normal; }
+  header .search { width: 220px; padding: 10px 16px; border-radius: 999px; background: #eadfce; color: #8a7565; font-size: 14px; }
+  .hero { display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; padding: 24px 56px 0; align-items: center; }
+  .tag { display: inline-block; padding: 6px 14px; border-radius: 999px; background: #c4532d; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  h1 { font: italic 400 92px/.95 Georgia, serif; letter-spacing: -.03em; margin: 24px 0; }
+  h1 b { font-style: normal; font-weight: 700; color: #c4532d; }
+  .lead { font-size: 20px; line-height: 1.55; color: #5e4b3f; max-width: 520px; }
+  .meta { display: flex; gap: 28px; margin: 30px 0 34px; font-size: 14px; color: #5e4b3f; }
+  .meta b { display: block; font-size: 22px; color: #2b1d16; }
+  .btn { display: inline-block; padding: 16px 28px; border-radius: 999px; background: #2b1d16; color: #f4ece0; font-weight: 600; }
+  .dish { aspect-ratio: 1 / .92; border-radius: 28px; background: url(/img/food-hero.webp) center / cover; box-shadow: 0 30px 60px rgba(43,29,22,.25); }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; padding: 56px; }
+  .row a { display: block; }
+  .row .img { aspect-ratio: 4 / 3; border-radius: 20px; background: center / cover; }
+  .row h3 { font: 700 22px/1.25 Georgia, serif; margin: 16px 0 4px; }
+  .row p { margin: 0; color: #5e4b3f; font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/">Salt <span>&amp;</span> Ember</a>
+  <a href="/es/recetas">Recetas</a><a href="/es/diario">Entre semana</a><a href="/es/reposteria">Repostería</a><a href="/es/nosotros">Nosotros</a>
+  <span class="search">Busca entre 600 recetas…</span>
+</header>
+<section class="hero">
+  <div>
+    <span class="tag">Receta de la semana</span>
+    <h1><b>Pappardelle</b> con mantequilla tostada y salvia crujiente</h1>
+    <p class="lead">Cinco ingredientes, una sartén y veinte minutos. La clase de cena que convierte un martes en una <a href="/es/fiestas">pequeña celebración</a>.</p>
+    <div class="meta"><span><b>20 min</b>Tiempo total</span><span><b>4</b>Porciones</span><span><b>Fácil</b>Nivel</span></div>
+    <a class="btn" href="/recipes/brown-butter-pappardelle">Ver la receta →</a>
+  </div>
+  <div class="dish" role="img" aria-label="Un plato de pappardelle con hierbas sobre una mesa oscura"></div>
+</section>
+<section class="row">
+  <a href="/recipes/green-goddess-bowl"><div class="img" style="background-image: url(/img/food-1.webp)"></div><h3>Bol de granos con salsa verde</h3><p>Entre semana · 25 min</p></a>
+  <a href="/recipes/berry-sponge"><div class="img" style="background-image: url(/img/food-2.webp)"></div><h3>Bizcocho de frutos rojos de verano</h3><p>Repostería · 1 h 10 min</p></a>
+  <a href="/recipes/chili-crisp"><div class="img" style="background-image: url(/img/food-3.webp)"></div><h3>Aceite de chile crujiente casero</h3><p>Despensa · 30 min</p></a>
+</section>
+</body>
+</html>

@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kona: smart design, high performance</title>
+<meta name="description" content="A light, beautiful browser for Windows, with tools made for what you really need. Free and open source." />
+<meta property="og:title" content="Kona" />
+<meta property="og:description" content="A light, beautiful browser for Windows, with tools made for what you really need." />
+<meta property="og:image" content="https://ruben-acevedo.github.io/kona/img/new-tab.webp" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="img/icon.svg" type="image/svg+xml" />
+<link rel="preload" href="img/inter.woff2" as="font" type="font/woff2" crossorigin />
+<script>document.documentElement.classList.add('js');</script>
+<style>
+  @font-face { font-family: "Inter"; src: url(img/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --text: #1d1d1f; --muted: #6e6e73; --gold: #f7a823; --on-gold: #1d1d1f;
+    --grad: linear-gradient(95deg, #d97706 0%, #db2777 50%, #7c3aed 100%);
+    --glass: rgba(255,255,255,.6); --glass-border: rgba(255,255,255,.75); --tile: rgba(255,255,255,.55);
+    --nav: rgba(246,246,250,.72); --shadow: 0 30px 80px rgba(40,40,90,.18);
+    --bg: radial-gradient(60% 70% at 12% 8%, #a9c9ff 0%, transparent 70%), radial-gradient(50% 60% at 92% 12%, #f6c6e2 0%, transparent 70%), radial-gradient(60% 60% at 40% 105%, #ffdcb0 0%, transparent 70%), radial-gradient(45% 50% at 88% 95%, #c3b4ff 0%, transparent 70%), #eceef6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #f5f5f7; --muted: #a1a1a6;
+      --grad: linear-gradient(95deg, #fbbf24 0%, #f472b6 50%, #a78bfa 100%);
+      --glass: rgba(28,30,40,.55); --glass-border: rgba(255,255,255,.08); --tile: rgba(28,30,40,.5);
+      --nav: rgba(18,19,25,.7); --shadow: 0 30px 80px rgba(0,0,0,.5);
+      --bg: radial-gradient(60% 70% at 12% 8%, rgba(40,90,190,.55) 0%, transparent 70%), radial-gradient(50% 60% at 92% 12%, rgba(120,50,125,.5) 0%, transparent 70%), radial-gradient(60% 60% at 40% 105%, rgba(140,85,35,.45) 0%, transparent 70%), radial-gradient(45% 50% at 88% 95%, rgba(70,50,160,.5) 0%, transparent 70%), #121319;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); background: var(--bg); background-attachment: fixed;
+    font: 17px/1.47 "SF Pro Text", -apple-system, "Inter", "Segoe UI Variable Text", system-ui, sans-serif;
+    letter-spacing: -.011em; -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01";
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 8px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+  .skip { position: absolute; left: -999px; top: 8px; padding: 8px 14px; background: var(--gold); color: var(--on-gold); border-radius: 10px; z-index: 20; }
+  .skip:focus { left: 8px; }
+  kbd { font-family: inherit; font-size: .8em; font-weight: 600; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--glass-border); background: var(--glass); }
+
+  /* Thin translucent bar, as on apple.com */
+  header { position: sticky; top: 0; z-index: 10; background: var(--nav); backdrop-filter: saturate(1.8) blur(20px); -webkit-backdrop-filter: saturate(1.8) blur(20px); border-bottom: 1px solid var(--glass-border); }
+  nav { display: flex; align-items: center; gap: 28px; height: 52px; font-size: 13px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 17px; text-decoration: none; margin-right: auto; }
+  .brand img { width: 24px; height: 24px; border-radius: 6px; }
+  nav a.link { text-decoration: none; color: var(--muted); }
+  nav a.link:hover { color: var(--text); }
+  select { font: inherit; color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 4px; }
+  select:hover { color: var(--text); }
+  select option { color: #1d1d1f; }
+  .pill { padding: 6px 14px; border-radius: 980px; background: var(--gold); color: var(--on-gold); font-weight: 600; text-decoration: none; }
+  @media (max-width: 700px) { nav a.link { display: none; } nav { gap: 14px; } }
+
+  /* Type */
+  .eyebrow { font-size: 21px; font-weight: 600; margin: 0 0 8px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h1, h2 { font-family: "SF Pro Display", -apple-system, "Inter", "Segoe UI Variable Display", system-ui, sans-serif; font-weight: 700; letter-spacing: -.035em; margin: 0; }
+  h1 { font-size: clamp(64px, 13vw, 128px); line-height: 1; }
+  h2 { font-size: clamp(40px, 6.5vw, 72px); line-height: 1.05; }
+  .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { font-size: clamp(19px, 2.4vw, 24px); line-height: 1.4; font-weight: 500; color: var(--muted); max-width: 680px; margin: 20px auto 0; letter-spacing: -.015em; }
+  .sub b { color: var(--text); font-weight: 600; }
+  .center { text-align: center; }
+
+  .ctas { display: flex; gap: 28px; align-items: center; justify-content: center; margin-top: 34px; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 14px 30px; border-radius: 980px; background: var(--gold); color: var(--on-gold); font-size: 17px; font-weight: 600; text-decoration: none; transition: filter .2s; }
+  .btn:hover { filter: brightness(1.06); }
+  .more { color: var(--text); font-size: 17px; text-decoration: none; }
+  .more:hover { text-decoration: underline; }
+  .meta { color: var(--muted); font-size: 14px; margin: 18px 0 0; }
+
+  .shot { display: block; width: 100%; height: auto; border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--glass-border); }
+
+  .hero { padding: 110px 0 0; text-align: center; }
+  .hero .icon { width: 96px; height: 96px; border-radius: 22px; box-shadow: var(--shadow); margin-bottom: 28px; }
+  .hero h1 + p { font-size: clamp(30px, 5vw, 52px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 0; }
+  section { padding: 150px 0 0; }
+
+  /* Bento */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin-top: 64px; }
+  .tile { grid-column: span 2; padding: 34px 30px; border-radius: 28px; background: var(--tile); border: 1px solid var(--glass-border); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5); }
+  .tile.wide { grid-column: span 3; }
+  .tile .k { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 10px; }
+  .tile .big { font-size: clamp(40px, 5vw, 60px); font-weight: 700; letter-spacing: -.04em; line-height: 1; margin: 0 0 14px; }
+  .tile p { margin: 0; font-size: 21px; line-height: 1.33; font-weight: 600; letter-spacing: -.02em; }
+  .tile p.small { font-size: 17px; font-weight: 400; color: var(--muted); letter-spacing: -.01em; }
+  @media (max-width: 860px) { .bento { grid-template-columns: 1fr; } .tile, .tile.wide { grid-column: auto; } }
+
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 64px; }
+  @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+
+  /* Make it yours */
+  .mine { text-align: left; padding: 22px 22px 30px; grid-column: auto; }
+  .mine .k { margin: 26px 8px 8px; }
+  .mine p:last-child { margin: 0 8px; }
+  .mini { position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; border: 1px solid var(--glass-border); }
+  .mini span { position: absolute; inset: 0; opacity: 0; animation: wall 18s infinite; }
+  .mini span:nth-child(1) { opacity: 1; animation-delay: 0s; }
+  .mini span:nth-child(2) { animation-delay: 3s; } .mini span:nth-child(3) { animation-delay: 6s; }
+  .mini span:nth-child(4) { animation-delay: 9s; } .mini span:nth-child(5) { animation-delay: 12s; } .mini span:nth-child(6) { animation-delay: 15s; }
+  @keyframes wall { 0% { opacity: 0; } 5% { opacity: 1; } 17% { opacity: 1; } 22% { opacity: 0; } 100% { opacity: 0; } }
+  .favs { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .favs b { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(10px); }
+  .avatars { aspect-ratio: 16 / 10; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4% 5%; align-content: center; padding: 4% 10%; }
+  .avatars img { width: 100%; border-radius: 50%; box-shadow: 0 8px 20px rgba(0,0,0,.18); transition: scale .3s cubic-bezier(.3,1.6,.5,1); }
+  .avatars img:hover { scale: 1.1; }
+  .js .mine .avatars img { opacity: 0; }
+  .js .mine.in .avatars img { animation: pop .6s cubic-bezier(.3,1.6,.5,1) var(--d, 0s) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+
+  .get { padding: 170px 0 0; text-align: center; }
+  .get .icon { width: 120px; height: 120px; border-radius: 28px; box-shadow: var(--shadow); margin-bottom: 30px; }
+  .install { max-width: 680px; margin: 90px auto 0; text-align: left; color: var(--muted); font-size: 15px; }
+  .install h3 { color: var(--text); font-size: 17px; margin: 0 0 8px; }
+  .install ol { margin: 0 0 18px; padding-left: 20px; }
+  .install li { padding: 3px 0; }
+  .install b { color: var(--text); font-weight: 600; }
+  .install p { margin: 0 0 8px; }
+
+  footer { margin-top: 110px; padding: 22px 0 40px; border-top: 1px solid var(--glass-border); color: var(--muted); font-size: 12px; }
+  footer p { margin: 0 0 6px; }
+  footer a { color: var(--text); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  /* Hero screenshot: tilted back in perspective, it straightens and grows as the page scrolls (--p goes 0 → 1) */
+  /* Pinned stage: the scene holds still at the middle of the screen for a stretch of scrolling, so it gets watched */
+  .screen-demo { width: min(1000px, 100%); margin: 56px auto 8px; }
+  .still { width: min(1036px, 100%); margin: 20px auto 0; }
+  .pin { --sw: min(1036px, 100vw - 44px, (100vh - 140px) * 1.6); height: calc(var(--sw) * .625 + 100vh); }
+  .pin-stick { position: sticky; top: calc(50vh - var(--sw) * .3125 + 26px); width: var(--sw); margin: 0 auto; }
+  .hero-pin { --sw: min(1400px, 94vw, (100vh - 120px) * 1.6); margin-top: 80px; }
+  .tilt { display: block; width: var(--sw); margin-left: 50%; translate: -50% 0; perspective: 1600px; }
+  .tilt .shot {
+    transform-origin: 50% 0; will-change: transform; border-radius: calc(14px + (1 - var(--p, 1)) * 18px);
+    transform: translateY(calc((1 - var(--p, 1)) * 60px)) rotateX(calc((1 - var(--p, 1)) * 34deg)) scale(calc(.72 + var(--p, 1) * .28));
+  }
+
+  /* Scenes: real screenshots of each step, one after the other */
+  .scene { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #121319; }
+  .scene .f { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .45s ease, transform .55s cubic-bezier(.2,.8,.2,1), clip-path .55s cubic-bezier(.2,.8,.2,1); }
+  .scene .f.on { opacity: 1; transform: none; clip-path: inset(0); }
+  .scene .f[data-in="zoom"]:not(.on) { transform: scale(1.04); }
+  .scene .f[data-in="back"]:not(.on) { transform: scale(.96); }
+  .scene .f[data-in="cut"] { transition: none; }
+  .scene .f[data-in="slide"] { transition: clip-path .5s cubic-bezier(.2,.8,.2,1), opacity .15s; }
+  .scene .f[data-in="slide"]:not(.on) { clip-path: inset(0 100% 0 0); }
+
+  /* Light ↔ dark: one new tab, a divider sweeping across it */
+  .wipe { position: relative; aspect-ratio: 16 / 10; overflow: hidden; margin-top: 64px; }
+  .wipe img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .wipe .top { clip-path: inset(0 50% 0 0); animation: wipe 10s cubic-bezier(.65,0,.35,1) infinite; }
+  .wipe .bar { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 18px rgba(0,0,0,.4); animation: bar 10s cubic-bezier(.65,0,.35,1) infinite; }
+  @keyframes wipe { 0%, 8% { clip-path: inset(0 82% 0 0); } 42%, 58% { clip-path: inset(0 18% 0 0); } 92%, 100% { clip-path: inset(0 82% 0 0); } }
+  @keyframes bar { 0%, 8% { left: 18%; } 42%, 58% { left: 82%; } 92%, 100% { left: 18%; } }
+
+  /* Scrollytelling */
+  .story { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; padding-top: 110px; }
+  .story-text { grid-column: 1; grid-row: 1; }
+  .story-media { grid-column: 2; grid-row: 1; position: sticky; top: max(80px, calc(50vh - 190px)); align-self: start; }
+  .frame { position: relative; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--glass-border); background: #121319; }
+  .frame > * { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(1.08); transition: opacity .7s ease, transform 1.2s cubic-bezier(.2,.7,.2,1); }
+  .frame > .active { opacity: 1; transform: none; }
+  .reader > img { display: block; width: 100%; height: 100%; }
+  /* the tab area of reader.png: 52px bar, then 948px of page, in a 1600×1000 shot */
+  .reader .page { position: absolute; left: 0; right: 0; top: 5.2%; bottom: 0; overflow: hidden; background: #121214; }
+  .reader .page img { display: block; width: 100%; height: auto; }
+  .reader.active .page img { animation: read 22s cubic-bezier(.4,0,.6,1) infinite; }
+  /* the page is 6000px tall and the tab shows 948px: stop at 1 − 948/6000 = 84.2% */
+  @keyframes read { 0% { transform: none; } 84%, 93% { transform: translateY(-84.2%); } 100% { transform: none; } }
+  .step { min-height: 85vh; display: flex; flex-direction: column; justify-content: center; }
+  .js .step { opacity: .22; transition: opacity .5s ease; }
+  .js .step.active { opacity: 1; }
+  .story h2 { font-size: clamp(34px, 4.4vw, 54px); }
+  .story .sub { margin: 18px 0 0; font-size: 19px; }
+  @media (max-width: 900px) {
+    .story { grid-template-columns: 1fr; gap: 0; }
+    .story-media { grid-column: 1; top: 64px; z-index: 2; }
+    .story-text { grid-row: 2; }
+    .step { min-height: 65vh; }
+  }
+
+  /* Intelligence: live demos in big shapes (drawn in HTML, not screenshots) */
+  .live { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-areas: "addr addr addr addr hello hello" "mem mem mem fill fill fill" "crash crash crash fill fill fill"; gap: 20px; margin-top: 64px; text-align: left; }
+  .demo { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 40px; padding: 34px; background: var(--tile); border: 1px solid var(--glass-border);
+    backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5); }
+  .demo::before { content: ""; position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; filter: blur(60px); opacity: .5; background: var(--glow); top: -20%; right: -15%; pointer-events: none; }
+  .demo .stage { position: relative; flex: 1; display: grid; place-items: center; min-height: 260px; }
+  .demo .d-text { position: relative; margin-top: 24px; }
+  .demo .k { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .demo .d-text p:last-child { margin: 0; max-width: 520px; font-size: 21px; line-height: 1.33; font-weight: 600; letter-spacing: -.02em; }
+  .d-addr { grid-area: addr; --glow: #ff5a5f; } .d-hello { grid-area: hello; --glow: #34c3ff; } .d-mem { grid-area: mem; --glow: #8b5cf6; }
+  .d-fill { grid-area: fill; --glow: var(--gold); } .d-crash { grid-area: crash; --glow: #22c55e; }
+  /* address bar: a huge pill */
+  .omni { position: relative; display: flex; align-items: center; gap: 12px; width: min(100%, 620px); height: 84px; padding: 0 28px; border-radius: 999px; font-size: 30px; font-weight: 500;
+    background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-border), 0 20px 50px -18px rgba(40,40,90,.35); }
+  .omni svg { width: 28px; height: 28px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; }
+  .omni .chip { display: none; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; background: #ff0033; color: #fff; font-size: 22px; font-weight: 650; white-space: nowrap; }
+  .omni .chip i { font-style: normal; font-size: 15px; }
+  .omni .typed { white-space: nowrap; overflow: hidden; }
+  .omni .caret { width: 2.5px; height: 36px; background: var(--text); animation: blink 1s steps(1) infinite; flex: none; margin-left: -8px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .omni .tabkey { position: absolute; right: 22px; padding: 6px 14px; border-radius: 12px; font: 600 18px inherit; font-family: inherit; color: var(--text); background: var(--glass); box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 0 0 1px var(--glass-border); opacity: 0; transition: opacity .25s, transform .15s; }
+  .d-addr.k-show .tabkey { opacity: 1; } .d-addr.k-press .tabkey { transform: translateY(3px) scale(.96); box-shadow: inset 0 -1px 0 rgba(0,0,0,.12), 0 0 0 1px var(--glass-border); }
+  .d-addr.scoped .chip { display: inline-flex; animation: pop .4s cubic-bezier(.2,1.6,.4,1); }
+  .sugg { list-style: none; margin: 14px 0 0; padding: 10px; width: min(100%, 620px); border-radius: 26px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-border); }
+  .sugg li { display: flex; align-items: center; gap: 14px; padding: 10px 14px; font-size: 19px; border-radius: 14px; opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+  .sugg li b { width: 22px; height: 22px; border-radius: 6px; background: #ff0033; flex: none; }
+  .sugg li:first-child { background: rgba(127,127,140,.12); }
+  .d-addr.sugg-on .sugg li { opacity: 1; transform: none; } .d-addr.sugg-on .sugg li:nth-child(2) { transition-delay: .08s; } .d-addr.sugg-on .sugg li:nth-child(3) { transition-delay: .16s; }
+  /* Windows Hello: a fingerprint being read, then the password shows */
+  .d-hello .stage { gap: 26px; align-content: center; }
+  .ring { position: relative; width: 190px; height: 190px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle, rgba(52,195,255,.18), transparent 70%); box-shadow: inset 0 0 0 2px rgba(52,195,255,.35); }
+  .ring svg { width: 110px; fill: none; stroke: #34a7ff; stroke-width: 2.6; stroke-linecap: round; }
+  .ring .scan { position: absolute; left: 10%; right: 10%; height: 3px; border-radius: 3px; background: #34c3ff; box-shadow: 0 0 18px 4px rgba(52,195,255,.7); top: 15%; opacity: 0; }
+  .ring .ok { position: absolute; inset: 0; display: grid; place-items: center; font-size: 84px; color: #fff; background: #22c55e; border-radius: 50%; transform: scale(0); }
+  .pw { position: relative; height: 54px; width: 230px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-border); font-size: 22px; font-weight: 600; }
+  .pw span { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .4s, filter .4s; }
+  .pw .dots { letter-spacing: .08em; } .pw .plain { opacity: 0; filter: blur(6px); }
+  .d-hello.on .scan { animation: scan 1.6s ease-in-out 2 alternate; }
+  @keyframes scan { 0% { top: 15%; opacity: 1; } 100% { top: 83%; opacity: 1; } }
+  .d-hello.ok .ok { transform: scale(1); transition: transform .45s cubic-bezier(.2,1.6,.4,1); }
+  .d-hello.ok .pw .dots { opacity: 0; filter: blur(6px); } .d-hello.ok .pw .plain { opacity: 1; filter: none; }
+  /* Memory Saver: tabs fall asleep, the number goes down */
+  .d-mem .stage { gap: 22px; align-content: center; }
+  .d-mem .tabs { display: flex; gap: 10px; }
+  .d-mem .tabs span { position: relative; width: 64px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #8b5cf6, #db2777); transition: filter .6s, opacity .6s; }
+  .d-mem .tabs span.zz { filter: grayscale(1); opacity: .35; }
+  .d-mem .tabs span.zz::after { content: "z"; position: absolute; right: -4px; top: -6px; font-weight: 800; font-size: 20px; color: #8b5cf6; animation: zz 1.6s ease-out infinite; }
+  @keyframes zz { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(10px, -22px); opacity: 0; } }
+  .d-mem .meter { font-size: 92px; font-weight: 750; letter-spacing: -.05em; line-height: 1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .d-mem .meter small { font-size: 34px; margin-left: 6px; }
+  .d-mem .bar { width: min(100%, 360px); height: 14px; border-radius: 999px; background: rgba(127,127,140,.18); overflow: hidden; }
+  .d-mem .bar i { display: block; height: 100%; width: 90%; border-radius: inherit; background: var(--grad); transition: width .9s cubic-bezier(.2,.7,.2,1); }
+  /* Autofill: a checkout form filling itself */
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(100%, 460px); padding: 22px; border-radius: 28px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-border), 0 20px 50px -18px rgba(40,40,90,.3); }
+  .form .fillbtn { grid-column: 1 / -1; justify-self: start; padding: 8px 16px; border-radius: 999px; background: var(--gold); color: var(--on-gold); font-size: 15px; font-weight: 650; }
+  .d-fill.press .fillbtn { animation: press .3s; } @keyframes press { 50% { transform: scale(.92); } }
+  .form label { grid-column: 1 / -1; display: block; padding: 10px 14px; border-radius: 14px; background: rgba(127,127,140,.1); box-shadow: inset 0 0 0 1px rgba(127,127,140,.18); transition: background .4s, box-shadow .4s; }
+  .form label.half { grid-column: auto; }
+  .form small { display: block; font-size: 12.5px; color: var(--muted); }
+  .form label span { display: block; height: 24px; font-size: 18px; font-weight: 600; opacity: 0; transform: translateX(-8px); transition: opacity .35s, transform .35s; white-space: nowrap; overflow: hidden; }
+  .form label.f { background: rgba(247,168,35,.16); box-shadow: inset 0 0 0 1.5px rgba(247,168,35,.8); }
+  .form label.f span { opacity: 1; transform: none; }
+  /* Crash recovery: the windows shake and go, ↺ turns, they come back */
+  .d-crash .stage { min-height: 220px; }
+  .d-crash .wins { position: relative; width: 300px; height: 170px; }
+  .d-crash .wins i { position: absolute; width: 190px; height: 120px; border-radius: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-border), 0 16px 40px -14px rgba(20,60,30,.35); transition: opacity .45s, transform .45s cubic-bezier(.2,.7,.2,1); }
+  .d-crash .wins i::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22px; border-radius: 16px 16px 0 0; background: linear-gradient(90deg, #22c55e, #14b8a6); opacity: .8; }
+  .d-crash .wins i:nth-child(1) { left: 0; top: 0; } .d-crash .wins i:nth-child(2) { left: 55px; top: 25px; } .d-crash .wins i:nth-child(3) { left: 110px; top: 50px; }
+  .d-crash.shake .wins i { animation: shake .4s; } @keyframes shake { 25% { transform: translateX(-6px) rotate(-1deg); } 75% { transform: translateX(6px) rotate(1deg); } }
+  .d-crash.gone .wins i { opacity: 0; transform: translateY(30px) scale(.9); }
+  .d-crash .spin { position: absolute; font-size: 96px; color: #22c55e; opacity: 0; transition: opacity .3s; }
+  .d-crash.gone .spin { opacity: 1; animation: spin .9s linear infinite reverse; } @keyframes spin { to { rotate: 360deg; } }
+  .d-crash .wins i.back { opacity: 1; transform: none; }
+  @media (max-width: 860px) {
+    .live { grid-template-columns: 1fr; grid-template-areas: "addr" "hello" "mem" "fill" "crash"; }
+    .omni { height: 64px; font-size: 22px; } .omni .chip { font-size: 17px; }
+  }
+
+  /* Feature cards (like Safari's): text on top, the screenshot bleeding off the card's edge */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 64px; text-align: left; }
+  .card { position: relative; display: flex; flex-direction: column; min-height: 620px; overflow: hidden; border-radius: 30px;
+    background: var(--tile); border: 1px solid var(--glass-border); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5); }
+  .card .c-text { padding: 44px 44px 0; position: relative; z-index: 1; }
+  .card h3 { margin: 0 0 10px; font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+  .card .c-text p { margin: 0; max-width: 480px; font-size: 19px; line-height: 1.4; font-weight: 600; letter-spacing: -.015em; color: var(--muted); }
+  .card .c-media { position: relative; flex: 1; margin-top: 40px; min-height: 340px; }
+  .card .c-media img { position: absolute; display: block; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 24px 60px -12px rgba(20,20,40,.45); }
+  .card.wide { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; }
+  /* Profiles: Aurora gradient, the two windows over each other */
+  .c-profiles { background: linear-gradient(135deg, #3a4fd8 0%, #8f56d9 38%, #e4719a 68%, #f7a823 100%); border-color: transparent; }
+  .c-profiles h3, .c-profiles .c-text p { color: #fff; }
+  .c-profiles .c-media img { width: 150%; }
+  .c-profiles .p1 { left: 44px; top: 0; }
+  .c-profiles .p2 { left: 30%; top: 26%; }
+  /* Tab groups: a close-up of the sidebar */
+  .c-groups .c-media img { width: 230%; left: 44px; top: 0; }
+  /* Sites as apps: the app's window and a taskbar with its icon */
+  .c-apps .c-media { background: radial-gradient(90% 80% at 20% 10%, #22305e, transparent 60%), radial-gradient(80% 70% at 90% 100%, #6b2e5c, transparent 60%), #0e1020; margin: 40px 0 0; }
+  .c-apps .c-media img.win { width: 86%; left: 7%; top: 28px; }
+  .c-apps .taskbar { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; gap: 8px; padding: 7px 10px; border-radius: 14px;
+    background: rgba(32,34,46,.75); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+  .c-apps .taskbar img { position: static; width: 30px; height: 30px; border-radius: 7px; box-shadow: none; }
+  .c-apps .taskbar img.on { outline: 2px solid rgba(255,255,255,.18); outline-offset: 3px; }
+  /* Extensions: the popup, close up */
+  .c-ext .c-media img { width: 210%; right: -38%; top: 0; }
+  /* Translation: greetings that turn into bars of text and come back in another language */
+  .c-translate .c-text { flex: 1; padding: 56px 44px; }
+  .c-translate .c-text p.note { margin-top: 18px; font-size: 15px; font-weight: 500; }
+  .langs { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 40px 0; }
+  .langs span { position: relative; display: grid; place-items: center; font-size: clamp(40px, 5vw, 60px); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; transition: opacity .35s, filter .35s; }
+  /* while "translating", the word becomes two bars of text in its color */
+  .langs span::after { content: ""; position: absolute; inset: 24% 4%; opacity: 0; transform: scaleX(.6); transition: opacity .3s, transform .45s cubic-bezier(.2,.7,.2,1);
+    background: linear-gradient(var(--c), var(--c)) left top / 100% 34% no-repeat, linear-gradient(var(--c), var(--c)) left bottom / 64% 34% no-repeat; border-radius: 4px; }
+  .langs span.tr { color: transparent !important; }
+  .langs span.tr::after { opacity: .85; transform: none; }
+  @media (max-width: 860px) {
+    .cards { grid-template-columns: 1fr; }
+    .card { min-height: 560px; }
+    .card.wide { flex-direction: column; align-items: stretch; }
+  }
+
+  /* Reveal on scroll (only with JS, and not when the user prefers less motion) */
+  .js .reveal {
+    opacity: 0; transform: translateY(48px);
+    transition: opacity 1s cubic-bezier(.2,.7,.2,1) var(--d, 0s), transform 1.1s cubic-bezier(.2,.7,.2,1) var(--d, 0s), translate .35s ease;
+  }
+  .js .reveal.zoom { transform: scale(.92); }
+  .js .reveal.from-left { transform: translateX(-90px) rotate(-3deg); }
+  .js .reveal.from-right { transform: translateX(90px) rotate(3deg); }
+  .js .reveal.in { opacity: 1; transform: none; }
+  .tile:hover { translate: 0 -6px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .js .reveal { opacity: 1; transform: none; transition: none; }
+    .tilt .shot { transform: none; }
+    .wipe .top, .wipe .bar { animation: none; }
+    .pin { height: auto; } .pin-stick { position: static; }
+    .frame > *, .js .step { transition: none; transform: none; }
+    .reader.active .page img { animation: none; }
+    .tile:hover { translate: none; }
+    .mini span { animation: none; }
+    .js .mine .avatars img { opacity: 1; animation: none; }
+    .langs span, .langs span::after { transition: none; }
+    .omni .caret, .d-mem .tabs span.zz::after, .d-crash.gone .spin { animation: none; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#top"><img src="img/icon.svg" alt="" />Kona</a>
+    <a class="link" href="#features" data-i18n="nav.features">Features</a>
+    <a class="link" href="#privacy" data-i18n="nav.privacy">Privacy</a>
+    <a class="link" href="#get" data-i18n="nav.install">Install</a>
+    <a class="link" href="https://github.com/ruben-acevedo/kona">GitHub</a>
+    <select id="lang" aria-label="Language">
+      <option value="en">English</option>
+      <option value="pt">Português</option>
+      <option value="es">Español</option>
+    </select>
+    <a class="pill download" href="https://github.com/ruben-acevedo/kona/releases/latest" data-i18n="nav.download">Download</a>
+  </nav>
+</header>
+
+<main id="main" class="wrap">
+  <div class="hero" id="top">
+    <img class="icon reveal" src="img/icon.svg" alt="" />
+    <h1 class="reveal">Kona</h1>
+    <p class="grad reveal" data-i18n="tag">Intelligent design. Improved productivity.</p>
+    <p class="sub reveal" data-i18n="lead">A light, beautiful browser for Windows, with the calm of a well-designed interface and tools made for what you really need.</p>
+    <div class="ctas reveal">
+      <a class="btn download" href="https://github.com/ruben-acevedo/kona/releases/latest" data-i18n="cta">Download for Windows</a>
+      <a class="more" href="#features" data-i18n="more">Take a look ›</a>
+    </div>
+    <p class="meta reveal"><span class="version"></span><span data-i18n="meta">Free and open source · Windows 10 and 11, 64-bit</span></p>
+  </div>
+  <div class="pin hero-pin" data-scrub>
+    <div class="pin-stick tilt reveal">
+      <div class="shot scene" data-scene="hero" role="img" data-i18n-label="alt.hero" aria-label="Kona’s new tab: the Customize panel switching between backgrounds and the light and dark themes">
+        <img class="f on" src="img/scenes/nt-aurora.webp" width="1600" height="1000" alt="" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Scrollytelling: the screenshot stays put while the text steps scroll by, and swaps with each step -->
+  <section class="story" id="features">
+    <div class="story-media">
+      <div class="frame">
+        <div class="scene active" data-scene="tabs" role="img" data-i18n-label="alt.overview" aria-label="The tab overview opening, and the selection moving from tab to tab">
+          <img class="f on" src="img/scenes/tab-1.webp" width="1200" height="750" alt="" />
+        </div>
+        <!-- Reader: the window stays put and the article scrolls inside the tab, below the bar -->
+        <div class="reader">
+          <img src="img/reader.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="alt.reader" alt="Reader showing a travel magazine article about Hawaii, with a big photo, in a clean, dark layout" />
+          <div class="page"><img src="img/reader-scroll.webp" width="1000" height="3750" loading="lazy" alt="" /></div>
+        </div>
+        <div class="scene" data-scene="sidebar" role="img" data-i18n-label="alt.sidebar" aria-label="The sidebar opened and navigated with the keyboard: tabs, groups, Favorites, Reading List and the profiles menu">
+          <img class="f on" src="img/scenes/side-01.webp" width="1200" height="750" loading="lazy" alt="" />
+        </div>
+      </div>
+    </div>
+    <div class="story-text">
+      <div class="step active">
+        <p class="eyebrow" data-i18n="c1.e">Tab overview</p>
+        <h2 data-i18n="c1.h">All your tabs.<br />At a glance.</h2>
+        <p class="sub" data-i18n="c1.p">Press <kbd>Alt</kbd>+<kbd>V</kbd> and every tab appears as a live thumbnail. Pick one with the arrow keys.</p>
+      </div>
+      <div class="step">
+        <p class="eyebrow" data-i18n="c2.e">Reader</p>
+        <h2 data-i18n="c2.h">Just the words.</h2>
+        <p class="sub" data-i18n="c2.p">Reader turns any article into a clean page, with 8 fonts, 4 backgrounds and <i>Listen to Page</i>.</p>
+      </div>
+      <div class="step">
+        <p class="eyebrow" data-i18n="c3.e">Sidebar</p>
+        <h2 data-i18n="c3.h">Everything within reach.</h2>
+        <p class="sub" data-i18n="c3.p">Tabs, groups, favorites, reading list, downloads and history, all in one place. <kbd>Alt</kbd>+<kbd>Z</kbd> opens it, and the arrow keys take you anywhere.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="center" id="organize">
+    <p class="eyebrow reveal" data-i18n="or.e">Organization</p>
+    <h2 class="reveal" data-i18n="or.h">Organized your way.</h2>
+    <div class="cards">
+      <article class="card c-profiles reveal">
+        <div class="c-text"><h3 data-i18n="o1.h">Profiles</h3><p data-i18n="o1">Keep work and home apart. Each profile has its own sign-ins, extensions, history and favorites, in its own window.</p></div>
+        <div class="c-media" role="img" data-i18n-label="alt.profiles" aria-label="Two Kona windows, one in the Personal profile and one in the Work profile">
+          <img class="p1" src="img/cards/profile-personal.webp" width="1600" height="1000" loading="lazy" alt="" />
+          <img class="p2" src="img/cards/profile-work.webp" width="1600" height="1000" loading="lazy" alt="" />
+        </div>
+      </article>
+      <article class="card c-groups reveal">
+        <div class="c-text"><h3 data-i18n="o2.h">Tab groups</h3><p data-i18n="o2">Save sets of tabs under a name, like a trip or a project, and switch between them from the sidebar.</p></div>
+        <div class="c-media"><img src="img/cards/groups.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="alt.groups" alt="The sidebar with the tab groups Trip to Hawaiʻi, Dinner ideas and Studio clients" /></div>
+      </article>
+      <article class="card c-apps reveal">
+        <div class="c-text"><h3 data-i18n="o3.h">Sites as apps</h3><p data-i18n="o3">Install a site and it gets its own window, a Start menu icon and a place on the taskbar.</p></div>
+        <div class="c-media">
+          <img class="win" src="img/cards/app.webp" width="1600" height="1059" loading="lazy" data-i18n-alt="alt.app" alt="A photography site open as an app, in its own window without an address bar" />
+          <div class="taskbar" aria-hidden="true"><img src="img/icon.svg" alt="" /><img class="on" src="img/cards/app-icon.png" alt="" /></div>
+        </div>
+      </article>
+      <article class="card c-ext reveal">
+        <div class="c-text"><h3 data-i18n="o4.h">Extensions</h3><p data-i18n="o4">Add extensions from the Chrome Web Store. They get a button on the toolbar, with their popups and menus.</p></div>
+        <div class="c-media"><img src="img/cards/extension.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="alt.ext" alt="A notes extension’s popup open over a recipe page" /></div>
+      </article>
+      <article class="card wide c-translate reveal">
+        <div class="c-text"><h3 data-i18n="o5.h">Translation</h3><p data-i18n="o5">Read any site in your language. Translate the whole page in one click, or always for a language.</p><p class="note" data-i18n="o5.n">Uses Google Translate, only when you ask.</p></div>
+        <div class="langs" aria-hidden="true">
+          <span style="--c: #0a84ff; color: #0a84ff">Hello</span>
+          <span style="--c: #e5322d; color: #e5322d">Hola</span>
+          <span style="--c: #0f9d8a; color: #0f9d8a">Bonjour</span>
+          <span style="--c: #7a5af8; color: #7a5af8">Olá</span>
+          <span style="--c: #f7a823; color: #f7a823">Hallo</span>
+          <span style="--c: #e5609a; color: #e5609a">Ciao</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="center" id="compat">
+    <p class="eyebrow reveal" data-i18n="ch.e">Compatibility</p>
+    <h2 class="reveal" data-i18n="ch.h">Every frame,<br />in true color.</h2>
+    <p class="sub reveal" data-i18n="ch.p">Kona runs the same engine as Google Chrome. Netflix, Prime Video and Disney+ play just like there, with the colors the way they were graded.</p>
+    <div class="screen-demo reveal zoom">
+<div class="laptop" role="img" aria-label="A laptop playing an action movie in 4K and HDR on a streaming site">
+<style>
+.laptop{position:relative;width:100%;max-width:1000px;margin:0 auto;padding-bottom:3.5%;container-type:inline-size;color:#fff;line-height:1;
+  font-family:-apple-system,"Inter","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.laptop *{box-sizing:border-box;margin:0}
+.laptop__lid{position:relative;width:81%;margin:0 auto;padding:1.15cqw 1.15cqw 1.35cqw;background:#050506;
+  border-radius:1.9cqw 1.9cqw .45cqw .45cqw;
+  box-shadow:0 0 0 .1cqw #23252a,0 0 0 .3cqw #565a63,0 0 0 .36cqw #2a2c31,inset 0 0 .2cqw rgba(255,255,255,.14)}
+.laptop__cam{position:absolute;top:.4cqw;left:50%;width:.36cqw;height:.36cqw;margin-left:-.18cqw;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#3c4a66,#10131b 60%)}
+.laptop__screen{position:relative;aspect-ratio:16/10;overflow:hidden;border-radius:.3cqw;background:#000}
+.laptop__screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.laptop__base{position:relative;height:1.95cqw;margin-top:.3cqw;
+  background:linear-gradient(90deg,rgba(0,0,0,.4),transparent 5%,transparent 95%,rgba(0,0,0,.4)),
+    linear-gradient(#a4a8b1 0,#6b6f78 9%,#4a4d55 45%,#2b2d32 80%,#17181b 100%);
+  border-radius:.35cqw .35cqw 1.9cqw 1.9cqw / .35cqw .35cqw 1.5cqw 1.5cqw;
+  box-shadow:inset 0 .07cqw 0 rgba(255,255,255,.55),inset 0 -.1cqw .15cqw rgba(0,0,0,.5)}
+.laptop__base::before{content:"";position:absolute;top:0;left:50%;width:15%;height:38%;transform:translateX(-50%);
+  background:linear-gradient(#1d1e22,#3b3d44);border-radius:0 0 .9cqw .9cqw;box-shadow:inset 0 .1cqw .2cqw rgba(0,0,0,.6)}
+.laptop__base::after{content:"";position:absolute;left:3%;right:3%;top:92%;height:3.4cqw;z-index:-1;filter:blur(.7cqw);
+  background:radial-gradient(50% 100% at 50% 0,rgba(14,18,48,.42),transparent 72%)}
+.laptop__ui{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;
+  background:linear-gradient(rgba(0,0,0,.38),transparent 20%,transparent 76%,rgba(0,0,0,.5))}
+.laptop__top,.laptop__row{display:flex;align-items:center;gap:1cqw}
+.laptop__top{padding:1.5cqw 1.9cqw}
+.laptop__brand{font-size:1.15cqw;font-weight:800;letter-spacing:.26em;color:#f7a823}
+.laptop__sep{width:1px;height:1.3cqw;background:rgba(255,255,255,.3)}
+.laptop__title{font-size:1.3cqw;font-weight:600;opacity:.95}
+.laptop__pills{margin-left:auto;display:flex;gap:.5cqw}
+.laptop__pills span{font-size:.82cqw;font-weight:700;letter-spacing:.07em;padding:.32cqw .62cqw;border-radius:9cqw;
+  border:1px solid rgba(255,255,255,.45);color:rgba(255,255,255,.92);background:rgba(0,0,0,.28)}
+.laptop__pills span:nth-child(2){border-color:#f7a823;color:#f7a823}
+.laptop__bottom{padding:0 1.9cqw 1.3cqw}
+.laptop__track{height:.28cqw;margin-bottom:.95cqw;border-radius:1cqw;background:rgba(255,255,255,.24)}
+.laptop__fill{position:relative;width:58.63%;height:100%;border-radius:inherit;background:#f7a823;transition:width 1s linear}
+.laptop__fill::after{content:"";position:absolute;right:-.42cqw;top:50%;width:.84cqw;height:.84cqw;margin-top:-.42cqw;
+  border-radius:50%;background:#fff;box-shadow:0 0 .5cqw rgba(0,0,0,.6)}
+.laptop__row svg{width:1.7cqw;height:1.7cqw;fill:currentColor;opacity:.92}
+.laptop__row svg:last-child{margin-left:auto}
+.laptop__time{margin-left:.3cqw;font-size:1cqw;font-variant-numeric:tabular-nums;opacity:.85}
+</style>
+<div class="laptop__lid">
+  <i class="laptop__cam"></i>
+  <div class="laptop__screen">
+    <canvas></canvas>
+    <div class="laptop__ui">
+      <div class="laptop__top">
+        <span class="laptop__brand">VANTAGE</span><i class="laptop__sep"></i><span class="laptop__title">Nightline</span>
+        <div class="laptop__pills"><span>4K</span><span>HDR</span><span>5.1</span></div>
+      </div>
+      <div class="laptop__bottom">
+        <div class="laptop__track"><div class="laptop__fill"></div></div>
+        <div class="laptop__row">
+          <svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path d="M15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span class="laptop__time">1:12:48 / 2:04:10</span>
+          <svg viewBox="0 0 24 24"><path d="M5 9.5V5h4.5M14.5 5H19v4.5M19 14.5V19h-4.5M9.5 19H5v-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="laptop__base"></div>
+<script>
+(function () {
+  var root = document.currentScript && document.currentScript.closest('.laptop'); if (!root) return;
+  var cv = root.querySelector('canvas'), ctx = cv.getContext('2d');
+  var F = document.createElement('canvas'), g = F.getContext('2d'); // fresh frame; the visible canvas blends frames for motion blur
+  var fill = root.querySelector('.laptop__fill'), clock = root.querySelector('.laptop__time');
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var VW = 1600, VH = 1000, HY = 455, TAU = Math.PI * 2, SPD = 34, CARZ = 2.45, STILL_T = 7.2; // STILL_T: swerve + blast together
+  var raf = 0, vis = false, fresh = true, lastSec = -1, curve = 0, camX = 0, ZS = [], z0;
+  for (z0 = .62; z0 < 140; z0 *= 1.22) ZS.push(z0);
+  var BODY = new Path2D('M-98-14Q-108-40-102-62Q-98-76-70-80L-52-112Q0-122 52-112L70-80Q98-76 102-62Q108-40 98-14Z');
+  var GLASS = new Path2D('M-47-107Q0-115 47-107L60-84L-60-84Z');
+
+  function rnd(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function mod(a, n) { return ((a % n) + n) % n; }
+
+  function skyline(seed, col, hmin, hmax, lit) { // one tileable strip of buildings, drawn once
+    var c = document.createElement('canvas'), x = c.getContext('2d'), X = 0, i = 0, pal = ['#7fe9ff', '#ff5fa8', '#ffd28a', '#e8f4ff'];
+    c.width = 2048; c.height = 380;
+    while (X < 2048) {
+      var w = Math.min(34 + rnd(seed + i) * 70, 2048 - X), h = hmin + Math.pow(rnd(seed + i + .5), 1.6) * (hmax - hmin), top = 380 - h;
+      x.fillStyle = col; x.fillRect(X, top, w + 1, h);
+      if (rnd(seed + i + .3) > .6) x.fillRect(X + w * .28, top - 14, w * .44, 14);
+      if (rnd(seed + i + .7) > .75) { x.fillRect(X + w / 2 - 1, top - 42, 2, 42); x.fillStyle = '#ff3b4e'; x.fillRect(X + w / 2 - 2, top - 45, 4, 4); }
+      var wc = pal[(rnd(seed + i + .9) * 4) | 0];
+      for (var yy = top + 8; yy < 374; yy += 9) for (var xx = X + 5; xx < X + w - 6; xx += 7)
+        if (rnd(xx * 13.7 + yy * 7.3 + seed) < lit) { x.globalAlpha = .3 + rnd(xx + yy * 3.1) * .7; x.fillStyle = wc; x.fillRect(xx, yy, 3.5, 4.5); }
+      x.globalAlpha = 1;
+      if (rnd(seed + i + .2) > .78) { var nc = pal[i % 2]; x.shadowColor = nc; x.shadowBlur = 16; x.fillStyle = nc; x.fillRect(X + w * .16, top + h * .14, 4, h * .32); x.shadowBlur = 0; }
+      X += w + (rnd(seed + i + .1) > .7 ? 7 : 0); i++;
+    }
+    return c;
+  }
+  var SKY = [skyline(3, '#122766', 70, 215, .1), skyline(41, '#0a1540', 80, 300, .2), skyline(87, '#040916', 40, 170, .3)];
+  var NOISE = (function () {
+    var c = document.createElement('canvas'), x = c.getContext('2d'), d = x.createImageData(160, 160), i;
+    c.width = c.height = 160;
+    for (i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = 255; }
+    x.putImageData(d, 0, 0); return g.createPattern(c, 'repeat');
+  })();
+
+  // world (lateral x, depth z, height h) -> screen; the road bends toward the horizon by `curve`
+  function P(x, z, h) { var s = 1 / z, k = 1 - Math.min(s, 1); return [800 + curve * k * k * 240 + (x - camX) * 900 * s, HY + (1 - (h || 0)) * 530 * s]; }
+  function carX(t) { var e = Math.floor(t / 6.5), s = t - e * 6.5, k = s < 1 ? Math.sin(s * Math.PI) : 0; return .22 * Math.sin(t * .7) + .08 * Math.sin(t * 1.9) + (e % 2 ? 1 : -1) * k * k * .38; }
+  function rr(x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fill(); }
+  function glow(x, y, r, rgb, a, sy) {
+    if (r < .6 || a <= .004) return;
+    g.save(); g.translate(x, y); g.scale(1, sy || 1);
+    var G = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    G.addColorStop(0, 'rgba(' + rgb + ',' + Math.min(1, a) + ')'); G.addColorStop(.25, 'rgba(' + rgb + ',' + Math.min(1, a) * .42 + ')'); G.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = G; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
+  }
+  function ribbon(xa, ha, xb, hb, style) { // a strip that follows the road from the camera to the horizon
+    var i, p; g.beginPath();
+    for (i = 0; i < ZS.length; i++) { p = P(xa, ZS[i], ha); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }
+    for (i = ZS.length; i--;) { p = P(xb, ZS[i], hb); g.lineTo(p[0], p[1]); }
+    g.fillStyle = style; g.fill();
+  }
+  function light(x, z, h, rgb, str, dz) { // a light with its streak, bloom, lens flare and wet-road reflection
+    var s = 1 / z, p = P(x, z, h), q = P(x, z + dz, h), r = P(x, z, 0), a = Math.min(1, z / 1.4) * Math.min(1, 34 / z);
+    g.strokeStyle = 'rgba(' + rgb + ',' + .5 * a + ')'; g.lineWidth = Math.max(1, 9 * s * str); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+    glow(p[0], p[1], (6 + 150 * s) * str, rgb, a); glow(p[0], p[1], (2 + 46 * s) * str, '255,255,255', a);
+    glow(p[0], p[1], (30 + 520 * s) * str, rgb, .32 * a, .045); glow(r[0], r[1], (10 + 260 * s) * str, rgb, .2 * a, .3);
+  }
+
+  function car(x, y, k, roll, fl, brake) {
+    var s, a = .75 + .25 * brake;
+    g.save(); g.translate(x, y); g.scale(k, k);
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.ellipse(0, 0, 120, 13, 0, 0, TAU); g.fill();
+    g.rotate(roll);
+    g.fillStyle = '#020308'; rr(-104, -36, 30, 36, 7); rr(74, -36, 30, 36, 7);
+    var B = g.createLinearGradient(0, -120, 0, -10); B.addColorStop(0, '#1d2a4d'); B.addColorStop(.3, '#0b1124'); B.addColorStop(1, '#030409');
+    g.fillStyle = B; g.fill(BODY);
+    var E = g.createLinearGradient(-105, 0, 105, 0); // city rim light: teal from the left, magenta from the right
+    E.addColorStop(0, 'rgba(90,230,255,.95)'); E.addColorStop(.3, 'rgba(90,230,255,.1)'); E.addColorStop(.7, 'rgba(255,80,170,.1)'); E.addColorStop(1, 'rgba(255,80,170,.95)');
+    g.strokeStyle = E; g.lineWidth = 1.8; g.stroke(BODY);
+    if (fl) { // the blast lights one flank
+      var O = g.createLinearGradient(fl > 0 ? 105 : -105, 0, 0, 0);
+      O.addColorStop(0, 'rgba(255,160,60,' + Math.min(1, Math.abs(fl) * 1.6) + ')'); O.addColorStop(1, 'rgba(255,160,60,0)');
+      g.strokeStyle = O; g.lineWidth = 4; g.stroke(BODY); g.globalAlpha = .3; g.fillStyle = O; g.fill(BODY); g.globalAlpha = 1;
+    }
+    var G = g.createLinearGradient(0, -114, 0, -82); G.addColorStop(0, '#2a5c96'); G.addColorStop(1, '#0a1630'); g.fillStyle = G; g.fill(GLASS);
+    g.fillStyle = '#010206'; rr(-58, -30, 116, 14, 4);
+    g.fillStyle = '#ff1f3a'; rr(-95, -72, 190, 6, 3); g.fillStyle = '#ffd0d0'; rr(-95, -72, 50, 6, 3); rr(45, -72, 50, 6, 3);
+    g.globalCompositeOperation = 'lighter';
+    for (s = -1; s < 2; s += 2) { glow(s * 70, -69, 62, '255,25,50', a); glow(s * 70, -69, 340, '255,40,70', .5 * a, .035); glow(s * 70, 12, 72, '255,20,45', .3 * a, .45); }
+    g.restore();
+  }
+
+  function draw(t) {
+    var W = cv.width, H = cv.height, i, k, m, z, x, p, q, s, a;
+    if (!W) return;
+    var ev = Math.floor(t / 6.5), sw = t - ev * 6.5, dir = ev % 2 ? 1 : -1, swk = sw < 1 ? Math.pow(Math.sin(sw * Math.PI), 2) : 0; // swerve
+    var ei = Math.floor((t + 4.25) / 11), ea = t + 4.25 - ei * 11, es = ei % 2 ? 1 : -1; // roadside blast
+    var I = ea < 1.45 ? Math.exp(-ea * 1.7) * (1 - Math.exp(-ea * 25)) : 0;
+    var head = Math.sin(t * .19) * 4.2 + Math.sin(t * .31 + 1) * 1.45, cx = carX(t), roll = (carX(t + .06) - carX(t - .06)) * .9;
+    curve = Math.cos(t * .19) * .8 + Math.cos(t * .31 + 1) * .45; camX = cx * .45;
+    var amp = 1 + I * 3.5 + swk * 1.5, vx = 800 + curve * 240;
+
+    g.setTransform(W / VW, 0, 0, H / VH, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.translate(800 + (Math.sin(t * 37) + Math.sin(t * 23.3)) * amp, 500 + (Math.sin(t * 41) + Math.sin(t * 29.7)) * amp * .8);
+    g.scale(1.035, 1.035); g.rotate(roll * .025 + Math.sin(t * 31) * amp * .0004); g.translate(-800, -500);
+
+    var S = g.createLinearGradient(0, -20, 0, HY); S.addColorStop(0, '#01020a'); S.addColorStop(.45, '#04103a'); S.addColorStop(.8, '#0b2f73'); S.addColorStop(1, '#1d55a6');
+    g.fillStyle = S; g.fillRect(-40, -40, VW + 80, HY + 42);
+    g.globalCompositeOperation = 'lighter';
+    glow(vx, HY, 700, '255,40,140', .8, .5); glow(vx, HY + 6, 340, '255,140,60', .8, .3); glow(vx - 560, HY, 560, '0,200,220', .42, .45); glow(vx + 620, HY, 420, '120,60,255', .25, .4);
+    g.globalCompositeOperation = 'source-over';
+    var Hz = g.createLinearGradient(0, HY - 230, 0, HY); Hz.addColorStop(0, 'rgba(255,60,150,0)'); Hz.addColorStop(1, 'rgba(255,70,150,.2)');
+    for (i = 0; i < 3; i++) { // parallax skyline, far to near, with haze between layers
+      var sc = [.8, 1, 1.3][i], w = 2048 * sc, ox = mod(-head * [60, 95, 150][i] + i * 500, w);
+      for (x = -ox - w; x < VW + 40; x += w) if (x + w > -40) g.drawImage(SKY[i], x, HY - 380 * sc + 2, w, 380 * sc);
+      if (i < 2) { g.fillStyle = Hz; g.fillRect(-40, HY - 230, VW + 80, 232); }
+    }
+    var R = g.createLinearGradient(0, HY, 0, VH); R.addColorStop(0, '#421656'); R.addColorStop(.07, '#12123c'); R.addColorStop(.5, '#070a1c'); R.addColorStop(1, '#04050d');
+    g.fillStyle = R; g.fillRect(-40, HY, VW + 80, VH - HY + 40);
+    g.save(); g.translate(0, 2 * HY); g.scale(1, -.7); g.globalAlpha = .32; // wet asphalt mirrors the skyline
+    ox = mod(-head * 95 + 500, 2048); for (x = -ox - 2048; x < VW + 40; x += 2048) g.drawImage(SKY[1], x, HY - 378);
+    g.restore(); g.fillStyle = R; g.globalAlpha = .45; g.fillRect(-40, HY + 60, VW + 80, VH); g.globalAlpha = 1;
+    ribbon(-1.95, 0, 1.95, 0, 'rgba(46,70,140,.2)'); ribbon(-5.2, 0, -2.5, 0, 'rgba(46,70,140,.14)');
+    g.globalCompositeOperation = 'lighter'; glow(vx, HY + 4, 580, '255,60,150', .3, .2); g.globalCompositeOperation = 'source-over';
+    ribbon(-1.97, 0, -1.89, 0, 'rgba(255,190,90,.8)'); ribbon(1.89, 0, 1.97, 0, 'rgba(230,240,255,.75)');
+    for (m = -1; m < 2; m += 2) for (k = 0; k < 20; k++) { // lane dashes rushing at the camera
+      z = .7 + mod(k * 4.5 - t * SPD, 90); p = P(m * .65 - .05, z); q = P(m * .65 + .05, z + 2.9);
+      var p2 = P(m * .65 + .05, z), q2 = P(m * .65 - .05, z + 2.9);
+      g.fillStyle = 'rgba(240,246,255,' + Math.min(1, 12 / z) + ')';
+      g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p2[0], p2[1]); g.lineTo(q[0], q[1]); g.lineTo(q2[0], q2[1]); g.fill();
+    }
+    ribbon(-2.3, 0, -2.3, .3, '#080c20'); ribbon(-2.3, .3, -2.3, .34, 'rgba(110,225,255,.55)'); // neon-capped barriers
+    ribbon(2.3, 0, 2.3, .3, '#080c20'); ribbon(2.3, .3, 2.3, .34, 'rgba(255,90,180,.55)');
+
+    for (k = 0; k < 3; k++) { // slower traffic we overtake
+      z = 1.3 + mod(k * 29 + 5 - t * 8, 80); x = k % 2 ? 1.3 : -1.3; p = P(x - .44, z, .66); q = P(x + .44, z, 0);
+      g.fillStyle = '#04060e'; rr(p[0], p[1], q[0] - p[0], q[1] - p[1], (q[0] - p[0]) * .14);
+      g.globalCompositeOperation = 'lighter'; light(x - .3, z, .42, '255,30,50', .7, .2); light(x + .3, z, .42, '255,30,50', .7, .2); g.globalCompositeOperation = 'source-over';
+    }
+    g.globalCompositeOperation = 'lighter';
+    for (k = 0; k < 10; k++) { z = .8 + mod(k * 9 - t * SPD, 90); light(2.5, z, 1.55, '120,235,255', 2, 2.2); light(-2.3, z + 4.5, 1.55, '255,170,80', 2, 2.2); } // street lamps
+    for (k = 0; k < 5; k++) { // oncoming headlights
+      z = 1 + mod(k * 23 + k * k * 7 - t * 62, 115); x = k % 2 ? -3.1 : -4.3;
+      light(x - .33, z, .45, '215,235,255', 1.5, 2.6); light(x + .33, z, .45, '215,235,255', 1.5, 2.6);
+    }
+    if (I > 0) { // fireball approaching on the roadside, washing the whole frame orange
+      z = Math.max(24 - 16 * ea, 1.2); p = P(es * 3.6, z, .8); var r = (1.5 + ea * 3) * 700 / z;
+      glow(p[0], p[1], 1500, '255,110,30', .55 * I); glow(p[0], p[1], r * 2.4, '255,90,20', .8 * I + .1);
+      for (m = 0; m < 7; m++) glow(p[0] + (rnd(m + ei) - .5) * r * 1.4, p[1] - rnd(m + .5 + ei) * r * (.6 + ea), r * (.35 + rnd(m + .2) * .4), '255,' + (120 + m * 15) + ',40', I * 1.2);
+      glow(p[0], p[1], r, '255,190,80', I * 1.6); glow(p[0], p[1], r * .45, '255,250,230', I * 2); glow(p[0], p[1], r * 5, '255,160,70', .5 * I, .04);
+    }
+    g.globalCompositeOperation = 'source-over';
+    p = P(cx, CARZ); car(p[0], p[1], 900 / CARZ * .47 / 100, roll * .5, I * es, swk);
+
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    if (sw > .2 && sw < 1.3) { // sparks thrown back from the outer wheel during the swerve
+      var wx = cx + dir * .42; p = P(wx, CARZ); glow(p[0], p[1], 46, '255,190,100', swk * .8);
+      for (m = 0; m < 36; m++) {
+        var b = .22 + rnd(m + ev * 9.1) * .55, age = sw - b; if (age <= 0 || age > .5) continue;
+        for (i = 0; i < 2; i++) {
+          a = age - i * .03; if (a < 0) a = 0;
+          s = P(carX(ev * 6.5 + b) + dir * .42 + (rnd(m * 3.3 + ev) - .5) * 1.8 * a - dir * .3 * a, Math.max(.5, CARZ - a * 2.5 - a * a * 4), Math.max(0, (1.2 + rnd(m * 1.7) * 2.2) * a - 5 * a * a));
+          if (i) g.lineTo(s[0], s[1]); else { g.beginPath(); g.moveTo(s[0], s[1]); }
+        }
+        g.strokeStyle = 'rgba(255,' + (170 + rnd(m) * 80 | 0) + ',90,' + (1 - age / .5) + ')'; g.lineWidth = 1 + 5 * age; g.stroke();
+      }
+    }
+    g.setTransform(W / VW, 0, 0, H / VH, 0, 0); g.globalCompositeOperation = 'source-over'; // grade: vignette + soft letterbox
+    var V = g.createRadialGradient(800, 520, 320, 800, 520, 1050); V.addColorStop(0, 'rgba(0,0,0,0)'); V.addColorStop(1, 'rgba(0,0,8,.72)');
+    g.fillStyle = V; g.fillRect(0, 0, VW, VH);
+    var LB = g.createLinearGradient(0, 0, 0, VH); LB.addColorStop(0, 'rgba(0,0,0,.9)'); LB.addColorStop(.08, 'rgba(0,0,0,.6)'); LB.addColorStop(.17, 'rgba(0,0,0,0)');
+    LB.addColorStop(.85, 'rgba(0,0,0,0)'); LB.addColorStop(.93, 'rgba(0,0,0,.6)'); LB.addColorStop(1, 'rgba(0,0,0,.9)');
+    g.fillStyle = LB; g.fillRect(0, 0, VW, VH);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'overlay'; g.globalAlpha = .13; // film grain
+    x = Math.random() * 160 | 0; z = Math.random() * 160 | 0; g.translate(-x, -z); g.fillStyle = NOISE; g.fillRect(x, z, W, H);
+
+    ctx.globalAlpha = fresh ? 1 : .65; ctx.drawImage(F, 0, 0); fresh = false; // temporal blend = motion trails
+  }
+
+  function tick(now) {
+    raf = 0; if (!vis || document.hidden) return;
+    var t = now / 1000, sec = Math.floor(t) % 1800, c = 4368 + sec, mm = c % 3600 / 60 | 0, ss = c % 60;
+    draw(t);
+    if (sec !== lastSec) { lastSec = sec; clock.textContent = (c / 3600 | 0) + ':' + (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss + ' / 2:04:10'; fill.style.width = (c / 74.5).toFixed(3) + '%'; }
+    raf = requestAnimationFrame(tick);
+  }
+  function kick() { if (!still && vis && !document.hidden && !raf) raf = requestAnimationFrame(tick); }
+  function size() {
+    var r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(r.width * d), h = Math.round(r.height * d);
+    if (!w || !h || (w === cv.width && h === cv.height)) return;
+    cv.width = F.width = w; cv.height = F.height = h; fresh = true;
+    draw(still ? STILL_T : performance.now() / 1000);
+  }
+  new ResizeObserver(size).observe(cv);
+  new IntersectionObserver(function (e) { vis = e[e.length - 1].isIntersecting; kick(); }).observe(root);
+  document.addEventListener('visibilitychange', kick);
+  size();
+})();
+</script>
+</div>
+    </div>
+    <div class="bento">
+      <div class="tile reveal"><p class="big grad">4K</p><p class="small" data-i18n="k1">streaming, on the sites that offer it.</p></div>
+      <div class="tile reveal"><p class="big grad">HDR</p><p class="small" data-i18n="k2">brighter highlights and deeper blacks on HDR screens.</p></div>
+      <div class="tile reveal"><p class="big grad">P3</p><p class="small" data-i18n="k3">wide color: every shade your screen can show.</p></div>
+    </div>
+  </section>
+
+  <section class="center" id="privacy">
+    <p class="eyebrow reveal" data-i18n="p.e">Privacy and security</p>
+    <h2 class="reveal" data-i18n="p.h">Your browsing<br />stays yours.</h2>
+    <p class="sub reveal" data-i18n="p.p">Dangerous sites are stopped before they open, checked right on your computer, so your browsing never leaves it.</p>
+    <div class="bento">
+      <div class="tile reveal"><p class="big grad">500,000</p><p class="small" data-i18n="st1">dangerous sites checked on your device, not in the cloud.</p></div>
+      <div class="tile reveal"><p class="big grad">HTTPS</p><p class="small" data-i18n="st2">first, with encrypted DNS and Global Privacy Control.</p></div>
+      <div class="tile reveal"><p class="big grad">0</p><p class="small" data-i18n="st3">third-party cookies allowed by default.</p></div>
+    </div>
+    <div class="still reveal zoom">
+        <div class="shot scene" data-scene="site" role="img" data-i18n-label="alt.site" aria-label="The site panel opening from the lock icon, with JavaScript, pop-ups and cookies settings">
+          <img class="f on" src="img/scenes/lp-1.webp" width="1200" height="750" loading="lazy" alt="" />
+        </div>
+    </div>
+  </section>
+
+  <section class="center">
+    <p class="eyebrow reveal" data-i18n="s.e">Intelligence</p>
+    <h2 class="reveal" data-i18n="s.h">Smart where it counts.</h2>
+    <div class="live">
+      <div class="demo d-addr reveal" data-demo="addr">
+        <div class="stage" aria-hidden="true">
+          <div class="omni">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+            <span class="chip"><i>▶</i>YouTube</span><span class="typed"></span><span class="caret"></span>
+            <kbd class="tabkey">Tab ⇥</kbd>
+          </div>
+          <ul class="sugg"><li><b></b><span>lofi beats to study to</span></li><li><b></b><span>lofi hip hop radio</span></li><li><b></b><span>lofi jazz café</span></li></ul>
+        </div>
+        <div class="d-text"><p class="k" data-i18n="t3.k">Address bar</p><p data-i18n="t3">Type a shortcut, press Tab, and search the site right there.</p></div>
+      </div>
+      <div class="demo d-hello reveal" data-demo="hello">
+        <div class="stage" aria-hidden="true">
+          <div class="ring"><svg viewBox="0 0 64 64"><path d="M20 26a12 12 0 0 1 24 0v4"/><path d="M16 34v-8a16 16 0 0 1 32 0v10"/><path d="M26 44c1.5-3 2-6 2-10v-8a4 4 0 0 1 8 0v8c0 6-1 10-3 14"/><path d="M32 30v4c0 7-2 12-5 16"/><path d="M40 38c0 5-1 9-3 13"/><path d="M22 40c1-2 1.5-4 1.5-7"/></svg><i class="scan"></i><b class="ok">✓</b></div>
+          <div class="pw"><span class="dots">••••••••••</span><span class="plain">sunset-cove-42</span></div>
+        </div>
+        <div class="d-text"><p class="k">Windows Hello</p><p data-i18n="t1">Passwords built in, encrypted by Windows and unlocked with your face or fingerprint.</p></div>
+      </div>
+      <div class="demo d-mem reveal" data-demo="mem">
+        <div class="stage" aria-hidden="true">
+          <div class="tabs"><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="meter"><b class="num">1.8</b><small>GB</small></div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="d-text"><p class="k" data-i18n="t2.k">Memory Saver</p><p data-i18n="t2">Idle tabs go to sleep and give memory back. They wake up the moment you click.</p></div>
+      </div>
+      <div class="demo d-fill reveal" data-demo="fill">
+        <div class="stage" aria-hidden="true">
+          <div class="form">
+            <span class="fillbtn" data-i18n="af.b">Autofill</span>
+            <label><small data-i18n="af.1">Name</small><span>Leilani Kahale</span></label>
+            <label><small data-i18n="af.2">Address</small><span>1250 Ala Moana Blvd</span></label>
+            <label class="half"><small data-i18n="af.3">City</small><span>Honolulu</span></label>
+            <label class="half"><small data-i18n="af.4">ZIP code</small><span>96814</span></label>
+            <label><small data-i18n="af.5">Card</small><span>•••• •••• •••• 4821</span></label>
+          </div>
+        </div>
+        <div class="d-text"><p class="k" data-i18n="t4.k">Autofill</p><p data-i18n="t4">Addresses and cards filled in for you on checkout forms.</p></div>
+      </div>
+      <div class="demo d-crash reveal" data-demo="crash">
+        <div class="stage" aria-hidden="true">
+          <div class="wins"><i></i><i></i><i></i></div>
+          <b class="spin">↺</b>
+        </div>
+        <div class="d-text"><p class="k" data-i18n="t5.k">Crash recovery</p><p data-i18n="t5">If something goes wrong, every window comes back with its tabs.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="center">
+    <p class="eyebrow reveal" data-i18n="th.e">Themes</p>
+    <h2 class="reveal" data-i18n="th.h">Light or dark.<br />Your call.</h2>
+    <p class="sub reveal" data-i18n="th.p">Follow Windows or pick a side, and give the new tab Aurora, a solid color or your own photo.</p>
+    <div class="shot wipe reveal zoom" role="img" data-i18n-label="alt.wipe" aria-label="The new tab in the light and dark themes, side by side">
+      <img src="img/scenes/nt-aurora.webp" width="1600" height="1000" loading="lazy" alt="" />
+      <img class="top" src="img/scenes/nt-light.webp" width="1600" height="1000" loading="lazy" alt="" />
+      <i class="bar"></i>
+    </div>
+  </section>
+
+  <section class="center">
+    <p class="eyebrow reveal" data-i18n="my.e">Personalization</p>
+    <h2 class="reveal" data-i18n="my.h">Make it yours.</h2>
+    <div class="pair">
+      <div class="tile reveal mine">
+        <!-- the new tab with photos of the person's own as the wallpaper, taking turns -->
+        <div class="mini" aria-hidden="true">
+          <span style="background: center / cover url(img/walls/photo-1.webp)"></span>
+          <span style="background: center / cover url(img/walls/photo-2.webp)"></span>
+          <span style="background: center / cover url(img/walls/photo-3.webp)"></span>
+          <span style="background: center / cover url(img/walls/photo-4.webp)"></span>
+          <span style="background: center / cover url(img/walls/photo-5.webp)"></span>
+          <span style="background: center / cover url(img/walls/photo-6.webp)"></span>
+          <i class="favs"><b></b><b></b><b></b><b></b><b></b><b></b></i>
+        </div>
+        <p class="k" data-i18n="my1.k">Your own background</p>
+        <p data-i18n="my1">Aurora, solid colors or any photo of yours on the new tab.</p>
+      </div>
+      <div class="tile reveal mine">
+        <div class="avatars" aria-hidden="true">
+          <img src="img/avatars/pine-glasses.svg" alt="" /><img src="img/avatars/dog-collie.svg" alt="" /><img src="img/avatars/cat-orange.svg" alt="" /><img src="img/avatars/soccer-brazil.svg" alt="" />
+          <img src="img/avatars/flower-sunflower.svg" alt="" /><img src="img/avatars/woman-medium.svg" alt="" /><img src="img/avatars/man-dark.svg" alt="" /><img src="img/avatars/halloween-ghost.svg" alt="" />
+          <img src="img/avatars/music-guitar.svg" alt="" /><img src="img/avatars/games-controller.svg" alt="" /><img src="img/avatars/pine-headphones.svg" alt="" /><img src="img/avatars/cat-black.svg" alt="" />
+        </div>
+        <p class="k" data-i18n="my2.k">Your own picture</p>
+        <p data-i18n="my2">Every profile gets a photo of yours or one of the illustrated avatars, drawn in the style of the pineapple.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="get" id="get">
+    <img class="icon reveal" src="img/icon.svg" alt="" />
+    <h2 class="reveal" data-i18n="g.h">Get Kona.</h2>
+    <p class="sub reveal" data-i18n="g.p">Free, open source, and ready in seconds.</p>
+    <div class="ctas reveal"><a class="btn download" href="https://github.com/ruben-acevedo/kona/releases/latest" data-i18n="cta">Download for Windows</a></div>
+    <p class="meta reveal"><span class="version"></span><span data-i18n="meta">Free and open source · Windows 10 and 11, 64-bit</span></p>
+
+    <div class="install reveal">
+      <h3 data-i18n="i.h">How to install</h3>
+      <ol>
+        <li data-i18n="s1">Download <b>Kona-Setup</b> with the button above.</li>
+        <li data-i18n="s2">Open it, check the install location and click <b>Install</b>. Windows asks for administrator permission.</li>
+        <li data-i18n="s3">Kona opens when it’s done and offers to bring your favorites, history and extensions from Chrome, Edge or Brave. Updates arrive on their own.</li>
+      </ol>
+      <p data-i18n="note"><b>If Windows shows “Windows protected your PC”:</b> click <b>More info</b>, then <b>Run anyway</b>. The warning appears because the installer isn’t digitally signed yet. It doesn’t mean anything is wrong with the file.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p data-i18n="name">The name comes from the Kona pineapple, a sweet variety grown on the Kona coast of Hawaii.</p>
+    <p><a href="https://github.com/ruben-acevedo/kona">GitHub</a> · <a href="https://github.com/ruben-acevedo/kona/releases" data-i18n="releases">Release notes</a> · <a href="https://github.com/ruben-acevedo/kona/blob/main/LICENSE" data-i18n="license">MIT license</a></p>
+  </div>
+</footer>
+
+<script>
+const I18N = {
+  pt: {
+    skip: 'Pular para o conteúdo', 'nav.features': 'Recursos', 'nav.privacy': 'Privacidade', 'nav.install': 'Instalar', 'nav.download': 'Baixar',
+    tag: 'Design inteligente. Mais produtividade.',
+    lead: 'Um navegador leve e bonito para Windows, com a calma de uma interface bem desenhada e ferramentas feitas para o que você realmente precisa.',
+    cta: 'Baixar para Windows', more: 'Dar uma olhada ›', meta: 'Gratuito e de código aberto · Windows 10 e 11, 64 bits',
+    'alt.hero': 'Nova aba do Kona: o painel Personalizar trocando entre fundos e entre os temas claro e escuro',
+    'c1.e': 'Visão geral das abas', 'c1.h': 'Todas as suas abas.<br />Num relance.',
+    'c1.p': 'Aperte <kbd>Alt</kbd>+<kbd>V</kbd> e cada aba aparece como uma miniatura ao vivo. Escolha uma com as setas.',
+    'alt.overview': 'A visão geral das abas abrindo, e a seleção passando de aba em aba',
+    'c2.e': 'Leitor', 'c2.h': 'Só as palavras.',
+    'c2.p': 'O Leitor transforma qualquer artigo numa página limpa, com 8 fontes, 4 fundos e <i>Ouvir a página</i>.',
+    'alt.reader': 'Leitor mostrando uma matéria de revista de viagem sobre o Havaí, com foto grande, num layout limpo e escuro',
+    'c3.e': 'Barra lateral', 'c3.h': 'Tudo ao alcance.',
+    'c3.p': 'Abas, grupos, favoritos, lista de leitura, downloads e histórico, tudo num lugar só. <kbd>Alt</kbd>+<kbd>Z</kbd> abre, e as setas levam a qualquer lugar.',
+    'alt.sidebar': 'A barra lateral aberta e navegada pelo teclado: abas, grupos, Favoritos, Lista de leitura e o menu de perfis',
+    's.e': 'Inteligência', 's.h': 'Inteligente onde importa.',
+    t1: 'Senhas integradas, criptografadas pelo Windows e liberadas com seu rosto ou digital.',
+    'af.b': 'Preencher automaticamente', 'af.1': 'Nome', 'af.2': 'Endereço', 'af.3': 'Cidade', 'af.4': 'CEP', 'af.5': 'Cartão',
+    't2.k': 'Economia de memória', t2: 'Abas paradas dormem e devolvem a memória. Acordam no instante em que você clica.',
+    't3.k': 'Barra de endereço', t3: 'Digite um atalho, aperte Tab e pesquise no site ali mesmo.',
+    't4.k': 'Preenchimento automático', t4: 'Endereços e cartões preenchidos para você nos formulários de compra.',
+    't5.k': 'Recuperação de falhas', t5: 'Se algo der errado, todas as janelas voltam com suas abas.',
+    'p.e': 'Privacidade e segurança', 'p.h': 'Sua navegação<br />continua sua.',
+    'p.p': 'Sites perigosos são barrados antes de abrir, com a verificação feita no seu computador, então sua navegação nunca sai dele.',
+    st1: 'sites perigosos verificados no seu aparelho, não na nuvem.',
+    st2: 'primeiro, com DNS criptografado e Global Privacy Control.',
+    st3: 'cookies de terceiros permitidos por padrão.',
+    'alt.site': 'O painel do site abrindo no ícone de cadeado, com ajustes de JavaScript, pop-ups e cookies',
+    'ch.e': 'Compatibilidade', 'ch.h': 'Cada quadro,<br />na cor certa.',
+    'ch.p': 'O Kona usa o mesmo motor do Google Chrome. Netflix, Prime Video e Disney+ funcionam como lá, com as cores do jeito que foram tratadas.',
+    k1: 'de streaming, nos sites que oferecem.', k2: 'brilhos mais vivos e pretos mais profundos em telas HDR.', k3: 'cor ampla: todos os tons que sua tela consegue mostrar.',
+    'th.e': 'Temas', 'th.h': 'Claro ou escuro.<br />Você escolhe.',
+    'th.p': 'Siga o Windows ou escolha um lado, e dê à nova aba o Aurora, uma cor sólida ou uma foto sua.',
+    'alt.wipe': 'A nova aba nos temas claro e escuro, lado a lado',
+    'my.e': 'Personalização', 'my.h': 'Do seu jeito.',
+    'my1.k': 'Seu próprio fundo', my1: 'Aurora, cores sólidas ou qualquer foto sua na nova aba.',
+    'or.e': 'Organização', 'or.h': 'Organizado do seu jeito.',
+    'o1.h': 'Perfis', o1: 'Separe o trabalho da vida pessoal. Cada perfil tem seus logins, extensões, histórico e favoritos, na sua própria janela.',
+    'o2.h': 'Grupos de abas', o2: 'Guarde conjuntos de abas com um nome, como uma viagem ou um projeto, e alterne entre eles pela barra lateral.',
+    'o3.h': 'Sites como apps', o3: 'Instale um site e ele ganha janela própria, ícone no menu Iniciar e lugar na barra de tarefas.',
+    'o4.h': 'Extensões', o4: 'Adicione extensões da Chrome Web Store. Elas ganham um botão na barra, com seus popups e menus.',
+    'o5.h': 'Tradução', o5: 'Leia qualquer site no seu idioma. Traduza a página inteira com um clique, ou sempre, para um idioma.', 'o5.n': 'Usa o Google Tradutor, só quando você pede.',
+    'alt.profiles': 'Duas janelas do Kona, uma no perfil Personal e outra no perfil Work',
+    'alt.groups': 'A barra lateral com os grupos de abas Trip to Hawaiʻi, Dinner ideas e Studio clients',
+    'alt.app': 'Um site de fotografia aberto como app, na própria janela, sem barra de endereço',
+    'alt.ext': 'O popup de uma extensão de notas aberto sobre uma página de receita',
+    'my2.k': 'Sua própria foto', my2: 'Cada perfil ganha uma foto sua ou um dos avatares ilustrados, desenhados no estilo do abacaxi.',
+    'g.h': 'Baixe o Kona.', 'g.p': 'Gratuito, de código aberto e pronto em segundos.',
+    'i.h': 'Como instalar',
+    s1: 'Baixe o <b>Kona-Setup</b> pelo botão acima.',
+    s2: 'Abra, confira o local de instalação e clique em <b>Instalar</b>. O Windows pede permissão de administrador.',
+    s3: 'O Kona abre ao terminar e oferece trazer seus favoritos, histórico e extensões do Chrome, Edge ou Brave. As atualizações chegam sozinhas.',
+    note: '<b>Se o Windows mostrar “O Windows protegeu o computador”:</b> clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>. O aviso aparece porque o instalador ainda não tem assinatura digital. Não quer dizer que haja algo errado com o arquivo.',
+    name: 'O nome vem do abacaxi Kona, uma variedade doce cultivada na costa de Kona, no Havaí.',
+    releases: 'Notas de versão', license: 'Licença MIT',
+  },
+  es: {
+    skip: 'Saltar al contenido', 'nav.features': 'Funciones', 'nav.privacy': 'Privacidad', 'nav.install': 'Instalar', 'nav.download': 'Descargar',
+    tag: 'Diseño inteligente. Más productividad.',
+    lead: 'Un navegador ligero y bonito para Windows, con la calma de una interfaz bien diseñada y herramientas hechas para lo que realmente necesitas.',
+    cta: 'Descargar para Windows', more: 'Echar un vistazo ›', meta: 'Gratis y de código abierto · Windows 10 y 11, 64 bits',
+    'alt.hero': 'Nueva pestaña de Kona: el panel Personalizar cambiando entre fondos y entre los temas claro y oscuro',
+    'c1.e': 'Vista general de pestañas', 'c1.h': 'Todas tus pestañas.<br />De un vistazo.',
+    'c1.p': 'Pulsa <kbd>Alt</kbd>+<kbd>V</kbd> y cada pestaña aparece como una miniatura en vivo. Elige una con las flechas.',
+    'alt.overview': 'La vista general de pestañas abriéndose, y la selección pasando de pestaña en pestaña',
+    'c2.e': 'Lector', 'c2.h': 'Solo las palabras.',
+    'c2.p': 'El Lector convierte cualquier artículo en una página limpia, con 8 fuentes, 4 fondos y <i>Escuchar la página</i>.',
+    'alt.reader': 'Lector mostrando un artículo de revista de viajes sobre Hawái, con una foto grande, en un diseño limpio y oscuro',
+    'c3.e': 'Barra lateral', 'c3.h': 'Todo al alcance.',
+    'c3.p': 'Pestañas, grupos, favoritos, lista de lectura, descargas e historial, todo en un solo lugar. <kbd>Alt</kbd>+<kbd>Z</kbd> la abre, y las flechas te llevan a cualquier parte.',
+    'alt.sidebar': 'La barra lateral abierta y recorrida con el teclado: pestañas, grupos, Favoritos, Lista de lectura y el menú de perfiles',
+    's.e': 'Inteligencia', 's.h': 'Inteligente donde importa.',
+    t1: 'Contraseñas integradas, cifradas por Windows y desbloqueadas con tu rostro o tu huella.',
+    'af.b': 'Autocompletar', 'af.1': 'Nombre', 'af.2': 'Dirección', 'af.3': 'Ciudad', 'af.4': 'Código postal', 'af.5': 'Tarjeta',
+    't2.k': 'Ahorro de memoria', t2: 'Las pestañas inactivas duermen y devuelven la memoria. Despiertan en cuanto haces clic.',
+    't3.k': 'Barra de direcciones', t3: 'Escribe un atajo, pulsa Tab y busca en el sitio ahí mismo.',
+    't4.k': 'Autocompletar', t4: 'Direcciones y tarjetas completadas por ti en los formularios de compra.',
+    't5.k': 'Recuperación tras fallos', t5: 'Si algo sale mal, todas las ventanas vuelven con sus pestañas.',
+    'p.e': 'Privacidad y seguridad', 'p.h': 'Tu navegación<br />sigue siendo tuya.',
+    'p.p': 'Los sitios peligrosos se detienen antes de abrirse, con la verificación hecha en tu computadora, así tu navegación nunca sale de ella.',
+    st1: 'sitios peligrosos verificados en tu equipo, no en la nube.',
+    st2: 'primero, con DNS cifrado y Global Privacy Control.',
+    st3: 'cookies de terceros permitidas por defecto.',
+    'alt.site': 'El panel del sitio abriéndose desde el candado, con ajustes de JavaScript, ventanas emergentes y cookies',
+    'ch.e': 'Compatibilidad', 'ch.h': 'Cada fotograma,<br />en su color.',
+    'ch.p': 'Kona usa el mismo motor que Google Chrome. Netflix, Prime Video y Disney+ funcionan como allí, con los colores tal como se etalonaron.',
+    k1: 'de streaming, en los sitios que lo ofrecen.', k2: 'brillos más vivos y negros más profundos en pantallas HDR.', k3: 'color amplio: todos los tonos que tu pantalla puede mostrar.',
+    'th.e': 'Temas', 'th.h': 'Claro u oscuro.<br />Tú eliges.',
+    'th.p': 'Sigue a Windows o elige un lado, y dale a la nueva pestaña Aurora, un color liso o una foto tuya.',
+    'alt.wipe': 'La nueva pestaña en los temas claro y oscuro, lado a lado',
+    'my.e': 'Personalización', 'my.h': 'A tu manera.',
+    'my1.k': 'Tu propio fondo', my1: 'Aurora, colores lisos o cualquier foto tuya en la nueva pestaña.',
+    'or.e': 'Organización', 'or.h': 'Organizado a tu manera.',
+    'o1.h': 'Perfiles', o1: 'Separa el trabajo de lo personal. Cada perfil tiene sus inicios de sesión, extensiones, historial y favoritos, en su propia ventana.',
+    'o2.h': 'Grupos de pestañas', o2: 'Guarda conjuntos de pestañas con un nombre, como un viaje o un proyecto, y cambia entre ellos desde la barra lateral.',
+    'o3.h': 'Sitios como apps', o3: 'Instala un sitio y tendrá su propia ventana, un icono en el menú Inicio y un lugar en la barra de tareas.',
+    'o4.h': 'Extensiones', o4: 'Añade extensiones de la Chrome Web Store. Tienen un botón en la barra, con sus ventanas emergentes y menús.',
+    'o5.h': 'Traducción', o5: 'Lee cualquier sitio en tu idioma. Traduce la página entera con un clic, o siempre, para un idioma.', 'o5.n': 'Usa el Traductor de Google, solo cuando lo pides.',
+    'alt.profiles': 'Dos ventanas de Kona, una en el perfil Personal y otra en el perfil Work',
+    'alt.groups': 'La barra lateral con los grupos de pestañas Trip to Hawaiʻi, Dinner ideas y Studio clients',
+    'alt.app': 'Un sitio de fotografía abierto como app, en su propia ventana, sin barra de direcciones',
+    'alt.ext': 'La ventana emergente de una extensión de notas abierta sobre una página de receta',
+    'my2.k': 'Tu propia foto', my2: 'Cada perfil lleva una foto tuya o uno de los avatares ilustrados, dibujados al estilo de la piña.',
+    'g.h': 'Descarga Kona.', 'g.p': 'Gratis, de código abierto y listo en segundos.',
+    'i.h': 'Cómo instalar',
+    s1: 'Descarga <b>Kona-Setup</b> con el botón de arriba.',
+    s2: 'Ábrelo, revisa la ubicación de instalación y haz clic en <b>Instalar</b>. Windows pide permiso de administrador.',
+    s3: 'Kona se abre al terminar y ofrece traer tus favoritos, historial y extensiones de Chrome, Edge o Brave. Las actualizaciones llegan solas.',
+    note: '<b>Si Windows muestra “Windows protegió su PC”:</b> haz clic en <b>Más información</b> y luego en <b>Ejecutar de todas formas</b>. El aviso aparece porque el instalador aún no tiene firma digital. No significa que haya algo mal con el archivo.',
+    name: 'El nombre viene de la piña Kona, una variedad dulce cultivada en la costa de Kona, en Hawái.',
+    releases: 'Notas de versión', license: 'Licencia MIT',
+  },
+};
+// English lives in the HTML itself (works without JS); keep a copy so the page can switch back to it.
+I18N.en = {};
+document.querySelectorAll('[data-i18n]').forEach((el) => { I18N.en[el.dataset.i18n] = el.innerHTML; });
+document.querySelectorAll('[data-i18n-alt]').forEach((el) => { I18N.en[el.dataset.i18nAlt] = el.alt; });
+document.querySelectorAll('[data-i18n-label]').forEach((el) => { I18N.en[el.dataset.i18nLabel] = el.getAttribute('aria-label'); });
+
+const langSelect = document.getElementById('lang');
+function setLang(lang) {
+  const t = I18N[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { if (t[el.dataset.i18n]) el.innerHTML = t[el.dataset.i18n]; });
+  document.querySelectorAll('[data-i18n-alt]').forEach((el) => { if (t[el.dataset.i18nAlt]) el.alt = t[el.dataset.i18nAlt]; });
+  document.querySelectorAll('[data-i18n-label]').forEach((el) => { if (t[el.dataset.i18nLabel]) el.setAttribute('aria-label', t[el.dataset.i18nLabel]); });
+  langSelect.value = lang;
+}
+langSelect.addEventListener('change', () => { localStorage.setItem('lang', langSelect.value); setLang(langSelect.value); });
+const saved = localStorage.getItem('lang');
+const browser = (navigator.language || 'en').slice(0, 2);
+setLang(I18N[saved] ? saved : I18N[browser] ? browser : 'en');
+
+// Fade things in as they scroll into view; siblings come in one after the other.
+const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+  if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+}), { rootMargin: '0px 0px -8% 0px' });
+document.querySelectorAll('.reveal').forEach((el) => {
+  const siblings = [...el.parentElement.children].filter((s) => s.classList.contains('reveal'));
+  el.style.setProperty('--d', `${Math.max(0, siblings.indexOf(el)) * 0.09}s`);
+  io.observe(el);
+});
+document.querySelectorAll('.avatars img').forEach((img, i) => img.style.setProperty('--d', `${0.35 + i * 0.05}s`));
+
+// Scroll-linked progress (--p, 0 → 1) for the hero screenshot.
+const scrubs = [...document.querySelectorAll('[data-scrub]')];
+let ticking = false;
+function scrub() {
+  ticking = false;
+  const vh = innerHeight;
+  scrubs.forEach((el) => {
+    const p = Math.min(1, Math.max(0, (vh - el.getBoundingClientRect().top) / (vh * 0.9)));
+    el.style.setProperty('--p', p.toFixed(3));
+  });
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(scrub); } }, { passive: true });
+  addEventListener('resize', scrub);
+  scrub();
+}
+
+// Intelligence demos: each one plays its little story in a loop while it's on screen.
+// Without motion (prefers-reduced-motion) they show their final state.
+(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const STORIES = {
+    async addr(el) {
+      const typed = el.querySelector('.typed'), cls = (c, on) => el.classList.toggle(c, on);
+      const type = async (txt) => { for (const ch of txt) { typed.textContent += ch; await wait(110); } };
+      typed.textContent = ''; ['scoped', 'sugg-on', 'k-show', 'k-press'].forEach((c) => cls(c, false));
+      await wait(700); await type('yt');
+      await wait(300); cls('k-show', true); await wait(500); cls('k-press', true); await wait(180);
+      cls('k-press', false); cls('k-show', false); typed.textContent = ''; cls('scoped', true);
+      await wait(600); await type('lofi'); cls('sugg-on', true); await wait(500); await type(' beats');
+      await wait(2600);
+    },
+    async hello(el) {
+      el.classList.remove('on', 'ok'); await wait(800);
+      el.classList.add('on'); await wait(3300); el.classList.add('ok'); await wait(2800);
+    },
+    async mem(el) {
+      const tabs = [...el.querySelectorAll('.tabs span')], num = el.querySelector('.num'), bar = el.querySelector('.bar i');
+      const set = (gb) => { num.textContent = gb.toFixed(1); bar.style.width = `${gb / 2 * 100}%`; };
+      tabs.forEach((t) => t.classList.remove('zz')); set(1.8); await wait(1200);
+      let gb = 1.8;
+      for (const t of tabs.slice(1)) { t.classList.add('zz'); for (let k = 0; k < 6; k++) { gb -= 0.05; set(gb); await wait(70); } await wait(500); }
+      await wait(2200);
+    },
+    async fill(el) {
+      const fields = [...el.querySelectorAll('label')];
+      fields.forEach((f) => f.classList.remove('f')); el.classList.remove('press'); await wait(1000);
+      el.classList.add('press'); await wait(350);
+      for (const f of fields) { f.classList.add('f'); await wait(260); }
+      await wait(2800);
+    },
+    async crash(el) {
+      const wins = [...el.querySelectorAll('.wins i')];
+      wins.forEach((w) => w.classList.remove('back')); el.classList.remove('shake', 'gone'); await wait(1200);
+      el.classList.add('shake'); await wait(450); el.classList.add('gone'); await wait(1500);
+      el.classList.remove('shake');
+      for (const w of wins) { w.classList.add('back'); await wait(300); }
+      el.classList.remove('gone'); await wait(2400);
+    },
+  };
+  for (const el of document.querySelectorAll('[data-demo]')) {
+    const story = STORIES[el.dataset.demo];
+    if (still) { // the end of the story, without moving
+      el.classList.add('scoped', 'sugg-on', 'on', 'ok');
+      el.querySelector('.typed') && (el.querySelector('.typed').textContent = 'lofi beats');
+      el.querySelectorAll('.form label').forEach((f) => f.classList.add('f'));
+      el.querySelectorAll('.d-mem .tabs span:not(:first-child)').forEach((t) => t.classList.add('zz'));
+      if (el.dataset.demo === 'mem') { el.querySelector('.num').textContent = '0.6'; el.querySelector('.bar i').style.width = '30%'; }
+      continue;
+    }
+    let seen = false, running = false;
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && !running) loop(); }, { threshold: 0.3 }).observe(el);
+    async function loop() { running = true; while (seen && !document.hidden) await story(el); running = false; }
+  }
+})();
+
+// Translation card: one greeting at a time turns into bars of text and comes back in another language.
+const GREETINGS = ['Hello', 'Hola', 'Bonjour', 'Olá', 'Hallo', 'Ciao', 'Привет', 'こんにちは', '你好', 'Merhaba', 'Hej', 'Aloha'];
+const langLines = [...document.querySelectorAll('.langs span')];
+if (langLines.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let k = 0, g = langLines.length;
+  const card = document.querySelector('.c-translate');
+  let visible = false;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(card);
+  setInterval(() => {
+    if (!visible || document.hidden) return;
+    const el = langLines[k++ % langLines.length];
+    el.classList.add('tr');
+    setTimeout(() => { el.textContent = GREETINGS[g++ % GREETINGS.length]; el.classList.remove('tr'); }, 650);
+  }, 1100);
+}
+
+// Scrollytelling: the step crossing the middle of the screen picks the screenshot.
+const steps = [...document.querySelectorAll('.step')];
+const frames = [...document.querySelectorAll('.frame > *')];
+const storyIo = new IntersectionObserver((entries) => entries.forEach((e) => {
+  if (!e.isIntersecting) return;
+  const i = steps.indexOf(e.target);
+  steps.forEach((s, j) => s.classList.toggle('active', j === i));
+  frames.forEach((f, j) => f.classList.toggle('active', j === i));
+}), { rootMargin: '-45% 0px -45% 0px' });
+steps.forEach((s) => storyIo.observe(s));
+
+// ── Scenes ──────────────────────────────────────────────────────────────────────────────
+// Each scene replays real screenshots of Kona (img/scenes, made by tests/debug/site-scenes.js):
+// [frame, how it comes in, how long it stays]. A scene plays only while on screen (and, in the story,
+// only while its step is the active one).
+const SCENES = {
+  // starts on Aurora (in the HTML), so the first change comes right away
+  hero: [['nt-noite', 'fade', 1500], ['nt-oceano', 'fade', 1500], ['nt-brasa', 'fade', 1500], ['nt-aurora', 'fade', 1100], ['nt-light', 'fade', 2000], ['nt-aurora', 'fade', 1500]],
+  tabs: [['tab-1', 'zoom', 1400], ['ov-a1', 'back', 800], ['ov-a2', 'fade', 650], ['ov-a3', 'fade', 800], ['tab-3', 'zoom', 1600],
+    ['ov-b3', 'back', 800], ['ov-b4', 'fade', 650], ['ov-b1', 'fade', 800]],
+  // navigated by keyboard: Alt+Z, the cursor going down, Favorites, Reading List, the profiles menu
+  sidebar: [['side-01', 'fade', 1200], ['side-02', 'slide', 700], ['side-03', 'cut', 220], ['side-04', 'cut', 220], ['side-05', 'cut', 220], ['side-06', 'cut', 220], ['side-07', 'cut', 220], ['side-08', 'cut', 220], ['side-09', 'cut', 220], ['side-10', 'cut', 220], ['side-11', 'cut', 220], ['side-12', 'cut', 450], ['side-13', 'cut', 900], ['side-14', 'cut', 320], ['side-15', 'cut', 320], ['side-16', 'cut', 500], ['side-17', 'cut', 600], ['side-18', 'cut', 300], ['side-19', 'cut', 300], ['side-20', 'cut', 300], ['side-21', 'cut', 300], ['side-22', 'cut', 450], ['side-23', 'cut', 1100], ['side-24', 'cut', 500], ['side-25', 'cut', 400], ['side-26', 'cut', 2000]],
+  site: [['lp-1', 'fade', 1500], ['lp-site', 'zoom', 3000]], // kept on purpose: the user likes this shot
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const seen = new WeakMap();
+const sceneIo = new IntersectionObserver((es) => es.forEach((e) => seen.set(e.target, e.isIntersecting)), { threshold: 0.15 });
+const live = (el) => seen.get(el) && (!el.closest('.frame') || el.classList.contains('active')) && !document.hidden;
+
+async function runScene(el, steps) {
+  const frames = {};
+  for (const [name] of steps) {
+    let img = el.querySelector(`img[src$="/${name}.webp"]`);
+    if (!img) { img = new Image(); img.className = 'f'; img.alt = ''; img.src = `img/scenes/${name}.webp`; el.appendChild(img); }
+    frames[name] = img;
+  }
+  while (!live(el)) await wait(250);
+  await Promise.all(Object.values(frames).map((i) => i.decode().catch(() => {})));
+  let current = el.querySelector('.f.on'), z = 1;
+  for (;;) {
+    for (const [name, how, ms] of steps) {
+      while (!live(el)) await wait(250);
+      const f = frames[name];
+      if (f !== current) {
+        f.dataset.in = how; f.style.zIndex = ++z;
+        void f.offsetWidth; f.classList.add('on');
+        const prev = current; current = f;
+        setTimeout(() => prev !== current && prev.classList.remove('on'), 650);
+      }
+      await wait(ms);
+    }
+  }
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.querySelectorAll('[data-scene]').forEach((el) => { sceneIo.observe(el); runScene(el, SCENES[el.dataset.scene]); });
+}
+
+// Point the buttons straight at the installer of the latest release; on any failure they keep the releases page.
+fetch('https://api.github.com/repos/ruben-acevedo/kona/releases/latest')
+  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((rel) => {
+    const setup = rel.assets.find((a) => /^Kona-Setup-.*\.exe$/.test(a.name));
+    if (!setup) return;
+    document.querySelectorAll('.download').forEach((a) => { a.href = setup.browser_download_url; });
+    document.querySelectorAll('.version').forEach((s) => { s.textContent = rel.tag_name + ' · '; });
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>

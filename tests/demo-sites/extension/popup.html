@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  body { margin: 0; width: 320px; font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: #fffaf0; color: #2c2418; }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  header img { width: 26px; height: 26px; }
+  header b { font-size: 15px; }
+  header span { margin-left: auto; font-size: 12px; color: #8a7b62; }
+  .site { margin: 0 16px 10px; font-size: 12px; color: #8a7b62; }
+  .note { margin: 0 12px 8px; padding: 10px 12px; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(60, 40, 10, .08), 0 0 0 1px rgba(60, 40, 10, .06); }
+  .note small { display: block; margin-top: 4px; color: #a8987c; font-size: 11px; }
+  .note.hl { border-left: 3px solid #f2b33d; }
+  textarea { box-sizing: border-box; display: block; width: calc(100% - 24px); margin: 4px 12px 10px; height: 54px; resize: none; border: 1px solid #e8dcc4; border-radius: 10px; padding: 9px 11px; font: inherit; background: #fff; color: inherit; }
+  footer { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 14px; }
+  footer a { color: #8a7b62; font-size: 12px; }
+  button { border: 0; border-radius: 999px; padding: 8px 16px; background: #2c2418; color: #fffaf0; font: 600 12.5px inherit; font-family: inherit; }
+</style>
+</head>
+<body>
+  <header><img src="icon-48.png" alt="" /><b>Margin</b><span>3 notes</span></header>
+  <div class="site" id="site">On this page</div>
+  <div class="note hl">“Five ingredients, one pan and twenty minutes.”<small>Highlight · today</small></div>
+  <div class="note">Try with brown butter and lemon zest on Friday.<small>Note · today</small></div>
+  <textarea placeholder="Write a note…"></textarea>
+  <footer><a href="#">All notes</a><button>Save note</button></footer>
+  <script src="popup.js"></script>
+</body>
+</html>

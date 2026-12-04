@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Margin — Notes for any page",
+  "short_name": "Margin",
+  "version": "1.0.0",
+  "description": "Made-up extension for Kona's screenshots: quick notes kept per page.",
+  "action": { "default_popup": "popup.html", "default_title": "Margin", "default_icon": { "16": "icon-16.png", "32": "icon-32.png" } },
+  "icons": { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" }
+}
