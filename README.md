@@ -30,24 +30,26 @@
 
 ## What it is
 
-Kona is a browser for people who like things done well. Tabs and the address share a single compact bar, panels glide in without hurry, and the new tab is a nice place to land. Underneath, it runs the same engine as Google Chrome: sites work the way you expect, Google sign-in works, and extensions come from the Chrome Web Store.
+Kona is a browser for people who like things done well. Tabs and the address share a single compact bar that takes on the colors of the site you're on, panels glide in without hurry, and the new tab is a nice place to land. Underneath, it runs the same engine as Google Chrome: sites work the way you expect, Google sign-in works, and extensions come from the Chrome Web Store.
 
 The name comes from the Kona pineapple, a sweet variety grown on the Kona coast of Hawaii.
 
 ## Features
 
 ### Design
-- **One bar** of frosted glass for tabs and the address.
+- **One bar** for tabs and the address. On a site it takes on the page's own colors, gradients included, so it seems to disappear into the page; on the new tab its buttons float over the background.
+- **Smooth page changes:** a page you open appears once it has painted, fading in together with the bar, with no white flash.
+- **See-through panels:** the sidebar, menus, address suggestions and dialogs are frosted glass that lets the page show through, in the light and dark themes.
 - **A new tab worth landing on:** backgrounds to choose from (Aurora, solid colors or your own photo), favorites with real site icons, and sections you can turn on and off.
 - **Light, dark or system theme.**
 - **Tab overview:** every tab as a live thumbnail, and you can drive it from the keyboard.
-- **Reader:** a clean, Safari-style version of any article, with 8 fonts, 4 backgrounds, text size and *Listen to Page*.
+- **Reader:** a clean, Safari-style version of any article, with 8 fonts, 4 backgrounds, text size and *Listen to Page*. Open it from the address bar, the right-click menu or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>.
 - **Print preview:** the whole sheet on the left and every option on the right.
 - **Illustrated profile avatars** in the style of the pineapple logo.
 - **Subtle interface sounds**, for mouse and keyboard alike, which you can turn off.
 
 ### Intelligence
-- **An address bar that thinks ahead:** inline autocomplete for sites you visit, suggestions from your search engine, history and favorites, *Switch to tab*, and site search shortcuts (type `yt`, press <kbd>Tab</kbd>, search YouTube).
+- **An address bar that thinks ahead:** inline autocomplete for sites you visit, then your search engine's suggestions, and below them your favorites and history, each with the site's icon and address. Also *Switch to tab* and site search shortcuts (type `yt`, press <kbd>Tab</kbd>, search YouTube).
 - **Passwords built in:** saved and filled in automatically, encrypted by Windows, protected by **Windows Hello**, with a strong password generator. You can import them from Chrome.
 - **Addresses and cards** filled in for you on checkout forms.
 - **Memory Saver:** tabs you haven't used in a while go to sleep and wake up instantly when you click them. It never touches the tab that's playing music, sharing your screen or holding a half-filled form.
@@ -69,6 +71,7 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
 - **Profiles** that are truly separate (each with its own sign-ins, extensions, history and settings), and private browsing that deletes everything when you leave.
 - **Translate pages** with Google Translate in one click, or always for a language.
 - **Live Text:** copy or select the text inside any image (right click on it). Read by Windows itself, on your computer.
+- **Search an image with Google Lens** from its right-click menu, to find out what's in a photo.
 - **Highlights:** mark a passage on any page in five colors and write a comment on it. They come back when you open the page again and are listed in the sidebar. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the one you just made.
 - **English, Portuguese and Spanish**, and fully usable from the keyboard and with a screen reader.
 

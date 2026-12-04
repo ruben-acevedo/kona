@@ -32,19 +32,25 @@ app.whenReady().then(async () => {
   };
 
   // Hero: the new tab, its Customize panel, wallpapers and themes
+  // an empty tab focuses the address bar: blurred first, so no focus ring shows on the new tab
+  const unfocus = () => js(`document.activeElement?.blur(); 0`);
   await js(`settings.sounds = false; settings.theme = 'dark'; settings.wallpaper = 'aurora'; applyTheme(); 0`);
+  await unfocus();
   await frame('nt-closed', 1600);
   await js(`toggleCustomize(true); 0`);
+  await unfocus();
   await frame('nt-aurora', 1600);
   for (const id of ['noite', 'oceano', 'brasa']) {
     await js(`document.querySelector('.wp-swatch[data-wp="${id}"]').click(); 0`);
     await sleep(800);
+    await unfocus();
     await frame(`nt-${id}`, 1600);
   }
   await js(`document.querySelector('.wp-swatch[data-wp="aurora"]').click(); 0`);
   await sleep(800);
   await js(`document.querySelector('#seg-theme [data-theme="light"]').click(); 0`);
   await sleep(800);
+  await unfocus();
   await frame('nt-light', 1600);
   await js(`document.querySelector('#seg-theme [data-theme="dark"]').click(); toggleCustomize(false); 0`);
   await sleep(800);

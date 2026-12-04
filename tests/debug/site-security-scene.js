@@ -16,9 +16,17 @@ app.whenReady().then(async () => {
   w.unmaximize(); w.setSize(1600, 1000); w.center();
   await sleep(1200);
   const js = (c) => wc.executeJavaScript(c);
-  const frame = async (name) => {
+  // WebP at 1200 px wide, as the site uses (the same encoding as site-scenes.js)
+  const enc = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
+  await enc.loadURL('data:text/html,<body></body>');
+  const frame = async (name, width = 1200) => {
     await sleep(900);
-    fs.writeFileSync(path.join(OUT, `${name}.png`), (await wc.capturePage()).resize({ width: 1200, quality: 'best' }).toPNG());
+    const png = (await wc.capturePage()).toPNG().toString('base64');
+    const webp = await enc.webContents.executeJavaScript(`new Promise((ok) => { const i = new Image(); i.onload = () => {
+      const h = Math.round(i.height * ${width} / i.width), c = document.createElement('canvas'); c.width = ${width}; c.height = h;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, ${width}, h);
+      ok(c.toDataURL('image/webp', 0.82).split(',')[1]); }; i.src = 'data:image/png;base64,${png}'; })`);
+    fs.writeFileSync(path.join(OUT, `${name}.webp`), Buffer.from(webp, 'base64'));
     console.log('R', name);
   };
   await js(`if ($('#profile-sheet').classList.contains('show')) { closeSheet('#profile-sheet'); draft = null; profileSetupDone(); } 0`);

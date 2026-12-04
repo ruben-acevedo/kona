@@ -128,23 +128,24 @@ const omnibox = {
     if (kw) items.push({ kind: 'keyword', kw, text: kw.kind === 'site' ? tl('Search {name}', { name: kw.site.name }) : tl(kw.scope.label), sub: tl('press Tab') });
     const seen = new Set([q.toLowerCase()]);
     const shown = new Set();
-    for (const t of this.matchTabs(q, 2)) { items.push(this.tabItem(t)); shown.add(t.url); }
-    for (const b of this.matchFavorites(q, 2)) { if (shown.has(b.url)) continue; items.push(this.favItem(b)); shown.add(b.url); }
+    const sites = []; // listed after the searches (as in Safari)
+    for (const t of this.matchTabs(q, 2)) { sites.push(this.tabItem(t)); shown.add(t.url); }
+    for (const b of this.matchFavorites(q, 2)) { if (shown.has(b.url)) continue; sites.push(this.favItem(b)); shown.add(b.url); }
     for (const v of browseHistory.matchVisits(q, 3)) {
       if (shown.has(v.url)) continue;
-      items.push({ kind: 'visit', text: v.title || hostOf(v.url), url: v.url, sub: v.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') });
+      sites.push({ kind: 'visit', text: v.title || hostOf(v.url), url: v.url, sub: v.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') });
     }
     for (const s of browseHistory.matchSearches(q, 3)) {
       seen.add(s.q.toLowerCase());
       items.push({ kind: 'search', from: 'history', text: s.q, query: s.q });
     }
     for (const s of suggestions) {
-      if (items.length >= 9) break;
+      if (items.length + sites.length >= 9) break;
       if (seen.has(s.toLowerCase())) continue;
       seen.add(s.toLowerCase());
       items.push({ kind: 'search', from: 'suggest', text: s, query: s });
     }
-    return items;
+    return [...items, ...sites];
   },
 
   /* ── "Search the site" mode / only tabs, favorites or history ── */
@@ -199,14 +200,23 @@ const omnibox = {
     this.items = items;
     this.sel = sel;
     if (!items.length || !this.input) { this.el.classList.remove('show'); return; }
+    // sections as in Safari: the Enter item on top, then the searches, then favorites and history
+    const groupOf = (it) => (heading || this.keyword ? '' : ['tab', 'fav', 'visit'].includes(it.kind) ? tl('Favorites and History')
+      : it.kind === 'search' && it.from !== 'typed' ? tl('{engine} Suggestions', { engine: engine().name }) : '');
+    let group = '';
     const rows = items.map((it, i) => {
       const ic = { visit: 'globe', go: this.keyword?.kind === 'site' ? 'search' : 'globe', calc: 'calc', tab: 'tabs', fav: 'star', keyword: 'search' }[it.kind]
         || (it.from === 'history' ? 'clock' : 'search');
       const removable = it.from === 'history' || it.kind === 'visit';
-      const sub = it.sub ? `<span class="om-sub">— ${escapeHtml(it.sub)}</span>` : '';
-      return `<div class="om-row${i === sel ? ' sel' : ''} om-${it.kind}" data-i="${i}" role="option">
-        <span class="om-ic">${icon(ic)}</span>
-        <span class="om-text">${this.highlight(it.text)}${sub}</span>
+      // sites: their icon, the title and the address below it
+      const site = /^https?:/.test(it.url || '') && ['go', 'tab', 'fav', 'visit'].includes(it.kind) && this.keyword?.kind !== 'site';
+      const sub = it.sub ? `<span class="om-sub">${site ? '' : '— '}${escapeHtml(it.sub)}</span>` : '';
+      const g = groupOf(it);
+      const head = g && g !== group ? `<div class="om-head">${escapeHtml(g)}</div>` : '';
+      group = g;
+      return `${head}<div class="om-row${i === sel ? ' sel' : ''} om-${it.kind}${site ? ' om-site' : ''}" data-i="${i}" role="option">
+        <span class="om-ic">${site ? siteIcon(it.url) : icon(ic)}</span>
+        <span class="om-text"><span class="om-title">${this.highlight(it.text)}</span>${sub}</span>
         ${removable ? `<button class="om-x" title="${tl('Remove from history')}" tabindex="-1">${icon('x')}</button>` : ''}
       </div>`;
     }).join('');

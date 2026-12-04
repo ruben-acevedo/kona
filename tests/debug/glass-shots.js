@@ -31,7 +31,10 @@ app.whenReady().then(async () => {
     await js(`toggleSidebar(false); 0`); await sleep(500);
     await js(`showMenu([{ label: 'Back' }, { label: 'Forward' }, '-', { label: 'Save page as…', key: 'Ctrl+S' }, { label: 'Print…', key: 'Ctrl+P' }], 520, 330); showNoteBar(active(), { x: 700, y: 520, w: 200, h: 24 }); toast('Copied'); 0`);
     await shot(`menu-${theme}`);
-    await js(`closeMenu(); closeNoteBar(); openClearSheet(); 0`);
+    await js(`closeMenu(); closeNoteBar(); browseHistory.addVisit('https://www.amazon.com/', 'Amazon.com'); browseHistory.addSearch('amazon prime'); focusAddress(); 0`); await sleep(300);
+    wc.insertText('am');
+    await shot(`omnibox-${theme}`);
+    await js(`document.activeElement.blur(); openClearSheet(); 0`);
     await shot(`sheet-${theme}`);
     await js(`closeSheet('#clear-sheet'); 0`); await sleep(500);
   }

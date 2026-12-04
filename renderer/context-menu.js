@@ -225,6 +225,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
     ], [
       { label: tl('Save page as…'), key: 'Ctrl+S', run: doPage('savePage') },
       { label: tl('Print…'), key: 'Ctrl+P', run: () => openPrint(t) },
+      ...(t.reader?.available || t.reader?.active ? [{ label: tl(t.reader.active ? 'Hide Reader' : 'Show Reader'), key: 'Ctrl+Shift+R', run: () => toggleReader(t) }] : []),
       ...translateMenuItems(t),
       ...appMenuItems(t),
     ], [

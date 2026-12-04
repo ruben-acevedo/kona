@@ -126,8 +126,12 @@ app.whenReady().then(async () => {
     // the sidebar shows whose window it is (name and avatar at the bottom)
     for (const win of [w, w2]) await js(`document.activeElement?.blur(); toggleSidebar(true); 0`, win);
     await sleep(800);
-    await save('profile-personal', [[await shot()]]);
-    await save('profile-work', [[await shot(w2)]]);
+    // each window in front for its shot: a covered window stops painting its page, and the glass shows flat grey
+    for (const [win, name] of [[w, 'profile-personal'], [w2, 'profile-work']]) {
+      win.moveTop(); win.focus();
+      await sleep(1500);
+      await save(name, [[await shot(win)]]);
+    }
   }
   app.quit();
 });

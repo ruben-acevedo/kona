@@ -454,6 +454,7 @@ function ensureWebview(t) {
   const wv = document.createElement('webview');
   // tab coming from another window: born empty and the main process returns its history
   wv.setAttribute('src', t.restore ? `about:blank#kona-restore-${t.restore}` : t.url);
+  if (!t.restore) holdPage(t); // restored tabs load their history first: nothing to wait for
   t.restore = null;
   t.suspended = null; // a tab that was suspended (memory saver) comes back with its history
   wv.setAttribute('partition', t.partition);
@@ -466,7 +467,7 @@ function ensureWebview(t) {
   const on = (ev, fn) => wv.addEventListener(ev, (e) => { if (t.wv === wv) fn(e); });
   on('did-start-loading', () => { t.loading = true; render(); });
   on('did-stop-loading', () => {
-    t.loading = false; sync(); render();
+    t.loading = false; sync(); render(); revealPage(t);
     setTimeout(() => { if (t.id === activeId) captureThumb(t); }, 700);
     if (typeof paintNotes === 'function') paintNotes(t); // highlights and notes saved for this page
     const el = tabEl(t);
@@ -477,7 +478,7 @@ function ensureWebview(t) {
   on('enter-html-full-screen', () => document.body.classList.add('page-fullscreen'));
   on('leave-html-full-screen', () => document.body.classList.remove('page-fullscreen'));
   // site zoom (or the default) and find in page (renderer/page-tools.js, loaded after this file)
-  on('dom-ready', () => { if (typeof applyZoom === 'function') applyZoom(t); else if (settings.zoom !== 1) wv.setZoomFactor(settings.zoom); });
+  on('dom-ready', () => { setTimeout(() => revealPage(t), 120); if (typeof applyZoom === 'function') applyZoom(t); else if (settings.zoom !== 1) wv.setZoomFactor(settings.zoom); });
   on('did-finish-load', () => { if (typeof checkApp === 'function') checkApp(t); });
   if (typeof findBar !== 'undefined') findBar.watch(t, wv);
   // the source code (view-source:) arrives as the page address: keep the prefix and leave it out of history
@@ -512,7 +513,7 @@ function discardParked(t) {
 function navigate(t, url) {
   discardParked(t);
   t.blocked = null; // another address: the dangerous-site warning goes away
-  if (t.url === START) t.fromStart = true;
+  if (t.url === START) { t.fromStart = true; holdPage(t); }
   t.url = url;
   t.title = hostOf(url);
   t.favicon = null;
@@ -878,12 +879,93 @@ $('#tabs').addEventListener('wheel', (e) => {
   e.preventDefault();
 }, { passive: false });
 
-/** On the new tab, the acrylic bar follows the background's tone; on pages, the app theme. */
+/** On the new tab, the acrylic bar follows the background's tone; on pages, the page's own top edge (sampleBar). */
 function syncToolbarTone() {
   const onStart = $('#start').classList.contains('show');
   const tb = $('#toolbar');
-  tb.classList.toggle('tone-dark', onStart && $('#start').classList.contains('tone-dark'));
-  tb.classList.toggle('tone-light', onStart && $('#start').classList.contains('tone-light'));
+  const bar = (!onStart && !$('#settings').classList.contains('show') && !document.body.matches('.private, .ov-open') && active()?.wv && active().bar) || null;
+  tb.classList.toggle('site-tint', !!bar);
+  paintBar(bar?.img || null);
+  tb.classList.toggle('tone-dark', onStart ? $('#start').classList.contains('tone-dark') : bar?.tone === 'dark');
+  tb.classList.toggle('tone-light', onStart ? $('#start').classList.contains('tone-light') : bar?.tone === 'light');
+}
+
+/** The bar's skin on site tabs: each new image fades in over the previous one (the layers of applyWallpaper),
+ *  so the bar glides from one page to the next; with no image, the skin fades out. */
+function paintBar(img) {
+  const skin = $('#bar-skin');
+  const cur = skin.lastElementChild;
+  if ((cur?.dataset.img || '') === (img || '')) return;
+  const drop = (el) => el.addEventListener('transitionend', () => el.remove(), { once: true });
+  if (!img) { [...skin.children].forEach((el) => { el.dataset.img = ''; el.classList.remove('in'); drop(el); }); return; }
+  const layer = document.createElement('div');
+  layer.dataset.img = img;
+  layer.style.backgroundImage = `url(${img})`;
+  skin.appendChild(layer);
+  requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('in')));
+  layer.addEventListener('transitionend', () => { while (skin.firstElementChild && skin.firstElementChild !== layer) skin.firstElementChild.remove(); }, { once: true });
+}
+
+/** Site tabs: the bar disappears into the page, painted with the page's own top row of pixels repeated down, column
+ *  by column: gradients, sidebars and images continue into it with no seam. */
+async function sampleBar(t) {
+  if (t.sampling) return false;
+  t.sampling = true;
+  try {
+    // capturePage can stay unanswered (no frame comes while the window is minimized or hidden): give up after 600 ms
+    const shot = await Promise.race([t.wv.capturePage({ x: 0, y: 0, width: t.wv.clientWidth, height: 1 }), new Promise((r) => setTimeout(r, 600))]);
+    if (!shot || shot.isEmpty()) return false; // nothing painted yet
+    const raw = shot.toDataURL();
+    if (t.bar?.raw === raw) return true;
+    // NativeImage bitmaps need Buffer, which this context doesn't have: the pixels come through a canvas
+    const pic = new Image(); pic.src = raw; await pic.decode();
+    const cv = document.createElement('canvas'); cv.width = pic.naturalWidth; cv.height = 1;
+    const cx = cv.getContext('2d'); cx.drawImage(pic, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, 1), src = d.data.slice(), w = cv.width, R = 6;
+    // median of 13 columns: specks in the row (stars of a photo, a letter's tip) would become stripes down the bar,
+    // while sharp edges (a sidebar next to the content) stay sharp
+    const sum = [0, 0, 0];
+    for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+      const v = [];
+      for (let k = -R; k <= R; k++) v.push(src[Math.min(w - 1, Math.max(0, x + k)) * 4 + c]);
+      v.sort((p, q) => p - q);
+      sum[c] += d.data[x * 4 + c] = v[R];
+      d.data[x * 4 + 3] = 255;
+    }
+    cx.putImageData(d, 0, 0);
+    const mean = sum.map((v) => Math.round(v / w).toString(16).padStart(2, '0')).join('');
+    // 0.25: around where dark text starts reading better than white on the color
+    t.bar = { raw, img: cv.toDataURL(), tone: luminance(mean) > 0.25 ? 'light' : 'dark' };
+    if (t.id === activeId) syncToolbarTone();
+    return true;
+  } catch { return false; /* page not ready */ } finally { t.sampling = false; }
+}
+// shortcut: polls (no paint event reaches us from the page): every 250 ms while loading, every second after that;
+// upgrade to a preload signal if it costs frames
+let barTick = 0;
+setInterval(() => {
+  const a = active();
+  if (a?.wv && !a.pending && !document.hidden && document.body.classList.contains('on-web') && (a.loading || ++barTick % 4 === 0)) sampleBar(a);
+}, 250);
+
+/** A page opened from the new tab stays covered by the new tab until it has painted
+ *  (the page renders underneath it), then the new tab fades away over it while the bar fades into the page's color,
+ *  as in Safari: no white flash under a dark bar. */
+async function revealPage(t) {
+  const tok = t.pending;
+  if (!tok || t.revealing) return;
+  t.revealing = true;
+  // DOM ready isn't painted yet: waits for a first frame (it also gives the color, so both fade together)
+  for (let i = 0; t.pending === tok && !(await sampleBar(t)) && i < 30; i++) await new Promise((r) => setTimeout(r, 100));
+  t.revealing = false;
+  if (t.pending !== tok) return;
+  t.pending = null;
+  if (t.id === activeId) render();
+}
+/** Starts hiding a page until it paints. Whatever happens (no frame, mailto:, a download), it shows within 4 s. */
+function holdPage(t) {
+  const tok = t.pending = {};
+  setTimeout(() => { if (t.pending !== tok) return; t.pending = null; if (t.id === activeId) render(); }, 4000);
 }
 
 let startShownFor = null;
@@ -921,7 +1003,9 @@ function render() {
   $$('#views webview.under').forEach((wv) => { if (!tabs.some((t) => t.wv === wv && t !== a)) wv.classList.remove('under'); });
   const onStart = a.url === START;
   const onSettings = a.url === SETTINGS;
-  $('#start').classList.toggle('show', onStart);
+  const showStart = onStart || !!(a.wv && a.pending); // a page that hasn't painted yet: the new tab stays (revealPage)
+  $('#start').classList.toggle('show', showStart);
+  $('#start').classList.toggle('ghost', showStart && !onStart);
   $('#settings').classList.toggle('show', onSettings);
   if (onSettings && typeof settingsPage !== 'undefined') settingsPage.render();
   if (onStart && startShownFor !== a.id) {
@@ -935,8 +1019,8 @@ function render() {
   syncToolbarTone();
   library.onTabsChanged();
   syncTabStrip();
-  document.body.classList.toggle('on-web', !onStart && !onSettings);
-  document.body.classList.toggle('on-start', onStart);
+  document.body.classList.toggle('on-web', !showStart && !onSettings);
+  document.body.classList.toggle('on-start', showStart);
   if (!onStart) { toggleCustomize(false); closeFolderPop(); }
   $('#back').disabled = !(a.canBack || (a.fromStart && !onStart));
   $('#fwd').disabled = !a.canFwd;
@@ -992,7 +1076,7 @@ async function openOverview() {
   buildOverview();
   sfx.play('open');
   $('#overview').classList.add('show');
-  document.body.classList.add('ov-open');
+  document.body.classList.add('ov-open'); syncToolbarTone();
   $('#btn-overview').classList.add('on');
   // takes focus away from the page, so the arrows reach here
   $('#ov-grid').focus({ preventScroll: true });
@@ -1006,7 +1090,7 @@ function closeOverview() {
   $('#overview').classList.remove('show');
   // focus goes back to the page, so the keyboard scrolls the opened tab
   if (wasOpen && document.activeElement === $('#ov-grid')) active()?.wv?.focus();
-  document.body.classList.remove('ov-open');
+  document.body.classList.remove('ov-open'); syncToolbarTone();
   $('#btn-overview').classList.remove('on');
 }
 
@@ -1630,10 +1714,10 @@ function warmUp() {
     ghost.classList.add('editing');
     await frames(5);
     ghost.classList.add('leaving');
-    document.body.classList.add('ov-open'); // the bar as it is under the overview: solid, its controls no longer glass
+    document.body.classList.add('ov-open'); syncToolbarTone(); // the bar as it is under the overview: solid, its controls no longer glass
     await frames(4);
     opened.forEach((el) => el.classList.remove('show'));
-    document.body.classList.remove('sidebar-open', 'ov-open');
+    document.body.classList.remove('sidebar-open', 'ov-open'); syncToolbarTone();
     await frames(1);
     document.body.classList.remove('warming');
     performance.mark('kona:warm-end');
