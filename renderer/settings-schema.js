@@ -29,6 +29,7 @@
     autofillAddresses: true, autofillCards: true, // save and fill addresses and cards
     reader: { size: 5, font: 'system', theme: null }, // reader mode (theme null = follows Kona's theme)
     readerAuto: {}, // sites where reader mode opens on its own
+    translate: { target: null, always: {}, never: {} }, // target language (null = the UI's), languages always translated, sites never translated
     popupsAllowed: [], // (old) sites with pop-ups always allowed: moved to siteRules
     // Per-site settings (N17), for the whole site (registrable domain, with subdomains):
     // { "site.com": { js: 'block', popups: 'allow' | 'block', cookies: 'allow' | 'block' } } (see site-info.js)

@@ -223,7 +223,7 @@ Criado em 2026-11-26. Só funcionalidade: o Kona fazendo o que as pessoas espera
   - Cartões: número criptografado pelo Windows (DPAPI), lista só com bandeira e 4 últimos dígitos, CVV nunca salvo nem preenchido, só preenche em https e depois do Windows Hello.
   - Configurações › Addresses and cards: ligar/desligar, adicionar, editar, apagar. Importação: endereços do Chrome/Edge/Brave (cartões não: o Chrome os tranca).
   - `page-autofill.js`, `autofill.js`, `renderer/autofill-ui.js`. Testado: `tests/debug/autofill.js` (precisa do certificado de teste em `tests/fixtures/tls/`, ignorado pelo git) + importação (4 endereços lidos do Chrome do usuário) + senhas.
-- [ ] **N10. Traduzir páginas.** (adiado pelo usuário em 2026-11-26)
+- [x] **N10. Traduzir páginas.** (adiado pelo usuário em 2026-11-26; feito em 2026-12-04, ver seção X)
 - [x] **N11. Instalar sites como aplicativo (PWA).**
   - Site com manifest: ícone "Instalar app" na barra de endereço; qualquer site: botão direito na página › "Instalar como app…" (sem ícone que sirva, o app ganha um com a inicial). A janela de instalar mostra o ícone, o nome (editável) e "Criar também um atalho na área de trabalho" (desligado). Ao instalar, a página passa para a janela do app e a aba fecha (como no Chrome).
   - A janela do app é a interface do Kona no "modo app": uma aba só, faixa fina com voltar/avançar, ícone, título e ⋮ (Recarregar, Copiar link, Localizar, Imprimir, Zoom, Abrir no Kona, Desinstalar). Senhas, preenchimento, permissões e downloads funcionam como no navegador. Usa o perfil onde foi instalado. Fora do site do app, o endereço aparece antes do título; links em nova aba/janela e Ctrl+T vão para uma janela do navegador.
@@ -444,6 +444,23 @@ Revisão de arquitetura com foco em módulos "profundos" (interface pequena, mui
 - [x] **Revisão (ponytail-review) do commit `291c2c8`:** nada a corrigir. O caminho do arquivo existe desde o início do download (a pasta de destino é definida antes de ele começar). A remoção do arquivo vem depois de uma espera de 800 ms, e o download de teste tem só 2 bytes. Se o campo do grupo nunca receber o foco, a espera dura no máximo 3 s e o check registra a falha.
 - [x] **W10. Publicação da 0.3.3:** bateria completa no Windows com 285 ok, 1 aviso (1 quadro atrasado ao trocar para as abas sem grupo) e 0 falhas. Depois, `release/0.3.3` junta na `main` e `npm run release` publica.
 
+## X. Tradução de páginas (N10, próxima versão, 2026-12-04)
+Pedida para o site do Kona mostrar a tradução como o do Safari. Motor escolhido pelo usuário: **Google Tradutor** (endpoint gratuito `translate.googleapis.com/translate_a/t`, o mesmo das extensões; não é a API paga). A alternativa local (Bergamot, do Firefox) foi recusada.
+- [x] **X1. Na página** (`preload/translate-page.js`, mundo isolado 1998): junta os blocos de texto como HTML, com os links e negritos dentro (`<x id=n>`), além de `title`, `alt`, `placeholder`, `aria-label` e o título da aba. Pula código, campos, `translate="no"` e `.notranslate`. Na volta, reaproveita os nós originais (o link continua o mesmo elemento, com endereço e eventos) e corrige os espaços que o Google move em volta das tags. "Mostrar original" devolve os nós exatos, sem recarregar. Conteúdo novo (rolagem infinita) é traduzido enquanto a tradução estiver ligada.
+- [x] **X2. No main** (`main/features/translate.js`): lotes de até 4.500 caracteres, 4 pedidos por vez, até 20 rodadas por página. Se a rede falhar, a página volta ao original e a UI avisa. Códigos de idioma validados antes de montar o pedido.
+- [x] **X3. Na UI** (`renderer/translate-ui.js`): ícone na barra quando a página declara outro idioma (detecção local, pelo `lang`; nada é enviado antes do clique). Painel com origem → destino (20 idiomas, nomes por `Intl.DisplayNames`), Traduzir / Mostrar original, "Sempre traduzir <idioma>" e "Nunca traduzir <site>" (`settings.translate`), e o aviso de que o texto vai para o Google. Item no menu de contexto da página. Sons e Esc como no painel do Leitor. Textos em pt-BR e es.
+- [x] **Testes:** `tests/unit/translate.test.js` (lotes, falha de rede, códigos inválidos, aviso de idioma) e um cenário de DOM (link reaproveitado, `<pre>` intacto, restauração exata). No Windows, `tests/debug/translate-check.js` com uma página fictícia em espanhol (`saltandember.kitchen/es`): **10/10 ok**.
+- **Limites conhecidos:** sem `lang` na página, o ícone não aparece sozinho (dá para traduzir pelo menu de contexto, com detecção automática). O endpoint gratuito pode mudar ou limitar acessos; nesse caso, trocar pela Cloud Translation API com chave, como já é feito no Safe Browsing.
+
+## Y. Ferramentas inteligentes no estilo do Safari (ideias, 2026-12-04 — não iniciadas)
+
+Inspiradas em apple.com/br/safari. Nenhuma precisa de IA paga. Plano de cada uma a combinar antes de começar.
+
+- [ ] **Y1. Texto ao vivo** (recomendada primeiro): o texto dentro de imagens vira selecionável, com "Copiar texto da imagem" no menu. Usa o leitor de texto em imagens que já vem no Windows 10/11 (`Windows.Media.Ocr`): local, sem internet, nada sai do computador.
+- [ ] **Y2. Pesquisar imagem com o Google Lens:** item no menu da imagem, como no Chrome; a imagem só vai ao Google quando a pessoa pede. Pequeno; dá para fazer junto com o Y1.
+- [ ] **Y3. Comentários e notas na página:** marcar um trecho de qualquer site com cor e escrever uma nota; as marcações voltam ao reabrir o site; lista de notas na barra lateral. Guardado no perfil, local. O difícil é reencontrar o trecho quando o site muda.
+- **Fora:** identificar plantas, animais e lugares como a Pesquisa Visual do Safari (não há equivalente local e gratuito no Windows); o Y2 cobre o caso pelo Google.
+
 ---
 
 ## Resumo do que falta (2026-12-02 · `main`, versão 0.3.1 publicada)
@@ -463,6 +480,6 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
   - **N2:** arrastar abas com o mouse entre janelas/telas.
   - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
   - **N20:** navegação real com leitor de tela (NVDA / Narrador).
-- **Adiado:** **N10** (traduzir páginas).
+- **Próxima versão:** tradução de páginas (**X**, N10) e site do Kona no GitHub Pages. Ideias anotadas: ferramentas no estilo do Safari (**Y1–Y3**).
 - **Sem foco automático testado:** o foco ao abrir o Kona com aba vazia (**R5**) não tem teste automático (o harness já nasce focado); confirmado à mão em 2026-12-02.
 - **Sugestão em aberto (não pedida):** botão "Verificar atualizações" em Configurações, com log de erros do atualizador, que hoje engole os erros (`main/updater.js`).

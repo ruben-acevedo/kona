@@ -35,6 +35,7 @@ const ICONS = {
   volume: '<path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3z"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.5 7.5 0 0 1 0 10.4"/>',
   volumeOff: '<path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>',
   popupBlocked: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9h17"/><path d="m10 12.5 4 4M14 12.5l-4 4"/>',
+  translate: '<path d="M4 5.5h9M8.5 4v1.5M6 5.5c.6 2.8 2.6 5 5.5 6.2M11 5.5c-.7 3-2.8 5.6-6.5 7"/><path d="m12.5 20 3.7-9 3.8 9M13.8 17h4.8"/>',
   reader: '<rect x="4.5" y="4" width="15" height="16" rx="2.5"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/>',
   speaker: '<path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3z"/><path d="M15 9.2a4 4 0 0 1 0 5.6"/>',
   key: '<circle cx="8" cy="14.5" r="3.8"/><path d="m10.7 11.8 8.3-8.3M15.5 7.3l2.2 2.2M17.6 5.2l1.6 1.6"/>',
@@ -482,6 +483,7 @@ function ensureWebview(t) {
   on('did-navigate', (e) => {
     t.blocked = null; // another page opened (e.g. back): the dangerous-site warning goes away
     t.reader = null; // reader mode applies per page
+    t.tr = null; // and so does translation
     t.blockedPopups = null; // and so do blocked pop-ups
     t.siteRulesLoaded = null; // the new page already comes with the site settings chosen now
     t.appState = null; // "Install app": checked again when the page loads
@@ -630,6 +632,7 @@ function createTabEl(t) {
     <button class="popupind" title="${tl('Pop-ups blocked')}" hidden></button>
     <button class="jsind" title="${tl('JavaScript blocked on this site')}" hidden></button>
     <button class="appbtn" hidden></button>
+    <button class="trbtn" hidden></button>
     <button class="readerbtn" title="${tl('Show Reader (Ctrl+Shift+R)')}" hidden></button>
     <button class="aabtn" title="${tl('Reader options')}" hidden>Aa</button>
     <button class="zoomind" title="${tl('Reset zoom (Ctrl+0)')}" hidden></button>
@@ -662,6 +665,7 @@ function createTabEl(t) {
   $('.bm', el).addEventListener('click', () => toggleBookmark(t));
   $('.zoomind', el).addEventListener('click', () => zoomReset());
   $('.readerbtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleReader(t); });
+  $('.trbtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleTranslatePop(e.currentTarget); });
   $('.lock', el).addEventListener('click', (e) => { e.stopPropagation(); toggleSitePop(t, e.currentTarget); });
   $('.appbtn', el).addEventListener('click', (e) => { e.stopPropagation(); appButton(t); });
   $('.jsind', el).addEventListener('click', (e) => { e.stopPropagation(); toggleSitePop(t, $('.lock', el)); });
@@ -753,6 +757,7 @@ function paintTab(t, el) {
   const pi = $('.popupind', el);
   pi.hidden = !(isActive && t.blockedPopups?.length);
   if (!pi.hidden && !pi.firstChild) pi.innerHTML = icon('popupBlocked');
+  if (typeof renderTranslateButton === 'function') renderTranslateButton(t, el, isActive); // translate-ui.js
   // reader mode: icon when the page is an article; "Aa" with the reader open
   const rb = $('.readerbtn', el), aa = $('.aabtn', el);
   rb.hidden = !(isActive && t.reader?.available);

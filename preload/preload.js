@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const CHANNELS = ['win:state', 'win:shown', 'tab:open', 'shortcut', 'ext:confirm', 'ext:changed', 'page:mousedown',
   'perm:ask', 'download:start', 'download:done', 'update:ready', 'tab:external', 'download:progress', 'ctx:page',
   'browserAction.update', 'ext:tab-create', 'ext:tab-select', 'ext:tab-remove',
-  'pw:suggest', 'pw:suggest-hide', 'pw:offer-save', 'pw:saved', 'pw:changed', 'tab:audio', 'reader:state', 'popup:blocked', 'site:jsblocked', 'apps:changed', 'app:navigate',
+  'pw:suggest', 'pw:suggest-hide', 'pw:offer-save', 'pw:saved', 'pw:changed', 'tab:audio', 'reader:state', 'translate:state', 'popup:blocked', 'site:jsblocked', 'apps:changed', 'app:navigate',
   'share:pick', 'share:sources', 'share:started', 'share:ended', 'tab:adopt', 'win:promote', 'media:list',
   'session:restore-tabs', 'tab:crashed', 'tab:responsive',
   'af:suggest', 'af:suggest-hide', 'af:offer-save', 'af:changed', 'tab:select', 'safe:blocked', 'safe:download-blocked',
@@ -77,6 +77,10 @@ contextBridge.exposeInMainWorld('kona', {
   setPrivateSiteRules: (partition, rules) => ipcRenderer.send('siterules:private', partition, rules),
   shareChoice: (id, choice) => ipcRenderer.send('share:choice', id, choice),
   shareStop: (id) => ipcRenderer.send('share:stop', id),
+  translate: {
+    run: (id, from, to) => ipcRenderer.invoke('translate:run', id, from, to),
+    restore: (id) => ipcRenderer.invoke('translate:restore', id),
+  },
   reader: {
     open: (id, s) => ipcRenderer.invoke('reader:open', id, s),
     close: (id) => ipcRenderer.invoke('reader:close', id),

@@ -9,6 +9,9 @@
   --text-3: rgba(60, 60, 67, 0.5);
   --glass: rgba(255, 255, 255, 0.55);
   --glass-strong: rgba(255, 255, 255, 0.82);
+  /* floating panels (sidebar, menus, popups): see-through like Safari's, the page shows blurred behind */
+  --panel: rgba(250, 250, 252, 0.58);
+  --panel-blur: blur(40px) saturate(190%);
   --glass-hover: rgba(0, 0, 0, 0.05);
   --glass-press: rgba(0, 0, 0, 0.09);
   --stroke: rgba(0, 0, 0, 0.07);
@@ -37,6 +40,7 @@
   --text-3: rgba(235, 235, 245, 0.45);
   --glass: rgba(60, 60, 66, 0.42);
   --glass-strong: rgba(44, 44, 48, 0.9); /* opaque enough for secondary text to pass 4.5:1 over a white page */
+  --panel: rgba(36, 36, 40, 0.74);
   --glass-hover: rgba(255, 255, 255, 0.08);
   --glass-press: rgba(255, 255, 255, 0.14);
   --stroke: rgba(255, 255, 255, 0.08);
@@ -208,7 +212,7 @@ body.blurred .wc { color: var(--text-3); }
 #sidebar {
   position: fixed; top: calc(var(--top-h) + 2px); bottom: 10px; left: 10px; width: var(--sidebar-w);
   border-radius: 18px; padding: 10px 8px; z-index: 35; display: flex; flex-direction: column; gap: 2px;
-  background: var(--glass-strong); backdrop-filter: blur(30px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
   will-change: transform, opacity; contain: layout paint;
   transform: translateX(calc(-100% - 20px)); opacity: 0;
@@ -358,7 +362,7 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 .panel-pop {
   will-change: transform, opacity;
   position: fixed; right: 18px; bottom: 66px; z-index: 50; width: 320px; padding: 14px; border-radius: 20px;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
   opacity: 0; transform: translateY(8px) scale(0.98); transform-origin: bottom right; pointer-events: none;
   transition: opacity .18s, transform .3s var(--ease);
@@ -568,13 +572,12 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 /* ───────────── Address bar suggestions ───────────── */
 #omnibox {
   position: fixed; z-index: 45; padding: 6px; border-radius: 16px; -webkit-app-region: no-drag;
-  background: var(--glass-strong); backdrop-filter: blur(30px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   border: 0.5px solid var(--stroke); box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
   opacity: 0; transform: translateY(-4px) scale(0.99); transform-origin: top center; pointer-events: none;
   transition: opacity .14s var(--ease), transform .22s var(--ease); will-change: transform, opacity;
 }
 #omnibox.show { opacity: 1; transform: none; pointer-events: auto; }
-:root[data-theme="dark"] #omnibox { background: rgba(40, 40, 44, 0.92); }
 .om-head { font-size: 11px; font-weight: 600; color: var(--text-2); padding: 6px 10px 4px; }
 .om-row { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 6px 0 10px; border-radius: 10px; }
 /* a blue slightly deeper than the accent: white text with contrast ≥ 4.5:1 */
@@ -594,12 +597,11 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
 /* ───────────── Profiles ───────────── */
 .popover-pf {
   position: fixed; z-index: 50; width: 260px; padding: 8px; border-radius: 16px;
-  background: var(--glass-strong); backdrop-filter: blur(30px) saturate(180%); box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
+  background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
   opacity: 0; transform: translateY(6px) scale(0.98); transform-origin: bottom left; pointer-events: none;
   transition: opacity .18s, transform .3s var(--ease); will-change: transform, opacity;
 }
 .popover-pf.show { opacity: 1; transform: none; pointer-events: auto; }
-:root[data-theme="dark"] .popover-pf { background: rgba(44, 44, 48, 0.92); }
 .popover-pf .pp-head { font-size: 11px; font-weight: 600; color: var(--text-2); padding: 4px 8px 6px; }
 .pf-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; text-align: left; }
 .pf-row:hover { background: var(--glass-hover); }
@@ -665,6 +667,7 @@ body.private #toolbar {
   --accent-text: #4da3ff;
   --text: #f5f5f7; --text-2: rgba(235, 235, 245, 0.7); --text-3: rgba(235, 235, 245, 0.45);
   --glass: rgba(70, 64, 92, 0.5); --glass-strong: rgba(64, 58, 86, 0.85); --glass-hover: rgba(255, 255, 255, 0.08);
+  --panel: rgba(58, 52, 80, 0.76);
   --glass-press: rgba(255, 255, 255, 0.14); --stroke: rgba(255, 255, 255, 0.08); --rim: rgba(255, 255, 255, 0.12);
 }
 #private-note { display: none; }
@@ -870,7 +873,7 @@ kbd { font: 600 11px var(--font); color: var(--text); background: var(--glass-pr
 #folder-pop {
   position: fixed; z-index: 45; width: min(420px, calc(100vw - 32px)); max-height: min(440px, calc(100vh - 90px)); overflow: auto;
   padding: 12px 14px 16px; border-radius: 22px;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
   opacity: 0; transform: translateY(-6px) scale(0.97); transform-origin: top center; pointer-events: none;
   transition: opacity .18s, transform .3s var(--ease);
@@ -974,14 +977,13 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
   position: fixed; z-index: 200; min-width: 220px; max-width: 340px; padding: 5px;
   max-height: calc(100vh - 16px); overflow-y: auto; /* taller than the window: scrolls instead of being cut */
   border-radius: 12px; outline: none;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   font-size: 13px; color: var(--text);
   opacity: 0; transform: scale(0.96); pointer-events: none; visibility: hidden;
   transition: opacity .12s, transform .18s var(--ease), visibility 0s .12s;
 }
 #ctx-menu.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .1s, transform .18s var(--ease), visibility 0s; }
-:root[data-theme="dark"] #ctx-menu { background: rgba(40, 40, 46, 0.92); }
 .ctx-item { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 6px; border-radius: 7px; cursor: default; white-space: nowrap; }
 .ctx-item.sel { background: var(--accent-fill); color: #fff; }
 .ctx-item.disabled { opacity: .38; }
@@ -998,7 +1000,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 #find-bar {
   position: fixed; z-index: 35; top: calc(var(--top-h) + 10px); right: 16px;
   display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 6px 0 12px; border-radius: 999px;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   opacity: 0; transform: translateY(-8px) scale(0.98); pointer-events: none;
   transition: opacity .16s, transform .28s var(--ease);
@@ -1032,7 +1034,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 #btn-ext.on { background: var(--glass-press); }
 #ext-pop {
   position: fixed; z-index: 60; width: 300px; padding: 10px 8px 8px; border-radius: 16px;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   opacity: 0; transform: translateY(-6px) scale(0.98); transform-origin: top right; pointer-events: none;
   transition: opacity .16s, transform .26s var(--ease);
@@ -1053,12 +1055,11 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 /* ───────────── Passwords ───────────── */
 #pw-suggest, #af-suggest {
   position: fixed; z-index: 70; max-width: 440px; padding: 5px; border-radius: 12px;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .12s, transform .2s var(--ease);
 }
 #pw-suggest.show, #af-suggest.show { opacity: 1; transform: none; pointer-events: auto; }
-:root[data-theme="dark"] :is(#pw-suggest, #pw-bubble, #af-suggest, #af-bubble) { background: rgba(40, 40, 46, 0.94); }
 .pw-opt { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 8px; border-radius: 8px; cursor: default; }
 .pw-opt:hover { background: var(--accent-fill); color: #fff; }
 .pw-opt:hover small { color: rgba(255,255,255,.8); }
@@ -1075,7 +1076,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 
 #pw-bubble, #af-bubble {
   position: fixed; z-index: 70; top: calc(var(--top-h) + 8px); right: 16px; width: 320px; padding: 14px 16px 14px;
-  border-radius: 16px; background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  border-radius: 16px; background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   opacity: 0; transform: translateY(-8px) scale(0.98); transform-origin: top right; pointer-events: none;
   transition: opacity .16s, transform .28s var(--ease);
@@ -1124,6 +1125,13 @@ body.win-fullscreen #winctl { display: none; }
 .tab.audible .snd { color: var(--accent-text); }
 
 /* ───────────── Reader mode ───────────── */
+.tab .trbtn { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 999px; color: var(--text-2); flex: none; }
+.tab .trbtn .ic { width: 16px; height: 16px; }
+.tab .trbtn:hover { background: var(--glass-hover); color: var(--text); }
+.tab .trbtn.on { color: #fff; background: var(--accent-fill); }
+.tab .trbtn.busy .ic { animation: tr-pulse 1s ease-in-out infinite; }
+@keyframes tr-pulse { 50% { opacity: .35; } }
+.tab .trbtn[hidden], .tab.editing .trbtn { display: none; }
 .tab .readerbtn, .tab .aabtn { display: grid; place-items: center; height: 24px; border-radius: 999px; color: var(--text-2); flex: none; }
 .tab .readerbtn { width: 26px; } .tab .readerbtn .ic { width: 16px; height: 16px; }
 .tab .readerbtn:hover, .tab .aabtn:hover { background: var(--glass-hover); color: var(--text); }
@@ -1131,15 +1139,15 @@ body.win-fullscreen #winctl { display: none; }
 .tab .aabtn { padding: 0 8px; font-size: 12.5px; font-weight: 650; font-family: Georgia, serif; }
 .tab .readerbtn[hidden], .tab .aabtn[hidden] { display: none; }
 .tab.editing :is(.readerbtn, .aabtn) { display: none; }
-#reader-pop {
+#reader-pop, #translate-pop {
   position: fixed; z-index: 60; width: 270px; padding: 10px; border-radius: 16px;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   opacity: 0; transform: translateY(-6px) scale(0.98); transform-origin: top center; pointer-events: none;
   transition: opacity .16s, transform .26s var(--ease);
 }
-#reader-pop.show { opacity: 1; transform: none; pointer-events: auto; }
-:root[data-theme="dark"] #reader-pop { background: rgba(40, 40, 46, 0.94); }
+#translate-pop { width: 300px; }
+#reader-pop.show, #translate-pop.show { opacity: 1; transform: none; pointer-events: auto; }
 .rp-sizes { display: grid; grid-template-columns: 1fr 1fr; border-radius: 10px; overflow: hidden; background: var(--glass-press); }
 .rp-size { height: 38px; font-family: Georgia, serif; color: var(--text); }
 .rp-size.small { font-size: 14px; } .rp-size.big { font-size: 22px; border-left: 0.5px solid var(--stroke); }
@@ -1151,7 +1159,18 @@ body.win-fullscreen #winctl { display: none; }
 .rp-themes { display: flex; justify-content: space-between; padding: 2px 6px 8px; }
 .rp-theme { width: 46px; height: 46px; border-radius: 50%; font: 600 14px Georgia, serif; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
 .rp-theme.on { box-shadow: 0 0 0 2.5px var(--accent); }
-#reader-pop .pop-sep { height: 0.5px; background: var(--stroke); margin: 4px 4px 6px; }
+.tp-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 10px; font-size: 14px; color: var(--text); }
+.tp-ic { color: var(--accent-text); display: grid; } .tp-ic .ic { width: 18px; height: 18px; }
+.tp-langs { display: flex; align-items: center; gap: 8px; padding: 0 6px 12px; font-size: 13px; color: var(--text); }
+.tp-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-arrow { color: var(--text-2); }
+.tp-to { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 8px; border: 0; background: var(--glass-press); color: var(--text); font: inherit; }
+.tp-actions { display: flex; padding: 0 6px 10px; }
+.tp-btn { flex: 1; height: 34px; border-radius: 10px; background: var(--glass-press); color: var(--text); font-size: 13px; font-weight: 600; }
+.tp-btn.primary { background: var(--accent-fill); color: #fff; }
+.tp-btn:hover:not(:disabled) { filter: brightness(1.08); } .tp-btn:disabled { opacity: .6; }
+.tp-note { margin: 6px 8px 2px; font-size: 11.5px; line-height: 1.35; color: var(--text-2); }
+:is(#reader-pop, #translate-pop) .pop-sep { height: 0.5px; background: var(--stroke); margin: 4px 4px 6px; }
 .rp-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 4px 8px; border-radius: 9px; font-size: 13px; color: var(--text); text-align: left; }
 .rp-row:hover:not(:disabled) { background: var(--glass-hover); }
 .rp-ic { width: 18px; display: grid; place-items: center; color: var(--text-2); flex: none; } .rp-ic .ic { width: 15px; height: 15px; }
@@ -1195,7 +1214,7 @@ body.win-fullscreen #winctl { display: none; }
 #share-bar {
   position: fixed; z-index: 90; left: 50%; bottom: 18px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
   display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px; font-size: 13px;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%); box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
+  background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   transition: opacity .18s, transform .3s var(--ease);
 }
 #share-bar.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
@@ -1540,3 +1559,6 @@ button.lic-head:hover { background: var(--glass-hover); }
 .lic-chromium .lic-type { overflow: hidden; text-overflow: ellipsis; }
 .lic-chromium .btn-link { margin-left: 0; white-space: nowrap; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .lic-chev { transition: none; } }
+
+/* Who asks Windows for less transparency gets solid panels */
+@media (prefers-reduced-transparency: reduce) { :root { --panel: var(--glass-strong); } }

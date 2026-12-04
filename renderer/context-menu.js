@@ -204,6 +204,7 @@ api?.on('ctx:page', ({ id, params: p }) => {
     ], [
       { label: tl('Save page as…'), key: 'Ctrl+S', run: doPage('savePage') },
       { label: tl('Print…'), key: 'Ctrl+P', run: () => openPrint(t) },
+      ...translateMenuItems(t),
       ...appMenuItems(t),
     ], [
       { label: tl('View page source'), key: 'Ctrl+U', run: () => openInBackground(`view-source:${p.pageURL}`), disabled: !/^https?:/i.test(p.pageURL) },

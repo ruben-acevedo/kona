@@ -50,6 +50,24 @@ module.exports = [
     const closed = r.close().active;
     return [available,opened,closed,document.querySelector('article').textContent];
   }, [true,true,false,'Original'], 'reader-page.js'],
+  ['Translation keeps links in the translated sentence, skips code and restores the original nodes', () => {
+    document.documentElement.lang = 'en';
+    document.title = 'Hello';
+    document.body.innerHTML = '<p>Read the <a href="/x">full guide</a> now.</p><pre>keep</pre><img alt="A beach" src="data:,">';
+    const tr = window.__konaTranslate, link = document.querySelector('a');
+    let clicks = 0; link.addEventListener('click', e => { e.preventDefault(); clicks++; });
+    const pieces = tr.collect();
+    // the "translator": the link moves inside the sentence, as Google returns it
+    tr.apply(['Lee la <x id="0">guía completa</x> ahora.', 'Una playa', 'Hola']);
+    const p = document.querySelector('p'), a = p.querySelector('a');
+    a.click();
+    const after = [p.textContent, a === link, a.getAttribute('href'), document.querySelector('img').alt, document.title, tr.isOn()];
+    const again = tr.collect().length; // nothing new to send
+    tr.restore();
+    return [tr.lang(), pieces, after, clicks, again, p.innerHTML, document.querySelector('img').alt, document.title, document.querySelector('pre').textContent];
+  }, ['en', ['Read the <x id="0">full guide</x> now.', 'A beach', 'Hello'],
+    ['Lee la guía completa ahora.', true, '/x', 'Una playa', 'Hola', true], 1, 0,
+    'Read the <a href="/x">full guide</a> now.', 'A beach', 'Hello', 'keep'], 'translate-page.js'],
   ['Chrome compatibility supplies app installation state and timing APIs', () =>
     [chrome.app.isInstalled,typeof chrome.csi().onloadT,typeof chrome.loadTimes().startLoadTime],
     [false,'number','number'], 'page-preload.js'],

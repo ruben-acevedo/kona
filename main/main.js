@@ -14,6 +14,7 @@ const extensionsApi = require('./features/extensions');
 const { registerPasswords, forgetProfile: forgetPasswords } = require('./data/passwords');
 const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = require('./data/autofill');
 const { watchReader, registerReader } = require('./features/reader');
+const { watchTranslate, registerTranslate } = require('./features/translate');
 const { installShare, registerShare, shareEndedFrom } = require('./features/screen-share');
 const { watchMedia, registerMedia } = require('./features/media');
 const apps = require('./features/apps');
@@ -523,6 +524,7 @@ handleUi('import:addresses', (e, list) => importAddresses(list, partitionFor(e.s
 
 // Reader mode (like Safari's)
 registerReader();
+registerTranslate();
 
 // Screen sharing: Kona's picker and "Stop sharing"
 registerShare({ winFor, broadcast });
@@ -904,6 +906,7 @@ app.on('web-contents-created', (_e, contents) => {
   });
   contents.once('destroyed', () => pinnedTabs.delete(contents.id));
   watchReader(contents); // reader mode: is the page an article?
+  watchTranslate(contents); // translation: the language the page declares
   watchMedia(contents); // media control: what plays in this tab
   // page that crashed or stopped responding: the UI shows the notice in the tab
   contents.on('render-process-gone', (_e, d) => {
