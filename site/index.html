@@ -263,6 +263,65 @@
     .omni { height: 64px; font-size: 22px; } .omni .chip { font-size: 17px; }
   }
 
+  /* Smart tools (like Safari's): one big stage, tabs with names below, a story per tool */
+  .tools { margin-top: 56px; }
+  .tools-stage { position: relative; aspect-ratio: 16 / 10; border-radius: 34px; overflow: hidden; container-type: size;
+    background: radial-gradient(80% 90% at 20% 10%, #2a3350, transparent 60%), radial-gradient(70% 80% at 90% 100%, #4a2440, transparent 60%), #111320; box-shadow: var(--shadow); }
+  .tool { position: absolute; inset: 0; display: grid; place-items: center; animation: toolIn .5s ease both; }
+  .tool[hidden] { display: none; }
+  @keyframes toolIn { from { opacity: 0; transform: scale(.985); } }
+  .tools-nav { display: inline-flex; gap: 4px; margin-top: 22px; padding: 5px; border-radius: 999px; background: var(--tile); border: 1px solid var(--glass-border);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .tools-nav button { font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); padding: 9px 18px; border: 0; border-radius: 999px; background: none; cursor: pointer; transition: background .25s, color .25s; }
+  .tools-nav button[aria-selected="true"] { background: var(--text); color: var(--bg-solid, #fff); }
+  @media (prefers-color-scheme: dark) { .tools-nav button[aria-selected="true"] { color: #121319; } }
+  .tools-nav button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+  .tools-cap { position: relative; max-width: 620px; margin: 18px auto 0; min-height: 3.2em; }
+  .tools-cap p { margin: 0; font-size: 19px; line-height: 1.45; font-weight: 500; color: var(--muted); display: none; }
+  .tools-cap p.on { display: block; animation: toolIn .4s ease both; }
+  /* little Kona-style menu, shared by the stories */
+  .minimenu { position: absolute; display: flex; flex-direction: column; padding: 5px; min-width: 210px; border-radius: 12px; font-size: 13px; text-align: left; color: #f5f5f7;
+    background: rgba(40, 40, 46, .62); backdrop-filter: blur(30px) saturate(1.8); -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    box-shadow: inset 0 .5px 0 rgba(255,255,255,.14), 0 0 0 .5px rgba(255,255,255,.08), 0 18px 40px rgba(0,0,0,.45);
+    opacity: 0; transform: scale(.94); transform-origin: 0 0; transition: opacity .18s, transform .25s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+  .minimenu span { padding: 6px 12px; border-radius: 7px; white-space: nowrap; }
+  .menu-on .minimenu { opacity: 1; transform: none; }
+  .pick .minimenu .hl { background: #0862d0; }
+  /* Live Text */
+  .poster { position: relative; height: 88cqh; aspect-ratio: 4 / 5; box-shadow: 0 30px 60px rgba(0,0,0,.5); border-radius: 6px; container-type: size; }
+  .poster img { display: block; width: 100%; height: 100%; border-radius: 6px; }
+  .lt span { position: absolute; color: transparent; font-family: "Inter", system-ui, sans-serif; font-size: calc(var(--h) * 1cqh / 1.21); line-height: 1; white-space: pre;
+    transform-origin: 0 0; border-radius: 3px; cursor: text; }
+  .lt br { display: none; }
+  .lt span::selection { background: rgba(10, 132, 255, .45); color: transparent; }
+  .scan .lt span { animation: glow 1.3s ease-out both; animation-delay: calc(var(--i) * 90ms); }
+  @keyframes glow { 30% { background: rgba(255,255,255,.4); box-shadow: 0 0 16px 3px rgba(255,200,90,.7); } }
+  .selected .lt span.s { background: rgba(10, 132, 255, .45); }
+  .t-live .minimenu { left: 62%; top: 47%; }
+  .toast { position: absolute; left: 50%; bottom: 5%; translate: -50% 10px; padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #fff;
+    background: rgba(40,40,46,.7); backdrop-filter: blur(20px); opacity: 0; transition: opacity .25s, translate .3s; }
+  .copied .toast { opacity: 1; translate: -50% 0; }
+  /* Visual search */
+  .t-look { background: #f1f1f1; }
+  .t-look .photo, .t-look .cut, .t-look .shine { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter .6s, transform .6s cubic-bezier(.2,.8,.2,1); }
+  .t-look .cut { opacity: 0; transition: opacity .4s, filter .6s, transform .6s cubic-bezier(.2,.8,.2,1); }
+  .t-look .shine { opacity: 0; -webkit-mask: url(img/tools/corgi-cut.webp) center / cover; mask: url(img/tools/corgi-cut.webp) center / cover;
+    background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%) -100% 0 / 250% 100% no-repeat; }
+  .lift .photo { filter: brightness(.62) saturate(.7) blur(1.5px); }
+  .lift .cut { opacity: 1; transform: scale(1.025); filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 10px rgba(255,255,255,.9)) drop-shadow(0 18px 24px rgba(0,0,0,.35)); }
+  .lift .shine { opacity: 1; transform: scale(1.025); animation: shine 1.4s ease-in-out .2s both; }
+  @keyframes shine { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+  .t-look .minimenu { left: 46%; top: 50%; }
+  .result { position: absolute; right: 4%; top: 6%; display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; border-radius: 18px; text-align: left; color: #1d1d1f;
+    background: rgba(255,255,255,.72); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 18px 40px rgba(0,0,0,.25);
+    opacity: 0; transform: translateY(-10px) scale(.96); transition: opacity .35s, transform .45s cubic-bezier(.2,.8,.2,1); }
+  .result img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; object-position: 45% 60%; }
+  .result b { display: block; font-size: 16px; } .result span { display: block; font-size: 13.5px; color: #555; } .result small { display: block; margin-top: 2px; font-size: 11.5px; color: #888; }
+  .found .result { opacity: 1; transform: none; }
+  .t-tr .langs { padding: 0; }
+  @media (max-width: 860px) { .tools-stage { aspect-ratio: 4 / 5; } .tools-nav button { padding: 8px 12px; font-size: 14px; } }
+  @media (prefers-reduced-motion: reduce) { .tool, .tools-cap p.on { animation: none; } .lift .shine { animation: none; opacity: 0; } }
+
   /* Feature cards (like Safari's): text on top, the screenshot bleeding off the card's edge */
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 64px; text-align: left; }
   .card { position: relative; display: flex; flex-direction: column; min-height: 620px; overflow: hidden; border-radius: 30px;
@@ -291,8 +350,6 @@
   /* Extensions: the popup, close up */
   .c-ext .c-media img { width: 210%; right: -38%; top: 0; }
   /* Translation: greetings that turn into bars of text and come back in another language */
-  .c-translate .c-text { flex: 1; padding: 56px 44px; }
-  .c-translate .c-text p.note { margin-top: 18px; font-size: 15px; font-weight: 500; }
   .langs { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 40px 0; }
   .langs span { position: relative; display: grid; place-items: center; font-size: clamp(40px, 5vw, 60px); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; transition: opacity .35s, filter .35s; }
   /* while "translating", the word becomes two bars of text in its color */
@@ -433,17 +490,56 @@
         <div class="c-text"><h3 data-i18n="o4.h">Extensions</h3><p data-i18n="o4">Add extensions from the Chrome Web Store. They get a button on the toolbar, with their popups and menus.</p></div>
         <div class="c-media"><img src="img/cards/extension.webp" width="1600" height="1000" loading="lazy" data-i18n-alt="alt.ext" alt="A notes extension’s popup open over a recipe page" /></div>
       </article>
-      <article class="card wide c-translate reveal">
-        <div class="c-text"><h3 data-i18n="o5.h">Translation</h3><p data-i18n="o5">Read any site in your language. Translate the whole page in one click, or always for a language.</p><p class="note" data-i18n="o5.n">Uses Google Translate, only when you ask.</p></div>
-        <div class="langs" aria-hidden="true">
-          <span style="--c: #0a84ff; color: #0a84ff">Hello</span>
-          <span style="--c: #e5322d; color: #e5322d">Hola</span>
-          <span style="--c: #0f9d8a; color: #0f9d8a">Bonjour</span>
-          <span style="--c: #7a5af8; color: #7a5af8">Olá</span>
-          <span style="--c: #f7a823; color: #f7a823">Hallo</span>
-          <span style="--c: #e5609a; color: #e5609a">Ciao</span>
+    </div>
+  </section>
+
+  <section class="center" id="tools">
+    <p class="eyebrow reveal" data-i18n="tl.e">Smart tools</p>
+    <h2 class="reveal" data-i18n="tl.h">All eyes on<br />your productivity.</h2>
+    <p class="sub reveal" data-i18n="tl.p">Built-in tools that make the web easier to use: copy the text inside any image, find out what’s in a photo and read any site in your language.</p>
+    <div class="tools reveal zoom">
+      <div class="tools-stage">
+        <!-- Live Text: the poster's text is really selectable here too -->
+        <div class="tool t-live on" data-tool="live" role="tabpanel" id="tool-live" aria-labelledby="tab-live">
+          <div class="poster">
+            <img src="img/tools/poster.webp" width="800" height="1000" alt="" />
+            <div class="lt"><span style="left:7.5%;top:9.2%;width:37.24%;height:4.4%;--h:4.4">NOA STUDIO</span><br><span style="left:7.5%;top:28.9%;width:74.03%;height:12.6%;--h:12.6">Open House</span><br><span style="left:7.5%;top:42.7%;width:55.43%;height:5.6%;--h:5.6">Friday, December 12</span><br><span style="left:7.5%;top:63.5%;width:33.25%;height:4.9%;--h:4.9">7 PM until late</span><br><span style="left:7.5%;top:69.5%;width:60.79%;height:4.9%;--h:4.9">Rua das Flores 28, Lisbon</span><br><span style="left:7.5%;top:87.7%;width:61.77%;height:3.6%;--h:3.6">Talks, prints and music. Free entry.</span></div>
+            <div class="minimenu" aria-hidden="true"><span class="hl" data-i18n="tm.copy">Copy</span><span data-i18n="tm.search">Search with Google</span><span data-i18n="tm.tr">Translate to Spanish</span></div>
+          </div>
+          <span class="toast" aria-hidden="true" data-i18n="tm.copied">Copied</span>
         </div>
-      </article>
+        <!-- Visual search: the dog lifts off the photo, and Google Lens says what it is -->
+        <div class="tool t-look" data-tool="look" role="tabpanel" id="tool-look" aria-labelledby="tab-look" hidden>
+          <img class="photo" src="img/tools/corgi.webp" width="1600" height="1066" loading="lazy" data-i18n-alt="alt.corgi" alt="A corgi puppy lying down, selected in the photo, and a card saying it’s a Pembroke Welsh Corgi" />
+          <img class="cut" src="img/tools/corgi-cut.webp" width="1200" height="800" loading="lazy" alt="" />
+          <i class="shine" aria-hidden="true"></i>
+          <div class="minimenu" aria-hidden="true"><span data-i18n="tm.copyimg">Copy image</span><span data-i18n="tm.copytext">Copy text from image</span><span class="hl" data-i18n="tm.lens">Search image with Google</span></div>
+          <div class="result" aria-hidden="true">
+            <img src="img/tools/corgi.webp" alt="" />
+            <div><b>Pembroke Welsh Corgi</b><span data-i18n="tm.breed">Dog breed</span><small>Google Lens</small></div>
+          </div>
+        </div>
+        <div class="tool t-tr" data-tool="tr" role="tabpanel" id="tool-tr" aria-labelledby="tab-tr" hidden>
+          <div class="langs" aria-hidden="true">
+            <span style="--c: #0a84ff; color: #0a84ff">Hello</span>
+            <span style="--c: #e5322d; color: #e5322d">Hola</span>
+            <span style="--c: #0f9d8a; color: #0f9d8a">Bonjour</span>
+            <span style="--c: #7a5af8; color: #7a5af8">Olá</span>
+            <span style="--c: #f7a823; color: #f7a823">Hallo</span>
+            <span style="--c: #e5609a; color: #e5609a">Ciao</span>
+          </div>
+        </div>
+      </div>
+      <div class="tools-nav" role="tablist" aria-label="Smart tools">
+        <button role="tab" id="tab-live" aria-controls="tool-live" aria-selected="true" data-tool="live" data-i18n="tn.live">Live Text</button>
+        <button role="tab" id="tab-look" aria-controls="tool-look" aria-selected="false" data-tool="look" data-i18n="tn.look">Visual search</button>
+        <button role="tab" id="tab-tr" aria-controls="tool-tr" aria-selected="false" data-tool="tr" data-i18n="tn.tr">Translation</button>
+      </div>
+      <div class="tools-cap">
+        <p class="on" data-tool="live" data-i18n="tc.live">Copy or select the text inside any image. Windows reads it right on your computer, nothing is sent anywhere.</p>
+        <p data-tool="look" data-i18n="tc.look">Find out what’s in a photo, from a dog’s breed to a place or a painting: right click it and search with Google Lens.</p>
+        <p data-tool="tr" data-i18n="tc.tr">Read any site in your language. Translate the whole page in one click, or always for a language, with Google Translate.</p>
+      </div>
     </div>
   </section>
 
@@ -890,6 +986,15 @@ const I18N = {
     'ch.e': 'Compatibilidade', 'ch.h': 'Cada quadro,<br />na cor certa.',
     'ch.p': 'O Kona usa o mesmo motor do Google Chrome. Netflix, Prime Video e Disney+ funcionam como lá, com as cores do jeito que foram tratadas.',
     k1: 'de streaming, nos sites que oferecem.', k2: 'brilhos mais vivos e pretos mais profundos em telas HDR.', k3: 'cor ampla: todos os tons que sua tela consegue mostrar.',
+    'tl.e': 'Ferramentas inteligentes', 'tl.h': 'Atenção na sua<br />produtividade.',
+    'tl.p': 'Ferramentas integradas que deixam a web mais fácil de usar: copie o texto de qualquer imagem, descubra o que há numa foto e leia qualquer site no seu idioma.',
+    'tn.live': 'Texto ao vivo', 'tn.look': 'Pesquisa visual', 'tn.tr': 'Tradução',
+    'tc.live': 'Copie ou selecione o texto dentro de qualquer imagem. O Windows lê ali mesmo, no seu computador, sem enviar nada.',
+    'tc.look': 'Descubra o que há numa foto, da raça de um cachorro a um lugar ou uma pintura: clique com o botão direito e pesquise com o Google Lens.',
+    'tc.tr': 'Leia qualquer site no seu idioma. Traduza a página inteira com um clique, ou sempre, para um idioma, com o Google Tradutor.',
+    'tm.copy': 'Copiar', 'tm.search': 'Pesquisar no Google', 'tm.tr': 'Traduzir para Português', 'tm.copied': 'Copiado',
+    'tm.copyimg': 'Copiar imagem', 'tm.copytext': 'Copiar texto da imagem', 'tm.lens': 'Pesquisar imagem com o Google', 'tm.breed': 'Raça de cachorro',
+    'alt.corgi': 'Um filhote de corgi deitado, destacado na foto, e um cartão dizendo que é um Pembroke Welsh Corgi',
     'th.e': 'Temas', 'th.h': 'Claro ou escuro.<br />Você escolhe.',
     'th.p': 'Siga o Windows ou escolha um lado, e dê à nova aba o Aurora, uma cor sólida ou uma foto sua.',
     'alt.wipe': 'A nova aba nos temas claro e escuro, lado a lado',
@@ -900,7 +1005,6 @@ const I18N = {
     'o2.h': 'Grupos de abas', o2: 'Guarde conjuntos de abas com um nome, como uma viagem ou um projeto, e alterne entre eles pela barra lateral.',
     'o3.h': 'Sites como apps', o3: 'Instale um site e ele ganha janela própria, ícone no menu Iniciar e lugar na barra de tarefas.',
     'o4.h': 'Extensões', o4: 'Adicione extensões da Chrome Web Store. Elas ganham um botão na barra, com seus popups e menus.',
-    'o5.h': 'Tradução', o5: 'Leia qualquer site no seu idioma. Traduza a página inteira com um clique, ou sempre, para um idioma.', 'o5.n': 'Usa o Google Tradutor, só quando você pede.',
     'alt.profiles': 'Duas janelas do Kona, uma no perfil Personal e outra no perfil Work',
     'alt.groups': 'A barra lateral com os grupos de abas Trip to Hawaiʻi, Dinner ideas e Studio clients',
     'alt.app': 'Um site de fotografia aberto como app, na própria janela, sem barra de endereço',
@@ -946,6 +1050,15 @@ const I18N = {
     'ch.e': 'Compatibilidad', 'ch.h': 'Cada fotograma,<br />en su color.',
     'ch.p': 'Kona usa el mismo motor que Google Chrome. Netflix, Prime Video y Disney+ funcionan como allí, con los colores tal como se etalonaron.',
     k1: 'de streaming, en los sitios que lo ofrecen.', k2: 'brillos más vivos y negros más profundos en pantallas HDR.', k3: 'color amplio: todos los tonos que tu pantalla puede mostrar.',
+    'tl.e': 'Herramientas inteligentes', 'tl.h': 'Toda la atención<br />en tu productividad.',
+    'tl.p': 'Herramientas integradas que hacen la web más fácil de usar: copia el texto de cualquier imagen, descubre qué hay en una foto y lee cualquier sitio en tu idioma.',
+    'tn.live': 'Texto en vivo', 'tn.look': 'Búsqueda visual', 'tn.tr': 'Traducción',
+    'tc.live': 'Copia o selecciona el texto dentro de cualquier imagen. Windows lo lee ahí mismo, en tu equipo, sin enviar nada.',
+    'tc.look': 'Descubre qué hay en una foto, de la raza de un perro a un lugar o una pintura: haz clic derecho y busca con Google Lens.',
+    'tc.tr': 'Lee cualquier sitio en tu idioma. Traduce la página entera con un clic, o siempre, para un idioma, con el Traductor de Google.',
+    'tm.copy': 'Copiar', 'tm.search': 'Buscar en Google', 'tm.tr': 'Traducir a Español', 'tm.copied': 'Copiado',
+    'tm.copyimg': 'Copiar imagen', 'tm.copytext': 'Copiar texto de la imagen', 'tm.lens': 'Buscar imagen con Google', 'tm.breed': 'Raza de perro',
+    'alt.corgi': 'Un cachorro de corgi acostado, resaltado en la foto, y una tarjeta que dice que es un Pembroke Welsh Corgi',
     'th.e': 'Temas', 'th.h': 'Claro u oscuro.<br />Tú eliges.',
     'th.p': 'Sigue a Windows o elige un lado, y dale a la nueva pestaña Aurora, un color liso o una foto tuya.',
     'alt.wipe': 'La nueva pestaña en los temas claro y oscuro, lado a lado',
@@ -956,7 +1069,6 @@ const I18N = {
     'o2.h': 'Grupos de pestañas', o2: 'Guarda conjuntos de pestañas con un nombre, como un viaje o un proyecto, y cambia entre ellos desde la barra lateral.',
     'o3.h': 'Sitios como apps', o3: 'Instala un sitio y tendrá su propia ventana, un icono en el menú Inicio y un lugar en la barra de tareas.',
     'o4.h': 'Extensiones', o4: 'Añade extensiones de la Chrome Web Store. Tienen un botón en la barra, con sus ventanas emergentes y menús.',
-    'o5.h': 'Traducción', o5: 'Lee cualquier sitio en tu idioma. Traduce la página entera con un clic, o siempre, para un idioma.', 'o5.n': 'Usa el Traductor de Google, solo cuando lo pides.',
     'alt.profiles': 'Dos ventanas de Kona, una en el perfil Personal y otra en el perfil Work',
     'alt.groups': 'La barra lateral con los grupos de pestañas Trip to Hawaiʻi, Dinner ideas y Studio clients',
     'alt.app': 'Un sitio de fotografía abierto como app, en su propia ventana, sin barra de direcciones',
@@ -1080,12 +1192,82 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   }
 })();
 
+// Smart tools: tabs with names under a big stage; each tool plays its little story while it's on screen,
+// and the tabs move on by themselves until someone picks one.
+(() => {
+  const root = document.querySelector('.tools');
+  if (!root) return;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tabs = [...root.querySelectorAll('[role="tab"]')], panels = [...root.querySelectorAll('.tool')], caps = [...root.querySelectorAll('.tools-cap p')];
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let current = 'live', run = 0, seen = false, picked = false;
+  // stretch each line of Live Text to the width of the words in the poster
+  const fit = () => root.querySelectorAll('.lt span').forEach((s, i) => {
+    s.dataset.w ||= parseFloat(s.style.width); // the width the words take in the poster, in %
+    s.style.width = 'auto'; s.style.transform = ''; s.style.setProperty('--i', i);
+    const want = s.parentNode.clientWidth * s.dataset.w / 100, has = s.offsetWidth;
+    if (has) s.style.transform = `scaleX(${want / has})`;
+  });
+  document.fonts.ready.then(fit); addEventListener('resize', fit);
+  root.querySelectorAll('.lt span').forEach((s, i) => { if (i === 1 || i === 2) s.classList.add('s'); });
+  const STORIES = {
+    async live(el, id) {
+      const set = (c, on) => el.classList.toggle(c, on);
+      ['scan', 'selected', 'menu-on', 'pick', 'copied'].forEach((c) => set(c, false));
+      if (still) { set('selected', true); return; }
+      await wait(500); if (id !== run) return; set('scan', true);
+      await wait(1600); if (id !== run) return; set('selected', true);
+      await wait(700); if (id !== run) return; set('menu-on', true);
+      await wait(800); if (id !== run) return; set('pick', true);
+      await wait(350); if (id !== run) return; set('menu-on', false); set('pick', false); set('copied', true);
+      await wait(1800); if (id !== run) return; set('copied', false);
+      await wait(1200);
+    },
+    async look(el, id) {
+      const set = (c, on) => el.classList.toggle(c, on);
+      ['menu-on', 'pick', 'lift', 'found'].forEach((c) => set(c, false));
+      if (still) { set('lift', true); set('found', true); return; }
+      await wait(700); if (id !== run) return; set('menu-on', true);
+      await wait(900); if (id !== run) return; set('pick', true);
+      await wait(350); if (id !== run) return; set('menu-on', false); set('pick', false); set('lift', true);
+      await wait(1300); if (id !== run) return; set('found', true);
+      await wait(3200);
+    },
+    async tr() { await wait(6500); },
+  };
+  async function show(name, auto) {
+    current = name; const id = ++run;
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tool === name)));
+    panels.forEach((p) => { p.hidden = p.dataset.tool !== name; });
+    caps.forEach((c) => c.classList.toggle('on', c.dataset.tool === name));
+    while (id === run) {
+      while ((!seen || document.hidden) && id === run) await wait(300);
+      if (id !== run) return;
+      await STORIES[name](panels.find((p) => p.dataset.tool === name), id);
+      if (still || id !== run) return;
+      if (!picked) { const k = tabs.findIndex((t) => t.dataset.tool === name); show(tabs[(k + 1) % tabs.length].dataset.tool, true); return; }
+    }
+  }
+  tabs.forEach((t, k) => {
+    t.addEventListener('click', () => { picked = true; show(t.dataset.tool); });
+    t.addEventListener('keydown', (e) => { // ←/→ between the tabs, like a tab list
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      const n = tabs[(k + d + tabs.length) % tabs.length]; n.focus(); n.click(); e.preventDefault();
+    });
+    t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1;
+  });
+  new MutationObserver(() => tabs.forEach((t) => { t.tabIndex = t.getAttribute('aria-selected') === 'true' ? 0 : -1; })).observe(root.querySelector('.tools-nav'), { subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; }, { threshold: 0.35 }).observe(root.querySelector('.tools-stage'));
+  show('live');
+})();
+
 // Translation card: one greeting at a time turns into bars of text and comes back in another language.
 const GREETINGS = ['Hello', 'Hola', 'Bonjour', 'Olá', 'Hallo', 'Ciao', 'Привет', 'こんにちは', '你好', 'Merhaba', 'Hej', 'Aloha'];
 const langLines = [...document.querySelectorAll('.langs span')];
 if (langLines.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   let k = 0, g = langLines.length;
-  const card = document.querySelector('.c-translate');
+  const card = document.querySelector('.t-tr');
   let visible = false;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(card);
   setInterval(() => {
