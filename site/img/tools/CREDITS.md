@@ -1,3 +1,3 @@
 # Photos (Unsplash License, free to use)
 
-- `corgi.webp` (and its cut-out `corgi-cut.webp`): https://unsplash.com/photos/brown-and-white-corgi-puppy-1QsQRkxnU6I (brown and white corgi puppy)
+- `terrier.webp`: https://unsplash.com/photos/selective-focus-photography-of-white-and-brown-dog-IvRLDA3UGBI (selective focus photography of white and brown dog)
