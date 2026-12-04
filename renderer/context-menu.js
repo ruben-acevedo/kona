@@ -233,7 +233,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   }
   if (noteId) sections.unshift([
     { label: tl('Edit comment…'), run: () => openNoteCard(t, noteId) },
-    { label: tl('Remove highlight'), run: () => { notes.remove(noteId); sfx.play('close'); toast(tl('Highlight removed')); } },
+    { label: tl('Remove highlight'), run: () => removeNote(noteId) },
   ]);
   // extension items (chrome.contextMenus): one level, with the group name above the subitems
   if (p.extItems?.length) {

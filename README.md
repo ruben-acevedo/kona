@@ -69,6 +69,7 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
 - **Profiles** that are truly separate (each with its own sign-ins, extensions, history and settings), and private browsing that deletes everything when you leave.
 - **Translate pages** with Google Translate in one click, or always for a language.
 - **Live Text:** copy or select the text inside any image (right click on it). Read by Windows itself, on your computer.
+- **Highlights:** mark a passage on any page in five colors and write a comment on it. They come back when you open the page again and are listed in the sidebar. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the one you just made.
 - **English, Portuguese and Spanish**, and fully usable from the keyboard and with a screen reader.
 
 ### Performance and security
@@ -140,6 +141,8 @@ Kona shows up in the Start menu and on the desktop, and you can make it your def
 | <kbd>Ctrl</kbd>+<kbd>H</kbd> | History |
 | <kbd>Ctrl</kbd>+<kbd>J</kbd> | Downloads |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Find in page |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | Highlight the selected text |
+| <kbd>Alt</kbd>+<kbd>N</kbd> | Highlights |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> | Reader |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Print |
 | <kbd>F11</kbd> | Full screen |

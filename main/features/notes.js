@@ -31,8 +31,18 @@ const scaled = (r, zoom) => (r && [r.x, r.y, r.w, r.h].every(Number.isFinite) ? 
  * After each click on a page, the UI is told what it was: text left selected (the floating bar goes over it),
  * a highlight (its card opens) or neither (both close). Scrolling closes them too.
  */
+const undoable = new WeakSet(); // pages where a highlight was just made
 function watchNotes(contents) {
   let timer = null, open = false;
+  // Ctrl+Z right after highlighting takes the highlight back; once the person types, it's the page's own undo again
+  contents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !undoable.has(contents)) return;
+    if ((input.control || input.meta) && !input.shift && !input.alt && input.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      contents.hostWebContents?.send('shortcut', { key: 'z' });
+    } else if (!input.control && !input.meta && (input.key.length === 1 || ['Backspace', 'Delete', 'Enter'].includes(input.key))) undoable.delete(contents);
+  });
+  contents.on('did-navigate', () => undoable.delete(contents));
   const tell = (msg) => { open = !!(msg.sel || msg.hit); contents.hostWebContents?.send('notes:page', { id: contents.id, ...msg }); };
   contents.on('before-mouse-event', (_e, m) => {
     if (m.type === 'mouseWheel') { if (open) tell({}); return; }
@@ -41,7 +51,7 @@ function watchNotes(contents) {
     timer = setTimeout(async () => { // the selection settles just after the button goes up
       if (contents.isDestroyed()) return;
       const got = await page(contents, '__konaNotes.pick()').catch(() => null);
-      tell({ sel: scaled(got?.sel, contents.getZoomFactor() || 1), hit: typeof got?.hit === 'string' ? got.hit : null });
+      tell({ sel: scaled(got?.sel, contents.getZoomFactor() || 1), hit: typeof got?.hit === 'string' ? got.hit : null, on: typeof got?.on === 'string' ? got.on : null });
     }, 60);
   });
   contents.once('destroyed', () => clearTimeout(timer));
@@ -50,7 +60,7 @@ function watchNotes(contents) {
 function registerNotes() {
   const tab = (id) => { const wc = webContents.fromId(Number(id)); return wc && !wc.isDestroyed() && wc.getType() === 'webview' ? wc : null; };
   const safe = (fn, fallback) => async (_e, id, ...args) => { const wc = tab(id); if (!wc) return fallback; try { return await fn(wc, ...args); } catch { return fallback; } };
-  handleUi('notes:capture', safe((wc) => page(wc, '__konaNotes.capture()'), null));
+  handleUi('notes:capture', safe(async (wc) => { const got = await page(wc, '__konaNotes.capture()'); if (got) undoable.add(wc); return got; }, null));
   handleUi('notes:paint', safe(async (wc, items) => {
     const list = forPage(items);
     const old = styled.get(wc.id);

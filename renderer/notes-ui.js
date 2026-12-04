@@ -5,7 +5,7 @@
 // floats over the text just selected (a color highlights it), and a click on a highlight opens its card.
 
 const NOTE_COLORS = [['yellow', /*i18n*/'Yellow'], ['green', /*i18n*/'Green'], ['blue', /*i18n*/'Blue'], ['pink', /*i18n*/'Pink'], ['purple', /*i18n*/'Purple']];
-const noteUi = { query: '', missing: new Set(), color: 'yellow' };
+const noteUi = { query: '', missing: new Set(), color: 'yellow', made: [] }; // made: ids of the highlights just made, for Ctrl+Z
 const noteTabId = (t) => { try { return /^https?:/.test(t?.url || '') ? t.wv?.getWebContentsId() ?? null : null; } catch { return null; } };
 
 /** Paints the tab's page with its saved passages; the ones not found get marked as such in the list. */
@@ -29,11 +29,28 @@ async function highlightSelection(t = active(), write = false) {
   const got = id != null && await api?.notes?.capture(id);
   if (!got) { sfx.play('close'); toast(tl('Select some text on the page first')); return; }
   const n = notes.add({ url: t.url, title: t.title || hostOf(t.url), ...got, color: noteUi.color });
+  noteUi.made.push(n.id);
   sfx.play('select');
   closeNoteBar();
   if (!write) return;
   await paintNotes(t, false); // painted first: the card opens next to it
   openNoteCard(t, n.id);
+}
+
+function removeNote(id) {
+  notes.remove(id); noteUi.missing.delete(id);
+  sfx.play('close'); toast(tl('Highlight removed'));
+}
+/** Ctrl+Z: takes back the last highlight made on the page in front. False when there's none (the key goes on). */
+function undoHighlight() {
+  if (document.activeElement?.matches('input, textarea, [contenteditable]')) return false; // undoing what was typed
+  for (let id; (id = noteUi.made.pop());) {
+    const n = notes.items.find((x) => x.id === id);
+    if (!n || !notes.samePage(n.url, active()?.url)) continue;
+    closeNoteCard(false); removeNote(id);
+    return true;
+  }
+  return false;
 }
 
 function editNote(id) {
@@ -60,8 +77,9 @@ function placeByPage(el, t, r, above) {
   el.style.top = `${Math.round(Math.max(wv.top + 6, Math.min(y, innerHeight - h - 8)))}px`;
 }
 function closeNoteBar() { noteBar.classList.remove('show'); }
-function showNoteBar(t, r) {
-  noteBar.innerHTML = `${colorDots(null)}<span class="note-bar-sep"></span><button class="tb small" data-write="1" title="${tl('Add comment…')}">${icon('note')}</button>`;
+function showNoteBar(t, r, on) { // on: the highlight the selection touches, which the bar offers to remove
+  noteBar.innerHTML = `${colorDots(null)}<span class="note-bar-sep"></span><button class="tb small" data-write="1" title="${tl('Add comment…')}" aria-label="${tl('Add comment…')}">${icon('note')}</button>${
+    on ? `<button class="tb small" data-remove="${escapeHtml(on)}" title="${tl('Remove highlight')}" aria-label="${tl('Remove highlight')}">${icon('trash')}</button>` : ''}`;
   noteBar.classList.add('show');
   placeByPage(noteBar, t, r, true);
 }
@@ -70,6 +88,7 @@ noteBar.addEventListener('click', (e) => {
   const dot = e.target.closest('[data-color]');
   if (dot) { noteUi.color = dot.dataset.color; highlightSelection(active()); }
   else if (e.target.closest('[data-write]')) highlightSelection(active(), true);
+  else if (e.target.closest('[data-remove]')) { removeNote(e.target.closest('[data-remove]').dataset.remove); closeNoteBar(); }
 });
 
 /** The highlight's card, next to it on the page. Off screen or on another page: the sidebar's editor instead. */
@@ -107,8 +126,7 @@ noteCard.addEventListener('click', (e) => {
     sfx.play('tick');
   } else if (e.target.closest('[data-remove]')) {
     noteCard.classList.remove('show');
-    notes.remove(id); noteUi.missing.delete(id);
-    sfx.play('close'); toast(tl('Highlight removed'));
+    removeNote(id);
     active()?.wv?.focus();
   }
 });
@@ -119,10 +137,10 @@ noteCard.addEventListener('keydown', (e) => {
 document.addEventListener('mousedown', (e) => { if (!e.target.closest('#note-card')) closeNoteCard(); if (!e.target.closest('#note-bar')) closeNoteBar(); }, true);
 addEventListener('resize', () => { closeNoteCard(); closeNoteBar(); });
 api?.on('page:mousedown', () => { closeNoteCard(); closeNoteBar(); });
-api?.on('notes:page', ({ id, sel, hit }) => {
+api?.on('notes:page', ({ id, sel, hit, on }) => {
   const t = active();
   if (!t || noteTabId(t) !== id || library.isPrivate()) return;
-  if (sel) showNoteBar(t, sel); else closeNoteBar();
+  if (sel) showNoteBar(t, sel, notes.items.some((n) => n.id === on) ? on : null); else closeNoteBar();
   if (hit) openNoteCard(t, hit); else if (!sel) closeNoteCard();
 });
 
@@ -179,7 +197,7 @@ function notesClick(e, act, row) {
   if (dot && id) { noteUi.color = dot.dataset.color; notes.update(id, { color: noteUi.color }); sfx.play('tick'); return true; }
   if (!id) return false;
   if (act === 'edit-note') { sb.editing = { kind: 'note', id }; renderSub(); focusEditor(); return true; }
-  if (act === 'remove-note') { notes.remove(id); noteUi.missing.delete(id); sfx.play('close'); toast(tl('Highlight removed')); return true; }
+  if (act === 'remove-note') { removeNote(id); return true; }
   const n = notes.items.find((x) => x.id === id);
   if (n) openNote(n, e.ctrlKey || e.metaKey);
   return true;

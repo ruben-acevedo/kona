@@ -1283,6 +1283,7 @@ function shortcut(key, shift) {
     if (APP_BLOCKED.has(key) || (/^[1-9]$/.test(key) && !shift)) return true;
     if (key === ',') { api?.apps.toBrowser(SETTINGS); return true; }
   }
+  if (key === 'z') return !shift && undoHighlight(); // only right after highlighting; otherwise the key is the field's or the page's
   if (key === 't' && shift) reopenClosedTab();
   else if (key === 't') newTab();
   else if (key === 'w') { if (tabs.length === 1 && !a.pinned) api?.close(); else closeTab(activeId); }
@@ -1629,9 +1630,10 @@ function warmUp() {
     ghost.classList.add('editing');
     await frames(5);
     ghost.classList.add('leaving');
+    document.body.classList.add('ov-open'); // the bar as it is under the overview: solid, its controls no longer glass
     await frames(4);
     opened.forEach((el) => el.classList.remove('show'));
-    document.body.classList.remove('sidebar-open');
+    document.body.classList.remove('sidebar-open', 'ov-open');
     await frames(1);
     document.body.classList.remove('warming');
     performance.mark('kona:warm-end');

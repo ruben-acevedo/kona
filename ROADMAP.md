@@ -461,6 +461,35 @@ Inspiradas em apple.com/br/safari. Nenhuma precisa de IA paga. Plano de cada uma
 - [x] **Y3. Comentários e notas na página:** marcar um trecho de qualquer site com cor e escrever uma nota; as marcações voltam ao reabrir o site; lista de notas na barra lateral. Guardado no perfil, local. O difícil é reencontrar o trecho quando o site muda.
 - **Fora:** identificar plantas, animais e lugares como a Pesquisa Visual do Safari (não há equivalente local e gratuito no Windows); o Y2 cobre o caso pelo Google.
 
+## Z. Versão 0.5.0 “Transparent Pineapple” (2026-12-04)
+
+Junta a tradução (**X**), o texto ao vivo e os destaques (**Y1–Y3**), os painéis de vidro mais finos e o site do Kona.
+
+- [x] **Z1. Desfazer um destaque.** `Ctrl+Z` logo depois de destacar tira o destaque recém-feito (vários seguidos, um por vez). Só vale até a pessoa digitar algo na página ou navegar: depois disso a tecla volta a ser o desfazer da própria página. Em campos de texto do Kona, continua desfazendo o texto.
+- [x] **Z2. Remover pelo trecho selecionado.** Ao selecionar um trecho que já tem destaque, a barrinha flutuante ganha o botão da lixeira ("Remove highlight"). O menu do botão direito sobre um destaque já tinha "Remove highlight".
+- [x] **Z3. Site: “Every frame” abre com a lava.**
+- [x] **Z4. Travada na 1ª abertura da visão geral** (perfil novo, ~85 ms): na nova aba os controles da barra são de vidro e, ao abrir a visão geral, a barra vira sólida de uma vez; esse estado não era aquecido na partida. Agora o aquecimento (`warmUp`) passa por ele.
+- [x] **Z5. Contraste nas janelas de diálogo do tema claro:** `--panel-sheet` mais denso (0,8), porque o texto cinza não chegava a 4,5:1 sobre o vidro fino.
+- [x] **Z6. Testes ajustados ao visual novo:** o teste do tom da barra olha os controles de vidro (não há mais barra própria na nova aba); referências visuais do tema claro refeitas (linha "Highlights" na barra lateral e vidro mais fino).
+- [x] **Z0. Bateria completa no Windows (2026-12-04):** **283 ok · 3 avisos · 0 falhas**. Os avisos são 1 quadro atrasado cada (33 ms, custo na GPU): abrir aba com página, rolar a nova aba e criar perfil; mudam de uma execução para outra. Destaques ponta a ponta (`tests/debug/notes-check.js`): 16/16.
+- **Bateria anterior (13 falhas) × agora:** 1ª abertura da visão geral → corrigida (Z4); tom da barra → teste desatualizado (Z6); contraste em duas telas do tema claro → corrigido (Z5); cliques na barra de endereço (4 pontos, na nova aba) → não se repetiram em nenhuma das execuções seguintes (suíte sozinha e duas baterias completas). Só 6 das 13 linhas ficaram registradas na sessão anterior; as demais foram resumidas como "cliques na barra de endereço e duas telas".
+
+### Comparação com o Safari e outros produtos da Apple (ideias, não iniciadas — plano a combinar)
+
+Já existe no Kona: perfis, grupos de abas, abas fixadas, visão geral, Leitor com "Ouvir a página", tradução, texto ao vivo, destaques, PiP, silenciar aba, sites como apps, configurações por site, busca rápida em sites.
+
+Falta, em ordem de quanto ajuda no dia a dia:
+- [ ] **Z7. Ocultar itens que distraem** (Safari 18): clicar num banner, aviso de cookies ou vídeo fixo e ele some; lembrado por site.
+- [ ] **Z8. Gestos do touchpad:** dois dedos para os lados = voltar/avançar, com a página deslizando; pinça para abrir a visão geral.
+- [ ] **Z9. Compartilhar:** botão que abre a janela "Compartilhar" do Windows (link, e-mail, dispositivos próximos) e "Copiar link do destaque" (o link abre a página já no trecho).
+- [ ] **Z10. Links sem rastreio:** tirar `utm_*`, `fbclid`, `gclid` ao copiar um link e na navegação privada.
+- [ ] **Z11. Navegação privada trancada:** pedir o Windows Hello para voltar às abas privadas depois de bloquear o computador.
+- [ ] **Z12. Fechar abas sozinho:** opção de fechar abas não abertas há um dia, uma semana ou um mês.
+- [ ] **Z13. Lista de leitura offline:** guardar a página para ler sem internet.
+- [ ] **Z14. Leitor automático por site:** "Sempre usar o Leitor neste site".
+- [ ] **Z15. Relatório de privacidade:** quantos rastreadores foram bloqueados por site (precisa de um bloqueador de rastreadores, que o Kona ainda não tem).
+- **Fora:** iCloud (abas e senhas entre aparelhos), Handoff, Apple Pay, Ocultar IP e resumos por IA (seção V descontinuada).
+
 ---
 
 ## Resumo do que falta (2026-12-02 · `main`, versão 0.3.1 publicada)
@@ -480,6 +509,6 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
   - **N2:** arrastar abas com o mouse entre janelas/telas.
   - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
   - **N20:** navegação real com leitor de tela (NVDA / Narrador).
-- **Próxima versão:** tradução de páginas (**X**, N10) e site do Kona no GitHub Pages. Ideias anotadas: ferramentas no estilo do Safari (**Y1–Y3**).
+- **0.5.0 “Transparent Pineapple”:** tradução (**X**), texto ao vivo e destaques (**Y**), vidro mais fino, site no GitHub Pages e os ajustes da seção **Z**. Ideias para depois: **Z7–Z15** (comparação com o Safari).
 - **Sem foco automático testado:** o foco ao abrir o Kona com aba vazia (**R5**) não tem teste automático (o harness já nasce focado); confirmado à mão em 2026-12-02.
 - **Sugestão em aberto (não pedida):** botão "Verificar atualizações" em Configurações, com log de erros do atualizador, que hoje engole os erros (`main/updater.js`).

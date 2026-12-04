@@ -611,11 +611,11 @@ async function suiteBugs() {
   await js(`settings.theme = 'dark'; applyTheme(); 0`); await sleep(300);
   record(S, 'light theme applies to the UI and the pages', light.ui === 'light' && light.native === false ? 'PASS' : 'FAIL', JSON.stringify(light));
 
-  // Acrylic bar follows the new tab background's tone
+  // The floating bar follows the new tab background's tone (no bar of its own there: the controls are glass)
   await js(`settings.wallpaper = 'areia'; applyWallpaper(); 0`); await sleep(400);
-  const tone = await js(`({ cls: document.getElementById('toolbar').className, filter: getComputedStyle(document.getElementById('toolbar'), '::before').backdropFilter })`);
+  const tone = await js(`({ cls: document.getElementById('toolbar').className, filter: getComputedStyle(document.querySelector('#toolbar .glass')).backdropFilter })`);
   await js(`settings.wallpaper = 'aurora'; applyWallpaper(); 0`); await sleep(400);
-  record(S, 'acrylic bar follows the background tone (light background in dark theme)', tone.cls.includes('tone-light') && tone.filter.includes('blur') ? 'PASS' : 'FAIL', JSON.stringify(tone));
+  record(S, 'floating bar follows the background tone (light background in dark theme)', tone.cls.includes('tone-light') && tone.filter.includes('blur') ? 'PASS' : 'FAIL', JSON.stringify(tone));
 
   // Settings persist across reloads
   await js(`settings.theme = 'light'; settings.wallpaper = 'oceano'; saveSettings(); 0`);

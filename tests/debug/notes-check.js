@@ -100,6 +100,30 @@ app.whenReady().then(async () => {
   await js(`notes.remove(${JSON.stringify(noteId)}); 0`);
   await sleep(900);
   check('removing it clears the page', !(await has('pink')) && !(await has('written')));
+
+  // Ctrl+Z on the page takes back the highlight just made
+  await select(); await sleep(300);
+  await js(`highlightSelection(); 0`); await sleep(1200);
+  check('a new highlight is painted', (await js(`notes.items.length`)) === 1 && await has('pink'));
+  page.focus();
+  page.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] }); page.sendInputEvent({ type: 'keyUp', keyCode: 'Z', modifiers: ['control'] });
+  await sleep(1200);
+  check('Ctrl+Z takes back the highlight just made', (await js(`notes.items.length`)) === 0 && !(await has('pink')));
+
+  // selecting a highlighted passage: the bar offers to remove it
+  await select(); await sleep(300);
+  await js(`highlightSelection(); 0`); await sleep(1200);
+  const again = await page.executeJavaScript(`(() => { const p = [...document.querySelectorAll('p')].find((x) => x.textContent.trim().length > 120); p.scrollIntoView({ block: 'center' }); const n = [...p.childNodes].find((c) => c.nodeType === 3 && c.data.trim().length > 60);
+    const r = document.createRange(); r.setStart(n, 10); r.setEnd(n, 60); const b = r.getClientRects()[0]; return { x1: Math.round(b.left + 1), x2: Math.round(b.right - 1), y: Math.round(b.top + b.height / 2) }; })()`);
+  await sleep(500);
+  page.sendInputEvent({ type: 'mouseDown', x: again.x1, y: again.y, button: 'left', clickCount: 1 });
+  for (let k = 1; k <= 8; k++) { page.sendInputEvent({ type: 'mouseMove', x: Math.round(again.x1 + (again.x2 - again.x1) * k / 8), y: again.y, button: 'left', modifiers: ['leftButtonDown'] }); await sleep(30); }
+  page.sendInputEvent({ type: 'mouseUp', x: again.x2, y: again.y, button: 'left', clickCount: 1 });
+  await sleep(900);
+  check('selecting a highlighted passage shows Remove on the bar', await js(`document.querySelector('#note-bar').classList.contains('show') && !!document.querySelector('#note-bar [data-remove]')`));
+  await shot('bar-remove.png');
+  await js(`document.querySelector('#note-bar [data-remove]')?.click(); 0`); await sleep(1200);
+  check('the bar removes the highlight', (await js(`notes.items.length`)) === 0 && !(await has('pink')) && !(await js(`document.querySelector('#note-bar').classList.contains('show')`)));
   console.log(`\n${results.filter(Boolean).length}/${results.length} ok`);
   app.exit(0);
 });

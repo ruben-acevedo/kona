@@ -3,7 +3,7 @@
 // paint(items) — paints the saved passages with the browser's own text highlights (the page's HTML isn't
 // touched) and returns the ids it couldn't find; at(x, y) — the id of the highlight under a point;
 // show(id) — scrolls to a highlight; rect(id) — where a highlight is on screen; pick() — after a click: the
-// selection's place (for the floating bar) or the highlight that was clicked.
+// selection's place (for the floating bar, with the highlight it touches, if any) or the highlight that was clicked.
 (() => {
   const AROUND = 32; // characters kept before and after the passage, to find it again
 
@@ -98,6 +98,12 @@
     return null;
   }
 
+  /** The id of the first highlight a range touches. */
+  function over(range) {
+    for (const [id, r] of painted) if (r.compareBoundaryPoints(Range.START_TO_END, range) > 0 && r.compareBoundaryPoints(Range.END_TO_START, range) < 0) return id;
+    return null;
+  }
+
   function show(id) {
     const r = painted.get(id);
     if (!r) return false;
@@ -117,7 +123,7 @@
     const el = node?.nodeType === 3 ? node.parentElement : node;
     if (sel && !sel.isCollapsed && sel.rangeCount && sel.toString().trim() && !el?.isContentEditable && !el?.closest?.('input, textarea')) {
       const r = sel.getRangeAt(0).getBoundingClientRect();
-      if (r.width || r.height) return { sel: box(r) };
+      if (r.width || r.height) return { sel: box(r), on: over(sel.getRangeAt(0)) };
     }
     return { hit: last ? at(last[0], last[1]) : null };
   }

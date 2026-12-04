@@ -11,6 +11,7 @@
   --glass-strong: rgba(255, 255, 255, 0.82);
   /* floating panels (sidebar, menus, popups): see-through like Safari's, the page shows blurred behind */
   --panel: rgba(250, 250, 252, 0.5);
+  --panel-sheet: rgba(250, 250, 252, 0.8); /* sheets sit over the dimmed page: denser, so grey text still passes 4.5:1 */
   --panel-blur: blur(40px) saturate(190%);
   --glass-hover: rgba(0, 0, 0, 0.05);
   --glass-press: rgba(0, 0, 0, 0.09);
@@ -40,7 +41,7 @@
   --text-3: rgba(235, 235, 245, 0.45);
   --glass: rgba(60, 60, 66, 0.42);
   --glass-strong: rgba(44, 44, 48, 0.9); /* opaque enough for secondary text to pass 4.5:1 over a white page */
-  --panel: rgba(30, 30, 34, 0.46); --panel-blur: blur(40px) saturate(200%) brightness(.62); /* the page is dimmed by the blur itself: a thin tint keeps text readable even over white */
+  --panel: rgba(30, 30, 34, 0.46); --panel-sheet: var(--panel); --panel-blur: blur(40px) saturate(200%) brightness(.62); /* the page is dimmed by the blur itself: a thin tint keeps text readable even over white */
   --glass-hover: rgba(255, 255, 255, 0.08);
   --glass-press: rgba(255, 255, 255, 0.14);
   --stroke: rgba(255, 255, 255, 0.08);
@@ -499,7 +500,7 @@ body.ready.booting #start { animation: fade .8s var(--ease) both; }
 .sheet {
   position: fixed; left: 50%; top: 50%; z-index: 71; width: 480px; max-height: min(640px, 82vh);
   display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
-  background: var(--panel); backdrop-filter: var(--panel-blur);
+  background: var(--panel-sheet); backdrop-filter: var(--panel-blur);
   border: 0.5px solid var(--stroke); box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
   transform: translate(-50%, -47%) scale(0.95); opacity: 0; pointer-events: none;
   transition: opacity .22s var(--ease), transform .45s var(--ease); will-change: transform, opacity;
@@ -1596,4 +1597,4 @@ button.lic-head:hover { background: var(--glass-hover); }
 @media (prefers-reduced-motion: reduce) { .lic-chev { transition: none; } }
 
 /* Who asks Windows for less transparency gets solid panels */
-@media (prefers-reduced-transparency: reduce) { :root { --panel: var(--glass-strong); } }
+@media (prefers-reduced-transparency: reduce) { :root { --panel: var(--glass-strong); --panel-sheet: var(--glass-strong); } }
