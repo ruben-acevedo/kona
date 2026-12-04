@@ -127,9 +127,12 @@ function openInBackground(url) {
 const tabOfWebContents = (id) => tabs.find((t) => { try { return t.wv?.getWebContentsId() === id; } catch { return false; } });
 
 /* ───────────── Pages ───────────── */
-api?.on('ctx:page', ({ id, params: p }) => {
+api?.on('ctx:page', async ({ id, params: p }) => {
   const t = tabOfWebContents(id);
   if (!t?.wv) return;
+  // a click on a highlighted passage (only asked of pages that have any)
+  const canNote = !library.isPrivate() && /^https?:/i.test(t.url || '');
+  const noteId = canNote && notes.forUrl(t.url).length ? await api.notes.at(id, p.x, p.y) : null;
   const r = t.wv.getBoundingClientRect();
   const doPage = (act, data = {}) => () => api.ctxDo(id, act, { x: p.x, y: p.y, ...data });
   const sections = [];
@@ -208,6 +211,10 @@ api?.on('ctx:page', ({ id, params: p }) => {
       { label: tl('Copy'), key: 'Ctrl+C', run: doPage('copy') },
       { label: tl('Search {engine} for “{q}”', { engine: engine().name, q: short(q) }), run: () => openInBackground(searchUrl(q.slice(0, 500))) },
     ]);
+    if (canNote) sections.push([
+      { label: tl('Highlight'), key: 'Ctrl+Shift+H', run: () => highlightSelection(t) },
+      { label: tl('Add comment…'), run: () => highlightSelection(t, true) },
+    ]);
   }
   // the page itself: when the click wasn't on a link, image, video, text or field
   if (!sections.length || (sections.length === 1 && p.misspelledWord && !p.isEditable)) {
@@ -224,6 +231,10 @@ api?.on('ctx:page', ({ id, params: p }) => {
       { label: tl('View page source'), key: 'Ctrl+U', run: () => openInBackground(`view-source:${p.pageURL}`), disabled: !/^https?:/i.test(p.pageURL) },
     ]);
   }
+  if (noteId) sections.unshift([
+    { label: tl('Edit comment…'), run: () => openNoteCard(t, noteId) },
+    { label: tl('Remove highlight'), run: () => { notes.remove(noteId); sfx.play('close'); toast(tl('Highlight removed')); } },
+  ]);
   // extension items (chrome.contextMenus): one level, with the group name above the subitems
   if (p.extItems?.length) {
     const flat = [];

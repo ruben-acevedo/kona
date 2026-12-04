@@ -12,7 +12,7 @@ const defaults = {
 };
 function apiGroup(prefix = '') {
   return new Proxy({}, { get(_target, prop) {
-    if (['apps', 'pw', 'af', 'print', 'reader'].includes(prop)) return apiGroup(prop + '.');
+    if (['apps', 'pw', 'af', 'print', 'reader', 'notes'].includes(prop)) return apiGroup(prop + '.');
     if (prop === 'on') return (key, fn) => {
       if (!fixture.messages.has(key)) fixture.messages.set(key, []);
       fixture.messages.get(key).push(fn);

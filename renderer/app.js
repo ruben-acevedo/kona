@@ -67,6 +67,7 @@ const ICONS = {
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5z"/>',
   pencil: '<path d="M15.5 5.5l3 3L9 18H6v-3z"/><path d="M13.5 7.5l3 3"/>',
+  note: '<path d="M5.5 4.5h13v9.5l-5 5.5h-8z"/><path d="M13.5 19.5V14h5"/><path d="M9 9h6"/>',
   check: '<path d="m5.5 12.5 4 4 9-9"/>',
   camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/>',
   image: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/>',
@@ -467,6 +468,7 @@ function ensureWebview(t) {
   on('did-stop-loading', () => {
     t.loading = false; sync(); render();
     setTimeout(() => { if (t.id === activeId) captureThumb(t); }, 700);
+    if (typeof paintNotes === 'function') paintNotes(t); // highlights and notes saved for this page
     const el = tabEl(t);
     el?.classList.add('done');
     setTimeout(() => el?.classList.remove('done'), 600);
@@ -934,6 +936,7 @@ function render() {
   library.onTabsChanged();
   syncTabStrip();
   document.body.classList.toggle('on-web', !onStart && !onSettings);
+  document.body.classList.toggle('on-start', onStart);
   if (!onStart) { toggleCustomize(false); closeFolderPop(); }
   $('#back').disabled = !(a.canBack || (a.fromStart && !onStart));
   $('#fwd').disabled = !a.canFwd;
@@ -1226,7 +1229,7 @@ function toggleSidebar(force) {
 }
 
 // Clicking outside the sidebar closes it. Panels opened from it don't count as "outside".
-const SIDEBAR_INSIDE = '#sidebar, #btn-sidebar, #import-sheet, #profile-pop, #profile-sheet, #ask-sheet, #ext-sheet, #confirm-sheet, #clear-sheet, #sites-sheet, #perm-sheet, #app-sheet, #print-sheet, #scrim, #toast';
+const SIDEBAR_INSIDE = '#note-bar, #note-card, #sidebar, #btn-sidebar, #import-sheet, #profile-pop, #profile-sheet, #ask-sheet, #ext-sheet, #confirm-sheet, #clear-sheet, #sites-sheet, #perm-sheet, #app-sheet, #print-sheet, #scrim, #toast';
 document.addEventListener('mousedown', (e) => {
   if (document.body.classList.contains('sidebar-open') && !e.target.closest(SIDEBAR_INSIDE)) toggleSidebar(false);
 }, true);
@@ -1289,6 +1292,7 @@ function shortcut(key, shift) {
   else if (key === 'r') a.wv?.reload();
   else if (key === 'd' && shift) addToReadingList();
   else if (key === 'd') toggleBookmark();
+  else if (key === 'h' && shift) highlightSelection();
   else if (key === 'h') openSidebarView('history');
   else if (key === 'j') openSidebarView('downloads');
   else if (key === 'f' || key === 'g' || key === 'f3') {
@@ -1358,6 +1362,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'i') { api?.devtools(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyZ') { toggleSidebar(); e.preventDefault(); return; }
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyN') { toggleNotes(); e.preventDefault(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest?.('input, textarea')) {
     shortcut(e.key === 'ArrowLeft' ? 'back' : 'forward'); e.preventDefault(); return;
   }
@@ -1374,6 +1379,7 @@ document.addEventListener('mouseup', (e) => {
 api?.on('shortcut', ({ key, shift, alt }) => {
   if (alt && key === 'z') toggleSidebar();
   else if (alt && key === 'v') toggleOverview();
+  else if (alt && key === 'n') toggleNotes();
   else shortcut(key, shift);
 });
 api?.on('tab:open', (url) => newTab(url, false));

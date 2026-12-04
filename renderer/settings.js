@@ -254,7 +254,7 @@ const settingsPage = {
     const keys = [
       ['Ctrl+T', /*i18n*/'New tab'], ['Ctrl+N', /*i18n*/'New window'], ['Ctrl+W', /*i18n*/'Close tab'], ['Ctrl+L', /*i18n*/'Address bar'], ['Ctrl+Tab', /*i18n*/'Next tab'], ['Ctrl+1…8 / Ctrl+9', /*i18n*/'Go to tab / last tab'],
       ['Ctrl+PgUp / PgDn', /*i18n*/'Previous / next tab'], ['Ctrl+Shift+PgUp / PgDn', /*i18n*/'Move tab left / right'],
-      ['Alt+Z', /*i18n*/'Sidebar'], ['Ctrl+D', /*i18n*/'Add page to Favorites'], ['Ctrl+Shift+D', /*i18n*/'Save to Reading List'],
+      ['Alt+Z', /*i18n*/'Sidebar'], ['Alt+N', /*i18n*/'Highlights'], ['Ctrl+Shift+H', /*i18n*/'Highlight the selected text'], ['Ctrl+D', /*i18n*/'Add page to Favorites'], ['Ctrl+Shift+D', /*i18n*/'Save to Reading List'],
       ['Ctrl+H', /*i18n*/'History'], ['Ctrl+J', /*i18n*/'Downloads'], ['Ctrl+Shift+N', /*i18n*/'Private browsing'], ['Ctrl+,', /*i18n*/'Settings'], ['Alt+V', /*i18n*/'All tabs'],
       ['Ctrl+F', /*i18n*/'Find in page'], ['Ctrl+Shift+R', /*i18n*/'Reader'], ['F11', /*i18n*/'Full screen'], ['Ctrl+Shift+T', /*i18n*/'Reopen closed tab'], ['Ctrl+ / Ctrl−', /*i18n*/'Zoom in / out'], ['Ctrl+0', /*i18n*/'Reset zoom'],
       ['Alt+← / Alt+→', /*i18n*/'Back / Forward'], ['Ctrl+P', /*i18n*/'Print'],

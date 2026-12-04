@@ -211,6 +211,28 @@ const readingList = {
   unread() { return this.items.filter((x) => !x.read).length; },
 };
 
+/* ───────────── Highlights and notes on pages ─────────────
+   One entry per marked passage: the text, a little of what comes before and after it (to find it again when
+   the site changes), the color and what the person wrote. Newest first. */
+const notes = {
+  items: [],
+  load() { const d = readJSON(profileKey('notes')); this.items = Array.isArray(d) ? d : []; },
+  save() { writeJSON(profileKey('notes'), this.items); library.changed('notes'); },
+  pageOf(url) { return String(url || '').split('#')[0].replace(/\/$/, ''); },
+  samePage(a, b) { return this.pageOf(a) === this.pageOf(b); },
+  forUrl(url) { return this.items.filter((n) => this.samePage(n.url, url)); },
+  add({ url, title, text, before, after, color }) {
+    const n = { id: uid(), url, title, text, before, after, color, note: '', t: Date.now() };
+    // next to the page's other notes, so the list stays grouped by page
+    const i = this.items.findIndex((x) => this.samePage(x.url, url));
+    this.items.splice(i < 0 ? 0 : i, 0, n);
+    this.save();
+    return n;
+  },
+  update(id, patch) { const n = this.items.find((x) => x.id === id); if (n) { Object.assign(n, patch); this.save(); } },
+  remove(id) { this.items = this.items.filter((x) => x.id !== id); this.save(); },
+};
+
 /* ───────────── Pinned tabs ─────────────
    The same in every window and every group (as in Safari), outside private mode.
    Each one: { id, url, title }. The address follows the tab's navigation. */
@@ -275,6 +297,7 @@ const library = {
   loadProfileData() {
     bookmarks.load();
     readingList.load();
+    notes.load();
     downloadsList.load();
     tabSets.load();
     pinnedTabs.load();
@@ -475,6 +498,7 @@ const library = {
     if (key === PROFILES.KEY) { PROFILES.load(); this.changed('profiles'); return; }
     if (key === profileKey('bookmarks')) { bookmarks.load(); this.changed('bookmarks'); }
     else if (key === profileKey('reading')) { readingList.load(); this.changed('reading'); }
+    else if (key === profileKey('notes')) { notes.load(); this.changed('notes'); }
     else if (key === profileKey('downloads')) downloadsList.reloadShared();
     else if (key === profileKey('tabsets')) { if (!this.primary) tabSets.load(); }
     else if (key === profileKey('history')) browseHistory.load();

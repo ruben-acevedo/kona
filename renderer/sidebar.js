@@ -3,8 +3,8 @@
 // (favorites, reading list, history) in subviews.
 
 const sb = {
-  view: null,            // open subview: 'bookmarks' | 'reading' | 'history' | null
-  editing: null,         // { kind: 'group'|'bookmark'|'newgroup'|'newfolder', id }
+  view: null,            // open subview: 'bookmarks' | 'reading' | 'notes' | 'downloads' | 'history' | null
+  editing: null,         // { kind: 'group'|'bookmark'|'newgroup'|'newfolder'|'note', id }
   openFolders: new Set(), // open favorite folders (closed by default)
   drag: null,            // id of the favorite/folder being dragged
   readingFilter: 'unread',
@@ -82,6 +82,7 @@ function renderMainNow() {
 
   $('#sb-bm-count').textContent = bookmarks.count() || '';
   $('#sb-rl-count').textContent = readingList.unread() || '';
+  $('#sb-note-count').textContent = notes.items.length || '';
   $('#sb-dl-count').textContent = downloadsList.active().length || '';
   focusEditor();
 }
@@ -95,6 +96,7 @@ function focusEditor() {
 const SUBVIEWS = {
   bookmarks: { title: /*i18n*/'Favorites', action: /*i18n*/'Add this page to Favorites' },
   reading: { title: /*i18n*/'Reading List', action: /*i18n*/'Save this page to Reading List' },
+  notes: { title: /*i18n*/'Highlights', action: /*i18n*/'Highlight the selected text' },
   downloads: { title: /*i18n*/'Downloads', action: null },
   history: { title: /*i18n*/'History', action: null },
 };
@@ -111,6 +113,8 @@ function openSidebarView(view) {
     ? `<div class="sb-bm-tools"><button class="btn-link" data-act="new-folder">${icon('plus')}${tl('New folder')}</button></div>`
     : view === 'reading'
     ? `<div class="seg mini" id="rl-filter"><button data-f="unread">${tl('Unread')}</button><button data-f="all">${tl('All')}</button></div>`
+    : view === 'notes'
+    ? `<input class="sb-search" id="note-q" placeholder="${tl('Search highlights')}" spellcheck="false" value="${escapeHtml(noteUi.query)}" />`
     : view === 'history'
       ? `<input class="sb-search" id="hist-q" placeholder="${tl('Search history')}" spellcheck="false" value="${escapeHtml(sb.historyQuery)}" />`
       : '';
@@ -160,6 +164,8 @@ function renderSubNow() {
         </span>
       </div>`).join('')
       : empty('glasses', sb.readingFilter === 'unread' ? tl('All caught up') : tl('Your list is empty'), tl('Save pages to read later with Ctrl+Shift+D.'));
+  } else if (sb.view === 'notes') {
+    renderNotes(list);
   } else if (sb.view === 'history') {
     renderHistory(list);
   } else if (sb.view === 'downloads') {
@@ -268,6 +274,7 @@ $('#sidebar').addEventListener('click', async (e) => {
     renderSub();
     return;
   }
+  if (notesClick(e, act, row)) return;
   if (act === 'toggle-read') { const x = readingList.items.find((i) => i.id === row.dataset.rl); readingList.setRead(x.id, !x.read); return; }
   if (act === 'remove-rl') { readingList.remove(row.dataset.rl); return; }
   if (act === 'remove-hist') { browseHistory.remove('visit', row.dataset.hist); renderSub(); return; }
@@ -298,6 +305,8 @@ $('#sb-subaction').addEventListener('click', () => {
     toast(bookmarks.add(t.url, t.title) ? tl('Added to Favorites') : tl('This page is already in Favorites'));
   } else if (sb.view === 'reading') {
     addToReadingList();
+  } else if (sb.view === 'notes') {
+    highlightSelection();
   }
 });
 $('#sb-tools').addEventListener('click', (e) => {
@@ -306,6 +315,7 @@ $('#sb-tools').addEventListener('click', (e) => {
 });
 $('#sb-tools').addEventListener('input', (e) => {
   if (e.target.id === 'hist-q') { sb.historyQuery = e.target.value; renderSub(); }
+  if (e.target.id === 'note-q') { noteUi.query = e.target.value; renderSub(); }
 });
 $('#sb-subfoot').addEventListener('click', (e) => {
   if (e.target.closest('[data-act="clear-history"]')) openClearSheet({ historyOnly: true });
@@ -328,13 +338,16 @@ function commitEdit(input) {
     bookmarks.rename(ed.id, v);
   } else if (ed.kind === 'newfolder' && v) {
     bookmarks.addFolder(v);
+  } else if (ed.kind === 'note') {
+    notes.update(ed.id, { note: v }); // empty: the highlight stays, without a note
+    sfx.play('select');
   }
   renderMain();
   if (sb.view) renderSub();
 }
 $('#sidebar').addEventListener('keydown', (e) => {
   if (!e.target.classList.contains('sb-edit')) return;
-  if (e.key === 'Enter') { e.preventDefault(); commitEdit(e.target); }
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit(e.target); } // Shift+Enter: a new line in a note
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sb.editing = null; renderMain(); if (sb.view) renderSub(); }
 });
 $('#sidebar').addEventListener('focusout', (e) => {

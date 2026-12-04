@@ -10,7 +10,7 @@
   --glass: rgba(255, 255, 255, 0.55);
   --glass-strong: rgba(255, 255, 255, 0.82);
   /* floating panels (sidebar, menus, popups): see-through like Safari's, the page shows blurred behind */
-  --panel: rgba(250, 250, 252, 0.58);
+  --panel: rgba(250, 250, 252, 0.5);
   --panel-blur: blur(40px) saturate(190%);
   --glass-hover: rgba(0, 0, 0, 0.05);
   --glass-press: rgba(0, 0, 0, 0.09);
@@ -40,7 +40,7 @@
   --text-3: rgba(235, 235, 245, 0.45);
   --glass: rgba(60, 60, 66, 0.42);
   --glass-strong: rgba(44, 44, 48, 0.9); /* opaque enough for secondary text to pass 4.5:1 over a white page */
-  --panel: rgba(36, 36, 40, 0.74);
+  --panel: rgba(30, 30, 34, 0.46); --panel-blur: blur(40px) saturate(200%) brightness(.62); /* the page is dimmed by the blur itself: a thin tint keeps text readable even over white */
   --glass-hover: rgba(255, 255, 255, 0.08);
   --glass-press: rgba(255, 255, 255, 0.14);
   --stroke: rgba(255, 255, 255, 0.08);
@@ -95,6 +95,9 @@ webview:focus-visible, .tab .addr input:focus-visible, #fb-input:focus-visible {
   transition: background-color .3s var(--ease);
 }
 body.on-web #toolbar::before, body.ov-open #toolbar::before { background-color: var(--bar-solid); backdrop-filter: none; }
+/* New tab: no bar at all, its buttons and tabs float over the wallpaper as glass of their own */
+body.on-start:not(.ov-open):not(.private) #toolbar::before { background-color: transparent; background-image: none; backdrop-filter: none; box-shadow: none; }
+body.on-start:not(.ov-open):not(.private) #toolbar .glass, body.on-start:not(.ov-open):not(.private) #toolbar .tab.active { background: var(--glass); backdrop-filter: blur(24px) saturate(180%); }
 /* Inside the bar the glass already comes from the acrylic: no double blur on the buttons and the active tab */
 #toolbar .glass, #toolbar .tab.active { backdrop-filter: none; }
 #toolbar button, #toolbar input, #tabs .tab { -webkit-app-region: no-drag; }
@@ -446,7 +449,7 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
 /* ───────────── Toast ───────────── */
 #toast {
   position: fixed; left: 50%; bottom: 26px; z-index: 60; padding: 9px 16px; border-radius: 999px; font-weight: 500;
-  background: var(--glass-strong); transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--panel); backdrop-filter: var(--panel-blur); transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
   transition: opacity .2s, transform .35s var(--ease);
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -496,7 +499,7 @@ body.ready.booting #start { animation: fade .8s var(--ease) both; }
 .sheet {
   position: fixed; left: 50%; top: 50%; z-index: 71; width: 480px; max-height: min(640px, 82vh);
   display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
-  background: var(--glass-strong); backdrop-filter: blur(40px) saturate(180%);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
   border: 0.5px solid var(--stroke); box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
   transform: translate(-50%, -47%) scale(0.95); opacity: 0; pointer-events: none;
   transition: opacity .22s var(--ease), transform .45s var(--ease); will-change: transform, opacity;
@@ -667,7 +670,7 @@ body.private #toolbar {
   --accent-text: #4da3ff;
   --text: #f5f5f7; --text-2: rgba(235, 235, 245, 0.7); --text-3: rgba(235, 235, 245, 0.45);
   --glass: rgba(70, 64, 92, 0.5); --glass-strong: rgba(64, 58, 86, 0.85); --glass-hover: rgba(255, 255, 255, 0.08);
-  --panel: rgba(58, 52, 80, 0.76);
+  --panel: rgba(58, 52, 80, 0.5);
   --glass-press: rgba(255, 255, 255, 0.14); --stroke: rgba(255, 255, 255, 0.08); --rim: rgba(255, 255, 255, 0.12);
 }
 #private-note { display: none; }
@@ -745,10 +748,42 @@ body.private #private-note { display: flex; }
 .sb-row-text span { display: block; font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-row .sb-fav .mono { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; }
 .sb-time { font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; width: 34px; flex: none; }
-.sb-day { position: sticky; top: 0; z-index: 1; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 10px 8px 4px; background: var(--glass-strong); }
+.sb-day { position: sticky; top: 0; z-index: 1; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 10px 8px 4px; backdrop-filter: blur(18px); border-radius: 8px; } /* see-through like the panel it's in */
 .unread-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; margin: 0 2px; }
 .sb-row.read .unread-dot { background: transparent; }
 .sb-row.read .sb-row-text b { font-weight: 500; color: var(--text-2); }
+/* Highlights: each marked passage as a card, its text over the color it was marked with, the comment under it */
+.note-site { display: flex; align-items: center; gap: 8px; }
+.note-site span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-row.note { align-items: flex-start; padding: 11px 8px 9px 12px; margin: 6px 2px; border-radius: 14px; cursor: pointer; --c: 255, 214, 10;
+  background: var(--glass-press); box-shadow: inset 0 0 0 0.5px var(--stroke); transition: transform .2s var(--ease), background .2s; }
+.sb-row.note:hover { background: var(--glass-hover); transform: translateY(-1px); }
+.c-yellow { --c: 255, 214, 10 !important; } .c-green { --c: 48, 209, 88 !important; } .c-blue { --c: 100, 180, 255 !important; } .c-pink { --c: 255, 110, 170 !important; } .c-purple { --c: 191, 130, 255 !important; }
+.sb-row.note q { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; quotes: none; font-size: 12.5px; line-height: 1.55; }
+.sb-row.note q span { display: inline; padding: 1px 3px; border-radius: 3px; background: rgba(var(--c), .34); -webkit-box-decoration-break: clone; box-decoration-break: clone; color: var(--text); white-space: normal; }
+.sb-row.note p { margin: 8px 0 0; padding-left: 9px; border-left: 2px solid rgba(var(--c), .9); font-size: 12.5px; line-height: 1.4; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sb-row.note small { display: block; margin-top: 7px; font-size: 10.5px; color: var(--text-2); }
+.sb-row.note.lost q { opacity: .5; }
+.sb-row.note.lost small { font-style: italic; }
+.sb-row.note textarea.sb-edit { display: block; width: 100%; height: auto; margin-top: 8px; padding: 6px 8px; resize: none; font: inherit; font-size: 12.5px; line-height: 1.4; }
+.note-colors { display: flex; gap: 8px; margin-top: 8px; }
+.note-dot { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; background: rgb(var(--c)); cursor: pointer; flex: none; transition: transform .18s var(--ease); }
+.note-dot:hover { transform: scale(1.2); }
+.note-dot.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px rgb(var(--c)); }
+/* over the page: the bar by a selection, the card by a highlight */
+#note-bar, #note-card { position: fixed; z-index: 190; background: var(--panel); backdrop-filter: var(--panel-blur); color: var(--text);
+  box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
+  opacity: 0; transform: translateY(6px) scale(.94); pointer-events: none; visibility: hidden; transition: opacity .12s, transform .22s var(--ease), visibility 0s .12s; }
+#note-bar.show, #note-card.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .12s, transform .22s var(--ease), visibility 0s; }
+#note-bar { display: flex; align-items: center; gap: 9px; padding: 7px 8px 7px 12px; border-radius: 999px; }
+#note-bar .note-dot { width: 18px; height: 18px; }
+.note-bar-sep { width: 1px; height: 18px; background: var(--stroke); }
+#note-card { width: 280px; padding: 10px; border-radius: 16px; transform-origin: top left; }
+#note-card textarea { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; resize: none; font: inherit; font-size: 13px; line-height: 1.45; color: var(--text); background: var(--glass-press); user-select: text; }
+#note-card textarea:focus { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.note-card-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-left: 4px; }
+.note-card-foot .note-colors { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .note-dot, .sb-row.note, #note-bar, #note-card { transition: none; } }
 .sb-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 30px 16px; color: var(--text-2); }
 .sb-empty [data-icon] { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--glass-press); color: var(--text); margin-bottom: 4px; }
 .sb-empty .ic { width: 22px; height: 22px; }

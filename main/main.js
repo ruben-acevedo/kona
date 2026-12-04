@@ -16,6 +16,7 @@ const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = req
 const { watchReader, registerReader } = require('./features/reader');
 const { watchTranslate, registerTranslate } = require('./features/translate');
 const { registerLiveText } = require('./features/live-text');
+const { registerNotes, watchNotes } = require('./features/notes');
 const { installShare, registerShare, shareEndedFrom } = require('./features/screen-share');
 const { watchMedia, registerMedia } = require('./features/media');
 const apps = require('./features/apps');
@@ -527,6 +528,7 @@ handleUi('import:addresses', (e, list) => importAddresses(list, partitionFor(e.s
 registerReader();
 registerTranslate();
 registerLiveText();
+registerNotes();
 
 // Screen sharing: Kona's picker and "Stop sharing"
 registerShare({ winFor, broadcast });
@@ -909,6 +911,7 @@ app.on('web-contents-created', (_e, contents) => {
   contents.once('destroyed', () => pinnedTabs.delete(contents.id));
   watchReader(contents); // reader mode: is the page an article?
   watchTranslate(contents); // translation: the language the page declares
+  watchNotes(contents); // highlights: the floating bar over a selection, the card of a clicked highlight
   watchMedia(contents); // media control: what plays in this tab
   // page that crashed or stopped responding: the UI shows the notice in the tab
   contents.on('render-process-gone', (_e, d) => {
@@ -996,10 +999,10 @@ app.on('web-contents-created', (_e, contents) => {
       contents.openDevTools();
       return;
     }
-    // Alt+Z (sidebar) and Alt+V (overview) also work with focus inside a page
-    if (input.alt && !input.control && !input.meta && (input.code === 'KeyZ' || input.code === 'KeyV')) {
+    // Alt+Z (sidebar), Alt+V (overview) and Alt+N (notes) also work with focus inside a page
+    if (input.alt && !input.control && !input.meta && ['KeyZ', 'KeyV', 'KeyN'].includes(input.code)) {
       event.preventDefault();
-      contents.hostWebContents?.send('shortcut', { key: input.code === 'KeyZ' ? 'z' : 'v', alt: true });
+      contents.hostWebContents?.send('shortcut', { key: input.code.slice(3).toLowerCase(), alt: true });
       return;
     }
     if (!(input.control || input.meta)) return;

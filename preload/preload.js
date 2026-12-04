@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const CHANNELS = ['win:state', 'win:shown', 'tab:open', 'shortcut', 'ext:confirm', 'ext:changed', 'page:mousedown',
+const CHANNELS = ['win:state', 'win:shown', 'tab:open', 'shortcut', 'ext:confirm', 'ext:changed', 'page:mousedown', 'notes:page',
   'perm:ask', 'download:start', 'download:done', 'update:ready', 'tab:external', 'download:progress', 'ctx:page',
   'browserAction.update', 'ext:tab-create', 'ext:tab-select', 'ext:tab-remove',
   'pw:suggest', 'pw:suggest-hide', 'pw:offer-save', 'pw:saved', 'pw:changed', 'tab:audio', 'reader:state', 'translate:state', 'popup:blocked', 'site:jsblocked', 'apps:changed', 'app:navigate',
@@ -78,6 +78,13 @@ contextBridge.exposeInMainWorld('kona', {
   shareChoice: (id, choice) => ipcRenderer.send('share:choice', id, choice),
   shareStop: (id) => ipcRenderer.send('share:stop', id),
   liveText: (id, x, y, mode, lang) => ipcRenderer.invoke('livetext:run', id, x, y, mode, lang),
+  notes: {
+    capture: (id) => ipcRenderer.invoke('notes:capture', id),
+    paint: (id, items) => ipcRenderer.invoke('notes:paint', id, items),
+    at: (id, x, y) => ipcRenderer.invoke('notes:at', id, x, y),
+    show: (id, noteId) => ipcRenderer.invoke('notes:show', id, noteId),
+    rect: (id, noteId) => ipcRenderer.invoke('notes:rect', id, noteId),
+  },
   translate: {
     run: (id, from, to) => ipcRenderer.invoke('translate:run', id, from, to),
     restore: (id) => ipcRenderer.invoke('translate:restore', id),
