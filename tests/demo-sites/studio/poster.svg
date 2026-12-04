@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+  <rect width="800" height="1000" fill="#0b0b0b"/>
+  <circle cx="680" cy="150" r="90" fill="#e5322d"/>
+  <rect x="60" y="560" width="680" height="6" fill="#e5322d"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#ffffff">
+    <text x="60" y="130" font-size="40" font-weight="600" letter-spacing="8">NOA STUDIO</text>
+    <text x="60" y="380" font-size="110" font-weight="700">Open House</text>
+    <text x="60" y="480" font-size="48" font-weight="400">Friday, December 12</text>
+    <text x="60" y="660" font-size="40" font-weight="400">7 PM until late</text>
+    <text x="60" y="720" font-size="40" font-weight="400">Rua das Flores 28, Lisbon</text>
+    <text x="60" y="900" font-size="30" font-weight="400" fill="#bdbdbd">Talks, prints and music. Free entry.</text>
+  </g>
+</svg>

@@ -15,6 +15,7 @@ const { registerPasswords, forgetProfile: forgetPasswords } = require('./data/pa
 const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = require('./data/autofill');
 const { watchReader, registerReader } = require('./features/reader');
 const { watchTranslate, registerTranslate } = require('./features/translate');
+const { registerLiveText } = require('./features/live-text');
 const { installShare, registerShare, shareEndedFrom } = require('./features/screen-share');
 const { watchMedia, registerMedia } = require('./features/media');
 const apps = require('./features/apps');
@@ -525,6 +526,7 @@ handleUi('import:addresses', (e, list) => importAddresses(list, partitionFor(e.s
 // Reader mode (like Safari's)
 registerReader();
 registerTranslate();
+registerLiveText();
 
 // Screen sharing: Kona's picker and "Stop sharing"
 registerShare({ winFor, broadcast });

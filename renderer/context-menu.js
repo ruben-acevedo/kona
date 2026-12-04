@@ -104,6 +104,16 @@ api?.on('win:state', ({ focused }) => { if (!focused) closeMenu(); });
 /* ───────────── Helpers ───────────── */
 const short = (s, n = 26) => { s = s.replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const copyText = (text) => { api?.clipboardWrite(text); toast(tl('Copied')); };
+/** Live Text (main/features/live-text.js): copies the text inside the image, or lays it over the image to select. */
+async function liveText(id, p, mode) {
+  const t = tabOfWebContents(id);
+  const r = await api?.liveText(id, p.x, p.y, mode, t?.tr?.lang || '');
+  if (r?.ok) { sfx.play(mode === 'copy' ? 'select' : 'open'); if (mode === 'copy') toast(tl('Copied text from image')); return; }
+  sfx.play('close');
+  toast(r?.error === 'none' ? tl('No text found in this image')
+    : r?.error === 'unavailable' ? tl('This computer can’t read text from images')
+    : tl('Couldn’t read this image'));
+}
 
 /** Opens an address in a new tab, without leaving the current tab (as in Chrome). */
 function openInBackground(url) {
@@ -155,6 +165,10 @@ api?.on('ctx:page', ({ id, params: p }) => {
       { label: tl('Save image as…'), run: doPage('save', { url: p.srcURL }) },
       { label: tl('Copy image'), run: doPage('copyImage'), disabled: !p.hasImageContents },
       { label: tl('Copy image address'), run: () => copyText(p.srcURL) },
+      ...(api?.platform === 'win32' ? [
+        { label: tl('Copy text from image'), run: () => liveText(id, p, 'copy') },
+        { label: tl('Select text in image'), run: () => liveText(id, p, 'select') },
+      ] : []),
       ...(web ? [{ label: tl('Search image with Google'), run: () => openInBackground(`https://lens.google.com/uploadbyurl?url=${encodeURIComponent(p.srcURL)}`) }] : []),
     ]);
   }

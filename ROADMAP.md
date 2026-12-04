@@ -456,8 +456,8 @@ Pedida para o site do Kona mostrar a tradução como o do Safari. Motor escolhid
 
 Inspiradas em apple.com/br/safari. Nenhuma precisa de IA paga. Plano de cada uma a combinar antes de começar.
 
-- [ ] **Y1. Texto ao vivo** (recomendada primeiro): o texto dentro de imagens vira selecionável, com "Copiar texto da imagem" no menu. Usa o leitor de texto em imagens que já vem no Windows 10/11 (`Windows.Media.Ocr`): local, sem internet, nada sai do computador.
-- [ ] **Y2. Pesquisar imagem com o Google Lens:** item no menu da imagem, como no Chrome; a imagem só vai ao Google quando a pessoa pede. Pequeno; dá para fazer junto com o Y1.
+- [x] **Y1. Texto ao vivo** (2026-12-04): "Copiar texto da imagem" e "Selecionar texto na imagem" no menu da imagem. Usa o leitor de texto em imagens do Windows 10/11 (`Windows.Media.Ocr`) por um PowerShell que fica aberto enquanto é usado (fecha após 2 min parado): local, sem internet. Captura só o pedaço da tela da imagem (amplia imagens pequenas até 3×); as palavras ficam por cima da imagem numa camada transparente e selecionável (mundo isolado 1997, shadow root fechado), que acompanha a rolagem; Esc ou clique fora fecha. `main/features/live-text.js`, `preload/live-text-page.js`. Testes: `tests/unit/live-text.test.js`; no Windows, `tests/debug/live-text-check.js` com um cartaz fictício (`noastudio.design/poster`): **7/7 ok** (1ª leitura ~0,5 s, seguintes ~0,1 s). Limites: só imagens do documento principal (não dentro de iframes) e só a parte visível na tela.
+- [x] **Y2. Pesquisar imagem com o Google Lens:** já existia ("Search image with Google" no menu da imagem abre o Lens).
 - [ ] **Y3. Comentários e notas na página:** marcar um trecho de qualquer site com cor e escrever uma nota; as marcações voltam ao reabrir o site; lista de notas na barra lateral. Guardado no perfil, local. O difícil é reencontrar o trecho quando o site muda.
 - **Fora:** identificar plantas, animais e lugares como a Pesquisa Visual do Safari (não há equivalente local e gratuito no Windows); o Y2 cobre o caso pelo Google.
 

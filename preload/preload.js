@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('kona', {
   setPrivateSiteRules: (partition, rules) => ipcRenderer.send('siterules:private', partition, rules),
   shareChoice: (id, choice) => ipcRenderer.send('share:choice', id, choice),
   shareStop: (id) => ipcRenderer.send('share:stop', id),
+  liveText: (id, x, y, mode, lang) => ipcRenderer.invoke('livetext:run', id, x, y, mode, lang),
   translate: {
     run: (id, from, to) => ipcRenderer.invoke('translate:run', id, from, to),
     restore: (id) => ipcRenderer.invoke('translate:restore', id),

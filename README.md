@@ -68,6 +68,7 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
 - Import favorites, history and extensions from **Chrome, Edge and Brave**.
 - **Profiles** that are truly separate (each with its own sign-ins, extensions, history and settings), and private browsing that deletes everything when you leave.
 - **Translate pages** with Google Translate in one click, or always for a language.
+- **Live Text:** copy or select the text inside any image (right click on it). Read by Windows itself, on your computer.
 - **English, Portuguese and Spanish**, and fully usable from the keyboard and with a screen reader.
 
 ### Performance and security
