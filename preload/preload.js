@@ -147,6 +147,7 @@ contextBridge.exposeInMainWorld('kona', {
   privateOpen: () => ipcRenderer.invoke('private:open'),
   clearBrowsingData: (partition, what) => ipcRenderer.invoke('data:clear', partition, what),
   installUpdate: () => ipcRenderer.send('update:install'),
+  checkUpdate: (check) => ipcRenderer.invoke('update:check', { check }),
   privateClose: (partition) => ipcRenderer.invoke('private:close', partition),
   profileUse: (partition, info) => ipcRenderer.invoke('profile:use', partition, info),
   profileOpenWindow: (partition) => ipcRenderer.invoke('profile:open-window', partition),

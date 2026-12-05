@@ -41,6 +41,7 @@ const stSwitch = (key, on = !!settings[key]) => `<button class="sw${on ? ' on' :
 const stButton = (label, act, cls = 'btn-secondary', data = '') => `<button class="${cls}" data-do="${act}" ${data}>${label}</button>`;
 
 let appInfo = null;
+let updateState = null; // from the main process: { status, version?, error? } (main/updater.js)
 // Secure DNS: global, kept in the main process (applies to every profile)
 let globalDns = settings.secureDns !== false;
 api?.dnsGet?.().then((v) => { if (typeof v === 'boolean' && v !== globalDns) { globalDns = v; if (active()?.url === SETTINGS) settingsPage.refresh(); } });
@@ -249,6 +250,23 @@ const settingsPage = {
         stButton(tl('Manage…'), 'extensions') + stButton('Chrome Web Store', 'store', 'btn-primary')));
   },
 
+  updatesRow() {
+    const s = updateState || { status: 'idle' };
+    if (!updateState) api?.checkUpdate(false).then((r) => { if (r) { updateState = r; settingsPage.refresh(); } });
+    const text = {
+      dev: tl('Updates work only in the installed Kona.'),
+      idle: tl('Kona looks for updates when it opens and every 4 hours, and installs them when it closes.'),
+      checking: tl('Checking for updates…'),
+      latest: tl('Kona is up to date.'),
+      downloading: tl('Downloading Kona {version}…', { version: s.version || '' }),
+      ready: tl('Kona {version} is ready to install', { version: s.version || '' }),
+      error: tl('Couldn’t check for updates: {error}', { error: s.error || '' }),
+    }[s.status] || '';
+    const button = s.status === 'ready' ? stButton(tl('Restart now'), 'update-install', 'btn-primary')
+      : stButton(tl('Check for updates'), 'update-check', 'btn-secondary', s.status === 'dev' || s.status === 'checking' || s.status === 'downloading' ? 'disabled' : '');
+    return stRow(tl('Updates'), `<span role="status">${escapeHtml(text)}</span>`, button);
+  },
+
   about() {
     const v = appInfo || {};
     const keys = [
@@ -261,6 +279,7 @@ const settingsPage = {
     ];
     return this.section('sobre', /*i18n*/'About Kona',
       stRow('<img class="st-logo" src="../assets/icon.svg" alt="" />Kona', `${tl('Version')} ${escapeHtml(v.version || '—')} · Electron ${escapeHtml(v.electron || '—')} · Chromium ${escapeHtml(v.chrome || '—')}`, '') +
+      this.updatesRow() +
       stRow(tl('Report a problem'), tl('Opens a new issue on GitHub with your Kona and Windows versions filled in. Nothing is sent until you post it.'),
         stButton(tl('Report a problem…'), 'report')) +
       stRow(tl('Open-source licenses'), tl('Kona is open source (MIT) and built on Chromium, Electron and other projects.'),
@@ -357,6 +376,11 @@ $('#st-main').addEventListener('click', async (e) => {
     case 'extensions': openExtensions(); break;
     case 'store': newTab(STORE_URL, false); break;
     case 'site-search': openSiteSearchSheet(); break;
+    case 'update-check':
+      updateState = { status: 'checking' }; settingsPage.refresh();
+      updateState = (await api?.checkUpdate(true)) || { status: 'dev' }; settingsPage.refresh();
+      break;
+    case 'update-install': api?.installUpdate(); break;
     case 'report': reportProblem(); break;
     case 'licenses': openLicenses(); break;
     default:

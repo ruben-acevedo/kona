@@ -185,20 +185,40 @@ test('Extension tabs are created by the UI, selected only on request and tracked
   assert.deepEqual(added.at(-1),['select',3]);
 });
 
-test('Updater checks on schedule and installs only when requested', async () => {
-  const timers=[], notices=[], actions=[], ipc=mockIpc();
+test('Updater checks on schedule and on request, reports its state, logs errors and installs only when requested', async () => {
+  const timers=[], notices=[], actions=[], logged=[], ipc=mockIpc();
+  let fail=null, newer=null;
   const autoUpdater=Object.assign(new EventEmitter(),{
-    checkForUpdates:async()=>actions.push('check'), quitAndInstall:(...a)=>actions.push(a),
+    checkForUpdates:async()=>{ actions.push('check'); if (fail) throw fail; if (newer) autoUpdater.emit('update-available',{version:newer}); },
+    quitAndInstall:(...a)=>actions.push(a),
   });
-  const updater=load('main/updater.js',{electron:{app:{isPackaged:true}},'electron-updater':{autoUpdater},'./ipc':ipc},
+  const fs={statSync:()=>({size:10}),rmSync:()=>logged.push('rm'),appendFileSync:(_f,line)=>logged.push(line)};
+  const updater=load('main/updater.js',{fs,path:require('path'),electron:{app:{isPackaged:true,getPath:()=>'/profile'}},'electron-updater':{autoUpdater},'./ipc':ipc},
     {process:{env:{}},setTimeout:(fn,ms)=>timers.push([fn,ms]),setInterval:(fn,ms)=>timers.push([fn,ms])});
   updater.startUpdater(()=>({webContents:{send:(...a)=>notices.push(a)}}));
   assert.deepEqual(timers.map(x=>x[1]),[15000,14400000]);
+  assert.deepEqual(await ipc.call('update:check',{},{}),{status:'idle'}); // just the state: no check
+  assert.deepEqual(actions,[]);
+  assert.deepEqual(await ipc.call('update:check',{},{check:true}),{status:'latest'});
+  fail=new Error('net::ERR_INTERNET_DISCONNECTED\nstack');
+  assert.deepEqual(await ipc.call('update:check',{},{check:true}),{status:'error',error:'net::ERR_INTERNET_DISCONNECTED'});
+  assert.match(logged.at(-1),/error: .*ERR_INTERNET_DISCONNECTED/);
+  fail=null; newer='2.0';
   await timers[0][0]();
+  assert.deepEqual(await ipc.call('update:check',{},{check:true}),{status:'downloading',version:'2.0'});
+  assert.equal(actions.filter(a=>a==='check').length,3); // no second check while it downloads
   autoUpdater.emit('update-downloaded',{version:'2.0'});
   assert.deepEqual(notices,[['update:ready',{version:'2.0'}]]);
+  assert.deepEqual(await ipc.call('update:check',{},{}),{status:'ready',version:'2.0'});
   ipc.call('update:install',{});
-  assert.deepEqual(actions,['check',[true,true]]);
+  assert.deepEqual(actions.at(-1),[true,true]);
+});
+
+test('Updater reports "dev" outside the installed app', async () => {
+  const ipc=mockIpc();
+  const updater=load('main/updater.js',{fs:{},path:require('path'),electron:{app:{isPackaged:false}},'./ipc':ipc},{process:{env:{}}});
+  updater.startUpdater(()=>null);
+  assert.deepEqual(await ipc.call('update:check',{},{check:true}),{status:'dev'});
 });
 
 test('UI IPC accepts the main interface frame and ignores a webview, a missing frame and a child frame', () => {

@@ -534,6 +534,7 @@ body.ready.booting #start { animation: fade .8s var(--ease) both; }
 .btn-secondary { background: var(--glass-press); }
 .btn-secondary:hover { background: var(--glass-hover); }
 .btn-primary:active, .btn-secondary:active { transform: scale(0.96); }
+.btn-primary:disabled, .btn-secondary:disabled { opacity: .45; pointer-events: none; }
 .btn-primary [data-icon] { display: grid; }
 .btn-primary .ic { width: 15px; height: 15px; stroke-width: 2; }
 

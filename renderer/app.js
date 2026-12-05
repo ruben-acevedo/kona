@@ -1514,7 +1514,10 @@ library.onChange((what) => {
     setMaximized(wasMaximized ?? false);
   }
 });
-api?.on('update:ready', ({ version }) => toast(tl('Kona {version} is ready to install', { version }), { label: tl('Restart now'), run: () => api.installUpdate() }));
+api?.on('update:ready', ({ version }) => {
+  updateState = { status: 'ready', version }; settingsPage.refresh(); // Settings › About shows "Restart now" too
+  toast(tl('Kona {version} is ready to install', { version }), { label: tl('Restart now'), run: () => api.installUpdate() });
+});
 let wasMaximized = null;
 api?.on('win:state', ({ focused, maximized, fullscreen }) => {
   document.body.classList.toggle('blurred', !focused);
