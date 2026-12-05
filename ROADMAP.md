@@ -497,8 +497,8 @@ Falta, em ordem de quanto ajuda no dia a dia:
   - Cartões rápidos: definição de palavra, conversão de moeda e unidade, fuso horário (a calculadora já existe).
   - **IA:** a seção **V** foi descontinuada em 2026-12-02; reabrir é decisão sua (modelo local ou chave própria).
   - **Privacidade:** tudo isso manda o texto digitado para fora do computador. Só pedir quando a sugestão ficar selecionada por um instante, e ter um interruptor em Configurações, como as sugestões de busca.
-- [ ] **D3. Vidro escuro sobre páginas claras.** Sobre uma página clara e lisa (card "Personal" do site), o vidro escuro vira cinza uniforme: o desfoque (40px) e o escurecimento (`brightness(.5)`) apagam o que está atrás. Testar menos desfoque ou escurecer menos, sem perder 4,5:1 no texto.
-- [ ] **D4. Uma barra superior própria, minimalista, mas que não pareça o Safari.** Ideias para conversar:
+- [~] **D3. Vidro escuro sobre páginas claras.** (0.5.5: desfoque de 40 para 16px e escurecimento compensado, 5,3:1 sobre branco; falta conferir o card "Personal" do site) Sobre uma página clara e lisa (card "Personal" do site), o vidro escuro vira cinza uniforme: o desfoque (40px) e o escurecimento (`brightness(.5)`) apagam o que está atrás. Testar menos desfoque ou escurecer menos, sem perder 4,5:1 no texto.
+- [~] **D4. Uma barra superior própria, minimalista, mas que não pareça o Safari.** (0.5.5: ícones soltos, abacaxi colorido que balança e reluz, acento dourado; o resto ainda para conversar) Ideias para conversar:
   - **Ilha flutuante:** a página vai até o topo da janela e a barra vira uma cápsula de vidro centralizada sobre ela, com as abas como ícones que se abrem ao passar o mouse.
   - **Some ao rolar:** a barra se recolhe ao descer a página e volta ao subir ou ao levar o mouse ao topo (mais espaço, e a cor do site disfarça a troca).
   - **Identidade do abacaxi:** o botão da barra lateral vira o abacaxi do logo, e o acento dourado do ícone entra no lugar do azul do sistema (foco, seleção, aba ativa).
@@ -526,4 +526,4 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
   - **N20:** navegação real com leitor de tela (NVDA / Narrador).
 - **0.5.0 “Transparent Pineapple”:** tradução (**X**), texto ao vivo e destaques (**Y**), vidro mais fino, site no GitHub Pages e os ajustes da seção **Z**. Ideias para depois: **Z7–Z15** (comparação com o Safari).
 - **Sem foco automático testado:** o foco ao abrir o Kona com aba vazia (**R5**) não tem teste automático (o harness já nasce focado); confirmado à mão em 2026-12-02.
-- **Sugestão em aberto (não pedida):** botão "Verificar atualizações" em Configurações, com log de erros do atualizador, que hoje engole os erros (`main/updater.js`).
+- **Feito na 0.5.5:** botão "Check for updates" em Configurações › Sobre, com o estado da atualização e os erros do atualizador em `updater.log` (pasta do perfil).
