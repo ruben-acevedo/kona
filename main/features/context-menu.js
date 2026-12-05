@@ -26,15 +26,29 @@ function pick(p) {
 
 /** Wires the right-click notice on a page (called for each webview). */
 function watchPage(contents) {
-  contents.on('context-menu', (_e, params) => {
-    contents.hostWebContents?.send('ctx:page', { id: contents.id, params: { ...pick(params), extItems: contextItems(contents, params) } });
+  contents.on('context-menu', async (_e, raw) => {
+    const host = contents.hostWebContents;
+    if (!host) return;
+    // Chromium gives a webview's point in the window's coordinates: bring it into the page's (else the menu
+    // opens a toolbar's height below the pointer and every "at this point" action misses)
+    const [ox, oy] = await host.executeJavaScript(`(() => { const r = tabOfWebContents(${contents.id})?.wv?.getBoundingClientRect(); return r ? [r.left, r.top] : [0, 0]; })()`).catch(() => [0, 0]);
+    const params = { ...raw, x: raw.x - Math.round(ox), y: raw.y - Math.round(oy) };
+    // The menu is drawn over the page, so the page sees the mouse leave and hover-only players (YouTube's
+    // previews) go away before an item is clicked: keep the element now, while it is still under the pointer.
+    if (params.mediaType === 'video' || params.mediaType === 'audio') {
+      const zoom = contents.getZoomFactor() || 1;
+      await contents.executeJavaScript(`window[Symbol.for('kona.ctxMedia')] = (${FIND_MEDIA})(${Math.round(params.x / zoom)}, ${Math.round(params.y / zoom)}); 0`).catch(() => {});
+    }
+    host.send('ctx:page', { id: contents.id, params: { ...pick(params), extItems: contextItems(contents, raw) } });
   });
 }
 
-// Video/audio at the clicked point (only the page's main document)
+// Video/audio at a point (only the page's main document): through every layer under it, then by bounds
+const FIND_MEDIA = `(x, y) => document.elementsFromPoint(x, y).find((e) => e.matches('video, audio'))
+  || [...document.querySelectorAll('video, audio')].find((e) => { const r = e.getBoundingClientRect(); return r.width && r.left <= x && x <= r.right && r.top <= y && y <= r.bottom; })`;
 const MEDIA_JS = (x, y, act) => `(() => {
-  const el = document.elementFromPoint(${x}, ${y});
-  const m = el && (el.closest('video, audio') || (el.querySelector && el.querySelector('video, audio')));
+  const kept = window[Symbol.for('kona.ctxMedia')];
+  const m = (kept && kept.isConnected ? kept : null) || (${FIND_MEDIA})(${x}, ${y});
   if (!m) return false;
   switch (${JSON.stringify(act)}) {
     case 'play': m.paused ? m.play() : m.pause(); break;

@@ -110,13 +110,20 @@ test('Reader loads its scripts once in the isolated world and ignores unsupporte
   assert.equal(code.at(-1),'__konaReader.close()');
 });
 
-test('Context menu truncates selection and suggestions and rounds image coordinates', async () => {
-  const ipc = mockIpc(), sent = [], copied = [];
-  const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',hostWebContents:{send:(_key,p)=>sent.push(p)},copyImageAt:(...a)=>copied.push(a)});
+test('Context menu brings the point into the page, truncates selection and suggestions and rounds image coordinates', async () => {
+  const ipc = mockIpc(), sent = [], copied = [], pageJs = [];
+  const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',getZoomFactor:()=>1,executeJavaScript:async c=>pageJs.push(c),
+    hostWebContents:{executeJavaScript:async()=>[0,52],send:(_key,p)=>sent.push(p)},copyImageAt:(...a)=>copied.push(a)});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
-  wc.emit('context-menu',{}, {selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
+  wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual([sent[0].params.x,sent[0].params.y],[30,48]); // Chromium's window point, minus where the page sits
+  assert.equal(pageJs.length,0); // only a video or audio is kept
+  wc.emit('context-menu',{}, {x:30,y:100,mediaType:'video'});
+  await new Promise(r=>setImmediate(r));
+  assert.match(pageJs[0],/kona\.ctxMedia[\s\S]*\)\(30, 48\)/);
   assert.equal(sent[0].params.selectionText.length,2000);
   assert.equal(sent[0].params.dictionarySuggestions.length,5);
   await ipc.call('ctx:do',{},4,'copyImage',{x:1.6,y:3.2});
@@ -312,7 +319,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   assert.ok(calls.includes('fix:ok') && !calls.includes('fix:5') && calls.includes('learn:kona') && !calls.includes('learn:undefined'));
   assert.ok(calls.includes('ask:https://x.test/a.png') && !calls.some(c => c.includes('passwd')));
   assert.ok(calls.includes('title:a b   c.html') && calls.includes('title:page.html') && calls.includes('devfocus'));
-  assert.match(calls.find(c => c.includes('elementFromPoint')),/elementFromPoint\(5, 10\)/);
+  assert.match(calls.find(c => c.includes('elementsFromPoint')),/\)\(5, 10\)/);
   assert.equal(ipc.call('ctx:ui',{sender:wc},'cut'),true);
   ipc.call('ctx:ui',{sender:wc},'pastePlain'); ipc.call('ctx:ui',{sender:wc},'nothing');
   assert.equal((await ipc.call('clipboard:read',{})).length,8192);
