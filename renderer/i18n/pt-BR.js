@@ -312,6 +312,8 @@
   "Microphone": "Microfone",
   "Minimize": "Minimizar",
   "Minimum": "Mínimas",
+  "From the Curation": "Da curadoria",
+  "Photo: {name}": "Foto: {name}",
   "Mist": "Névoa",
   "Mobile favorites": "Favoritos do celular",
   "More settings": "Mais configurações",

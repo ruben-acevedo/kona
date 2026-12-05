@@ -10,6 +10,7 @@
     wallpaper: 'aurora',
     customImage: null,
     customImageTone: 'dark',
+    curation: null, // [{ file, tone, author, link }] from the website's list (From the Curation)
     customColor: '#1e2430',
     sections: { favorites: true, frequent: false, privacy: false, reading: false },
     // General

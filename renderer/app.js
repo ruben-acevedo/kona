@@ -275,6 +275,9 @@ function wallpaperStyle() {
   const id = settings.wallpaper;
   if (id === 'image' && settings.customImage)
     return { css: `center / cover no-repeat url("${settings.customImage}")`, tone: settings.customImageTone };
+  const cur = curationPhoto();
+  if (id === 'curation' && cur)
+    return { css: `center / cover no-repeat url("${CURATION_URL}${cur.file}"), ${isDark ? AURORA.dark : AURORA.light}`, tone: cur.tone };
   if (id === 'color') return { css: settings.customColor, tone: luminance(settings.customColor) > 0.4 ? 'light' : 'dark' };
   const w = WALLPAPERS.find((x) => x.id === id) || WALLPAPERS[0];
   if (w.tone === 'theme') return { css: isDark ? AURORA.dark : AURORA.light, tone: isDark ? 'dark' : 'light' };
@@ -288,7 +291,7 @@ function applyWallpaper() {
   const current = wp.lastElementChild;
   if (current?.dataset.css !== css) {
     const layer = document.createElement('div');
-    layer.className = 'wp-layer';
+    layer.className = settings.wallpaper === 'curation' ? 'wp-layer photo' : 'wp-layer';
     layer.dataset.css = css;
     layer.style.background = css;
     wp.appendChild(layer);
@@ -299,6 +302,10 @@ function applyWallpaper() {
   }
   $('#start').classList.toggle('tone-dark', tone === 'dark');
   $('#start').classList.toggle('tone-light', tone === 'light');
+  const credit = $('#wp-credit');
+  const cur = curationPhoto();
+  credit.hidden = !(settings.wallpaper === 'curation' && cur?.author);
+  if (!credit.hidden) credit.textContent = tl('Photo: {name}', { name: cur.author });
   $('#settings').style.setProperty('--wall', css); // Settings sits on the same wallpaper, veiled
   syncToolbarTone();
   $$('.wp-swatch[data-wp]').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.toggle('on', b.dataset.wp === settings.wallpaper))));
@@ -315,6 +322,9 @@ function buildCustomize() {
   const grid = $('#wp-grid');
   grid.innerHTML =
     WALLPAPERS.map((w) => `<button class="wp-swatch" data-wp="${w.id}" title="${tl(w.name)}" style="background:${w.css || AURORA.light}"></button>`).join('') +
+    (curationPhoto()
+      ? `<button class="wp-swatch" data-wp="curation" title="${tl('From the Curation')}" style="background:center / cover url('${CURATION_URL}${curationPhoto().file}')"></button>`
+      : '') +
     `<button class="wp-swatch color" data-wp="color" title="Solid color"><span class="dot" style="background:${settings.customColor}"></span><input type="color" value="${settings.customColor}" /></button>` +
     (settings.customImage
       ? `<button class="wp-swatch" data-wp="image" title="Your image" style="background:center / cover url('${settings.customImage}')"></button>`
@@ -326,6 +336,48 @@ function buildCustomize() {
   applyWallpaper();
   applySections();
 }
+
+/* ───────────── From the Curation ─────────────
+   A set of photos on the website (site/wallpapers/curation.json, see docs/WALLPAPERS.md): new photos go up
+   without a new Kona build. The photo changes every CURATION_EVERY, the same one in every window and tab. */
+const CURATION_URL = 'https://ruben-acevedo.github.io/kona/wallpapers/';
+const CURATION_EVERY = 10 * 60e3;
+const curationAt = (t) => { const l = settings.curation; return l?.length ? l[Math.floor(t / CURATION_EVERY) % l.length] : null; };
+const curationPhoto = () => curationAt(Date.now());
+let curationCheckedAt = 0;
+async function refreshCuration() {
+  if (Date.now() - curationCheckedAt < 6 * 3600e3) return; // the list changes rarely; the window can stay open for days
+  curationCheckedAt = Date.now();
+  try {
+    const { photos } = await (await fetch(`${CURATION_URL}curation.json`, { cache: 'no-cache' })).json();
+    const list = photos.filter((x) => /^[\w.-]+$/.test(x.file) && ['light', 'dark'].includes(x.tone))
+      .map((x) => ({ file: x.file, tone: x.tone, author: String(x.author || ''), link: String(x.link || '') }));
+    if (JSON.stringify(list) === JSON.stringify(settings.curation ?? [])) return; // an empty list takes the swatch away
+    settings.curation = list;
+    saveSettings();
+    buildCustomize();
+  } catch { /* offline or site down: keeps the last list */ }
+}
+// shortcut: offline, the photos come only from Chromium's HTTP cache (else the Aurora shows), store them locally if that bothers
+/** Shows the photo of the moment only once it is downloaded and decoded, so the fade never shows a half-loaded image. */
+let curationShown = null;
+function showCuration() {
+  const cur = curationPhoto();
+  if (settings.wallpaper !== 'curation' || !cur || cur === curationShown) return;
+  curationShown = cur;
+  const img = new Image();
+  img.src = CURATION_URL + cur.file;
+  img.decode().catch(() => {}).then(applyWallpaper);
+  // the next 3 go into the disk cache now (download only: decoding waits for their turn, so memory holds just one)
+  for (let i = 1; i <= 3; i++) new Image().src = CURATION_URL + curationAt(Date.now() + i * CURATION_EVERY).file;
+}
+setInterval(() => {
+  if (!document.hidden && document.body.classList.contains('on-start')) showCuration();
+}, 60e3);
+$('#wp-credit').addEventListener('click', () => {
+  const link = curationPhoto()?.link;
+  if (/^https:\/\//.test(link)) newTab(link);
+});
 
 $('#wp-grid').addEventListener('click', (e) => {
   const b = e.target.closest('.wp-swatch');
@@ -1041,6 +1093,8 @@ function render() {
   if (onSettings && typeof settingsPage !== 'undefined') settingsPage.render();
   if (onStart && startShownFor !== a.id) {
     renderStartContent();
+    refreshCuration();
+    showCuration();
     const start = $('#start');
     start.classList.remove('enter');
     void start.offsetWidth; // restarts the animation
@@ -1790,6 +1844,7 @@ setMaximized(false);
 const snapFavs = flipGrid($('#fav-grid'), '.fav-item');
 $('#start').addEventListener('animationend', snapFavs);
 buildCustomize();
+refreshCuration();
 refreshExtensions();
 applyTheme();
 

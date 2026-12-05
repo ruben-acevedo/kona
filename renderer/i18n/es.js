@@ -312,6 +312,8 @@
   "Microphone": "Micrófono",
   "Minimize": "Minimizar",
   "Minimum": "Mínimos",
+  "From the Curation": "De la curaduría",
+  "Photo: {name}": "Foto: {name}",
   "Mist": "Niebla",
   "Mobile favorites": "Favoritos del móvil",
   "More settings": "Más opciones",
