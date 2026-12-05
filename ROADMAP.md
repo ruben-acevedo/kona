@@ -490,6 +490,21 @@ Falta, em ordem de quanto ajuda no dia a dia:
 - [ ] **Z15. Relatório de privacidade:** quantos rastreadores foram bloqueados por site (precisa de um bloqueador de rastreadores, que o Kona ainda não tem).
 - **Fora:** iCloud (abas e senhas entre aparelhos), Handoff, Apple Pay, Ocultar IP e resumos por IA (seção V descontinuada).
 
+### Para discutir (pedido em 2026-12-04, depois do commit `23bbeda` da branch `toolbar-site-color`) — nada iniciado
+- [ ] **D1. Ícones de perfil maiores.** O pedido foi "parte do ícone, perfil maiores (talvez)": confirmar se é o avatar do perfil (rodapé da barra lateral, menu de perfis, folha "Create your profile") e onde ele deve crescer.
+- [ ] **D2. Barra de endereço mais inteligente.** Painel ao lado/abaixo das sugestões com informação sobre o que está digitado ou selecionado. Ideias:
+  - Resumo da **Wikipedia** (a API pública de resumo não pede chave): título, foto e 2–3 linhas do verbete da sugestão selecionada.
+  - Cartões rápidos: definição de palavra, conversão de moeda e unidade, fuso horário (a calculadora já existe).
+  - **IA:** a seção **V** foi descontinuada em 2026-12-02; reabrir é decisão sua (modelo local ou chave própria).
+  - **Privacidade:** tudo isso manda o texto digitado para fora do computador. Só pedir quando a sugestão ficar selecionada por um instante, e ter um interruptor em Configurações, como as sugestões de busca.
+- [ ] **D3. Vidro escuro sobre páginas claras.** Sobre uma página clara e lisa (card "Personal" do site), o vidro escuro vira cinza uniforme: o desfoque (40px) e o escurecimento (`brightness(.5)`) apagam o que está atrás. Testar menos desfoque ou escurecer menos, sem perder 4,5:1 no texto.
+- [ ] **D4. Uma barra superior própria, minimalista, mas que não pareça o Safari.** Ideias para conversar:
+  - **Ilha flutuante:** a página vai até o topo da janela e a barra vira uma cápsula de vidro centralizada sobre ela, com as abas como ícones que se abrem ao passar o mouse.
+  - **Some ao rolar:** a barra se recolhe ao descer a página e volta ao subir ou ao levar o mouse ao topo (mais espaço, e a cor do site disfarça a troca).
+  - **Identidade do abacaxi:** o botão da barra lateral vira o abacaxi do logo, e o acento dourado do ícone entra no lugar do azul do sistema (foco, seleção, aba ativa).
+  - **Abas como pílulas de cor:** cada aba ganha a cor do próprio site (a mesma da barra), e a ativa se destaca pela cor, não pela caixa.
+  - **Abas verticais** como modo opcional, dentro da barra lateral que já existe.
+
 ---
 
 ## Resumo do que falta (2026-12-02 · `main`, versão 0.3.1 publicada)
