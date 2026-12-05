@@ -97,13 +97,14 @@ webview:focus-visible, .tab .addr input:focus-visible, #fb-input:focus-visible {
   transition: background-color .35s var(--ease);
 }
 body.on-web #toolbar::before, body.ov-open #toolbar::before { background-color: var(--bar-solid); backdrop-filter: none; }
-/* Site tabs: the bar disappears into the page. #bar-skin, right behind the bar, holds the page's top row of pixels
-   repeated down (stretching a 1px row vertically makes it fade); images cross-fade as layers (app.js: paintBar, sampleBar) */
+/* Site tabs: the bar disappears into the page. #bar-skin, right behind the bar, takes the color of what is under the
+   bar (app.js: onPageTint, sampleBar); from one color to the next the browser interpolates, with an ease, as Safari does */
 body.on-web:not(.ov-open) #toolbar.site-tint::before { background-color: transparent; background-image: none; box-shadow: none; }
 #bar-skin { position: fixed; inset: 0 0 auto 0; height: var(--toolbar-h); z-index: 29; pointer-events: none; }
 body:is(.win-fullscreen, .page-fullscreen, .ov-open) #bar-skin { display: none; }
-#bar-skin > div { position: absolute; inset: 0; background-size: 100% 1px; opacity: 0; transition: opacity .35s var(--ease); }
-#bar-skin > div.in { opacity: 1; }
+#bar-skin { opacity: 0; transition: background-color .45s cubic-bezier(.25, .1, .25, 1), opacity .35s var(--ease); }
+#bar-skin.in { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #bar-skin { transition: none; } }
 /* New tab: no bar at all, its buttons and tabs float over the wallpaper as glass of their own */
 body.on-start:not(.ov-open):not(.private) #toolbar::before { background-color: transparent; background-image: none; backdrop-filter: none; box-shadow: none; }
 body.on-start:not(.ov-open):not(.private) #toolbar .glass, body.on-start:not(.ov-open):not(.private) #toolbar .tab.active { background: var(--glass); backdrop-filter: blur(24px) saturate(180%); }
@@ -826,7 +827,10 @@ body.private #private-note { display: flex; }
 
 /* ───────────── Settings ───────────── */
 #settings {
-  position: absolute; inset: 0; z-index: 3; background: var(--bg);
+  /* the new tab's wallpaper under a veil of the theme's background: its colors show, any wallpaper stays readable */
+  position: absolute; inset: 0; z-index: 3;
+  background: linear-gradient(color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 72%, transparent)), var(--wall, var(--bg));
+  background-size: cover; background-position: center;
   opacity: 0; pointer-events: none; transition: opacity .25s var(--ease);
 }
 #settings.show { opacity: 1; pointer-events: auto; }
@@ -1454,8 +1458,14 @@ body.app-mode #tabs { padding-left: 6px !important; }
 
 /* ───────────── Print preview (N13) ───────────── */
 #print-sheet { width: min(1100px, 92vw); height: min(760px, 88vh); max-height: none; flex-direction: row; }
-.pr-preview { position: relative; flex: 1; min-width: 0; background: color-mix(in srgb, var(--text) 8%, transparent); }
-.pr-preview webview { position: absolute; inset: 0; width: 100%; height: 100%; }.pr-preview.bw webview { filter: grayscale(1); }
+.pr-preview { position: relative; flex: 1; min-width: 0; container-type: size; --pr-ratio: 0.707; --pr-pad: 22px; }
+/* the viewer is as big as one sheet that fits (see PAPER_RATIO in print-ui.js): around it, the window's glass */
+.pr-preview webview {
+  position: absolute; inset: 0; margin: auto; border-radius: 4px; overflow: hidden;
+  width: min(100cqw - 2 * var(--pr-pad), (100cqh - 2 * var(--pr-pad)) * var(--pr-ratio));
+  height: min(100cqh - 2 * var(--pr-pad), (100cqw - 2 * var(--pr-pad)) / var(--pr-ratio));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28), 0 0 0 0.5px rgba(0, 0, 0, .12);
+}.pr-preview.bw webview { filter: grayscale(1); }
 .pr-busy { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 2; }
 .pr-busy.show { opacity: 1; }
 .pr-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 40px; text-align: center; color: var(--text-2); font-size: 13.5px; z-index: 3; background: var(--glass-strong); margin: 0; }

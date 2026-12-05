@@ -396,6 +396,7 @@ const installSession = (ses, partition) => {
   ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-autofill.js') }); // addresses and cards
   ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-share.js') }); // screen sharing
   ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-media.js') }); // media control
+  ses.registerPreloadScript({ type: 'frame', filePath: paths.preload('page-tint.js') }); // the toolbar's color
   installShare(ses); // Kona's screen/window/tab picker
 };
 

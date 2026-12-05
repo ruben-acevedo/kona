@@ -98,7 +98,7 @@ test('Profile windows reuse their partition, isolate identities and protect in-u
   assert.equal(await call('profile:open-window','persist:kona-work'),'opened');
   assert.equal(await call('profile:open-window','persist:kona-work'),'focused');
   assert.equal(windows[1].query.partition,'persist:kona-work');
-  assert.equal(session.fromPartition('persist:kona-work').preloads.length,5);
+  assert.equal(session.fromPartition('persist:kona-work').preloads.length,6);
   assert.equal(await call('profile:forget','persist:kona-work'),false);
   assert.equal(await call('profile:forget','persist:kona-gone'),true);
   assert.ok(session.fromPartition('persist:kona-gone').cleared);

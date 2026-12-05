@@ -19,6 +19,10 @@ const prOpts = () => ({
   duplex: $('#pr-duplex').value,
 });
 const isPdfDest = () => $('#pr-dest').value === PDF_DEST;
+// width ÷ height of each paper in portrait. The PDF viewer paints an opaque gray around the pages and ignores any
+// other color, so its box takes the sheet's exact shape: the glass shows around the page instead of the gray.
+const PAPER_RATIO = { A4: 210 / 297, A3: 297 / 420, A5: 148 / 210, Letter: 8.5 / 11, Legal: 8.5 / 14, Tabloid: 11 / 17 };
+const paperRatio = (o) => { const r = PAPER_RATIO[o.pageSize] || PAPER_RATIO.A4; return o.landscape ? 1 / r : r; };
 
 /** Opens the screen for the tab's page (PDFs and internal pages: Windows' dialog, as before). */
 async function openPrint(t = active()) {
@@ -89,6 +93,7 @@ function preview(now = false, delay = now ? 0 : 350) {
     }
     err.hidden = true;
     pr.ok = true; pr.pages = r.pages; pr.total = r.total;
+    $('#pr-preview').style.setProperty('--pr-ratio', paperRatio(prOpts()));
     $('#pr-go').disabled = false;
     if (!pr.wv) {
       const wv = document.createElement('webview');

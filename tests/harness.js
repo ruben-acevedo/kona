@@ -611,9 +611,10 @@ async function suiteBugs() {
   await js(`settings.theme = 'dark'; applyTheme(); 0`); await sleep(300);
   record(S, 'light theme applies to the UI and the pages', light.ui === 'light' && light.native === false ? 'PASS' : 'FAIL', JSON.stringify(light));
 
-  // The floating bar follows the new tab background's tone (no bar of its own there: the controls are glass)
+  // The floating bar follows the new tab background's tone (no bar of its own there: the address capsule is glass,
+  // the buttons float loose)
   await js(`settings.wallpaper = 'areia'; applyWallpaper(); 0`); await sleep(400);
-  const tone = await js(`({ cls: document.getElementById('toolbar').className, filter: getComputedStyle(document.querySelector('#toolbar .glass')).backdropFilter })`);
+  const tone = await js(`({ cls: document.getElementById('toolbar').className, filter: getComputedStyle(document.querySelector('#toolbar .tab.active')).backdropFilter })`);
   await js(`settings.wallpaper = 'aurora'; applyWallpaper(); 0`); await sleep(400);
   record(S, 'floating bar follows the background tone (light background in dark theme)', tone.cls.includes('tone-light') && tone.filter.includes('blur') ? 'PASS' : 'FAIL', JSON.stringify(tone));
 

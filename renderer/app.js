@@ -299,6 +299,7 @@ function applyWallpaper() {
   }
   $('#start').classList.toggle('tone-dark', tone === 'dark');
   $('#start').classList.toggle('tone-light', tone === 'light');
+  $('#settings').style.setProperty('--wall', css); // Settings sits on the same wallpaper, veiled
   syncToolbarTone();
   $$('.wp-swatch[data-wp]').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.toggle('on', b.dataset.wp === settings.wallpaper))));
 }
@@ -468,6 +469,8 @@ function ensureWebview(t) {
   on('did-start-loading', () => { t.loading = true; render(); });
   on('did-stop-loading', () => {
     t.loading = false; sync(); render(); revealPage(t);
+    // the settled top edge: pages keep painting after they load (fonts, images, animated heroes)
+    for (const ms of [300, 1000, 2500]) setTimeout(() => { if (t.wv && (!t.tint || t.tint.kind === 'sample')) sampleBar(t); }, ms);
     setTimeout(() => { if (t.id === activeId) captureThumb(t); }, 700);
     if (typeof paintNotes === 'function') paintNotes(t); // highlights and notes saved for this page
     const el = tabEl(t);
@@ -480,6 +483,7 @@ function ensureWebview(t) {
   // site zoom (or the default) and find in page (renderer/page-tools.js, loaded after this file)
   on('dom-ready', () => { setTimeout(() => revealPage(t), 120); if (typeof applyZoom === 'function') applyZoom(t); else if (settings.zoom !== 1) wv.setZoomFactor(settings.zoom); });
   on('did-finish-load', () => { if (typeof checkApp === 'function') checkApp(t); });
+  on('ipc-message', (e) => { if (e.channel === 'tint') onPageTint(t, e.args[0]); }); // preload/page-tint.js
   if (typeof findBar !== 'undefined') findBar.watch(t, wv);
   // the source code (view-source:) arrives as the page address: keep the prefix and leave it out of history
   const viewSource = (url) => (t.url.startsWith('view-source:') && !url.startsWith('view-source:') ? `view-source:${url}` : url);
@@ -490,6 +494,7 @@ function ensureWebview(t) {
     t.blockedPopups = null; // and so do blocked pop-ups
     t.siteRulesLoaded = null; // the new page already comes with the site settings chosen now
     t.appState = null; // "Install app": checked again when the page loads
+    t.tint = null; // the new page reports its own color (preload/page-tint.js)
     t.url = viewSource(e.url); t.favicon = null; sync(); render();
     if (!t.url.startsWith('view-source:')) browseHistory.addVisit(e.url, t.title);
     if (t.pinned) library.pinnedNavigated(t);
@@ -885,67 +890,93 @@ function syncToolbarTone() {
   const tb = $('#toolbar');
   const bar = (!onStart && !$('#settings').classList.contains('show') && !document.body.matches('.private, .ov-open') && active()?.wv && active().bar) || null;
   tb.classList.toggle('site-tint', !!bar);
-  paintBar(bar?.img || null);
+  paintBar(bar?.color || null);
   tb.classList.toggle('tone-dark', onStart ? $('#start').classList.contains('tone-dark') : bar?.tone === 'dark');
   tb.classList.toggle('tone-light', onStart ? $('#start').classList.contains('tone-light') : bar?.tone === 'light');
 }
 
-/** The bar's skin on site tabs: each new image fades in over the previous one (the layers of applyWallpaper),
- *  so the bar glides from one page to the next; with no image, the skin fades out. */
-function paintBar(img) {
+/** The bar's skin on site tabs: one color; a new one is interpolated from the last (CSS transition). With no color,
+ *  the skin fades out; coming back, it takes the color while hidden and then fades in. */
+function paintBar(color) {
   const skin = $('#bar-skin');
-  const cur = skin.lastElementChild;
-  if ((cur?.dataset.img || '') === (img || '')) return;
-  const drop = (el) => el.addEventListener('transitionend', () => el.remove(), { once: true });
-  if (!img) { [...skin.children].forEach((el) => { el.dataset.img = ''; el.classList.remove('in'); drop(el); }); return; }
-  const layer = document.createElement('div');
-  layer.dataset.img = img;
-  layer.style.backgroundImage = `url(${img})`;
-  skin.appendChild(layer);
-  requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('in')));
-  layer.addEventListener('transitionend', () => { while (skin.firstElementChild && skin.firstElementChild !== layer) skin.firstElementChild.remove(); }, { once: true });
+  if (!color) { skin.classList.remove('in'); return; }
+  // as oklch, the browser interpolates in Oklab: the steps between two colors look even to the eye (no muddy middle)
+  const c = `oklch(from ${color} l c h)`;
+  if (!skin.classList.contains('in')) { skin.style.transition = 'none'; skin.style.backgroundColor = c; void skin.offsetWidth; skin.style.transition = ''; }
+  else skin.style.backgroundColor = c;
+  skin.classList.add('in');
 }
 
-/** Site tabs: the bar disappears into the page, painted with the page's own top row of pixels repeated down, column
- *  by column: gradients, sidebars and images continue into it with no seam. */
+/** Site tabs: the bar disappears into the page, the way Safari does it. The page tells what is under the bar
+ *  (preload/page-tint.js): content scrolling by comes with its background color, from the DOM, at no cost; a pinned
+ *  header or the page's top holds still, so one capture of a few rows gives its color, whatever paints it. */
+function onPageTint(t, r) {
+  if (!r || typeof r.color !== 'string' || !CSS.supports('color', r.color)) return;
+  t.tint = { kind: r.kind === 'sample' ? 'sample' : 'color', color: r.color };
+  clearTimeout(t.tintTimer);
+  // a header that just slid in, or the page settling at its top: one capture once it holds still
+  if (t.tint.kind === 'sample') t.tintTimer = setTimeout(() => sampleBar(t), 180);
+  else setBarColor(t, r.color);
+}
+function setBarColor(t, color) {
+  const hex = cssToHex(color);
+  if (t.bar?.color === hex) return;
+  // around 0.25 dark text starts reading better than white; the margin keeps the icons from flipping back and forth
+  // on colors near it
+  const lum = luminance(hex), was = t.bar?.tone;
+  const tone = was === 'light' ? (lum < 0.2 ? 'dark' : 'light') : was === 'dark' ? (lum > 0.3 ? 'light' : 'dark') : (lum > 0.25 ? 'light' : 'dark');
+  t.bar = { color: hex, tone };
+  if (t.id === activeId) syncToolbarTone();
+}
+/** Any CSS color → #rrggbb, composited over white when translucent (a canvas does the parsing). */
+const cssToHex = (() => {
+  const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  return (color) => {
+    cx.fillStyle = '#fff'; cx.fillRect(0, 0, 1, 1); cx.fillStyle = color; cx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = cx.getImageData(0, 0, 1, 1).data;
+    return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  };
+})();
+/** The color covering most of some RGBA pixels (colors grouped in steps of 16, then averaged). */
+function dominantColor(px) {
+  const groups = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    // where the page paints nothing the capture is see-through: on screen that's the white behind every page
+    const al = px[i + 3] / 255, [r, g, b] = [0, 1, 2].map((c) => Math.round(px[i + c] * al + 255 * (1 - al)));
+    const k = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    const sum = groups.get(k) || [0, 0, 0, 0];
+    sum[0] += r; sum[1] += g; sum[2] += b; sum[3]++;
+    groups.set(k, sum);
+  }
+  const [r, g, b, n] = [...groups.values()].reduce((a, v) => (v[3] > a[3] ? v : a));
+  return `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`;
+}
+/** One capture of the page's top rows, turned into the color covering most of them (also tells whether the page
+ *  has painted, for revealPage). */
 async function sampleBar(t) {
   if (t.sampling) return false;
   t.sampling = true;
   try {
     // capturePage can stay unanswered (no frame comes while the window is minimized or hidden): give up after 600 ms
-    const shot = await Promise.race([t.wv.capturePage({ x: 0, y: 0, width: t.wv.clientWidth, height: 1 }), new Promise((r) => setTimeout(r, 600))]);
+    const shot = await Promise.race([t.wv.capturePage({ x: 0, y: 0, width: t.wv.clientWidth, height: 4 }), new Promise((r) => setTimeout(r, 600))]);
     if (!shot || shot.isEmpty()) return false; // nothing painted yet
-    const raw = shot.toDataURL();
-    if (t.bar?.raw === raw) return true;
+    // the color only follows the page's word: nothing yet (not painted, or a page without it: PDF, view-source:)
+    // means the plain bar; content scrolled under it meanwhile means its DOM color
+    if (!t.tint) return true;
+    if (t.tint.kind !== 'sample') { setBarColor(t, t.tint.color); return true; }
     // NativeImage bitmaps need Buffer, which this context doesn't have: the pixels come through a canvas
-    const pic = new Image(); pic.src = raw; await pic.decode();
-    const cv = document.createElement('canvas'); cv.width = pic.naturalWidth; cv.height = 1;
-    const cx = cv.getContext('2d'); cx.drawImage(pic, 0, 0);
-    const d = cx.getImageData(0, 0, cv.width, 1), src = d.data.slice(), w = cv.width, R = 6;
-    // median of 13 columns: specks in the row (stars of a photo, a letter's tip) would become stripes down the bar,
-    // while sharp edges (a sidebar next to the content) stay sharp
-    const sum = [0, 0, 0];
-    for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
-      const v = [];
-      for (let k = -R; k <= R; k++) v.push(src[Math.min(w - 1, Math.max(0, x + k)) * 4 + c]);
-      v.sort((p, q) => p - q);
-      sum[c] += d.data[x * 4 + c] = v[R];
-      d.data[x * 4 + 3] = 255;
-    }
-    cx.putImageData(d, 0, 0);
-    const mean = sum.map((v) => Math.round(v / w).toString(16).padStart(2, '0')).join('');
-    // 0.25: around where dark text starts reading better than white on the color
-    t.bar = { raw, img: cv.toDataURL(), tone: luminance(mean) > 0.25 ? 'light' : 'dark' };
-    if (t.id === activeId) syncToolbarTone();
+    const pic = new Image(); pic.src = shot.toDataURL(); await pic.decode();
+    const cv = document.createElement('canvas'); cv.width = pic.naturalWidth; cv.height = pic.naturalHeight;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(pic, 0, 0);
+    setBarColor(t, dominantColor(cx.getImageData(0, 0, cv.width, cv.height).data));
     return true;
   } catch { return false; /* page not ready */ } finally { t.sampling = false; }
 }
-// shortcut: polls (no paint event reaches us from the page): every 250 ms while loading, every second after that;
-// upgrade to a preload signal if it costs frames
-let barTick = 0;
+// While a page loads at its top, its first paints change the edge: sample a few times a second until it stops
+// loading. Pages without the preload's report (pdf, view-source:) are sampled the same way.
 setInterval(() => {
   const a = active();
-  if (a?.wv && !a.pending && !document.hidden && document.body.classList.contains('on-web') && (a.loading || ++barTick % 4 === 0)) sampleBar(a);
+  if (a?.wv && a.loading && !a.pending && a.tint?.kind !== 'color' && !document.hidden && document.body.classList.contains('on-web')) sampleBar(a);
 }, 250);
 
 /** A page opened from the new tab stays covered by the new tab until it has painted
