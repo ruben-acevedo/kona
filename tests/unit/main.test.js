@@ -63,7 +63,7 @@ async function browser(opts = {}) {
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},
     'electron-chrome-web-store':{installChromeWebStore:async () => {}},
     './features/apps':{register:o => { reg.apps = o; },iconPaths:() => ({png:'a.png',ico:'a.ico'}),appUserModelId:id => id,launchArgs:id => id,get:() => null,appIdFrom:() => null, forgetProfile:noop},
-    './features/reader':{registerReader:noop, watchReader:noop}, './features/translate':{registerTranslate:noop, watchTranslate:noop}, './features/live-text':{registerLiveText:noop}, './features/notes':{registerNotes:noop, watchNotes:noop}, './features/print':{register:noop},
+    './features/reader':{registerReader:noop, watchReader:noop}, './features/translate':{registerTranslate:noop, watchTranslate:noop}, './features/live-text':{registerLiveText:noop}, './features/smart-answers':{registerSmartAnswers:noop}, './features/distractions':{registerDistractions:noop}, './features/pip-snap':{registerPipSnap:noop}, './features/price-watch':{registerPriceWatch:noop}, './features/notes':{registerNotes:noop, watchNotes:noop}, './features/print':{register:noop},
     './features/downloads':{registerDownloads:o => { reg.downloads = o; }}, './features/context-menu':{registerContextMenu:o => { reg.ctxMenu = o; }, watchPage:noop},
     './features/screen-share':{registerShare:o => { reg.share = o; },installShare:noop}, './features/media':{registerMedia:o => { reg.media = o; }, watchMedia:noop},
     './features/extensions':{attach:noop,trackTab:noop,registerExtensions:o => { reg.extensions = o; },ElectronChromeExtensions:{handleCRXProtocol:noop}},
@@ -312,6 +312,54 @@ test('Moving a tab validates the address and routes it to a window, a drop point
   assert.equal(await call('tab:move',{url:'https://m.test',to:{point:{x:10,y:500},allowNew:false}}),false);
   assert.equal(await call('tab:move',{url:'https://m.test',to:{newWindow:true}}),true);
   assert.equal(await call('tab:move',{url:'https://m.test',to:{}}),false);
+});
+
+test('Several selected tabs move together, after the first one, to a window or a new one', async () => {
+  const {call, windows} = await browser();
+  await call('win:new');
+  const second = windows[1];
+  const adopted = (w) => w.sent.filter(([c]) => c === 'tab:adopt').map(([, a]) => [a.url, !!a.follow]);
+  assert.equal(await call('tab:move',{url:'https://a.test',to:{window:second.id},more:[{url:'https://b.test'},{url:'javascript:x'},null,{url:'https://c.test'}]}),true);
+  assert.deepEqual(adopted(second),[['https://a.test',false],['https://b.test',true],['https://c.test',true]]);
+  // a new window gets the others once its page has loaded (after the first, which it was opened for)
+  assert.equal(await call('tab:move',{url:'https://d.test',to:{newWindow:true},more:[{url:'https://e.test'}]}),true);
+  const third = windows.at(-1);
+  assert.deepEqual(adopted(third),[]);
+  third.webContents.emit('did-finish-load');
+  assert.deepEqual(adopted(third),[['https://d.test',false],['https://e.test',true]]);
+  // dropped where the cursor is, outside any bar: a new window, with the others too
+  assert.equal(await call('tab:move',{url:'https://f.test',to:{point:{x:10,y:500}},more:[{url:'https://g.test'}]}),true);
+  const fourth = windows.at(-1);
+  fourth.webContents.emit('did-finish-load');
+  assert.deepEqual(adopted(fourth),[['https://f.test',false],['https://g.test',true]]);
+  // no more than 50 go along
+  await call('tab:move',{url:'https://h.test',to:{window:second.id},more:Array.from({length:70},(_,i)=>({url:`https://m${i}.test`}))});
+  assert.equal(adopted(second).length,3+1+50);
+});
+
+test('While a tab is dragged outside, the window under the cursor is told where it would go in', async () => {
+  const {call, windows} = await browser();
+  await call('win:new');
+  const second = windows[1];
+  const overs = () => second.sent.filter(([c]) => c === 'tab:drag-over').map(([, d]) => d);
+  await call('tab:drag-watch',{title:'T'.repeat(400),url:'https://a.test',count:3});
+  await new Promise((r) => setTimeout(r, 90));
+  assert.deepEqual(overs().at(-1),{x:40,y:20,title:'T'.repeat(300),url:'https://a.test',count:3});
+  // the source window itself is never the target
+  assert.equal(windows[0].sent.some(([c]) => c === 'tab:drag-over'),false);
+  await call('tab:drag-watch',null);
+  assert.equal(overs().at(-1),null);
+  const n = overs().length;
+  await new Promise((r) => setTimeout(r, 90));
+  assert.equal(overs().length,n); // stopped
+  // a drop ends the watch too
+  await call('tab:drag-watch',{title:'T',url:'https://a.test'});
+  await new Promise((r) => setTimeout(r, 60));
+  await call('tab:move',{url:'https://a.test',to:{cursor:true}});
+  assert.equal(overs().at(-1),null);
+  await call('tab:drag-watch','bad');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(overs().at(-1),null);
 });
 
 test('Profile identity, taskbar badge, default browser settings and tab kill follow their rules', async () => {

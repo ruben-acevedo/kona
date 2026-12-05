@@ -66,3 +66,8 @@ if (process.isMainFrame) {
   });
   ipcRenderer.on('media:action', (_e, action) => window.dispatchEvent(new CustomEvent(`${ev}:a`, { detail: String(action) })));
 }
+
+// Picture in picture (D11): main keeps the floating video window snapping to the screen edges while it's open.
+// Every frame (embedded players too); the events bubble from the video to the document.
+document.addEventListener('enterpictureinpicture', () => ipcRenderer.send('media:pip', true), true);
+document.addEventListener('leavepictureinpicture', () => ipcRenderer.send('media:pip', false), true);

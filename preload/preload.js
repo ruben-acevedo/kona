@@ -4,7 +4,7 @@ const CHANNELS = ['win:state', 'win:shown', 'tab:open', 'shortcut', 'ext:confirm
   'perm:ask', 'download:start', 'download:done', 'update:ready', 'tab:external', 'download:progress', 'ctx:page',
   'browserAction.update', 'ext:tab-create', 'ext:tab-select', 'ext:tab-remove',
   'pw:suggest', 'pw:suggest-hide', 'pw:offer-save', 'pw:saved', 'pw:changed', 'tab:audio', 'reader:state', 'translate:state', 'popup:blocked', 'site:jsblocked', 'apps:changed', 'app:navigate',
-  'share:pick', 'share:sources', 'share:started', 'share:ended', 'tab:adopt', 'win:promote', 'media:list',
+  'share:pick', 'share:sources', 'share:started', 'share:ended', 'tab:adopt', 'tab:drag-over', 'hide:picked', 'hide:done', 'hide:undo', 'price:open', 'win:promote', 'media:list',
   'session:restore-tabs', 'tab:crashed', 'tab:responsive',
   'af:suggest', 'af:suggest-hide', 'af:offer-save', 'af:changed', 'tab:select', 'safe:blocked', 'safe:download-blocked',
   'win:identity', 'dns:changed'];
@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('kona', {
   windowRole: () => ipcRenderer.invoke('win:role'),
   otherWindows: () => ipcRenderer.invoke('win:others'),
   tabMove: (data) => ipcRenderer.invoke('tab:move', data),
+  tabDragWatch: (info) => ipcRenderer.send('tab:drag-watch', info),
   // memory saver (O1)
   tabSuspendInfo: (wcId, partition) => ipcRenderer.invoke('tab:suspend-info', wcId, partition),
   tabStash: (wcId) => ipcRenderer.invoke('tab:stash', wcId),
@@ -85,6 +86,17 @@ contextBridge.exposeInMainWorld('kona', {
     show: (id, noteId) => ipcRenderer.invoke('notes:show', id, noteId),
     rect: (id, noteId) => ipcRenderer.invoke('notes:rect', id, noteId),
   },
+  price: {
+    detect: (id) => ipcRenderer.invoke('price:detect', id),
+    check: (url) => ipcRenderer.invoke('price:check', url),
+    notify: (data) => ipcRenderer.invoke('price:notify', data),
+  },
+  hide: {
+    start: (id) => ipcRenderer.invoke('hide:start', id),
+    stop: (id) => ipcRenderer.invoke('hide:stop', id),
+    undo: (id) => ipcRenderer.invoke('hide:undo', id),
+    apply: (id, list) => ipcRenderer.invoke('hide:apply', id, list),
+  },
   translate: {
     run: (id, from, to) => ipcRenderer.invoke('translate:run', id, from, to),
     restore: (id) => ipcRenderer.invoke('translate:restore', id),
@@ -100,6 +112,8 @@ contextBridge.exposeInMainWorld('kona', {
   extRemove: (id) => ipcRenderer.invoke('ext:remove', id),
   extConfirmReply: (id, ok) => ipcRenderer.send('ext:confirm-reply', { id, ok }),
   suggest: (q, partition, engine) => ipcRenderer.invoke('suggest', q, partition, engine),
+  smartWiki: (q, lang) => ipcRenderer.invoke('smart:wiki', q, lang),
+  smartWeather: (place, lang) => ipcRenderer.invoke('smart:weather', place, lang),
   setPrefs: (partition, prefs) => ipcRenderer.send('prefs:set', partition, prefs),
   permReply: (id, allow) => ipcRenderer.send('perm:reply', { id, allow }),
   showDownload: (file) => ipcRenderer.invoke('download:show', file),

@@ -226,6 +226,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       { label: tl('Save page as…'), key: 'Ctrl+S', run: doPage('savePage') },
       { label: tl('Print…'), key: 'Ctrl+P', run: () => openPrint(t) },
       ...(t.reader?.available || t.reader?.active ? [{ label: tl(t.reader.active ? 'Hide Reader' : 'Show Reader'), key: 'Ctrl+Shift+R', run: () => toggleReader(t) }] : []),
+      ...(typeof hideMenuItems === 'function' ? hideMenuItems(t) : []),
       ...translateMenuItems(t),
       ...appMenuItems(t),
     ], [
@@ -304,6 +305,7 @@ async function tabMenu(t, x, y, onInput) {
       { label: tl('Copy address'), run: () => copyText(t.url), disabled: !web },
       { label: tl('Paste and go'), run: () => pasteAndGo(t) },
       '-',
+      ...(typeof hideMenuItems === 'function' && hideMenuItems(t).length ? [...hideMenuItems(t), '-'] : []),
     ] : []),
     ...tabItems(t),
     ...(move.length ? ['-', ...move] : []),

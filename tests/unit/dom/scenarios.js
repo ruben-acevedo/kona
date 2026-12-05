@@ -4,6 +4,7 @@ module.exports = [
   ...require('./pages'),
   ...require('./panels'),
   ...require('./sweep'),
+  ...require('./safari'),
   ['Settings renders profile, permission and download controls', () => {
     openSettings();
     return [active().url, $('#st-main').textContent.includes('Personal'), !!$('[data-perm="camera"]'), $('#st-main').textContent.includes('System Downloads folder')];

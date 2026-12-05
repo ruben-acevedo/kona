@@ -14,6 +14,7 @@ public static class M {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
 }
 '@
 [M]::SetProcessDPIAware() | Out-Null
@@ -24,6 +25,7 @@ while ($true) {
     'move' { [M]::SetCursorPos([int]$p[1], [int]$p[2]) | Out-Null }
     'down' { [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) }
     'up'   { [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+    'ctrl' { [M]::keybd_event(0x11, 0, $(if ($p[1] -eq 'up') { 2 } else { 0 }), [UIntPtr]::Zero) }
   }
   [Console]::Out.WriteLine('ok')
 }`;
@@ -47,6 +49,8 @@ function osMouse() {
     move,
     down: () => send('down'),
     up: () => send('up'),
+    /** Holds (true) or releases (false) the real Ctrl key. */
+    ctrl: (on) => send(`ctrl ${on ? 'down' : 'up'}`),
     /** Press at a, glide to b in steps (a person's speed), release. Points in screen DIP. */
     async drag(a, b, { steps = 30, every = 16, hold = 120 } = {}) {
       await move(a.x, a.y); await sleep(60); await send('down'); await sleep(hold);

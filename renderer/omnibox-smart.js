@@ -127,3 +127,54 @@ function keywordFor(typed) {
   const site = list.find((s) => s.name.toLowerCase().replace(/\s+/g, '').startsWith(q) || siteHost(s).startsWith(q.replace(/^www\./, '')));
   return site ? { kind: 'site', site, exact: false } : null;
 }
+
+/* ───────────── Answers while typing (D2): weather and flights ─────────────
+   "weather lisbon", "lisbon weather", "tempo em Lisboa", "clima en Madrid" → the place.
+   "LA 3456", "flight AA100", "voo G3 1234" → the flight. Only patterns: nothing leaves until the
+   omnibox asks (weather) and flights only make a link to FlightAware. */
+const WEATHER_PATTERNS = [
+  /^(?:weather|forecast)\s+(?:in|for|at)?\s*(.+)$/i,
+  /^(.+?)\s+(?:weather|forecast)$/i,
+  /^(?:previs[aã]o\s+do\s+)?tempo\s+(?:em|no|na|de|para)\s+(.+)$/i,
+  /^clima\s+(?:em|no|na|de|en|para)?\s*(.+)$/i,
+  /^(?:el\s+)?tiempo\s+(?:en|de|para)\s+(.+)$/i,
+  /^(.+?)\s+(?:clima|tempo|tiempo)$/i,
+];
+function weatherQuery(text) {
+  const s = String(text || '').trim().replace(/\s+/g, ' ');
+  if (s.length < 4 || s.length > 80 || /[/:@]/.test(s)) return null;
+  for (const re of WEATHER_PATTERNS) {
+    const m = re.exec(s);
+    const place = m?.[1]?.trim().replace(/[?!.]+$/, '');
+    if (place && place.length >= 2 && !/^(today|hoje|hoy|now|agora|ahora|tomorrow|amanh[aã]|ma[nñ]ana)$/i.test(place)) return place;
+  }
+  return null;
+}
+// Common airline codes (IATA): a bare "LA 3456" is a flight only for a known airline;
+// with "flight/voo/vuelo" in front, any code counts.
+const AIRLINES = new Set(('AA AC AD AF AM AR AS AV AY AZ B6 BA CA CM CX CZ DL EK EY F9 FR G3 IB JJ JL KL LA LH LX ' +
+  'MU NH NK OS QF QR SK SN SQ SU TK TP U2 UA UX VS VY WN WS H2 JA 2Z O6 AT ET SA MS').split(' '));
+function flightQuery(text) {
+  const s = String(text || '').trim();
+  const m = /^(?:(?:flight|voo|vuelo|v[oô]o)\s+)?([a-z][a-z0-9]|[0-9][a-z])\s?(\d{1,4})$/i.exec(s);
+  if (!m) return null;
+  const code = m[1].toUpperCase();
+  const named = /^(flight|voo|vuelo|v[oô]o)\s/i.test(s);
+  if (!named && !AIRLINES.has(code)) return null;
+  const number = String(Number(m[2]));
+  return { code, number, id: code + number, url: `https://www.flightaware.com/live/flight/${code}${number}` };
+}
+/** Short description of an Open-Meteo weather code (WMO) and the icon that goes with it. */
+function weatherLook(code, day = true) {
+  if (code === 0) return { text: /*i18n*/'Clear sky', icon: day ? 'sun' : 'moon' };
+  if (code === 1 || code === 2) return { text: /*i18n*/'Partly cloudy', icon: 'cloud' };
+  if (code === 3) return { text: /*i18n*/'Overcast', icon: 'cloud' };
+  if (code === 45 || code === 48) return { text: /*i18n*/'Fog', icon: 'cloud' };
+  if (code >= 51 && code <= 57) return { text: /*i18n*/'Drizzle', icon: 'rain' };
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return { text: /*i18n*/'Rain', icon: 'rain' };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { text: /*i18n*/'Snow', icon: 'snow' };
+  if (code >= 95 && code <= 99) return { text: /*i18n*/'Thunderstorm', icon: 'storm' };
+  return { text: '', icon: 'cloud' };
+}
+/** Wikipedia edition for the UI language. */
+const wikiLang = () => (i18n.lang === 'pt-BR' ? 'pt' : i18n.lang === 'es' ? 'es' : 'en');

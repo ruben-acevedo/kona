@@ -104,6 +104,47 @@ function reopenClosedTab() {
   sfx.play('tabOpen');
   activate(t.id);
 }
+/** Reopens one entry of the list (the menu of the "+" button). */
+function reopenClosedAt(i) {
+  const [c] = closedTabs.splice(i, 1);
+  if (!c) return;
+  const t = makeTab(c.url, { title: c.title, index: Math.min(c.index, tabs.length) });
+  sfx.play('tabOpen');
+  activate(t.id);
+}
+/** Menu of the recently closed tabs, newest first (holding or right-clicking the "+"). */
+function closedTabsMenu(x, y) {
+  const items = closedTabs.map((c, i) => ({ label: c.title || hostOf(c.url) || c.url, run: () => reopenClosedAt(i) })).reverse();
+  showMenu(items.length
+    ? [{ label: tl('Recently closed'), disabled: true }, ...items, '-', { label: tl('Reopen closed tab'), key: 'Ctrl+Shift+T', run: () => reopenClosedTab() }]
+    : [{ label: tl('No recently closed tabs'), disabled: true }], x, y);
+}
+(() => {
+  const btn = document.getElementById('btn-new');
+  if (!btn) return;
+  let timer = null, held = false;
+  const at = () => { const r = btn.getBoundingClientRect(); return [r.left, r.bottom + 6]; };
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    held = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      held = true; btn.classList.add('held'); closedTabsMenu(...at());
+      // as on macOS: still holding, sliding to an item and releasing opens it
+      document.addEventListener('pointerup', (u) => {
+        const sel = '#ctx-menu .ctx-item:not(.disabled)';
+        const item = u.target.closest?.(sel) || document.elementFromPoint(u.clientX, u.clientY)?.closest(sel);
+        if (item) item.click();
+      }, { once: true, capture: true });
+    }, 450);
+  });
+  const cancel = () => { clearTimeout(timer); btn.classList.remove('held'); };
+  btn.addEventListener('pointerup', cancel);
+  btn.addEventListener('pointerleave', cancel);
+  // a hold opened the menu: the click that comes with the release doesn't open a new tab too
+  btn.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  btn.addEventListener('contextmenu', (e) => { e.preventDefault(); closedTabsMenu(...at()); });
+})();
 // switching groups, profiles or entering private mode: the list belongs to that set of tabs
 library.onChange((what) => { if (what === 'sets' || what === 'profile') closedTabs.length = 0; });
 

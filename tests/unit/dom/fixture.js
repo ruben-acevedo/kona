@@ -9,10 +9,13 @@ const defaults = {
   'af.list': { addresses: [], cards: [], encryption: true }, appInfo: { version: 'test' },
   sessionRecovery: { crashed: false }, 'apps.check': {}, profileUse: true, mediaList: [],
   defaultStatus: { isDefault: true }, dlExists: [], siteInfo: {}, safeStatus: {},
+  'hide.start': true, 'hide.apply': 1, 'hide.undo': '#banner', 'price.detect': { price: 199.9, currency: 'BRL', title: 'Fixture blender' }, 'price.check': { price: 149.9, currency: 'BRL' }, 'price.notify': true,
+  smartWiki: { title: 'Albert Einstein', description: 'physicist', extract: 'Theoretical physicist.', thumb: '', url: 'https://en.wikipedia.org/wiki/Albert_Einstein' },
+  smartWeather: { place: 'Lisboa', region: 'Lisboa', country: 'Portugal', temp: 22, feels: 20, code: 0, wind: 11, high: 24, low: 16, unit: 'C', day: true },
 };
 function apiGroup(prefix = '') {
   return new Proxy({}, { get(_target, prop) {
-    if (['apps', 'pw', 'af', 'print', 'reader', 'notes'].includes(prop)) return apiGroup(prop + '.');
+    if (['apps', 'pw', 'af', 'print', 'reader', 'notes', 'hide', 'price'].includes(prop)) return apiGroup(prop + '.');
     if (prop === 'on') return (key, fn) => {
       if (!fixture.messages.has(key)) fixture.messages.set(key, []);
       fixture.messages.get(key).push(fn);

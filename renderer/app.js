@@ -65,6 +65,14 @@ const ICONS = {
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.3-1.5-1.3-2.8 0-1 .8-1.8 1.8-1.8h2.2a4 4 0 0 0 4-4C20.5 6.8 16.7 3.5 12 3.5z"/><circle cx="7.8" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.8" r="1"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  cloud: '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/>',
+  rain: '<path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7z"/><path d="m8 18-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>',
+  snow: '<path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7z"/><path d="M8 19h.01M12 20.5h.01M16 19h.01"/>',
+  storm: '<path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7z"/><path d="m12.5 15-2 3.5h3l-2 3.5"/>',
+  tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.4 7.4a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.4-7.4a1 1 0 0 1-.3-.7z"/><circle cx="8.3" cy="8.3" r="1.4"/>',
+  plane: '<path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5l-2 1.5V21l3.5-1 3.5 1v-1.5l-2-1.5v-5z"/>',
   globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5z"/>',
   pencil: '<path d="M15.5 5.5l3 3L9 18H6v-3z"/><path d="M13.5 7.5l3 3"/>',
   note: '<path d="M5.5 4.5h13v9.5l-5 5.5h-8z"/><path d="M13.5 19.5V14h5"/><path d="M9 9h6"/>',
@@ -120,8 +128,8 @@ const isSearchUrl = (url) => Object.values(ENGINES).some((e) => url.startsWith(e
  * ie): a bare "/search?q=" from a new client is the pattern of bots that scrape
  * results, and the first search hit the "I'm not a robot" check.
  */
-function searchUrl(q, typed = q) {
-  const e = engine();
+function searchUrl(q, typed = q, engineId = null) {
+  const e = ENGINES[engineId] || engine();
   const enc = encodeURIComponent(q);
   if (e === ENGINES.google) return `${e.url}${enc}&oq=${encodeURIComponent(typed)}&sourceid=chrome&ie=UTF-8`;
   return e.url + enc;
@@ -585,6 +593,7 @@ function ensureWebview(t) {
     for (const ms of [300, 1000, 2500]) setTimeout(() => { if (t.wv && (!t.tint || t.tint.kind === 'sample')) sampleBar(t); }, ms);
     setTimeout(() => { if (t.id === activeId) captureThumb(t); }, 700);
     if (typeof paintNotes === 'function') paintNotes(t); // highlights and notes saved for this page
+    if (typeof detectPrice === 'function') detectPrice(t); // a product with a price: the tag (D12)
     const el = tabEl(t);
     el?.classList.add('done');
     setTimeout(() => el?.classList.remove('done'), 600);
@@ -593,7 +602,7 @@ function ensureWebview(t) {
   on('enter-html-full-screen', () => document.body.classList.add('page-fullscreen'));
   on('leave-html-full-screen', () => document.body.classList.remove('page-fullscreen'));
   // site zoom (or the default) and find in page (renderer/page-tools.js, loaded after this file)
-  on('dom-ready', () => { setTimeout(() => revealPage(t), 120); if (typeof applyZoom === 'function') applyZoom(t); else if (settings.zoom !== 1) wv.setZoomFactor(settings.zoom); });
+  on('dom-ready', () => { if (typeof applyHidden === 'function') applyHidden(t); setTimeout(() => revealPage(t), 120); if (typeof applyZoom === 'function') applyZoom(t); else if (settings.zoom !== 1) wv.setZoomFactor(settings.zoom); });
   on('did-finish-load', () => { if (typeof checkApp === 'function') checkApp(t); });
   on('ipc-message', (e) => { if (e.channel === 'tint') onPageTint(t, e.args[0]); }); // preload/page-tint.js
   if (typeof findBar !== 'undefined') findBar.watch(t, wv);
@@ -660,6 +669,7 @@ let mru = [];
 
 function activate(id) {
   if (typeof findBar !== 'undefined' && findBar.tab && findBar.tab.id !== id) findBar.close(false);
+  if (typeof hiding !== 'undefined' && hiding.tab && hiding.tab.id !== id) stopHiding(false); // picking belongs to its page
   // leaving a tab whose video is fullscreen (e.g. Ctrl+T on YouTube): exit fullscreen, else the video keeps covering the new tab
   if (id !== activeId && document.body.classList.contains('page-fullscreen')) {
     document.body.classList.remove('page-fullscreen');
@@ -753,13 +763,14 @@ function createTabEl(t) {
     <span class="slot"><span class="tfav"></span><button class="x" title="${tl('Close tab')}" tabindex="-1">${icon('x')}</button></span>
     <span class="title"></span>
     <button class="snd" title="${tl('Mute tab')}" hidden></button>
-    <form class="addr"><button type="button" class="lock" title="${tl('View site information')}">${icon('lock')}</button><input spellcheck="false" autocomplete="off" placeholder="${tl('Search or enter address')}" role="combobox" aria-autocomplete="list" aria-controls="omnibox" aria-expanded="false" /></form>
+    <form class="addr"><button type="button" class="lock" title="${tl('View site information')}">${icon('lock')}</button><button type="button" class="mag" title="${tl('Recent searches and search engines')}" tabindex="-1">${icon('search')}</button><input spellcheck="false" autocomplete="off" placeholder="${tl('Search or enter address')}" role="combobox" aria-autocomplete="list" aria-controls="omnibox" aria-expanded="false" /></form>
     <button class="popupind" title="${tl('Pop-ups blocked')}" hidden></button>
     <button class="jsind" title="${tl('JavaScript blocked on this site')}" hidden></button>
     <button class="appbtn" hidden></button>
     <button class="trbtn" hidden></button>
     <button class="readerbtn" title="${tl('Show Reader (Ctrl+Shift+R)')}" hidden></button>
     <button class="aabtn" title="${tl('Reader options')}" hidden>Aa</button>
+    <button class="pricebtn" hidden>${icon('tag')}</button>
     <button class="zoomind" title="${tl('Reset zoom (Ctrl+0)')}" hidden></button>
     <button class="bm" title="${tl('Add to Favorites (Ctrl+D)')}">${icon('star')}</button>
     <button class="reload" title="${tl('Reload')}">${icon('reload')}</button>
@@ -774,6 +785,13 @@ function createTabEl(t) {
     if (e.button === 1) { e.preventDefault(); closeTab(t.id); return; }
     // right click: only the menu (doesn't switch tabs nor start editing the address)
     if (e.button === 2) { if (document.activeElement !== input) e.preventDefault(); return; }
+    // Ctrl/Shift+click: selects several tabs (D9), without switching
+    // (the field of an inactive tab is only its title; on the active one Shift+click selects text)
+    if (e.button === 0 && (e.ctrlKey || e.shiftKey) && !APP_MODE && !e.target.closest('.x') && !(t.id === activeId && e.target.closest('input')) && typeof pickTab === 'function') {
+      e.preventDefault(); pickTab(t, e.shiftKey); return;
+    }
+    // inside a selection the press keeps it (to drag them all); the click without dragging ends it
+    if (e.button === 0 && typeof pressPicked === 'function' && pressPicked(t, e.target.closest('.x'))) { e.preventDefault(); return; }
     if (t.id !== activeId && !e.target.closest('.x')) { sfx.play('select'); activate(t.id); e.preventDefault(); }
   });
   // On the active tab, any point of the box (not just the text) starts editing the address.
@@ -781,7 +799,9 @@ function createTabEl(t) {
   // page opened before, and the field can receive it. Clicking an inactive tab only activates it.
   el.addEventListener('click', (e) => {
     if (APP_MODE) return; // the app window has no address bar
-    if (!wasActive || t.id !== activeId || e.target.closest('.x, .reload, .bm, .lock, .jsind, .appbtn, input')) return;
+    if (e.ctrlKey || e.shiftKey) return; // selecting tabs, not editing
+    if (typeof releasePicked === 'function' && releasePicked()) return; // a click inside a selection only ends it
+    if (!wasActive || t.id !== activeId || e.target.closest('.x, .reload, .bm, .lock, .mag, .jsind, .appbtn, .pricebtn, input')) return;
     // clicking the bar outside the text while editing closes the editing (the bar's focus would reopen it)
     if (wasEditing) input.blur(); else input.focus();
   });
@@ -792,18 +812,48 @@ function createTabEl(t) {
   $('.readerbtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleReader(t); });
   $('.trbtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleTranslatePop(e.currentTarget); });
   $('.lock', el).addEventListener('click', (e) => { e.stopPropagation(); toggleSitePop(t, e.currentTarget); });
+  // the lock drags the address out (to an e-mail, a chat, the desktop), like Safari's address field
+  const lock = $('.lock', el);
+  lock.draggable = true;
+  lock.addEventListener('dragstart', (e) => linkDragStart(e, t));
+  // the magnifier (while editing): recent searches and a one-time search engine; the field keeps the focus
+  $('.mag', el).addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+  $('.mag', el).addEventListener('click', (e) => { e.stopPropagation(); if (omnibox.input === input) omnibox.toggleSearchMenu(); });
   $('.appbtn', el).addEventListener('click', (e) => { e.stopPropagation(); appButton(t); });
   $('.jsind', el).addEventListener('click', (e) => { e.stopPropagation(); toggleSitePop(t, $('.lock', el)); });
   $('.popupind', el).addEventListener('click', (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); popupMenu(t, r.left, r.bottom + 6); });
   $('.aabtn', el).addEventListener('click', (e) => { e.stopPropagation(); toggleReaderPop(e.currentTarget); });
+  $('.pricebtn', el).addEventListener('click', (e) => { e.stopPropagation(); priceMenu(t, e.currentTarget); });
   $('.snd', el).addEventListener('mousedown', (e) => e.stopPropagation()); // doesn't switch tabs
   $('.snd', el).addEventListener('click', (e) => { e.stopPropagation(); toggleMute(t); });
   // typing in the address field: omnibox.js
-  el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); tabMenu(t, e.clientX, e.clientY, e.target.closest('input')); });
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const group = typeof pickedTabs === 'function' ? pickedTabs(t) : [t];
+    if (group.length > 1) pickedMenu(group, e.clientX, e.clientY);
+    else tabMenu(t, e.clientX, e.clientY, e.target.closest('input'));
+  });
   return el;
 }
 
 /** Opens what came from the address bar (typed text or a chosen suggestion). */
+/** Drag of a tab's address: the link (with its title), a small label with icon and title under the pointer. */
+function linkDragStart(e, t) {
+  if (!/^(https?|file):/.test(t.url || '')) { e.preventDefault(); return; }
+  const dt = e.dataTransfer;
+  dt.effectAllowed = 'copyLink';
+  dt.setData('text/uri-list', t.url);
+  dt.setData('text/plain', t.url);
+  dt.setData('text/html', `<a href="${escapeHtml(t.url)}">${escapeHtml(t.title || t.url)}</a>`);
+  const label = document.createElement('div');
+  label.id = 'link-drag';
+  label.innerHTML = `<span class="tfav">${favHtml(t).html}</span><span>${escapeHtml(t.title || hostOf(t.url))}</span>`;
+  document.body.appendChild(label);
+  dt.setDragImage(label, 16, 16);
+  setTimeout(() => label.remove(), 0); // the image is taken at dragstart
+  sfx.play('select');
+}
+
 function go(t, choice) {
   // the answer to a calculation: copies the result
   if (choice.kind === 'calc') { copyText(choice.value); return; }
@@ -859,6 +909,7 @@ function paintTab(t, el) {
   const isActive = t.id === activeId;
   el.classList.toggle('active', isActive);
   el.classList.toggle('pinned', !!t.pinned);
+  el.classList.toggle('picked', typeof isPicked === 'function' && isPicked(t));
   el.classList.toggle('web', !isInternal(t.url));
   el.classList.toggle('loading', t.loading);
   el.classList.toggle('secure', t.url.startsWith('https://'));
@@ -1570,7 +1621,11 @@ function shortcut(key, shift) {
   if (key === 'z') return !shift && undoHighlight(); // only right after highlighting; otherwise the key is the field's or the page's
   if (key === 't' && shift) reopenClosedTab();
   else if (key === 't') newTab();
-  else if (key === 'w') { if (tabs.length === 1 && !a.pinned) api?.close(); else closeTab(activeId); }
+  else if (key === 'w') {
+    const group = typeof pickedTabs === 'function' ? pickedTabs(a) : [a];
+    if (group.length > 1) closePicked(group);
+    else if (tabs.length === 1 && !a.pinned) api?.close(); else closeTab(activeId);
+  }
   else if (key === 'l' && shift) toggleSidebar();
   else if (key === 'l') focusAddress();
   else if (key === 'r' && shift) toggleReader(a);
@@ -1675,16 +1730,21 @@ api?.on('shortcut', ({ key, shift, alt }) => {
 });
 api?.on('tab:open', (url) => newTab(url, false));
 // Several windows: tab coming from another window (dragged, "move to", Ctrl+N with a link)
-api?.on('tab:adopt', ({ url, title, restore, clientX, fresh: forNewWindow }) => {
+let lastAdopted = null; // several tabs arriving together line up after the first one
+api?.on('tab:adopt', ({ url, title, restore, clientX, fresh: forNewWindow, follow }) => {
   if (typeof url !== 'string') return;
   // window opened for this tab: the arriving tab replaces the empty new tab
   const a = active();
   const fresh = forNewWindow && tabs.length === 1 && a?.url === START && !a.wv;
   let index = tabs.indexOf(a) + 1;
-  if (Number.isFinite(clientX) && typeof tabDropIndex === 'function') index = tabDropIndex(clientX);
+  if (follow && tabs.includes(lastAdopted)) index = tabs.indexOf(lastAdopted) + 1;
+  else if (Number.isFinite(clientX) && typeof tabDropIndex === 'function') index = tabDropIndex(clientX);
   const t = makeTab(url, { title, index });
   if (restore) t.restore = restore;
   if (fresh) replaceTabs(tabs.filter((x) => x !== a));
+  lastAdopted = t;
+  if (typeof tabArrived === 'function') tabArrived(t, { follow }); // the entrance (windows.js)
+  if (follow) { render(); library.onTabsChanged(); return; } // in the background: the first one stays in front
   sfx.play('tabOpen');
   activate(t.id);
 });

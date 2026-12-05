@@ -17,6 +17,10 @@ const { watchReader, registerReader } = require('./features/reader');
 const { watchTranslate, registerTranslate } = require('./features/translate');
 const { registerLiveText } = require('./features/live-text');
 const { registerNotes, watchNotes } = require('./features/notes');
+const { registerSmartAnswers } = require('./features/smart-answers');
+const { registerDistractions } = require('./features/distractions');
+const { registerPipSnap } = require('./features/pip-snap');
+const { registerPriceWatch } = require('./features/price-watch');
 const { installShare, registerShare, shareEndedFrom } = require('./features/screen-share');
 const { watchMedia, registerMedia } = require('./features/media');
 const apps = require('./features/apps');
@@ -533,6 +537,10 @@ registerReader();
 registerTranslate();
 registerLiveText();
 registerNotes();
+registerSmartAnswers(); // address bar answers: Wikipedia and weather (D2)
+registerDistractions(); // hide distracting items (D10)
+registerPipSnap(); // picture in picture snaps to the screen edges (D11)
+registerPriceWatch({ partitionFor }); // price drop alerts (D12)
 
 // Screen sharing: Kona's picker and "Stop sharing"
 registerShare({ winFor, broadcast });
@@ -806,12 +814,46 @@ onUi('tab:stash-drop', (_e, token) => { if (typeof token === 'string') pendingRe
 /** Windows memory (KB): the saver suspends earlier when little is left. */
 handleUi('sys:memory', () => { const m = process.getSystemMemoryInfo(); return { total: m.total, free: m.free }; });
 
-handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
+/** The window whose tab strip is under a screen point (same profile, not private, not the source). */
+const STRIP_ZONE = 64; // px from the top of the window: the bar with the tabs
+function dropTargetAt(pt, src, zone = STRIP_ZONE) {
+  return windows.find((w) => {
+    if (!alive(w) || w === src || w.isMinimized() || privateWins.has(w) || partOfWin(w) !== partOfWin(src)) return false;
+    const b = w.getBounds();
+    return pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + zone;
+  }) || null;
+}
+/* While a tab is dragged outside its window, the window under the cursor shows where it would go in (D13):
+   main follows the cursor (the source window stops seeing the mouse once it leaves) and tells that window. */
+let dragWatch = null;
+function stopDragWatch() {
+  if (!dragWatch) return;
+  clearInterval(dragWatch.timer);
+  if (alive(dragWatch.last)) dragWatch.last.webContents.send('tab:drag-over', null);
+  dragWatch = null;
+}
+onUi('tab:drag-watch', (e, info) => {
+  stopDragWatch();
   const src = BrowserWindow.fromWebContents(e.sender);
-  if (!src || typeof url !== 'string' || !(TAB_SCHEMES.has(schemeOf(url)) || /^kona:\/\/\w+$/.test(url))) return false;
+  if (!src || !info || typeof info !== 'object') return;
+  const tab = { title: typeof info.title === 'string' ? info.title.slice(0, 300) : '', url: typeof info.url === 'string' ? info.url.slice(0, 2000) : '', count: Math.min(50, Math.max(1, Number(info.count) || 1)) };
+  const w = { last: null, src, timer: null };
+  w.timer = setInterval(() => {
+    if (!alive(src)) { stopDragWatch(); return; }
+    const pt = screen.getCursorScreenPoint();
+    const target = dropTargetAt(pt, src);
+    if (w.last && w.last !== target && alive(w.last)) w.last.webContents.send('tab:drag-over', null);
+    w.last = target;
+    if (target) { const b = target.getBounds(); target.webContents.send('tab:drag-over', { x: pt.x - b.x, y: pt.y - b.y, ...tab }); }
+  }, 33);
+  dragWatch = w;
+});
+const movableUrl = (url) => typeof url === 'string' && (TAB_SCHEMES.has(schemeOf(url)) || /^kona:\/\/\w+$/.test(url));
+/** What the receiving window needs to recreate a tab: address, title and a token for its history. */
+function adoptFrom(sender, { wcId, url, title }) {
   const adopt = { url, title: typeof title === 'string' ? title.slice(0, 300) : '' };
   const wc = Number.isInteger(wcId) && webContents.fromId(wcId);
-  if (wc && !wc.isDestroyed() && wc.hostWebContents === e.sender) {
+  if (wc && !wc.isDestroyed() && wc.hostWebContents === sender) {
     const entries = wc.navigationHistory.getAllEntries();
     if (entries.length) {
       const token = require('crypto').randomBytes(8).toString('hex');
@@ -820,6 +862,17 @@ handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
       adopt.restore = token;
     }
   }
+  return adopt;
+}
+handleUi('tab:move', (e, { wcId, url, title, to, more } = {}) => {
+  stopDragWatch();
+  const src = BrowserWindow.fromWebContents(e.sender);
+  if (!src || !movableUrl(url)) return false;
+  const adopt = adoptFrom(e.sender, { wcId, url, title });
+  // several selected tabs (D9) go along, after the first one and in the background
+  const rest = (Array.isArray(more) ? more.slice(0, 50) : []).filter((m) => m && movableUrl(m.url))
+    .map((m) => ({ ...adoptFrom(e.sender, m), follow: true }));
+  const sendRest = (w) => rest.forEach((a) => w.webContents.send('tab:adopt', a));
   let target = null;
   // a real drag: the cursor as Electron sees it, the same measure as getBounds (the page's screenX drifts with display scaling and several screens)
   const pt = to?.cursor ? screen.getCursorScreenPoint() : to?.point;
@@ -827,24 +880,24 @@ handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
   if (Number.isInteger(to?.window)) target = windows.find((w) => alive(w) && w.id === to.window && w !== src && !privateWins.has(w) && samePart(w));
   else if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
     // dropped on another window's tab strip → goes to it; anywhere else → new window
-    target = windows.find((w) => {
-      if (!alive(w) || w === src || w.isMinimized() || privateWins.has(w) || !samePart(w)) return false;
-      const b = w.getBounds();
-      return pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + 64;
-    });
+    target = dropTargetAt(pt, src);
     if (target) adopt.clientX = pt.x - target.getBounds().x;
   }
   if (target) {
     target.webContents.send('tab:adopt', adopt);
+    sendRest(target);
     target.focus();
   } else if (pt) {
     if (to.allowNew === false) return false; // the window's only tab, dropped outside: nothing to do
     const b = src.getNormalBounds();
     const width = Math.min(b.width, 1360), height = Math.min(b.height, 860);
     // the new window appears with the tab under the mouse
-    createWindow({ adopt, partition: partOfWin(src), bounds: { x: Math.round(pt.x - 140), y: Math.round(pt.y - 22), width, height } });
-  } else if (to?.newWindow) newWindowFrom(src, adopt);
-  else return false;
+    const w = createWindow({ adopt, partition: partOfWin(src), bounds: { x: Math.round(pt.x - 140), y: Math.round(pt.y - 22), width, height } });
+    if (rest.length) w.webContents.once('did-finish-load', () => sendRest(w));
+  } else if (to?.newWindow) {
+    const w = newWindowFrom(src, adopt);
+    if (rest.length) w.webContents.once('did-finish-load', () => sendRest(w));
+  } else return false;
   return true;
 });
 // Pinned tabs: a link to another site opens in a new tab (the pinned one stays on its site)

@@ -112,6 +112,11 @@ const settingsPage = {
         stButton(tl('Manage…'), 'site-search')) +
       stRow(tl('Search suggestions'), tl('As you type in the address bar, your text is sent to {engine} to suggest searches.', { engine: escapeHtml(engine().name) }),
         stSwitch('suggestions')) +
+      stRow(tl('Price drop alerts'), tl('On a product page, a tag in the address bar tracks its price. Kona checks the tracked pages every few hours while it’s open and tells you when one gets cheaper.'),
+        stSwitch('priceAlerts', settings.priceAlerts !== false)) +
+      (settings.priceAlerts !== false && typeof priceSettingsRows === 'function' ? priceSettingsRows() : '') +
+      stRow(tl('Answers in the address bar'), tl('A Wikipedia summary next to the selected suggestion and the weather for “weather” searches. The text is sent to Wikipedia and Open-Meteo after a pause. Never in private windows.'),
+        stSwitch('smartAnswers')) +
       stRow(tl('Save browsing history'), tl('Visited sites and searches stay on this computer, in the current profile.'),
         stSwitch('saveHistory')) +
       stRow(tl('Import from another browser'), tl('Bring your favorites, history and extensions from Chrome, Edge or Brave.'),
@@ -355,6 +360,12 @@ $('#st-main').addEventListener('click', async (e) => {
       settings.keepActive = (settings.keepActive || []).filter((x) => x !== b.dataset.host);
       afterSetting('keepActive');
       break;
+    case 'price-remove':
+      settings.priceWatch = (settings.priceWatch || []).filter((w) => w.url !== b.dataset.url);
+      afterSetting('priceWatch');
+      for (const t of tabs) if (typeof paintPriceBtn === 'function') paintPriceBtn(t);
+      break;
+    case 'price-open': { const t = makeTab(b.dataset.url, {}); activate(t.id); sfx.play('tabOpen'); break; }
     case 'sites': openSitesSheet(); break;
     case 'import': openImport(); break;
     case 'pw-manage': openPasswordSheet(); break;

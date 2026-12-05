@@ -14,17 +14,84 @@ function tabDropIndex(x, skip = null) {
  * Takes the tab to another window. to: { window: id } | { newWindow: true } | { point: {x, y}, allowNew } | { cursor: true, allowNew } (dropped where the mouse is).
  * The tab leaves this window only after the other one accepted it.
  */
-async function moveTab(t, to) {
+async function moveTab(t, to) { return moveTabs([t], to); }
+/** Takes several tabs together (a selection, D9): the first one leads, the others follow in order. */
+async function moveTabs(list, to) {
   if (library.isPrivate()) { toast(tl('Private tabs stay in their window')); return false; }
-  if (t.pinned) { toast(tl('Pinned tabs are in every window')); return false; }
-  let wcId = null;
-  try { wcId = t.wv ? t.wv.getWebContentsId() : null; } catch { /* not ready yet */ }
-  const ok = await api?.tabMove({ wcId, url: t.url, title: t.title, to });
-  if (!ok || !tabs.includes(t)) return false;
-  if (tabs.length === 1) api?.close(); // it was the last one: the window goes too
-  else closeTab(t.id, { moved: true });
+  list = list.filter((t) => tabs.includes(t));
+  if (!list.length) return false;
+  if (list.some((t) => t.pinned)) { toast(tl('Pinned tabs are in every window')); return false; }
+  const desc = (t) => {
+    let wcId = null;
+    try { wcId = t.wv ? t.wv.getWebContentsId() : null; } catch { /* not ready yet */ }
+    return { wcId, url: t.url, title: t.title };
+  };
+  const [first, ...rest] = list;
+  const ok = await api?.tabMove({ ...desc(first), to, more: rest.map(desc) });
+  if (!ok) return false;
+  clearPicked();
+  const leaving = list.filter((t) => tabs.includes(t));
+  if (leaving.length >= tabs.length) { api?.close(); return true; } // they were all: the window goes too
+  for (const t of leaving) closeTab(t.id, { moved: true });
   return true;
 }
+
+/* ───────────── Several tabs selected (D9) ─────────────
+   Ctrl+click adds or removes a tab, Shift+click takes the range from the active tab. The active
+   tab always belongs to the selection. Dragging, moving and closing act on all of them; a plain
+   click (or Esc) ends it. Pinned tabs stay out (they don't move between windows). */
+const picked = new Set();
+const isPicked = (t) => picked.size > 0 && (picked.has(t.id) || t.id === activeId);
+/** The selection that t belongs to, in strip order ([t] when t isn't selected). */
+function pickedTabs(t) {
+  if (!picked.size || !isPicked(t)) return [t];
+  return tabs.filter((x) => isPicked(x) && !x.pinned);
+}
+function clearPicked() { if (!picked.size) return false; picked.clear(); render(); return true; }
+function pickTab(t, range) {
+  if (t.pinned || APP_MODE) return;
+  if (range) {
+    const a = tabs.findIndex((x) => x.id === activeId), b = tabs.indexOf(t);
+    picked.clear();
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (!tabs[i].pinned && tabs[i].id !== activeId) picked.add(tabs[i].id);
+  } else if (t.id !== activeId) {
+    if (picked.has(t.id)) picked.delete(t.id); else picked.add(t.id);
+  }
+  sfx.play('tick');
+  render();
+}
+let pendingClear = false;
+/** Plain press on a tab: outside the selection it ends it; inside, the tab becomes the active one of the group. */
+function pressPicked(t, onClose) {
+  if (!picked.size) return false;
+  if (!isPicked(t) || onClose) { clearPicked(); return false; }
+  if (t.id !== activeId) { picked.add(activeId); picked.delete(t.id); sfx.play('select'); activate(t.id); }
+  pendingClear = true;
+  return true;
+}
+function releasePicked() { if (!pendingClear) return false; pendingClear = false; clearPicked(); return true; }
+/** Close several tabs (the menu and Ctrl+W on a selection). */
+function closePicked(list) {
+  clearPicked();
+  if (list.length >= tabs.filter((x) => !x.pinned).length && !tabs.some((x) => x.pinned)) { api?.close(); return; }
+  for (const t of list) closeTab(t.id, { force: true });
+}
+/** Menu of a tab inside a selection: what acts on all of them. */
+async function pickedMenu(list, x, y) {
+  const others = (await api?.otherWindows?.()) || [];
+  const n = list.length;
+  showMenu([
+    { label: tl('{n} tabs selected', { n }), disabled: true },
+    '-',
+    { label: tl('Move {n} tabs to new window', { n }), run: () => moveTabs(list, { newWindow: true }), disabled: n >= tabs.length || library.isPrivate() },
+    ...(library.isPrivate() ? [] : others.map((w) => ({ label: tl('Move {n} tabs to window: {title}', { n, title: short(w.title || tl('New Tab'), 40) }), run: () => moveTabs(list, { window: w.id }) }))),
+    { label: tl('Add {n} tabs to Favorites', { n }), run: () => { for (const t of list) if (/^https?:/.test(t.url) && !bookmarks.find(t.url)) bookmarks.add(t.url, t.title || hostOf(t.url)); toast(tl('Added to Favorites')); }, disabled: !list.some((t) => /^https?:/.test(t.url)) },
+    '-',
+    { label: tl('Close {n} tabs', { n }), key: 'Ctrl+W', run: () => closePicked(list) },
+    { label: tl('Deselect tabs'), key: 'Esc', run: () => clearPicked() },
+  ], x, y);
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && picked.size && !tabDrag.on && clearPicked()) sfx.play('tick'); });
 
 /** "Move to…" items of the tab menu. */
 async function moveItems(t) {
@@ -74,7 +141,11 @@ addEventListener('pointermove', (e) => {
   // a pinned tab only moves among the pinned ones (it is in every window: it doesn't leave)
   const out = !d.t.pinned && (e.clientY < strip.top - DETACH || e.clientY > strip.bottom + DETACH || e.clientX < 0 || e.clientX > innerWidth);
   // with a single tab there's nowhere to reorder; leaving the bar still takes the tab to another window
-  if (out !== d.out) { d.out = out; d.el.classList.toggle('detaching', out); showGhost(out ? d.t : null); }
+  if (out !== d.out) {
+    d.out = out; d.el.classList.toggle('detaching', out); showGhost(out ? d.t : null);
+    // outside: main follows the cursor so another window can show where the tab would go in
+    api?.tabDragWatch?.(out ? { title: d.t.title || hostOf(d.t.url), url: d.t.url, count: pickedTabs(d.t).length } : null);
+  }
   if (out) moveGhost(e.clientX, e.clientY);
   if (!out) {
     // reorder: the tab goes to the pointer's position
@@ -97,14 +168,25 @@ function showGhost(t) {
   ghostEl = document.createElement('div');
   ghostEl.id = 'tab-ghost';
   ghostEl.className = 'glass';
-  ghostEl.innerHTML = `<span class="tfav">${favHtml(t).html}</span><span class="title">${escapeHtml(t.title || hostOf(t.url))}</span>`;
+  const n = pickedTabs(t).length;
+  ghostEl.innerHTML = `<span class="tfav">${favHtml(t).html}</span><span class="title">${escapeHtml(t.title || hostOf(t.url))}</span>${n > 1 ? `<span class="ghost-n">${n}</span>` : ''}`;
   document.body.appendChild(ghostEl);
 }
 function moveGhost(x, y) { if (ghostEl) ghostEl.style.transform = `translate(${x - 24}px, ${y - 18}px)`; }
 
+/** After dragging one tab of a selection: the others come next to it, in their order. */
+function gatherAround(t, group) {
+  const before = group.slice(0, group.indexOf(t)), after = group.slice(group.indexOf(t) + 1);
+  for (const x of [...before, ...after]) tabs.splice(tabs.indexOf(x), 1);
+  const i = tabs.indexOf(t);
+  tabs.splice(i, 1, ...before, t, ...after);
+  render();
+}
+
 function endTabDrag(e, cancel = false) {
   const d = tabDrag;
   if (!d.t || (e && e.pointerId !== d.pointer)) return;
+  if (d.out && (cancel || !d.on)) api?.tabDragWatch?.(null); // a drop (tab:move) ends the watch in main by itself
   document.body.classList.remove('tab-pressed');
   const { t, el, on, out } = d;
   tabDrag.t = null;
@@ -112,13 +194,20 @@ function endTabDrag(e, cancel = false) {
   if (!on) return;
   showGhost(null);
   tabDrag.justDragged = true; // the "click" that comes next doesn't start editing the address
+  pendingClear = false; // a dragged selection stays selected
   setTimeout(() => { tabDrag.justDragged = false; }, 0);
   el.classList.remove('dragging', 'detaching');
   document.body.classList.remove('tab-dragging');
   el.style.transform = '';
-  if (cancel || !out) { if (t.pinned) library.savePinned(); library.onTabsChanged(); return; }
-  // point on screen: window position + position in the window (the window has no frame)
-  moveTab(t, { cursor: true, allowNew: tabs.length > 1 });
+  const group = pickedTabs(t);
+  if (cancel || !out) {
+    if (!cancel && group.length > 1) gatherAround(t, group);
+    if (t.pinned) library.savePinned();
+    library.onTabsChanged();
+    return;
+  }
+  // dropped where the cursor is (main reads it): another window's bar, or a new window there
+  moveTabs(group, { cursor: true, allowNew: group.length < tabs.length });
 }
 addEventListener('pointerup', (e) => endTabDrag(e));
 addEventListener('pointercancel', (e) => endTabDrag(e, true));
@@ -127,6 +216,7 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !tabDrag.on || !tabDrag.t) return;
   e.stopPropagation();
   document.body.classList.remove('tab-pressed');
+  if (tabDrag.out) api?.tabDragWatch?.(null);
   const { el } = tabDrag;
   tabDrag.t = null;
   tabDrag.on = false;
@@ -136,6 +226,50 @@ addEventListener('keydown', (e) => {
   document.body.classList.remove('tab-dragging');
   el.style.transform = '';
 }, true);
+
+/* ───────────── A tab from another window (D13) ─────────────
+   While it's dragged over this window's bar, the tabs open a gap where it would go in and a label
+   follows the cursor; when it arrives, it drops into the gap with a small bounce. */
+let hintEl = null, hintGap = null;
+function clearDropHint() {
+  hintGap?.classList.remove('drop-gap', 'drop-gap-end');
+  hintGap = null;
+  if (hintEl) { const el = hintEl; hintEl = null; el.classList.remove('show'); setTimeout(() => el.remove(), 160); }
+}
+function showDropHint(info) {
+  if (!info || !Number.isFinite(info.x) || !Number.isFinite(info.y) || library.isPrivate()) { clearDropHint(); return; }
+  const els = $$('#tabs .tab:not(.leaving)');
+  const i = tabDropIndex(info.x);
+  const gapEl = i < els.length ? els[i] : els[els.length - 1];
+  const cls = i < els.length ? 'drop-gap' : 'drop-gap-end';
+  if (gapEl !== hintGap || !gapEl?.classList.contains(cls)) {
+    hintGap?.classList.remove('drop-gap', 'drop-gap-end');
+    gapEl?.classList.add(cls);
+    hintGap = gapEl;
+  }
+  if (!hintEl) {
+    hintEl = document.createElement('div');
+    hintEl.id = 'tab-ghost-in';
+    hintEl.className = 'glass';
+    const n = info.count > 1 ? `<span class="ghost-n">${info.count}</span>` : '';
+    hintEl.innerHTML = `<span class="tfav">${/^https?:/.test(info.url) ? siteIcon(info.url) : icon('globe')}</span><span class="title">${escapeHtml(info.title || hostOf(info.url))}</span>${n}`;
+    document.body.appendChild(hintEl);
+    requestAnimationFrame(() => hintEl?.classList.add('show'));
+    sfx.play('tick');
+  }
+  hintEl.style.transform = `translate(${info.x - 24}px, ${info.y - 18}px)`;
+}
+api?.on('tab:drag-over', showDropHint);
+/** The arriving tab drops in (called by tab:adopt in app.js). */
+function tabArrived(t) {
+  clearDropHint();
+  requestAnimationFrame(() => {
+    const el = $(`#tabs .tab[data-id="${t.id}"]`);
+    if (!el) return;
+    el.classList.add('arriving');
+    el.addEventListener('animationend', () => el.classList.remove('arriving'), { once: true });
+  });
+}
 
 /* ───────────── Dropping a link or text on the tab strip ─────────────
    As in Chrome: over a tab, opens in it; between tabs (or in the empty space), opens in a new tab

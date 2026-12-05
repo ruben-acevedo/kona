@@ -17,6 +17,7 @@
     sections: { favorites: true, frequent: false, privacy: false, reading: false },
     // General
     startup: 'newtab', searchEngine: 'google', suggestions: true, saveHistory: true, zoom: 1, sounds: true,
+    smartAnswers: true, // address bar answers: Wikipedia card and weather (asks Wikipedia and Open-Meteo)
     // Performance: memory saver (renderer/memory-saver.js), like Chrome's
     memorySaver: true, memorySaverMode: 'balanced', keepActive: [],
     // Privacy (applied in the main process — see MAIN_KEYS)
@@ -32,6 +33,8 @@
     autofillAddresses: true, autofillCards: true, // save and fill addresses and cards
     reader: { size: 5, font: 'system', theme: null }, // reader mode (theme null = follows Kona's theme)
     readerAuto: {}, // sites where reader mode opens on its own
+    hiddenItems: {}, // hidden distracting items (D10): { "site.com": [CSS selector] }
+    priceAlerts: true, priceWatch: [], // price drop alerts (D12): [{ url, title, currency, start, price, low, since, checked }]
     translate: { target: null, always: {}, never: {} }, // target language (null = the UI's), languages always translated, sites never translated
     popupsAllowed: [], // (old) sites with pop-ups always allowed: moved to siteRules
     // Per-site settings (N17), for the whole site (registrable domain, with subdomains):

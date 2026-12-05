@@ -49,7 +49,7 @@ app.whenReady().then(async () => {
   await js(w2, `newTab('${base}/w', false); 0`); await sleep(1200);
   log('   window 2 before dragging:', await tabsOf(w2));
   // 4) real dragging in window 2: reorder and drop outside
-  w2.unmaximize(); w2.setBounds({ x: 80, y: 80, width: 1100, height: 760 }); w2.setAlwaysOnTop(true); await sleep(800);
+  w2.unmaximize(); w2.setBounds({ x: 80, y: 80, width: 1100, height: 760 }); w2.setAlwaysOnTop(true, 'screen-saver'); w2.moveTop(); await sleep(800);
   w2.focus(); await sleep(300);
   const rects = await js(w2, "$$('#tabs .tab:not(.leaving)').map((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })");
   const wc2 = w2.webContents;
@@ -75,7 +75,7 @@ app.whenReady().then(async () => {
   if (w4) {
     w4.unmaximize(); w4.setBounds({ x: 300, y: 400, width: 900, height: 600 }); await sleep(500);
     await js(w4, `newTab('${base}/z', false); 0`); await sleep(1200);
-    w2.setAlwaysOnTop(false); w4.setAlwaysOnTop(true); w4.focus(); await sleep(400);
+    w2.setAlwaysOnTop(false); w4.setAlwaysOnTop(true, 'screen-saver'); w4.moveTop(); w4.focus(); await sleep(400);
     const into = await tabCenter(w2, 1); // between window 2's 1st and 2nd tabs: drop on the left half of the 2nd
     const z = await tabCenter(w4, 1);
     await mouse.drag(z, { x: into.x - 20, y: into.y });

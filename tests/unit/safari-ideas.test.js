@@ -1,0 +1,284 @@
+'use strict';
+// The 0.5.10 round (ideas from Safari): address bar answers (D2) and what can be tested without a window.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const { load, source, mockIpc } = require('./helpers');
+
+function smartRenderer(lang = 'en') {
+  const globals = { i18n: { lang, locale: lang }, settings: {}, URL };
+  vm.runInNewContext(source('renderer/omnibox-smart.js'), globals, { filename: require.resolve('../../renderer/omnibox-smart.js') });
+  return globals;
+}
+
+test('Weather questions in three languages give the place; other text gives nothing', () => {
+  const { weatherQuery } = smartRenderer();
+  const cases = {
+    'weather lisbon': 'lisbon', 'Weather in New York': 'New York', 'forecast for Paris': 'Paris', 'tokyo weather': 'tokyo',
+    'tempo em São Paulo': 'São Paulo', 'previsão do tempo no Rio de Janeiro': 'Rio de Janeiro', 'clima em Curitiba': 'Curitiba',
+    'clima en Madrid': 'Madrid', 'el tiempo en Sevilla': 'Sevilla', 'Lima clima': 'Lima',
+  };
+  for (const [q, place] of Object.entries(cases)) assert.equal(weatherQuery(q), place, q);
+  for (const q of ['weather', 'weather today', 'tempo', 'clima hoje', 'https://weather.com', 'pizza', '', null, 'x'.repeat(90) + ' weather']) {
+    assert.equal(weatherQuery(q), null, String(q));
+  }
+});
+
+test('Flight numbers need a known airline unless the word "flight" is typed', () => {
+  const { flightQuery } = smartRenderer();
+  assert.deepEqual({ ...flightQuery('LA 3456') }, { code: 'LA', number: '3456', id: 'LA3456', url: 'https://www.flightaware.com/live/flight/LA3456' });
+  assert.equal(flightQuery('aa100').id, 'AA100');
+  assert.equal(flightQuery('G3 1234').id, 'G31234');
+  assert.equal(flightQuery('voo XQ 12').id, 'XQ12');
+  assert.equal(flightQuery('flight ZZ 0042').number, '42');
+  for (const q of ['ps5', 'XQ 12', 'LA 34567', 'LA', 'route 66', 'iphone 15', 'ab12cd']) assert.equal(flightQuery(q), null, q);
+});
+
+test('Weather codes map to a short description and an icon, night clear sky is a moon', () => {
+  const { weatherLook } = smartRenderer();
+  assert.deepEqual([...[0, 2, 3, 45, 53, 63, 81, 73, 95, 1000].map((c) => weatherLook(c).icon)], ['sun', 'cloud', 'cloud', 'cloud', 'rain', 'rain', 'rain', 'snow', 'storm', 'cloud']);
+  assert.equal(weatherLook(0, false).icon, 'moon');
+  assert.equal(weatherLook(95).text, 'Thunderstorm');
+  assert.equal(weatherLook(0).text, 'Clear sky');
+});
+
+function smartMain(responses, env = {}) {
+  const ipc = mockIpc(), asked = [];
+  const ses = { fetch: async (url, opts) => {
+    asked.push({ url, opts });
+    const hit = Object.entries(responses).find(([k]) => url.includes(k));
+    if (!hit) throw new Error('offline');
+    return { ok: hit[1] !== 404, json: async () => hit[1] };
+  } };
+  const electron = { session: { fromPartition: (p) => { assert.equal(p, 'kona-suggest'); return ses; } }, app: { getLocale: () => 'pt-BR', getSystemLocale: () => env.locale || 'pt-BR' } };
+  const mod = load('main/features/smart-answers.js', { electron, '../ipc': ipc }, { process: { env: {} }, AbortSignal });
+  mod.registerSmartAnswers();
+  return { mod, asked, call: (ch, ...a) => ipc.call(ch, {}, ...a) };
+}
+
+test('Wikipedia card: matching title only, safe links and images, no cookies', async () => {
+  const summary = { type: 'standard', title: 'Albert Einstein', description: 'physicist', extract: 'German-born theoretical physicist.',
+    thumbnail: { source: 'https://upload.wikimedia.org/a.jpg' }, content_urls: { desktop: { page: 'https://pt.wikipedia.org/wiki/Albert_Einstein' } } };
+  const { call, asked } = smartMain({ 'search/title': { pages: [{ title: 'Albert Einstein', key: 'Albert_Einstein' }] }, 'page/summary/Albert_Einstein': summary });
+  const card = await call('smart:wiki', 'einstein', 'pt');
+  assert.deepEqual(card, { title: 'Albert Einstein', description: 'physicist', extract: 'German-born theoretical physicist.', thumb: 'https://upload.wikimedia.org/a.jpg', url: 'https://pt.wikipedia.org/wiki/Albert_Einstein' });
+  assert.ok(asked.every((a) => a.opts.credentials === 'omit'));
+  assert.match(asked[0].url, /^https:\/\/pt\.wikipedia\.org\/w\/rest\.php\/v1\/search\/title\?q=einstein&limit=1$/);
+  // an unknown language falls back to English; bad input asks nothing
+  await call('smart:wiki', 'einstein', 'xx');
+  assert.match(asked.at(-2).url, /^https:\/\/en\.wikipedia\.org\//);
+  const n = asked.length;
+  for (const q of ['', '   ', 42, 'x'.repeat(121)]) assert.equal(await call('smart:wiki', q, 'en'), null);
+  assert.equal(asked.length, n);
+});
+
+test('Wikipedia card is skipped for loose matches, disambiguations, odd links and failures', async () => {
+  const { mod } = smartMain({});
+  const page = (title) => ({ pages: [{ title }] });
+  assert.ok(mod.pickWikiPage('einstein', page('Albert Einstein')));
+  assert.ok(mod.pickWikiPage('São Paulo', page('Sao Paulo')));
+  assert.ok(mod.pickWikiPage('rio de janeiro city', page('Rio de Janeiro')));
+  assert.equal(mod.pickWikiPage('best pizza near me', page('Pizza')), null);
+  assert.equal(mod.pickWikiPage('pizza', page('Pizza Hut chain restaurant')), null);
+  assert.equal(mod.pickWikiPage('x', { pages: [] }), null);
+  assert.equal(mod.pickWikiPage('x', null), null);
+  assert.equal(mod.wikiCard({ type: 'disambiguation', extract: 'Many' }, 'en'), null);
+  assert.equal(mod.wikiCard({ extract: '  ' }, 'en'), null);
+  const odd = mod.wikiCard({ title: 'T', extract: 'E', thumbnail: { source: 'https://evil.test/a.jpg' }, content_urls: { desktop: { page: 'javascript:alert(1)' } } }, 'es');
+  assert.equal(odd.thumb, '');
+  assert.equal(odd.url, 'https://es.wikipedia.org/');
+  const failing = smartMain({ 'search/title': 404 });
+  assert.equal(await failing.call('smart:wiki', 'einstein', 'en'), null);
+  const offline = smartMain({});
+  assert.equal(await offline.call('smart:wiki', 'einstein', 'en'), null);
+});
+
+test('Weather asks the place, then the forecast in the local unit; nothing for unknown places', async () => {
+  const geo = { results: [{ name: 'Lisboa', admin1: 'Lisboa', country: 'Portugal', latitude: 38.7, longitude: -9.1 }] };
+  const forecast = { current: { temperature_2m: 21.6, apparent_temperature: 20.2, weather_code: 2, wind_speed_10m: 11.4, is_day: 1 }, daily: { temperature_2m_max: [24.4], temperature_2m_min: [15.5] } };
+  const { call, asked } = smartMain({ 'v1/search': geo, 'v1/forecast': forecast });
+  assert.deepEqual(await call('smart:weather', 'lisboa', 'pt'), { place: 'Lisboa', region: 'Lisboa', country: 'Portugal', temp: 22, feels: 20, code: 2, wind: 11, high: 24, low: 16, unit: 'C', day: true });
+  assert.match(asked[0].url, /name=lisboa&count=1&language=pt/);
+  assert.doesNotMatch(asked[1].url, /fahrenheit/);
+  const us = smartMain({ 'v1/search': geo, 'v1/forecast': forecast }, { locale: 'en-US' });
+  assert.equal((await us.call('smart:weather', 'lisboa', 'en')).unit, 'F');
+  assert.match(us.asked[1].url, /temperature_unit=fahrenheit/);
+  const none = smartMain({ 'v1/search': { results: [] } });
+  assert.equal(await none.call('smart:weather', 'atlantis', 'en'), null);
+  assert.equal(await none.call('smart:weather', '', 'en'), null);
+  const broken = smartMain({ 'v1/search': geo, 'v1/forecast': { current: {} } });
+  assert.equal(await broken.call('smart:weather', 'lisboa', 'en'), null);
+});
+
+/* ── D12: price drop alerts ── */
+function priceMain(opts = {}) {
+  const ipc = mockIpc(), shown = [], fetched = [];
+  const page = { id: 5, isDestroyed: () => false, getType: () => 'webview', getURL: () => opts.url || 'https://shop.test/p/1',
+    executeJavaScriptInIsolatedWorld: async (world) => { assert.equal(world, 1994); if (opts.pageThrows) throw new Error('gone'); return opts.pieces; } };
+  class Notification { constructor(o) { this.o = o; shown.push(this); } on(ev, fn) { this.click = fn; } show() { this.shown = true; } static isSupported() { return true; } }
+  const host = { send: (...a) => (opts.sent || []).push(a) };
+  const win = { isDestroyed: () => false, isMinimized: () => true, restore() { this.restored = true; }, show() {}, focus() { this.focused = true; } };
+  const electron = { webContents: { fromId: (id) => (id === 5 ? page : null) }, Notification, BrowserWindow: { fromWebContents: () => win },
+    session: { fromPartition: (p) => ({ fetch: async (url, o) => { fetched.push({ p, url, o }); if (opts.fetchThrows) throw new Error('offline'); return { ok: opts.ok !== false, headers: { get: () => opts.type || 'text/html; charset=utf-8' }, text: async () => opts.html || '' }; } }) } };
+  const mod = load('main/features/price-watch.js', { electron, '../ipc': ipc }, { process: { env: {} }, AbortSignal });
+  mod.registerPriceWatch({ partitionFor: () => opts.partition ?? 'persist:kona' });
+  return { mod, shown, fetched, win, call: (ch, ...a) => ipc.call(ch, { sender: host }, ...a) };
+}
+
+test('Prices are read from JSON-LD products, offers lists, graphs and meta tags, in every number format', () => {
+  const { mod } = priceMain();
+  const P = (o) => mod.parsePrice({ ld: [JSON.stringify(o)] });
+  assert.deepEqual({ ...P({ '@type': 'Product', name: 'Blender', offers: { price: '199.90', priceCurrency: 'brl' } }) }, { price: 199.9, currency: 'BRL', title: 'Blender' });
+  assert.equal(P({ '@graph': [{ '@type': 'WebPage' }, { '@type': ['Product'], offers: [{ '@type': 'AggregateOffer', lowPrice: 49 }] }] }).price, 49);
+  assert.equal(P([{ '@type': 'BreadcrumbList' }, { '@type': 'Product', offers: { priceSpecification: { price: 12.5, priceCurrency: 'USD' } } }]).currency, 'USD');
+  assert.equal(P({ '@type': 'Product', offers: { price: 'free' } }), null);
+  assert.equal(P({ '@type': 'Article', offers: { price: 10 } }), null);
+  assert.equal(mod.parsePrice({ ld: ['{broken', JSON.stringify({ '@type': 'Product', offers: { price: 3 } })] }).price, 3);
+  assert.deepEqual({ ...mod.parsePrice({ meta: { 'product:price:amount': '1.299,90', 'product:price:currency': 'EUR', 'og:title': 'Sofa' } }) }, { price: 1299.9, currency: 'EUR', title: 'Sofa' });
+  assert.equal(mod.parsePrice({ meta: { 'itemprop:price': '89.99', 'itemprop:priceCurrency': 'USD' } }).price, 89.99);
+  assert.equal(mod.parsePrice({}), null);
+  assert.equal(mod.parsePrice(), null);
+  const n = mod.toNumber;
+  assert.deepEqual([n('1,299.90'), n('1.299,90'), n('49,90'), n('1,299'), n('R$ 1.299'), n('1.299.000'), n('1299.9'), n(15), n(-3), n('0'), n('abc'), n(null), n(1e9)],
+    [1299.9, 1299.9, 49.9, 1299, 1299, 1299000, 1299.9, 15, null, null, null, null, null]);
+});
+
+test('Prices are read from a fetched page HTML, entities and odd attribute quotes included', () => {
+  const { mod } = priceMain();
+  const html = `<html><head><meta property="og:title" content="Chair &amp; table"><meta property='product:price:amount' content='75.00'>
+    <script type="application/ld+json">{"@type":"Product","name":"Desk","offers":{"price":"310.00","priceCurrency":"GBP"}}</script></head>
+    <body><span itemprop="price" content="99"></span></body></html>`;
+  const pieces = mod.piecesFromHtml(html);
+  assert.equal(pieces.meta['og:title'], 'Chair & table');
+  assert.equal(pieces.meta['itemprop:price'], '99');
+  assert.deepEqual({ ...mod.parsePrice(pieces) }, { price: 310, currency: 'GBP', title: 'Desk' });
+  assert.equal(mod.parsePrice(mod.piecesFromHtml(html.replace(/<script[\s\S]*<\/script>/, ''))).price, 75);
+  assert.deepEqual(mod.piecesFromHtml(null), { ld: [], meta: {} });
+});
+
+test('The open page price, background checks through the profile only, and the drop notification', async () => {
+  const pieces = { ld: [JSON.stringify({ '@type': 'Product', name: 'Kettle', offers: { price: 40, priceCurrency: 'EUR' } })], meta: {} };
+  const a = priceMain({ pieces });
+  assert.equal((await a.call('price:detect', 5)).price, 40);
+  assert.equal(await a.call('price:detect', 99), null);
+  assert.equal(await priceMain({ pieces, url: 'kona://settings' }).call('price:detect', 5), null);
+  assert.equal(await priceMain({ pageThrows: true }).call('price:detect', 5), null);
+  const html = '<script type="application/ld+json">{"@type":"Product","offers":{"price":"35","priceCurrency":"EUR"}}</script>';
+  const b = priceMain({ html });
+  assert.equal((await b.call('price:check', 'https://shop.test/p/1')).price, 35);
+  assert.equal(b.fetched[0].p, 'persist:kona');
+  for (const bad of ['javascript:alert(1)', 'file:///c:/x', 42, 'https://' + 'x'.repeat(2001)]) assert.equal(await b.call('price:check', bad), null);
+  assert.equal(await priceMain({ html, partition: 'kona-private-abcdef123456' }).call('price:check', 'https://shop.test/p/1'), null);
+  assert.equal(await priceMain({ html, ok: false }).call('price:check', 'https://shop.test/p/1'), null);
+  assert.equal(await priceMain({ html, type: 'application/pdf' }).call('price:check', 'https://shop.test/p/1'), null);
+  assert.equal(await priceMain({ fetchThrows: true }).call('price:check', 'https://shop.test/p/1'), null);
+  const sent = [];
+  const c = priceMain({ sent });
+  assert.equal(await c.call('price:notify', { title: 'Price dropped', body: 'Kettle: 40 → 35', url: 'https://shop.test/p/1' }), true);
+  assert.equal(c.shown[0].o.title, 'Price dropped');
+  c.shown[0].click();
+  assert.deepEqual(sent, [['price:open', 'https://shop.test/p/1']]);
+  assert.ok(c.win.restored && c.win.focused);
+  assert.equal(await c.call('price:notify', { url: 'javascript:1' }), false);
+});
+
+/* ── D10: hide distracting items ── */
+test('Hidden item selectors can only be plain selectors, and become a display:none style', () => {
+  const ipc = mockIpc();
+  const electron = { webContents: { fromId: () => null } };
+  const fs = { readFileSync: () => '/* page */' };
+  const mod = load('main/features/distractions.js', { electron, fs, '../ipc': ipc, '../paths': require('../../main/paths') });
+  for (const ok of ['#cookie-banner', 'div.promo > aside:nth-of-type(2)', '[data-ad="1"]']) assert.ok(mod.safeSelector(ok), ok);
+  for (const bad of ['', 'a{}', 'x;y', 'body{background:url(x)}', '@import "x"', 'a /* c */', 'div<script>', 'x'.repeat(301), 42, null]) assert.equal(mod.safeSelector(bad), false, String(bad));
+  assert.deepEqual(mod.cleanList(['#a', '#a', 'a{', '#b']), ['#a', '#b']);
+  assert.equal(mod.cleanList(Array.from({ length: 80 }, (_, i) => '#i' + i)).length, 60);
+  assert.deepEqual(mod.cleanList('nope'), []);
+  assert.equal(mod.cssFor(['#a', '.b']), '#a { display: none !important; }\n.b { display: none !important; }');
+});
+
+test('Picking reports each hidden item, Esc ends, Ctrl+Z brings one back and the style follows the list', async () => {
+  const ipc = mockIpc(), events = new Map(), sent = [], css = [], removed = [];
+  let picks = ['#ad'], lastCode = '';
+  const wc = {
+    id: 3, isDestroyed: () => false, getType: () => 'webview', getURL: () => 'https://news.test/',
+    hostWebContents: { send: (...a) => sent.push(a) },
+    executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => {
+      assert.equal(world, 1995); lastCode = code;
+      if (code.startsWith('typeof')) return true;
+      if (code.includes('take()')) { const p = picks; picks = []; return p; }
+      if (code.includes('back()')) return '#ad';
+      return true;
+    },
+    on: (ev, fn) => events.set(ev, fn), off: (ev) => events.delete(ev), once() {},
+    insertCSS: async (text, o) => { css.push([text, o]); return 'key' + css.length; }, removeInsertedCSS: async (k) => removed.push(k),
+  };
+  const electron = { webContents: { fromId: (id) => (id === 3 ? wc : null) } };
+  const mod = load('main/features/distractions.js', { electron, fs: { readFileSync: () => '' }, '../ipc': ipc, '../paths': require('../../main/paths') }, { setInterval: () => 0, clearInterval() {}, setTimeout: (fn) => fn() });
+  mod.registerDistractions();
+  const call = (ch, ...a) => ipc.call(ch, {}, ...a);
+  assert.equal(await call('hide:start', 3), true);
+  await events.get('before-mouse-event')({}, { type: 'mouseUp', button: 'left' });
+  assert.deepEqual(sent.at(-1), ['hide:picked', { id: 3, selectors: ['#ad'] }]);
+  await events.get('before-mouse-event')({}, { type: 'mouseUp', button: 'left' }); // nothing new: nothing sent
+  assert.equal(sent.length, 1);
+  let prevented = false;
+  await events.get('before-input-event')({ preventDefault: () => { prevented = true; } }, { type: 'keyDown', key: 'z', control: true });
+  assert.deepEqual(sent.at(-1), ['hide:undo', { id: 3, selector: '#ad' }]);
+  assert.equal(await call('hide:undo', 3), '#ad');
+  await events.get('before-input-event')({ preventDefault() {} }, { type: 'keyDown', key: 'Escape' });
+  assert.ok(prevented);
+  assert.deepEqual(sent.at(-1), ['hide:done', { id: 3 }]);
+  assert.match(lastCode, /stop\(\)/);
+  assert.equal(await call('hide:undo', 3), null); // no longer picking
+  assert.equal(await call('hide:apply', 3, ['#a', 'b{']), 1);
+  assert.deepEqual(css[0], ['#a { display: none !important; }', { cssOrigin: 'user' }]);
+  assert.equal(await call('hide:apply', 3, []), 0);
+  assert.deepEqual(removed, ['key1']);
+  assert.equal(await call('hide:start', 99), false);
+  assert.equal(await call('hide:stop', 99), false);
+  assert.equal(await call('hide:apply', 99, ['#a']), 0);
+});
+
+/* ── D11: picture in picture snapping ── */
+test('Picture in picture glides to the nearest side, and to the top or bottom when close to them', () => {
+  const mod = load('main/features/pip-snap.js', { electron: { ipcMain: { on() {} }, webContents: {} }, child_process: {}, fs: {}, os: {} }, { process: { platform: 'linux', pid: 1 } });
+  const work = { left: 0, top: 0, right: 1920, bottom: 1040 };
+  const win = (l, t) => ({ left: l, top: t, right: l + 400, bottom: t + 225 });
+  assert.deepEqual({ ...mod.snapTarget(win(1300, 700), work, 16) }, { x: 1504, y: 799 }); // bottom right
+  assert.deepEqual({ ...mod.snapTarget(win(100, 50), work, 16) }, { x: 16, y: 16 }); // top left
+  assert.deepEqual({ ...mod.snapTarget(win(600, 400), work, 16) }, { x: 16, y: 400 }); // middle: side only, height kept
+  assert.deepEqual({ ...mod.snapTarget(win(-300, -100), work, 16) }, { x: 16, y: 16 }); // dragged partly off screen
+  // a second screen on the left, with negative coordinates
+  assert.deepEqual({ ...mod.snapTarget(win(-900, 500), { left: -1280, top: 0, right: 0, bottom: 1000 }, 20) }, { x: -1260, y: 755 });
+  assert.deepEqual({ ...mod.snapTarget(win(-500, 380), { left: -1280, top: 0, right: 0, bottom: 1000 }, 20) }, { x: -420, y: 380 });
+  assert.deepEqual({ ...mod.answerDrop('drop 1300 700 1700 925 0 0 1920 1040 16') }, { x: 1504, y: 799 });
+  assert.equal(mod.answerDrop('snap 1 2'), null);
+  assert.equal(mod.answerDrop('drop 1 2 3'), null);
+  assert.equal(mod.pipRunning(), false);
+});
+
+test('The PiP helper only runs on Windows, while a tab has a video in picture in picture', () => {
+  const handlers = {}, spawned = [];
+  const fakeProc = () => { const p = { stdin: { write() {}, end() { p.ended = true; } }, stdout: { on() {} }, on() {}, kill() {} }; spawned.push(p); return p; };
+  const mk = (platform) => load('main/features/pip-snap.js', {
+    electron: { ipcMain: { on: (ch, fn) => { handlers[ch] = fn; } }, webContents: {} },
+    child_process: { spawn: fakeProc }, fs: { writeFileSync() {} }, os: { tmpdir: () => 'C:\\tmp' },
+  }, { process: { platform, pid: 7 }, setTimeout: (fn) => fn() });
+  const tab = (id) => ({ id, getType: () => 'webview', once() {} });
+  mk('linux').registerPipSnap();
+  handlers['media:pip']({ sender: tab(1) }, true);
+  assert.equal(spawned.length, 0);
+  const win = mk('win32');
+  win.registerPipSnap();
+  handlers['media:pip']({ sender: { id: 9, getType: () => 'window' } }, true); // Kona's own UI: not a page
+  assert.equal(spawned.length, 0);
+  handlers['media:pip']({ sender: tab(1) }, true);
+  handlers['media:pip']({ sender: tab(2) }, true);
+  assert.equal(spawned.length, 1);
+  assert.equal(win.pipRunning(), true);
+  handlers['media:pip']({ sender: tab(1) }, false);
+  assert.equal(win.pipRunning(), true);
+  handlers['media:pip']({ sender: tab(2) }, false);
+  assert.equal(win.pipRunning(), false);
+  assert.ok(spawned[0].ended);
+});

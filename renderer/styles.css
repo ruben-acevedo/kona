@@ -156,8 +156,23 @@ body.blurred .wc { color: var(--text-3); }
   display: flex; align-items: center; gap: 7px; padding: 0 10px;
   border-radius: 999px; color: var(--text-2); overflow: hidden;
   transition: flex .4s var(--ease), max-width .4s var(--ease), min-width .4s var(--ease), padding .4s var(--ease),
-              opacity .25s var(--ease), transform .4s var(--ease), background .2s, color .2s;
+              opacity .25s var(--ease), transform .4s var(--ease), background .2s, color .2s, margin .28s var(--ease);
 }
+/* a tab from another window over this bar: the tabs open a gap where it would go in (D13) */
+.tab.drop-gap { margin-left: 44px; }
+.tab.drop-gap-end { margin-right: 44px; }
+.tab.arriving { animation: tab-arrive .55s var(--ease) both; }
+@keyframes tab-arrive {
+  0% { transform: translateY(-16px) scale(.86); opacity: 0; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
+  55% { transform: translateY(2px) scale(1.04); opacity: 1; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); }
+  100% { transform: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+#tab-ghost-in { position: fixed; left: 0; top: 0; z-index: 200; display: flex; align-items: center; gap: 8px; max-width: 240px; height: 34px; padding: 0 12px 0 10px;
+  border-radius: 999px; color: var(--text); font-size: 12.5px; pointer-events: none; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+#tab-ghost-in.show { opacity: .95; }
+#tab-ghost-in .title { overflow: hidden; text-overflow: ellipsis; }
+#tab-ghost-in .tfav img { width: 16px; height: 16px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .tab.arriving { animation: none; } .tab.drop-gap, .tab.drop-gap-end { transition: none; } }
 .tab.entering, .tab.leaving {
   flex: 0 0 0 !important; max-width: 0 !important; min-width: 0 !important; padding: 0 !important;
   opacity: 0; transform: scale(0.8); border-width: 0;
@@ -199,6 +214,11 @@ body.blurred .wc { color: var(--text-3); }
 .tab .addr .lock { display: none; color: var(--text-2); }
 .tab .addr .lock .ic { width: 12px; height: 12px; stroke-width: 2; }
 .tab.secure:not(.editing) .addr .lock { display: grid; }
+.tab .addr .mag { display: none; padding: 0; border: 0; background: none; width: 22px; height: 22px; border-radius: 999px; place-items: center; color: var(--text-2); flex: none; margin-right: 2px; transition: background .12s, color .12s; }
+.tab .addr .mag .ic { width: 13px; height: 13px; stroke-width: 2; }
+.tab.editing .addr .mag { display: grid; }
+.tab .addr .mag:hover, .tab .addr .mag.on { background: var(--glass-hover); color: var(--text); }
+.tab .addr .mag:active { background: var(--glass-press); }
 .tab .addr input {
   flex: 1; min-width: 0; border: 0; background: none; color: var(--text);
   font: inherit; font-size: 13.5px; font-weight: 500; text-align: center; padding: 0; user-select: text;
@@ -618,6 +638,23 @@ body.warming #overview :is(.ov-grid, .ov-card) { opacity: 1 !important; transfor
   transition: opacity .14s var(--ease), transform .22s var(--ease); will-change: transform, opacity;
 }
 #omnibox.show { opacity: 1; transform: none; pointer-events: auto; }
+/* Wikipedia card next to the suggestions (D2) */
+#om-card {
+  position: fixed; z-index: 45; width: 300px; max-height: 420px; overflow: hidden; padding: 12px; border-radius: 18px; -webkit-app-region: no-drag;
+  background: var(--panel); backdrop-filter: var(--panel-blur); color: var(--text); cursor: default;
+  border: 0.5px solid var(--stroke); box-shadow: inset 0 0.5px 0 var(--rim), var(--shadow-lg);
+  opacity: 0; transform: translateX(-6px); pointer-events: none; visibility: hidden;
+  transition: opacity .16s var(--ease), transform .24s var(--ease), visibility 0s .16s, background .12s;
+}
+#om-card.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+#om-card:hover { background: color-mix(in srgb, var(--panel) 80%, var(--glass-hover)); }
+.omc-img { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; background: var(--glass-hover); }
+.omc-title { font-size: 15px; font-weight: 650; line-height: 1.25; }
+.omc-desc { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.omc-text { font-size: 12.5px; line-height: 1.45; margin-top: 8px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
+.omc-src { display: flex; align-items: center; gap: 5px; margin-top: 10px; font-size: 11px; color: var(--text-2); }
+.omc-src .ic { width: 12px; height: 12px; }
+.om-answer .om-title { font-weight: 600; }
 .om-head { font-size: 12px; font-weight: 600; color: var(--text-2); padding: 10px 12px 5px; }
 .om-row { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px 0 10px; border-radius: 12px; }
 /* a blue slightly deeper than the accent: white text with contrast ≥ 4.5:1 */
@@ -1221,6 +1258,17 @@ body.win-fullscreen #winctl { display: none; }
 .tab .aabtn { padding: 0 8px; font-size: 12.5px; font-weight: 650; font-family: Georgia, serif; }
 .tab .readerbtn[hidden], .tab .aabtn[hidden] { display: none; }
 .tab.editing :is(.readerbtn, .aabtn) { display: none; }
+/* price tag (D12): only on the active tab; filled in the accent color while the price is tracked */
+.tab .pricebtn { display: grid; place-items: center; width: 26px; height: 24px; border-radius: 999px; color: var(--text-2); flex: none; transition: background .12s, color .12s, transform .15s var(--ease); }
+.tab .pricebtn .ic { width: 15px; height: 15px; }
+.tab .pricebtn:hover { background: var(--glass-hover); color: var(--text); }
+.tab .pricebtn:active { transform: scale(.92); }
+.tab .pricebtn.on { color: var(--accent-text); }
+.tab .pricebtn[hidden], .tab:not(.active) .pricebtn, .tab.editing .pricebtn { display: none; }
+.st-price-row .st-keep-host { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-price-row .st-keep-host b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-price-row small { color: var(--text-2); font-size: 12px; }
+.st-price-row em { font-style: normal; color: #30d158; }
 #reader-pop, #translate-pop {
   position: fixed; z-index: 60; width: 270px; padding: 10px; border-radius: 16px;
   background: var(--panel); backdrop-filter: var(--panel-blur);
@@ -1309,11 +1357,32 @@ body.win-fullscreen #winctl { display: none; }
 .share-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 4px rgba(255, 59, 48, .2); animation: share-pulse 1.6s ease-in-out infinite; }
 @keyframes share-pulse { 50% { box-shadow: 0 0 0 7px rgba(255, 59, 48, .05); } }
 
+/* ───────────── Hide distracting items (D10) ───────────── */
+#hide-bar {
+  position: fixed; z-index: 90; left: 50%; bottom: 18px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; visibility: hidden;
+  display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 999px; font-size: 13px; color: var(--text);
+  background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
+  transition: opacity .18s, transform .3s var(--ease), visibility 0s .18s;
+}
+#hide-bar.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; visibility: visible; transition-delay: 0s; }
+#hide-bar .hb-ic { display: grid; color: #ff6961; } #hide-bar .hb-ic .ic { width: 16px; height: 16px; }
+#hide-bar button { height: 30px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text); background: var(--glass-press); transition: background .12s, filter .12s; }
+#hide-bar button:hover { background: var(--glass-hover); filter: brightness(1.15); }
+#hide-bar .hb-done { background: var(--accent-fill); color: #fff; }
+#hide-bar button[hidden] { display: none; }
+
 /* ───────────── Several windows: dragging tabs ───────────── */
 .tab.dragging { transition: none; z-index: 5; cursor: grabbing; }
 .tab.detaching { opacity: 0.35; }
 body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; user-select: none; }
+/* several tabs selected (D9): a ring in the accent color on each of them */
+.tab.picked { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent), var(--shadow); }
+.tab.picked:not(.active) { background: color-mix(in srgb, var(--accent) 16%, var(--glass)); }
+#tab-ghost .ghost-n { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; }
 body.tab-pressed #views webview.active { pointer-events: none; } /* pages ignore the mouse while a tab is held (see windows.js) */
+#link-drag { position: fixed; left: -1000px; top: 0; display: flex; align-items: center; gap: 8px; max-width: 280px; height: 32px; padding: 0 12px 0 8px;
+  border-radius: 999px; background: var(--glass-strong); color: var(--text); font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+#link-drag span:last-child { overflow: hidden; text-overflow: ellipsis; }
 #tab-ghost {
   position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none;
   display: flex; align-items: center; gap: 8px; max-width: 240px; height: 36px; padding: 0 14px;
