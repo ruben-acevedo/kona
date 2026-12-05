@@ -31,12 +31,6 @@
       "link": "https://unsplash.com/photos/a-beautiful-lionfish-with-striped-fins-swimming-in-dark-water-SnO1rIPNAaA"
     },
     {
-      "file": "004.webp",
-      "tone": "dark",
-      "author": "Jimmy Chang",
-      "link": "https://unsplash.com/photos/low-angle-photography-of-building-under-blue-sky-J5yhd4Os3AY"
-    },
-    {
       "file": "005.webp",
       "tone": "dark",
       "author": "T L",
@@ -51,7 +45,7 @@
     {
       "file": "077.webp",
       "tone": "light",
-      "author": "Annemarie Grud\u00ebn",
+      "author": "Annemarie Grudën",
       "link": "https://unsplash.com/photos/black-berries-on-brown-wooden-spoon-mUMB4DgGHrs"
     },
     {
@@ -93,7 +87,7 @@
     {
       "file": "062.webp",
       "tone": "dark",
-      "author": "Jan Vale\u010dka",
+      "author": "Jan Valečka",
       "link": "https://unsplash.com/photos/brown-and-gray-rock-formation-2sxvjKRowvw"
     },
     {
@@ -119,18 +113,6 @@
       "tone": "dark",
       "author": "Annie Spratt",
       "link": "https://unsplash.com/photos/man-in-fruit-market-kr_88BakygA"
-    },
-    {
-      "file": "018.webp",
-      "tone": "light",
-      "author": "Sifan Liu",
-      "link": "https://unsplash.com/photos/gray-sand-surface-Ry6Imrao4hE"
-    },
-    {
-      "file": "019.webp",
-      "tone": "dark",
-      "author": "Ben Turnbull",
-      "link": "https://unsplash.com/photos/man-wearing-yellow-suit-sitting-beside-wall-_Q92-SE4Pc0"
     },
     {
       "file": "064.webp",
@@ -175,12 +157,6 @@
       "link": "https://unsplash.com/photos/assorted-dried-leaves-SJK01GnfZG4"
     },
     {
-      "file": "024.webp",
-      "tone": "dark",
-      "author": "Maarten Deckers",
-      "link": "https://unsplash.com/photos/a-building-with-wavy-lines-on-it-against-a-blue-sky-T5nXYXCf50I"
-    },
-    {
       "file": "025.webp",
       "tone": "dark",
       "author": "Redd Francisco",
@@ -199,12 +175,6 @@
       "link": "https://unsplash.com/photos/ancient-roman-colosseum-arches-at-sunset-TOLaK1QxOWM"
     },
     {
-      "file": "027.webp",
-      "tone": "light",
-      "author": "Maxime Bhm",
-      "link": "https://unsplash.com/photos/group-of-people-celebrating-powder-festival-outdoors-icyZmdkCGZ0"
-    },
-    {
       "file": "067.webp",
       "tone": "dark",
       "author": "Frank Zhang",
@@ -217,12 +187,6 @@
       "link": "https://unsplash.com/photos/cars-parked-in-front-of-green-and-white-concrete-building-during-daytime-J0suKy48jfk"
     },
     {
-      "file": "031.webp",
-      "tone": "dark",
-      "author": "Hanson Lu",
-      "link": "https://unsplash.com/photos/great-wall-of-china-china-_8EFj6ISA08"
-    },
-    {
       "file": "068.webp",
       "tone": "dark",
       "author": "David Clode",
@@ -233,12 +197,6 @@
       "tone": "dark",
       "author": "Debashis RC Biswas",
       "link": "https://unsplash.com/photos/blue-and-white-floral-textile-AAkNshr7QLw"
-    },
-    {
-      "file": "033.webp",
-      "tone": "dark",
-      "author": "Timur Garifov",
-      "link": "https://unsplash.com/photos/hot-air-balloons-on-the-sky-during-daytime-p2RbLnqWPVY"
     },
     {
       "file": "034.webp",
@@ -343,12 +301,6 @@
       "link": "https://unsplash.com/photos/ancient-mayan-pyramid-temple-at-sunrise-in-tikal-USR0DSFxz6c"
     },
     {
-      "file": "046.webp",
-      "tone": "dark",
-      "author": "Tianshu Liu",
-      "link": "https://unsplash.com/photos/woman-holding-oil-umbrella-near-on-buildings-khQY5Eu-aa0"
-    },
-    {
       "file": "047.webp",
       "tone": "dark",
       "author": "Ozan Safak",
@@ -359,12 +311,6 @@
       "tone": "dark",
       "author": "Diana Parkhouse",
       "link": "https://unsplash.com/photos/red-panda-bear-ERB4MTXEkbo"
-    },
-    {
-      "file": "048.webp",
-      "tone": "dark",
-      "author": "Andre Benz",
-      "link": "https://unsplash.com/photos/narrow-japanese-street-at-night-qi2hmCwlhcE"
     },
     {
       "file": "074.webp",
