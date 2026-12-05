@@ -527,3 +527,4 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
 - **0.5.0 “Transparent Pineapple”:** tradução (**X**), texto ao vivo e destaques (**Y**), vidro mais fino, site no GitHub Pages e os ajustes da seção **Z**. Ideias para depois: **Z7–Z15** (comparação com o Safari).
 - **Sem foco automático testado:** o foco ao abrir o Kona com aba vazia (**R5**) não tem teste automático (o harness já nasce focado); confirmado à mão em 2026-12-02.
 - **Feito na 0.5.5:** botão "Check for updates" em Configurações › Sobre, com o estado da atualização e os erros do atualizador em `updater.log` (pasta do perfil).
+- **Feito na 0.5.7:** Alt+C abre e fecha o painel de personalização, só na nova aba.

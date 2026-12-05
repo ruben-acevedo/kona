@@ -145,7 +145,7 @@
   "Create profile": "Crear perfil",
   "Custom": "Personalizado",
   "Customize": "Personalizar",
-  "Customize (Ctrl+,)": "Personalizar (Ctrl+,)",
+  "Customize (Alt+C)": "Personalizar (Alt+C)",
   "Customize…": "Personalizar…",
   "Cut": "Cortar",
   "Dark": "Oscuro",
