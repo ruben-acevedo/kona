@@ -1478,6 +1478,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'i') { api?.devtools(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyZ') { toggleSidebar(); e.preventDefault(); return; }
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyC' && document.body.classList.contains('on-start')) { toggleCustomize(); e.preventDefault(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyN') { toggleNotes(); e.preventDefault(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest?.('input, textarea')) {
     shortcut(e.key === 'ArrowLeft' ? 'back' : 'forward'); e.preventDefault(); return;

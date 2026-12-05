@@ -34,7 +34,8 @@ After changing the code, run `npm run windows` again to copy the new version.
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Alt+Z or Ctrl+Shift+L | Sidebar |
 | Alt+V | Tab overview |
-| Ctrl+, | Customize (theme, new tab background, sections) |
+| Ctrl+, | Settings |
+| Alt+C (new tab only) | Customize (theme, new tab background, sections) |
 | Ctrl+Shift+I | DevTools for the interface |
 
 ## Structure
