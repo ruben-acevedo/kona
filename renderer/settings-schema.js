@@ -11,6 +11,8 @@
     customImage: null,
     customImageTone: 'dark',
     curation: null, // [{ file, tone, author, link }] from the website's list (From the Curation)
+    curationSkip: 0, // photos skipped ahead with the wheel next to the credit
+    curationSeed: null, // random number of this install: each one shuffles the photos in its own order
     customColor: '#1e2430',
     sections: { favorites: true, frequent: false, privacy: false, reading: false },
     // General

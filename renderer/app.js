@@ -304,8 +304,8 @@ function applyWallpaper() {
   $('#start').classList.toggle('tone-light', tone === 'light');
   const credit = $('#wp-credit');
   const cur = curationPhoto();
-  credit.hidden = !(settings.wallpaper === 'curation' && cur?.author);
-  if (!credit.hidden) credit.textContent = tl('Photo: {name}', { name: cur.author });
+  $('#wp-credit-bar').hidden = !(settings.wallpaper === 'curation' && cur?.author);
+  if (cur?.author) credit.textContent = tl('Photo: {name}', { name: cur.author });
   $('#settings').style.setProperty('--wall', css); // Settings sits on the same wallpaper, veiled
   syncToolbarTone();
   $$('.wp-swatch[data-wp]').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.toggle('on', b.dataset.wp === settings.wallpaper))));
@@ -342,7 +342,33 @@ function buildCustomize() {
    without a new Kona build. The photo changes every CURATION_EVERY, the same one in every window and tab. */
 const CURATION_URL = 'https://ruben-acevedo.github.io/kona/wallpapers/';
 const CURATION_EVERY = 10 * 60e3;
-const curationAt = (t) => { const l = settings.curation; return l?.length ? l[Math.floor(t / CURATION_EVERY) % l.length] : null; };
+/** Shuffled order of the list for each full round: a new order every round, different in each install
+    (curationSeed), yet the same in every window because it only depends on the time and the seed. */
+function curationShuffle(round, n) {
+  if (settings.curationSeed == null) { settings.curationSeed = Math.floor(Math.random() * 2 ** 32); saveSettings(); }
+  let s = (settings.curationSeed ^ Math.imul(round + 1, 0x9e3779b1)) >>> 0;
+  const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let x = Math.imul(s ^ (s >>> 15), s | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const order = [...Array(n).keys()];
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return order;
+}
+let curationRound = { key: '', order: [] };
+function curationOrder(round, n) {
+  const key = `${settings.curationSeed}:${round}:${n}`;
+  if (curationRound.key !== key) {
+    const order = curationShuffle(round, n);
+    // the round never starts with the photo that ended the last one
+    if (n > 2 && order[0] === curationShuffle(round - 1, n)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
+    curationRound = { key: `${settings.curationSeed}:${round}:${n}`, order };
+  }
+  return curationRound.order;
+}
+const curationAt = (t) => {
+  const l = settings.curation;
+  if (!l?.length) return null;
+  const slot = Math.floor(t / CURATION_EVERY) + (settings.curationSkip || 0);
+  return l[curationOrder(Math.floor(slot / l.length), l.length)[slot % l.length]];
+};
 const curationPhoto = () => curationAt(Date.now());
 let curationCheckedAt = 0;
 async function refreshCuration() {
@@ -377,6 +403,13 @@ setInterval(() => {
 $('#wp-credit').addEventListener('click', () => {
   const link = curationPhoto()?.link;
   if (/^https:\/\//.test(link)) newTab(link);
+});
+// the wheel jumps to the next photo of the list (it is already in the disk cache, see showCuration)
+$('#wp-next').addEventListener('click', () => {
+  settings.curationSkip = (settings.curationSkip || 0) + 1;
+  saveSettings();
+  sfx.play('select');
+  showCuration();
 });
 
 $('#wp-grid').addEventListener('click', (e) => {
@@ -458,7 +491,34 @@ function toggleCustomize(force) {
   if (show !== pop.classList.contains('show')) sfx.play(show ? 'open' : 'close');
   pop.classList.toggle('show', show);
   $('#btn-customize').classList.toggle('on', show);
+  if (!show && pop.contains(document.activeElement)) document.activeElement.blur();
 }
+// keyboard: the arrows move between the panel's buttons by position, Enter presses (native), Esc closes (global handler)
+$('#custom-pop').addEventListener('keydown', (e) => {
+  const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const items = $$('#custom-pop button:not([hidden])');
+  const cur = items.includes(document.activeElement) ? document.activeElement : null;
+  const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  let next = null;
+  if (!cur) next = items[0];
+  else {
+    const [cx, cy] = mid(cur);
+    let best = Infinity;
+    for (const el of items) {
+      if (el === cur) continue;
+      const [x, y] = mid(el);
+      const along = (x - cx) * dir[0] + (y - cy) * dir[1];
+      if (along <= 2) continue; // only what lies in the arrow's direction
+      const across = Math.abs((x - cx) * dir[1] + (y - cy) * dir[0]);
+      const score = along + across * 3;
+      if (score < best) { best = score; next = el; }
+    }
+  }
+  if (next) { next.focus(); sfx.play('tick'); }
+});
 document.addEventListener('mousedown', (e) => {
   if (!e.target.closest('#custom-pop, #btn-customize, #sb-settings')) toggleCustomize(false);
 });
@@ -600,6 +660,11 @@ let mru = [];
 
 function activate(id) {
   if (typeof findBar !== 'undefined' && findBar.tab && findBar.tab.id !== id) findBar.close(false);
+  // leaving a tab whose video is fullscreen (e.g. Ctrl+T on YouTube): exit fullscreen, else the video keeps covering the new tab
+  if (id !== activeId && document.body.classList.contains('page-fullscreen')) {
+    document.body.classList.remove('page-fullscreen');
+    active()?.wv?.executeJavaScript('document.fullscreenElement && document.exitFullscreen()').catch(() => {});
+  }
   activeId = id;
   mru = [id, ...mru.filter((x) => x !== id)].slice(0, 12);
   ensureWebview(active());
@@ -1245,12 +1310,12 @@ function favTile(f, i) {
   if (f.folder) {
     const sites = bookmarks.all(f.children).slice(0, 4);
     const minis = sites.length ? [0, 1, 2, 3].map((k) => (sites[k] ? `<span class="mini">${siteIcon(sites[k].url)}</span>` : '<span class="mini slot"></span>')).join('') : '';
-    return `<button class="fav-item fav-folder" data-folder="${f.id}" style="--i:${i}" title="${escapeHtml(f.title)}">
+    return `<button class="fav-item fav-folder" draggable="true" data-folder="${f.id}" style="--i:${i}" title="${escapeHtml(f.title)}">
         <span class="tile glass">${minis ? `<span class="minis">${minis}</span>` : icon('folder')}</span>
         <span class="label">${escapeHtml(f.title)}</span>
       </button>`;
   }
-  return `<button class="fav-item" data-url="${escapeHtml(f.url)}" data-bm="${f.id}" style="--i:${i}" title="${escapeHtml(f.title)}">
+  return `<button class="fav-item" draggable="true" data-url="${escapeHtml(f.url)}" data-bm="${f.id}" style="--i:${i}" title="${escapeHtml(f.title)}">
         <span class="tile glass">${siteIcon(f.url)}</span>
         <span class="label">${escapeHtml(f.title)}</span>
       </button>`;
@@ -1353,6 +1418,56 @@ $('#start').addEventListener('click', (e) => {
   if (!el) return;
   if (el.dataset.rid) readingList.setRead(el.dataset.rid, true);
   navigate(active(), el.dataset.url);
+});
+
+/* Reordering favorites on the new tab by dragging: the tiles make room live, the order is saved on drop */
+const favDrag = { el: null, dropped: false };
+const favId = (el) => el?.dataset.bm || el?.dataset.folder;
+$('#fav-grid').addEventListener('dragstart', (e) => {
+  const el = e.target.closest?.('.fav-item:not(.fav-add)');
+  if (!el) return;
+  favDrag.el = el; favDrag.dropped = false;
+  closeFolderPop();
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', el.dataset.url || el.title);
+  requestAnimationFrame(() => el.classList.add('dragging'));
+  sfx.play('tick');
+});
+$('#fav-grid').addEventListener('dragover', (e) => {
+  if (!favDrag.el) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const over = e.target.closest('.fav-item:not(.fav-add)');
+  if (!over || over === favDrag.el) return;
+  const r = over.getBoundingClientRect();
+  const ref = e.clientX < r.left + r.width / 2 ? over : over.nextElementSibling;
+  if (ref === favDrag.el || ref === favDrag.el.nextElementSibling) return;
+  const items = $$('.fav-item', $('#fav-grid'));
+  const before = new Map(items.map((el) => [el, el.getBoundingClientRect()]));
+  $('#fav-grid').insertBefore(favDrag.el, ref);
+  if (!reducedMotion.matches) items.forEach((el) => {
+    const a = before.get(el), b = el.getBoundingClientRect();
+    if (el !== favDrag.el && (a.left !== b.left || a.top !== b.top)) {
+      el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 220, easing: EASE });
+    }
+  });
+  sfx.play('tick');
+});
+$('#fav-grid').addEventListener('drop', (e) => {
+  if (!favDrag.el) return;
+  e.preventDefault();
+  favDrag.dropped = true;
+  const el = favDrag.el;
+  const next = el.nextElementSibling;
+  const moved = favId(next) ? bookmarks.move(favId(el), favId(next), 'before')
+    : bookmarks.move(favId(el), favId(el.previousElementSibling), 'after');
+  if (moved) sfx.play('select');
+});
+$('#fav-grid').addEventListener('dragend', () => {
+  const el = favDrag.el;
+  favDrag.el = null;
+  el?.classList.remove('dragging');
+  if (!favDrag.dropped) renderStartContent(); // drag cancelled (Esc or dropped outside): back to the saved order
 });
 
 /* ───────────── Window ───────────── */
@@ -1532,7 +1647,12 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'i') { api?.devtools(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyZ') { toggleSidebar(); e.preventDefault(); return; }
-  if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyC' && document.body.classList.contains('on-start')) { toggleCustomize(); e.preventDefault(); return; }
+  if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyC' && document.body.classList.contains('on-start')) {
+    toggleCustomize();
+    // opened by keyboard: focus starts on the current theme, so the arrows work right away
+    if ($('#custom-pop').classList.contains('show')) ($('#seg-theme .on') || $('#custom-pop button')).focus();
+    e.preventDefault(); return;
+  }
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyN') { toggleNotes(); e.preventDefault(); return; }
   if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest?.('input, textarea')) {
     shortcut(e.key === 'ArrowLeft' ? 'back' : 'forward'); e.preventDefault(); return;

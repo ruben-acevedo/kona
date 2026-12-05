@@ -314,6 +314,7 @@
   "Minimum": "Mínimas",
   "From the Curation": "Da curadoria",
   "Photo: {name}": "Foto: {name}",
+  "Next photo": "Próxima foto",
   "Mist": "Névoa",
   "Mobile favorites": "Favoritos do celular",
   "More settings": "Mais configurações",
