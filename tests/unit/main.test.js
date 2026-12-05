@@ -44,7 +44,7 @@ async function browser(opts = {}) {
   }
   let ready;
   const app = Object.assign(new EventEmitter(), {
-    enableSandbox: noop, setAppUserModelId: noop, setPath: noop, commandLine: {appendSwitch:noop}, requestSingleInstanceLock: () => true,
+    enableSandbox: noop, setAppUserModelId: noop, setUserTasks: t => { app.tasks = t; }, setPath: noop, commandLine: {appendSwitch:noop}, requestSingleInstanceLock: () => true,
     hasSingleInstanceLock: () => true, getApplicationNameForProtocol: () => opts.handler || 'Other', userAgentFallback:'Chrome/100 Electron/20', getPath: k => k, getAppMetrics:()=>[{pid:12,memory:{workingSetSize:4000}}],
     configureHostResolver: v => resolvers.push(v), isReady: () => true, getLocale: () => 'en',
     whenReady: () => ({then: fn => { ready = fn; }}),
@@ -53,11 +53,11 @@ async function browser(opts = {}) {
   const policy = {askNext: u => asked.push(u), prefsFor: () => ({}), install: noop, forgetPrefs: noop, ruleForContents:()=>null, keepAliveReason:()=>null};
   const nativeImage = {createFromDataURL:u => ({isEmpty:() => false, url:u}), createFromPath:p => ({isEmpty:() => p.endsWith('none.png'), resize:() => ({toDataURL:() => 'data:' + p})})};
   const opened = [];
-  const electron = {app, session, nativeImage, shell:{openExternal:async u => { opened.push(u); if (opts.shellFails && u.includes('registeredAppMachine')) throw new Error('no'); }}, BrowserWindow:Window, nativeTheme:{}, Menu:{setApplicationMenu:noop},
+  const electron = {app, session, nativeImage, shell:{openExternal:async u => { opened.push(u); if (opts.shellFails && u.includes('registeredAppMachine')) throw new Error('no'); }}, BrowserWindow:Window, nativeTheme:{}, Menu:{setApplicationMenu:noop}, screen:{getCursorScreenPoint:() => ({x:40,y:20})},
     ipcMain:new EventEmitter(), webContents:{fromId:id=>guests.get(id)}};
   load('main/main.js', {
     fs, electron, child_process:{execFile:(_c,args,_o,done) => { const out = opts.reg?.(args[1]); done(out == null ? new Error('missing') : null, out || ''); }}, './ipc':ipc, './paths':require('../../main/paths'),
-    './security/session-policy':{createPolicy:ctx => { reg.policy = ctx; return policy; }, siteKeyOf:url=>new URL(url).hostname, siteOf:host=>host.split('.').slice(-2).join('.')}, './i18n':{startupLanguage:() => 'en'},
+    './security/session-policy':{createPolicy:ctx => { reg.policy = ctx; return policy; }, siteKeyOf:url=>new URL(url).hostname, siteOf:host=>host.split('.').slice(-2).join('.')}, './i18n':{startupLanguage:() => 'en', tl:s => s},
     './session':{startSession:noop, registerSession:o => { reg.session = o; }, windowClosed:noop},
     './updater':{startUpdater:noop}, './data/importer':{registerImporter:(_h,o) => { reg.importer = o; }},
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},
@@ -83,12 +83,17 @@ async function browser(opts = {}) {
 }
 
 test('Startup maximizes the primary window and opens external links in it', async () => {
-  const {windows:[w],app} = await browser();
+  const {windows,app} = await browser();
+  const [w] = windows;
   w.emit('ready-to-show');
   app.emit('second-instance',{},['kona','--','https://one.test','unknown.txt']);
   assert.equal(w.opts.webPreferences.nodeIntegration,false);
   assert.equal(w.maximized,true);
   assert.deepEqual(w.sent.filter(([channel]) => channel !== 'win:state'), [['win:shown'],['tab:external','https://one.test']]);
+  // "New window" from the taskbar jump list: a new window, no tab in the current one
+  const windowsBefore = windows.length;
+  app.emit('second-instance',{},['kona','--new-window']);
+  assert.equal(windows.length,windowsBefore+1);
 });
 
 test('Profile windows reuse their partition, isolate identities and protect in-use data', async () => {
@@ -298,7 +303,10 @@ test('Moving a tab validates the address and routes it to a window, a drop point
   assert.equal(adopted(second)[0],'tab:adopt');
   assert.equal(adopted(second)[1].title.length,300);
   assert.equal(await call('tab:move',{url:'kona://settings',to:{point:{x:10,y:10}}}),true);
-  assert.equal(adopted(second)[1].screenX,10);
+  assert.equal(adopted(second)[1].clientX,10);
+  // a real drag drops where the cursor is (as Electron measures it), not where the page thinks
+  assert.equal(await call('tab:move',{url:'https://m.test',to:{cursor:true,point:{x:10,y:500}}}),true);
+  assert.equal(adopted(second)[1].clientX,40);
   assert.equal(await call('tab:move',{url:'https://m.test',to:{point:{x:10,y:500}}}),true);
   assert.equal(windows.length,3);
   assert.equal(await call('tab:move',{url:'https://m.test',to:{point:{x:10,y:500},allowNew:false}}),false);
@@ -469,7 +477,8 @@ test('Windows default-browser status combines the registration, the user choice 
 
 test('Environment overrides and a second profile shape the window query and taskbar identity', async () => {
   const env = {KONA_THEME:'dark',KONA_WALLPAPER:'sunrise',KONA_USER_DATA:'x'};
-  const {windows:[w],call} = await browser({process:{env,platform:'win32',argv:['kona'],versions:{},execPath:'kona.exe'}});
+  const {windows:[w],call,app} = await browser({process:{env,platform:'win32',argv:['kona'],versions:{},execPath:'kona.exe'}});
+  assert.deepEqual(app.tasks.map((t) => [t.program,t.arguments,t.title]),[['kona.exe','--new-window','New window']]);
   assert.equal(w.query.theme,'dark');
   assert.equal(w.query.wallpaper,'sunrise');
   assert.equal(w.query.nowelcome,'1');

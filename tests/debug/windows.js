@@ -3,7 +3,8 @@
 const os = require('os'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-windows-${process.pid}`);
 require('../../main/main.js');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, screen } = require('electron');
+const { osMouse } = require('./os-mouse');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(`<title>P${req.url}</title><body style="font:20px sans-serif">page ${req.url}`); });
 const log = (...a) => console.log('R', ...a);
@@ -48,7 +49,7 @@ app.whenReady().then(async () => {
   await js(w2, `newTab('${base}/w', false); 0`); await sleep(1200);
   log('   window 2 before dragging:', await tabsOf(w2));
   // 4) real dragging in window 2: reorder and drop outside
-  w2.unmaximize(); w2.setBounds({ x: 80, y: 80, width: 1100, height: 760 }); await sleep(800);
+  w2.unmaximize(); w2.setBounds({ x: 80, y: 80, width: 1100, height: 760 }); w2.setAlwaysOnTop(true); await sleep(800);
   w2.focus(); await sleep(300);
   const rects = await js(w2, "$$('#tabs .tab:not(.leaving)').map((el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })");
   const wc2 = w2.webContents;
@@ -58,23 +59,36 @@ app.whenReady().then(async () => {
   for (let x = last.x; x > first.x - 40; x -= 15) { mv('mouseMove', x, last.y); await sleep(16); }
   mv('mouseUp', first.x - 40, last.y); await sleep(800);
   log('drag to reorder in window 2 →', await tabsOf(w2));
-  const r2 = await js(w2, "(() => { const el = $$('#tabs .tab:not(.leaving)')[0]; const r = el.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()");
-  mv('mouseDown', r2.x, r2.y);
-  for (let y = r2.y; y < r2.y + 300; y += 20) { mv('mouseMove', r2.x + 40, y); await sleep(16); }
-  log('   label visible outside the bar:', await js(w2, "!!document.querySelector('#tab-ghost')"));
-  mv('mouseUp', r2.x + 40, r2.y + 300);
-  await sleep(2500); log('   all windows:', JSON.stringify(BrowserWindow.getAllWindows().map((w) => [w.id, w.webContents.getURL().slice(-60), w.getBounds(), w.isVisible()])));
+  // real system mouse from here on: the drop reads the cursor where Windows has it
+  const mouse = osMouse();
+  log('   displays:', JSON.stringify(screen.getAllDisplays().map((d) => [d.bounds, d.scaleFactor])));
+  const tabCenter = async (w, i) => { const b = w.getContentBounds(); const r = await js(w, `(() => { const el = $$('#tabs .tab:not(.leaving)')[${i}]; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); return { x: b.x + r.x, y: b.y + r.y }; };
+  const before2 = await tabsOf(w2);
+  let a = await tabCenter(w2, 0);
+  await mouse.drag(a, { x: a.x + 40, y: a.y + 300 });
   ws = await waitWins(4); const w4 = ws.find((w) => ![w1, w2, w3].includes(w));
-  log('   window 1:', await tabsOf(w1), '· window 3:', await tabsOf(w3)); log('drop outside the bar → windows:', ws.length, '· window 2:', await tabsOf(w2), '· new window:', w4 && await tabsOf(w4));
+  const c4 = w4 && w4.getBounds();
+  log('drop outside the bar → windows:', ws.length, '· window 2:', before2, '→', await tabsOf(w2), '· new window:', w4 && await tabsOf(w4),
+    '· new window under the cursor:', !!c4 && Math.abs(c4.x - (a.x + 40 - 140)) < 4 && Math.abs(c4.y - (a.y + 300 - 22)) < 4);
 
-  // 5) drop on another window's bar (window 4 → window 2's bar)
+  // 5) real drag from window 4 onto window 2's bar: the tab goes in where it was dropped
   if (w4) {
     w4.unmaximize(); w4.setBounds({ x: 300, y: 400, width: 900, height: 600 }); await sleep(500);
-    const b2 = w2.getBounds();
     await js(w4, `newTab('${base}/z', false); 0`); await sleep(1200);
-    await js(w4, `moveTab(tabs.find((t) => t.url.endsWith('/z')), { point: { x: ${b2.x + 300}, y: ${b2.y + 20} }, allowNew: true }); 0`); await sleep(1500);
-    log('drop /z on window 2’s bar → window 4:', await tabsOf(w4), '· window 2:', await tabsOf(w2), '· windows:', wins().length);
+    w2.setAlwaysOnTop(false); w4.setAlwaysOnTop(true); w4.focus(); await sleep(400);
+    const into = await tabCenter(w2, 1); // between window 2's 1st and 2nd tabs: drop on the left half of the 2nd
+    const z = await tabCenter(w4, 1);
+    await mouse.drag(z, { x: into.x - 20, y: into.y });
+    await sleep(1800);
+    log('real drag /z onto window 2’s bar → window 4:', await tabsOf(w4), '· window 2:', await tabsOf(w2), '· /z index in window 2:', await js(w2, "tabs.findIndex((t) => t.url.endsWith('/z'))"), '· windows:', wins().length);
+    // the last tab of a window dragged onto another bar: it moves and its window closes
+    await js(w4, "while (tabs.length > 1) closeTab(tabs[0].id); 0"); await sleep(500);
+    const only = await tabCenter(w4, 0); const end = await tabCenter(w2, 0);
+    await mouse.drag(only, { x: end.x + 10, y: end.y });
+    await sleep(1800);
+    log('last tab of window 4 onto window 2 → window 4 closed:', w4.isDestroyed(), '· window 2:', await tabsOf(w2));
   }
+  mouse.close();
 
   // 6) synced favorites
   await js(w1, `bookmarks.add('${base}/fav', 'Fav'); 0`); await sleep(600);
@@ -82,7 +96,7 @@ app.whenReady().then(async () => {
   log('favorite from window 1 shows in window 2:', await js(w2, `!!bookmarks.find('${base}/fav')`));
 
   // 7) Ctrl+W on the last tab closes only the window
-  for (const w of [w3, w4].filter(Boolean)) await js(w, "while (tabs.length > 1) closeTab(tabs[1].id); shortcut('w'); 0").catch(() => {});
+  for (const w of wins().filter((w) => w !== w1 && w !== w2)) await js(w, "while (tabs.length > 1) closeTab(tabs[1].id); shortcut('w'); 0").catch(() => {});
   ws = await waitWins(2);
   log('closing the last tab closes the window → windows:', ws.length);
 

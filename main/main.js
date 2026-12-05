@@ -1,4 +1,4 @@
-const { app, BrowserWindow, nativeTheme, nativeImage, Menu, session, shell, components, ipcMain, webContents } = require('electron');
+const { app, BrowserWindow, nativeTheme, nativeImage, Menu, session, shell, components, ipcMain, webContents, screen } = require('electron');
 const path = require('path');
 const paths = require('./paths');
 const fs = require('fs');
@@ -67,11 +67,14 @@ function openTargets(list) {
   if (!w) { pendingTargets.push(...list); return; }
   for (const url of list) w.webContents.send('tab:external', url);
 }
+const NEW_WINDOW_ARG = '--new-window';
 app.on('second-instance', (_e, argv) => {
   // shortcut of an installed app (N11): opens its window (or brings it to the front)
   const appId = apps.appIdFrom(argv);
   if (appId) { launchApp(appId); return; }
   const w = focusedWin();
+  // "New window" from the taskbar jump list
+  if (argv.includes(NEW_WINDOW_ARG)) { if (app.isReady()) newWindowFrom(w); return; }
   // only app windows are open: opening Kona opens a browser window
   if (!w) { pendingTargets.push(...targetsFrom(argv)); if (app.isReady()) createWindow(); return; }
   if (w.isMinimized()) w.restore();
@@ -771,7 +774,7 @@ const attachQueues = new WeakMap();
 const attachQueue = (contents) => { if (!attachQueues.has(contents)) attachQueues.set(contents, []); return attachQueues.get(contents); };
 /**
  * Moves a tab to another window. The <webview> doesn't change windows: the tab is reborn there, with its
- * back/forward history. to: { window: id } | { point: {x, y} } (where the tab was dropped) | { newWindow: true }.
+ * back/forward history. to: { window: id } | { point: {x, y} } | { cursor: true } (where the tab was dropped) | { newWindow: true }.
  * Returns true if the tab was accepted (the source window then closes its own).
  */
 /* ───────────── Memory saver (O1) ─────────────
@@ -818,7 +821,8 @@ handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
     }
   }
   let target = null;
-  const pt = to?.point;
+  // a real drag: the cursor as Electron sees it, the same measure as getBounds (the page's screenX drifts with display scaling and several screens)
+  const pt = to?.cursor ? screen.getCursorScreenPoint() : to?.point;
   const samePart = (w) => partOfWin(w) === partOfWin(src); // tabs only between windows of the same profile (O7)
   if (Number.isInteger(to?.window)) target = windows.find((w) => alive(w) && w.id === to.window && w !== src && !privateWins.has(w) && samePart(w));
   else if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
@@ -828,7 +832,7 @@ handleUi('tab:move', (e, { wcId, url, title, to } = {}) => {
       const b = w.getBounds();
       return pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + 64;
     });
-    if (target) adopt.screenX = pt.x;
+    if (target) adopt.clientX = pt.x - target.getBounds().x;
   }
   if (target) {
     target.webContents.send('tab:adopt', adopt);
@@ -1034,6 +1038,11 @@ app.whenReady().then(async () => {
   if (appId && apps.get(appId)) await openAppWindow(apps.get(appId));
   else createWindow();
   startUpdater(focusedWin);
+  // right-click on the taskbar icon: "New window" (dev runs electron.exe, which needs the app folder first)
+  if (process.platform === 'win32') {
+    app.setUserTasks([{ program: process.execPath, arguments: `${process.defaultApp ? `"${app.getAppPath()}" ` : ''}${NEW_WINDOW_ARG}`,
+      iconPath: process.execPath, iconIndex: 0, title: i18nMain.tl('New window'), description: i18nMain.tl('New window') }]);
+  }
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
 });
 

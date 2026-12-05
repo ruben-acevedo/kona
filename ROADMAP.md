@@ -495,6 +495,7 @@ Falta, em ordem de quanto ajuda no dia a dia:
 - [ ] **D2. Barra de endereço mais inteligente.** Painel ao lado/abaixo das sugestões com informação sobre o que está digitado ou selecionado. Ideias:
   - Resumo da **Wikipedia** (a API pública de resumo não pede chave): título, foto e 2–3 linhas do verbete da sugestão selecionada.
   - Cartões rápidos: definição de palavra, conversão de moeda e unidade, fuso horário (a calculadora já existe).
+  - Do vídeo do Safari (2026-12-05): clima, rastreio de voos e prévia da Wikipedia aparecendo enquanto se digita.
   - **IA:** a seção **V** foi descontinuada em 2026-12-02; reabrir é decisão sua (modelo local ou chave própria).
   - **Privacidade:** tudo isso manda o texto digitado para fora do computador. Só pedir quando a sugestão ficar selecionada por um instante, e ter um interruptor em Configurações, como as sugestões de busca.
 - [~] **D3. Vidro escuro sobre páginas claras.** (0.5.5: desfoque de 40 para 16px e escurecimento compensado, 5,3:1 sobre branco; falta conferir o card "Personal" do site) Sobre uma página clara e lisa (card "Personal" do site), o vidro escuro vira cinza uniforme: o desfoque (40px) e o escurecimento (`brightness(.5)`) apagam o que está atrás. Testar menos desfoque ou escurecer menos, sem perder 4,5:1 no texto.
@@ -504,6 +505,17 @@ Falta, em ordem de quanto ajuda no dia a dia:
   - **Identidade do abacaxi:** o botão da barra lateral vira o abacaxi do logo, e o acento dourado do ícone entra no lugar do azul do sistema (foco, seleção, aba ativa).
   - **Abas como pílulas de cor:** cada aba ganha a cor do próprio site (a mesma da barra), e a ativa se destaca pela cor, não pela caixa.
   - **Abas verticais** como modo opcional, dentro da barra lateral que já existe.
+
+### Para discutir (escolhidos em 2026-12-05 do vídeo "Safari has quietly won the browser wars") — nada iniciado
+- [ ] **D5. Pular entre as seções das sugestões pelo teclado:** Ctrl+↑/↓ salta de um grupo para outro (abas abertas, favoritos, histórico, buscas).
+- [ ] **D6. Lupa da barra de endereço:** clicar nela mostra as buscas recentes e troca o buscador só para aquela busca.
+- [ ] **D7. Arrastar a barra de endereço:** soltar o endereço em outro app (e-mail, chat, área de trabalho) para compartilhar o link.
+- [ ] **D8. Segurar o "+":** abre a lista das abas fechadas há pouco (a mesma do Ctrl+Shift+T, até 25).
+- [ ] **D9. Selecionar várias abas** com Ctrl+clique (e Shift+clique para um intervalo) para mover, arrastar ou fechar juntas.
+- [ ] **D10. Ocultar itens que distraem:** é o **Z7**; o vídeo mostra que também some com avisos de login e paywalls e que continua oculto ao recarregar.
+- [ ] **D11. PiP que gruda nas bordas:** ao arrastar, a janela do vídeo encaixa nos cantos e bordas da tela; com uma tecla segurada (Ctrl?), fica onde for solta.
+- [ ] **D12. Aviso de queda de preço:** acompanhar um produto numa loja e avisar quando o preço baixar. Pede checar a página de tempos em tempos em segundo plano; decidir como ler o preço (dados estruturados da página) e com que frequência.
+- [ ] **D13. Transição ao acoplar uma aba numa janela:** hoje a aba aparece de uma vez na outra janela. Pensar numa animação (a aba entra na barra no ponto em que foi solta, as vizinhas abrem espaço) e, ao arrastar por cima da outra janela, mostrar onde ela vai entrar.
 
 ---
 
@@ -521,7 +533,7 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
   - **L4:** Windows Hello (mostrar/copiar/exportar senha), importação de CSV do Chrome e logins reais.
 - **Testes manuais pontuais em itens já prontos:**
   - **L1:** reprodução com Widevine na Netflix/Spotify.
-  - **N2:** arrastar abas com o mouse entre janelas/telas.
+  - **N2:** arrastar abas com o mouse entre janelas/telas. (2026-12-05: desacoplar funciona, inserir em outra janela não; correção na 0.5.10, a testar)
   - **N14:** bloqueio do Windows Defender com arquivo de teste EICAR.
   - **N20:** navegação real com leitor de tela (NVDA / Narrador).
 - **0.5.0 “Transparent Pineapple”:** tradução (**X**), texto ao vivo e destaques (**Y**), vidro mais fino, site no GitHub Pages e os ajustes da seção **Z**. Ideias para depois: **Z7–Z15** (comparação com o Safari).
@@ -530,3 +542,4 @@ Todo o código planejado está concluído e publicado: a `0.3.0` (**Q1**, **Q2a�
 - **Feito na 0.5.7:** Alt+C abre e fecha o painel de personalização, só na nova aba.
 - **Feito na 0.5.8:** fundo "From the Curation" na nova aba: fotos escolhidas a dedo (57 na estreia) que trocam a cada 10 min com um efeito de foco, servidas pelo site (`site/wallpapers/curation.json`), então novas fotos não pedem build. Processo em `docs/WALLPAPERS.md`.
 - **Feito na 0.5.9:** curadoria com 71 fotos em ordem aleatória (nova ordem a cada volta, diferente em cada instalação); crédito da foto só em texto e roda para a próxima foto; favoritos da nova aba reordenáveis ao arrastar; setas, Enter e Esc no painel do Alt+C; trocar de aba sai da tela cheia do vídeo.
+- **0.5.10 (em andamento, branch `release/0.5.10`):** painel "Aa" do Leitor com efeito ao passar o mouse nas fontes (fundo e leve deslocamento) e nos fundos (cresce com anel); "New window" no menu do ícone da barra de tarefas (`--new-window`); arrastar aba para a barra de outra janela usa a posição real do cursor (N2: o usuário só conseguia desacoplar, não inserir). Falta o teste manual no Windows.

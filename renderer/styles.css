@@ -1236,11 +1236,16 @@ body.win-fullscreen #winctl { display: none; }
 .rp-size:hover:not(:disabled) { background: var(--glass-hover); } .rp-size:disabled { opacity: .35; }
 .rp-fonts { margin: 8px 0; display: flex; flex-direction: column; }
 .rp-font { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 14.5px; color: var(--text); text-align: left; }
-.rp-font:hover { background: var(--glass-hover); }
+.rp-font { transition: background .12s, padding .18s var(--ease); }
+.rp-font:hover { background: var(--glass-press); padding-left: 11px; }
+.rp-font:active, .rp-size:active:not(:disabled) { background: var(--glass-press); filter: brightness(.9); }
 .rp-check { width: 14px; color: var(--accent-text); } .rp-check .ic { width: 14px; height: 14px; stroke-width: 2.4; }
 .rp-themes { display: flex; justify-content: space-between; padding: 2px 6px 8px; }
 .rp-theme { width: 46px; height: 46px; border-radius: 50%; font: 600 14px Georgia, serif; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-.rp-theme.on { box-shadow: 0 0 0 2.5px var(--accent); }
+.rp-theme { transition: transform .18s var(--ease), box-shadow .18s; }
+.rp-theme:hover { transform: scale(1.08); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15), 0 0 0 2px var(--glass-press), 0 4px 12px rgba(0,0,0,.3); }
+.rp-theme:active { transform: scale(.96); }
+.rp-theme.on, .rp-theme.on:hover { box-shadow: 0 0 0 2.5px var(--accent); }
 .tp-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 10px; font-size: 14px; color: var(--text); }
 .tp-ic { color: var(--accent-text); display: grid; } .tp-ic .ic { width: 18px; height: 18px; }
 .tp-langs { display: flex; align-items: center; gap: 8px; padding: 0 6px 12px; font-size: 13px; color: var(--text); }
@@ -1308,6 +1313,7 @@ body.win-fullscreen #winctl { display: none; }
 .tab.dragging { transition: none; z-index: 5; cursor: grabbing; }
 .tab.detaching { opacity: 0.35; }
 body.tab-dragging, body.tab-dragging * { cursor: grabbing !important; user-select: none; }
+body.tab-pressed #views webview.active { pointer-events: none; } /* pages ignore the mouse while a tab is held (see windows.js) */
 #tab-ghost {
   position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none;
   display: flex; align-items: center; gap: 8px; max-width: 240px; height: 36px; padding: 0 14px;

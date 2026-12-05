@@ -11,7 +11,7 @@ function tabDropIndex(x, skip = null) {
 }
 
 /**
- * Takes the tab to another window. to: { window: id } | { newWindow: true } | { point: {x, y}, allowNew }.
+ * Takes the tab to another window. to: { window: id } | { newWindow: true } | { point: {x, y}, allowNew } | { cursor: true, allowNew } (dropped where the mouse is).
  * The tab leaves this window only after the other one accepted it.
  */
 async function moveTab(t, to) {
@@ -52,6 +52,9 @@ $('#tabs').addEventListener('pointerdown', (e) => {
   if (!t) return;
   const r = el.getBoundingClientRect();
   Object.assign(tabDrag, { t, el, startX: e.clientX, startY: e.clientY, grabX: e.clientX - r.left, on: false, out: false, pointer: e.pointerId });
+  // from the press on, pages ignore the mouse: a <webview> under the pointer would take the moves and
+  // the release (pointer capture doesn't reach across it), and the drop would never happen
+  document.body.classList.add('tab-pressed');
 });
 
 addEventListener('pointermove', (e) => {
@@ -59,7 +62,7 @@ addEventListener('pointermove', (e) => {
   if (!d.t || e.pointerId !== d.pointer) return;
   if (!d.on) {
     if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_START) return;
-    if (!tabs.includes(d.t)) { d.t = null; return; }
+    if (!tabs.includes(d.t)) { d.t = null; document.body.classList.remove('tab-pressed'); return; }
     d.on = true;
     if (d.el.contains(document.activeElement)) document.activeElement.blur(); // dragging doesn't edit the address
     getSelection()?.removeAllRanges();
@@ -102,6 +105,7 @@ function moveGhost(x, y) { if (ghostEl) ghostEl.style.transform = `translate(${x
 function endTabDrag(e, cancel = false) {
   const d = tabDrag;
   if (!d.t || (e && e.pointerId !== d.pointer)) return;
+  document.body.classList.remove('tab-pressed');
   const { t, el, on, out } = d;
   tabDrag.t = null;
   tabDrag.on = false;
@@ -114,7 +118,7 @@ function endTabDrag(e, cancel = false) {
   el.style.transform = '';
   if (cancel || !out) { if (t.pinned) library.savePinned(); library.onTabsChanged(); return; }
   // point on screen: window position + position in the window (the window has no frame)
-  moveTab(t, { point: { x: window.screenX + e.clientX, y: window.screenY + e.clientY }, allowNew: tabs.length > 1 });
+  moveTab(t, { cursor: true, allowNew: tabs.length > 1 });
 }
 addEventListener('pointerup', (e) => endTabDrag(e));
 addEventListener('pointercancel', (e) => endTabDrag(e, true));
@@ -122,6 +126,7 @@ addEventListener('click', (e) => { if (tabDrag.justDragged && e.target.closest?.
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !tabDrag.on || !tabDrag.t) return;
   e.stopPropagation();
+  document.body.classList.remove('tab-pressed');
   const { el } = tabDrag;
   tabDrag.t = null;
   tabDrag.on = false;

@@ -40,6 +40,19 @@ app.whenReady().then(async () => {
   await js(`document.querySelector('#tabs .tab.active .aabtn').click(); 0`); await sleep(600);
   log('panel:', await js(`[...document.querySelectorAll('#reader-pop .rp-font')].map((b) => b.textContent.trim()).join(', ') + ' · backgrounds: ' + [...document.querySelectorAll('#reader-pop .rp-theme')].map((b) => b.title).join(', ')`));
   await shot('options.png');
+  // hover: a font row gets a background and slides; a background circle grows. Real mouse moves (sendInputEvent).
+  const hoverCheck = async (sel) => {
+    const c = await js(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
+    const before = await js(`(() => { const s = getComputedStyle(document.querySelector('${sel}')); return s.backgroundColor + '|' + s.paddingLeft + '|' + s.transform; })()`);
+    wc.sendInputEvent({ type: 'mouseMove', x: c.x, y: c.y }); await sleep(400);
+    const after = await js(`(() => { const s = getComputedStyle(document.querySelector('${sel}')); return s.backgroundColor + '|' + s.paddingLeft + '|' + s.transform; })()`);
+    return { changed: before !== after, before, after };
+  };
+  log('hover font row:', JSON.stringify(await hoverCheck('#reader-pop [data-font="palatino"]')));
+  await shot('hover-font.png');
+  log('hover background circle:', JSON.stringify(await hoverCheck('#reader-pop [data-theme-r="sepia"]')));
+  await shot('hover-theme.png');
+  wc.sendInputEvent({ type: 'mouseMove', x: 5, y: 400 }); await sleep(300);
   await js(`document.querySelector('#reader-pop [data-theme-r="sepia"]').click(); 0`); await sleep(300);
   await js(`document.querySelector('#reader-pop [data-font="georgia"]').click(); 0`); await sleep(300);
   await js(`document.querySelector('#reader-pop [data-size="1"]').click(); 0`); await sleep(400);

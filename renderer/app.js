@@ -1675,13 +1675,13 @@ api?.on('shortcut', ({ key, shift, alt }) => {
 });
 api?.on('tab:open', (url) => newTab(url, false));
 // Several windows: tab coming from another window (dragged, "move to", Ctrl+N with a link)
-api?.on('tab:adopt', ({ url, title, restore, screenX, fresh: forNewWindow }) => {
+api?.on('tab:adopt', ({ url, title, restore, clientX, fresh: forNewWindow }) => {
   if (typeof url !== 'string') return;
   // window opened for this tab: the arriving tab replaces the empty new tab
   const a = active();
   const fresh = forNewWindow && tabs.length === 1 && a?.url === START && !a.wv;
   let index = tabs.indexOf(a) + 1;
-  if (Number.isFinite(screenX) && typeof tabDropIndex === 'function') index = tabDropIndex(screenX - window.screenX);
+  if (Number.isFinite(clientX) && typeof tabDropIndex === 'function') index = tabDropIndex(clientX);
   const t = makeTab(url, { title, index });
   if (restore) t.restore = restore;
   if (fresh) replaceTabs(tabs.filter((x) => x !== a));
