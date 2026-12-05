@@ -12,7 +12,7 @@
   /* floating panels (sidebar, menus, popups): see-through like Safari's, the page shows blurred behind */
   --panel: rgba(250, 250, 252, 0.5);
   --panel-sheet: rgba(250, 250, 252, 0.8); /* sheets sit over the dimmed page: denser, so grey text still passes 4.5:1 */
-  --panel-blur: blur(40px) saturate(190%);
+  --panel-blur: blur(16px) saturate(190%); /* as light as the dark theme's: shapes and colors show through */
   --glass-hover: rgba(0, 0, 0, 0.05);
   --glass-press: rgba(0, 0, 0, 0.09);
   --stroke: rgba(0, 0, 0, 0.07);
@@ -41,7 +41,7 @@
   --text-3: rgba(235, 235, 245, 0.45);
   --glass: rgba(60, 60, 66, 0.42);
   --glass-strong: rgba(44, 44, 48, 0.9); /* opaque enough for secondary text to pass 4.5:1 over a white page */
-  --panel: rgba(84, 84, 94, 0.38); --panel-sheet: var(--panel); --panel-blur: blur(40px) saturate(220%) brightness(.5); /* a light tint, so the panel reads as glass even over a dark page; the blur dims the page so white text keeps about 5:1 even over white */
+  --panel: rgba(84, 84, 94, 0.18); --panel-sheet: var(--panel); --panel-blur: blur(16px) saturate(220%) brightness(.44); /* a light blur, so what's behind keeps its shapes and colors; the dimming carries the contrast: white text keeps 5.3:1 even over a white page (measured) */
   --glass-hover: rgba(255, 255, 255, 0.08);
   --glass-press: rgba(255, 255, 255, 0.14);
   --stroke: rgba(255, 255, 255, 0.08);
@@ -1614,3 +1614,32 @@ button.lic-head:hover { background: var(--glass-hover); }
 
 /* Who asks Windows for less transparency gets solid panels */
 @media (prefers-reduced-transparency: reduce) { :root { --panel: var(--glass-strong); --panel-sheet: var(--glass-strong); } }
+
+/* ───────────── Toolbar buttons: loose icons (ROADMAP D4) ─────────────
+   No capsules around the buttons, on sites and on the new tab alike; the tabs and the address bar keep their look.
+   The sidebar button is the Kona pineapple, in color: on hover it sways and a glint crosses it. */
+#toolbar .group, body.on-start:not(.ov-open):not(.private) #toolbar .group { background: none; border: none; box-shadow: none; backdrop-filter: none; }
+#btn-sidebar { position: relative; }
+#btn-sidebar .ic { display: none; }
+#btn-sidebar::before, #btn-sidebar::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; pointer-events: none;
+  transform-origin: 50% 85%; /* sways from the base, like a plant */
+}
+#btn-sidebar::before { background: url(pineapple.svg) center / contain no-repeat; }
+/* the glint: a band of light crossing the fruit, cut to the pineapple's shape */
+#btn-sidebar::after {
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .9) 50%, transparent 62%) 150% 0 / 300% 100% no-repeat;
+  -webkit-mask: url(pineapple.svg) center / contain no-repeat; mask: url(pineapple.svg) center / contain no-repeat; opacity: 0;
+}
+#btn-sidebar:is(:hover, :focus-visible)::before { animation: pine-sway .7s cubic-bezier(.36, .07, .19, .97) both; }
+#btn-sidebar:is(:hover, :focus-visible)::after { animation: pine-sway .7s cubic-bezier(.36, .07, .19, .97) both, pine-glint .75s .08s ease-out; }
+#btn-sidebar:active::before, #btn-sidebar:active::after { transform: scale(.94); }
+@keyframes pine-sway {
+  0% { transform: rotate(0) scale(1); } 25% { transform: rotate(-10deg) scale(1.12); } 50% { transform: rotate(8deg) scale(1.12); }
+  75% { transform: rotate(-4deg) scale(1.1); } 100% { transform: rotate(0) scale(1.08); }
+}
+@keyframes pine-glint { from { opacity: 1; background-position: 150% 0; } to { opacity: 1; background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { #btn-sidebar:is(:hover, :focus-visible)::before, #btn-sidebar:is(:hover, :focus-visible)::after { animation: none; } }
+/* the pineapple's gold as the toolbar's accent */
+#toolbar { --accent: #f2a516; --accent-text: #f5b335; }
+#toolbar.tone-light, :root:not([data-theme="dark"]) #toolbar:not(.tone-dark) { --accent-text: #a86400; }
