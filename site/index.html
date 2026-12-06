@@ -90,9 +90,16 @@
 
   .shot { display: block; width: 100%; height: auto; border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--glass-border); }
 
-  .hero { padding: 110px 0 0; text-align: center; }
-  .hero .icon { width: 96px; height: 96px; border-radius: 22px; box-shadow: var(--shadow); margin-bottom: 28px; }
-  .hero h1 + p { font-size: clamp(30px, 5vw, 52px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 0; }
+  /* the name, as big as the page allows, with the pineapple where a ® would sit; the pitch under it on the right */
+  .hero { display: grid; grid-template-columns: auto minmax(300px, 460px); justify-content: space-between; align-items: end; gap: 30px 40px; padding: 70px 0 0; text-align: left; }
+  .hero h1 { display: flex; align-items: flex-start; font-size: clamp(120px, 25vw, 400px); font-weight: 650; letter-spacing: -.07em; line-height: .8; margin-left: -.04em; }
+  .hero h1 .word { padding: 0 .05em .1em 0; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero h1 .icon { width: .2em; height: .2em; margin: .06em 0 0 .06em; border-radius: 22%; box-shadow: var(--shadow); }
+  .hero-side { padding-bottom: 2.4vw; }
+  .hero-side > p.grad { margin: 0; font-size: clamp(26px, 2.6vw, 34px); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
+  .hero-side .sub { margin: 14px 0 0; font-size: 19px; }
+  .hero-side .ctas { justify-content: flex-start; gap: 14px; margin-top: 26px; }
+  @media (max-width: 1200px) { .hero { grid-template-columns: 1fr; } .hero-side { padding-bottom: 0; } }
   section { padding: 150px 0 0; }
 
   /* Bento */
@@ -429,8 +436,8 @@
 
 <main id="main" class="wrap">
   <div class="hero" id="top">
-    <img class="icon reveal" src="img/icon.svg" alt="" />
-    <h1 class="reveal">Kona</h1>
+    <h1 class="reveal"><span class="word">Kona</span><img class="icon" src="img/icon.svg" alt="" /></h1>
+    <div class="hero-side">
     <p class="grad reveal" data-i18n="tag">Beautiful design. Improved productivity.</p>
     <p class="sub reveal" data-i18n="lead">A light, beautiful browser for Windows, with the calm of a well-designed interface and tools made for what you really need.</p>
     <div class="ctas reveal">
@@ -438,6 +445,7 @@
       <a class="more" href="#features" data-i18n="more">Take a look</a>
     </div>
     <p class="meta reveal"><span class="version"></span><span data-i18n="meta">Free and open source · Windows 10 and 11, 64-bit</span></p>
+    </div>
   </div>
   <div class="pin hero-pin" data-scrub>
     <div class="pin-stick tilt reveal">
