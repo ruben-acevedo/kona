@@ -159,8 +159,7 @@ const omnibox = {
   },
   askCompletion(q, list) {
     // not for texts that already have their own answer (a word's meaning, a clock, a rate, a conversion, the weather)
-    const own = defineQuery(q) || timeQuery(q) || currencyQuery(q) || unitAnswer(q) || weatherQuery(q) || calcAnswer(q) || flightQuery(q);
-    const s = this.smartOn() && q.length >= 3 && !own && !INTENT_HINT.test(q) && this.completionOf(q, list);
+    const s = this.smartOn() && q.length >= 3 && !hasOwnAnswer(q) && !INTENT_HINT.test(q) && this.completionOf(q, list);
     if (s) this.ask(this.wiki, 'completionTimer', s, () => api?.smartWiki?.(s, wikiLang()) ?? Promise.resolve(null), q, 0);
   },
 
@@ -433,14 +432,14 @@ const omnibox = {
     if (found) { this.lastWiki = found; return found; }
     // still typing: the last summary stays (dimmed) until the answer for the new text arrives, so the panel doesn't blink
     const done = this.completionOf(typed);
-    const waiting = (this.wikiAsking === typed && !this.wiki.has(typed)) || (!!done && !this.wiki.has(done));
+    const waiting = !hasOwnAnswer(typed) && ((this.wikiAsking === typed && !this.wiki.has(typed)) || (!!done && !this.wiki.has(done)));
     return waiting && this.lastWiki ? { ...this.lastWiki, loading: true } : null;
   },
   paintPreview() {
     const it = this.items[this.sel];
     // a search asks for the Wikipedia summary of its text after a short pause
     const text = it && it.kind === 'search' ? (it.query || it.text || '').trim() : '';
-    if (text && this.smartOn() && !this.wiki.has(text.toLowerCase()) && text.length >= 3 && !calcAnswer(text) && !currencyQuery(text) && !unitAnswer(text)) {
+    if (text && this.smartOn() && !this.wiki.has(text.toLowerCase()) && text.length >= 3 && !hasOwnAnswer(text)) {
       this.ask(this.wiki, 'pvTimer', text, () => api?.smartWiki?.(text, wikiLang()) ?? Promise.resolve(null), null, 250);
     }
     const wiki = this.pvWiki();
@@ -696,6 +695,8 @@ function previewHtml(it, wiki) {
     <div class="pv-desc">${escapeHtml(tl('{engine} Search', { engine: engine().name }))}</div>`;
 }
 // how-to and shopping searches: no summary for the completion either (the main process has the full rule)
+/** Texts with an answer of their own (a meaning, a clock, a rate, a conversion, the weather, a sum, a flight): no Wikipedia panel for them. */
+const hasOwnAnswer = (q) => !!(defineQuery(q) || timeQuery(q) || currencyQuery(q) || unitAnswer(q) || weatherQuery(q) || calcAnswer(q) || flightQuery(q));
 const INTENT_HINT = /^(?:how\s|como\s|c[oó]mo\s|comprar|buy|best\s|melhor|why\s|por\s*qu)/i;
 /** Wikidata facts as label/value rows, dates and numbers in the UI language. */
 function factsHtml(f) {

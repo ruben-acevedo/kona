@@ -48,6 +48,12 @@ app.whenReady().then(async () => {
     await type('100 usd em brl'); await sleep(1500);
     check('no panel without one', !(await js("document.getElementById('omnibox').classList.contains('om-wide')")));
     await shot('narrow');
+    // a rate or a clock never keeps (or brings) a Wikipedia panel, even when the search engine completes the text
+    await type('kona coffee'); await sleep(2500);
+    await type('100 dollars in euros'); await sleep(3000);
+    check('a rate after a summary drops the panel', !(await js("document.getElementById('omnibox').classList.contains('om-wide')")));
+    await type('time in tokyo'); await sleep(3000);
+    check('"time in tokyo" brings no Wikipedia panel', !(await js("document.getElementById('omnibox').classList.contains('om-wide')")), await js("document.querySelector('.om-pv .pv-title')?.textContent || ''"));
     // half typed: the search engine's first suggestion says who is meant
     await type('abel fer'); await sleep(3500);
     const half = await js("document.getElementById('omnibox').classList.contains('om-wide') ? document.querySelector('.om-pv .pv-title')?.textContent : null");
