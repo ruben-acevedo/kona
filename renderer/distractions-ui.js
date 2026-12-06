@@ -38,7 +38,7 @@ function hideBar() {
 function paintHideBar() {
   const bar = hideBar();
   bar.querySelector('.hb-text').textContent = hiding.count
-    ? tl('{n} hidden · click more items, or Esc to finish', { n: hiding.count })
+    ? tln(hiding.count, '{n} item hidden · click more, or Esc to finish', '{n} items hidden · click more, or Esc to finish')
     : tl('Click the items you want to hide on this page');
   bar.querySelector('.hb-undo').hidden = !hiding.count;
 }

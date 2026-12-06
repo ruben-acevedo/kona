@@ -139,7 +139,7 @@ module.exports = [
     const gone = settings.hiddenItems['news.test'];
     const internal = hideMenuItems(newTab('kona://settings', false)).length;
     return [before, ...first, saved, text, afterUndo, [...applied], ...ended, menu, gone ?? null, internal];
-  }, [['Hide distracting items…'], 'Click the items you want to hide on this page', true, true, ['#ad', '.promo'], '3 hidden · click more items, or Esc to finish', ['.promo'], ['.promo'], false, false, ['Hide distracting items…', 'Show hidden items (1)'], null, 0]],
+  }, [['Hide distracting items…'], 'Click the items you want to hide on this page', true, true, ['#ad', '.promo'], '3 items hidden · click more, or Esc to finish', ['.promo'], ['.promo'], false, false, ['Hide distracting items…', 'Show hidden items (1)'], null, 0]],
   ['Private windows hide items only on the open page', async () => {
     settings.hiddenItems = {};
     const priv = library.isPrivate; library.isPrivate = () => true;
@@ -150,7 +150,7 @@ module.exports = [
     await stopHiding(false);
     library.isPrivate = priv;
     return [kept ?? null, $('#hide-bar .hb-text').textContent];
-  }, [null, '1 hidden · click more items, or Esc to finish']],
+  }, [null, '1 item hidden · click more, or Esc to finish']],
   ['A product page shows the price tag, tracking keeps it and a cheaper price is told', async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     settings.priceWatch = []; settings.priceAlerts = true;
