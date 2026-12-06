@@ -859,6 +859,7 @@ function linkDragStart(e, t) {
 function go(t, choice) {
   // the answer to a calculation: copies the result
   if (choice.kind === 'calc') { copyText(choice.value); return; }
+  if (choice.copy) { copyText(choice.copy); return; } // exchange rates and clocks: their value
   // "Switch to tab": the tab that was already open (in this window or another)
   if (choice.kind === 'tab') {
     if (choice.winId != null) api?.focusTab(choice.winId, choice.tabId);

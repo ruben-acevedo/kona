@@ -29,6 +29,12 @@ app.whenReady().then(async () => {
     check('Wikipedia summary inside the list', !!wiki && wiki.text.includes('Albert Einstein'), wiki);
     check('its picture loads', !!wiki && wiki.img > 0, wiki?.img);
     await shot('wiki');
+    // any subject, in whichever edition has it (Fabio Akita is only in Portuguese), and by a redirect name
+    for (const [q, want] of [['fabio akita', 'Fabio Akita'], ['akitaonrails', 'Fabio Akita'], ['machado de assis', 'Machado de Assis'], ['taylor swift', 'Taylor Swift']]) {
+      await type(q); await sleep(2500);
+      const t = await js("document.querySelector('#omnibox .om-wiki')?.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80) || null");
+      check(`Wikipedia: "${q}"`, !!t && t.includes(want), t);
+    }
     // the weather for a place, and with no place (the computer's city)
     for (const q of ['weather honolulu', 'clima em São Paulo', 'weather', 'clima']) {
       await type(q); await sleep(2500);

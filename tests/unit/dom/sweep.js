@@ -281,7 +281,11 @@ module.exports.push(...[
 ].map(([id, setup, tolerate]) => forced(id, setup, tolerate)));
 
 // What was typed in the address bar stays with its tab only when leaving for another tab (R1 in the field bugs)
-module.exports.push(['Address bar text stays with its tab when switching away, and is not kept after a click on the page', () => {
+module.exports.push(['Address bar text stays with its tab when switching away (or to another app), and is not kept after a click on the page', () => {
+  // the test window never has the system focus: it is given one, as the window someone is typing in
+  const hasFocus = document.hasFocus;
+  let windowFocused = true;
+  document.hasFocus = () => windowFocused;
   // a window without focus doesn't fire focus/blur: send the event only when the browser didn't
   const fire = (el, type) => { let n = 0; const c = () => n++; el.addEventListener(type, c); el[type](); el.removeEventListener(type, c); if (!n) { el.dispatchEvent(new FocusEvent(type)); el.dispatchEvent(new FocusEvent(type === 'focus' ? 'focusin' : 'focusout', { bubbles: true })); } };
   const type = (text) => { const el = $('#tabs .tab.active input'); fire(el, 'focus'); el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); return el; };
@@ -296,8 +300,14 @@ module.exports.push(['Address bar text stays with its tab when switching away, a
   const restored = back.value;
   fire(back, 'blur'); // still the active tab (a click on the page): reverts, keeps nothing
   const afterClick = [first.draft, back.value];
-  return [kept, restored, afterClick[0], afterClick[1], second.draft];
-}, ['half a sea', 'half a sea', null, 'one.test', null]]);
+  // Alt+Tab to another app while typing: the text waits for the return
+  type('still typing');
+  windowFocused = false;
+  fire($('#tabs .tab.active input'), 'blur');
+  const away = first.draft;
+  document.hasFocus = hasFocus;
+  return [kept, restored, afterClick[0], afterClick[1], second.draft, away];
+}, ['half a sea', 'half a sea', null, 'one.test', null, 'still typing']]);
 
 // The context menu stays at the click, opens to the other side near an edge, and slides only when neither side fits (R2)
 module.exports.push(['Context menu placement stays beside the click and inside the window', () => [

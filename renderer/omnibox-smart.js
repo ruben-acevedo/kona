@@ -187,3 +187,97 @@ function weatherLook(code, day = true) {
 }
 /** Wikipedia edition for the UI language. */
 const wikiLang = () => (i18n.lang === 'pt-BR' ? 'pt' : i18n.lang === 'es' ? 'es' : 'en');
+
+/* ───────────── More answers: currency, units, time in a place, word meanings ─────────────
+   Only patterns here; units are worked out on the spot, the rest is asked in the main process
+   (Frankfurter for rates, Open-Meteo for the place's time zone, Wiktionary for meanings). */
+const CURRENCY_WORDS = {
+  USD: ['usd', 'us$', '$', 'dolar', 'dolares', 'dollar', 'dollars', 'dolar americano'],
+  BRL: ['brl', 'r$', 'real', 'reais', 'reales'],
+  EUR: ['eur', '€', 'euro', 'euros'],
+  GBP: ['gbp', '£', 'libra', 'libras', 'pound', 'pounds', 'libra esterlina'],
+  JPY: ['jpy', '¥', 'iene', 'ienes', 'yen', 'yenes'],
+  CAD: ['cad', 'dolar canadense', 'canadian dollar'], AUD: ['aud', 'dolar australiano', 'australian dollar'],
+  CHF: ['chf', 'franco suico', 'swiss franc'], CNY: ['cny', 'yuan', 'iuane', 'renminbi'], MXN: ['mxn', 'peso mexicano', 'pesos mexicanos'],
+  ARS: ['ars', 'peso argentino', 'pesos argentinos'], INR: ['inr', 'rupia', 'rupee', 'rupees'], KRW: ['krw', 'won'],
+  SEK: ['sek'], NOK: ['nok'], DKK: ['dkk'], PLN: ['pln', 'zloty'], TRY: ['try', 'lira turca'], ZAR: ['zar', 'rand'],
+};
+const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const currencyOf = (w) => Object.keys(CURRENCY_WORDS).find((c) => CURRENCY_WORDS[c].includes(plain(w).replace(/\s+/g, ' '))) || null;
+/** The local currency (from the system language's region), for "dólar hoje". */
+function localCurrency() {
+  // the computer's time zone says where it is better than the UI language (an English UI in Brazil is common)
+  const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
+  const byZone = /^America\/(Sao_Paulo|Fortaleza|Recife|Bahia|Belem|Maceio|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Araguaina|Santarem|Noronha)$/.test(tz) ? 'BRL'
+    : tz === 'Europe/London' ? 'GBP' : tz === 'Asia/Tokyo' ? 'JPY' : /^America\/(Mexico_City|Monterrey|Cancun|Tijuana)$/.test(tz) ? 'MXN'
+      : /^America\/(Argentina\/.+|Buenos_Aires)$/.test(tz) ? 'ARS' : /^Europe\/(Lisbon|Madrid|Paris|Berlin|Rome|Amsterdam|Brussels|Vienna|Dublin|Helsinki|Athens)$/.test(tz) ? 'EUR' : '';
+  if (byZone) return byZone;
+  const region = (navigator.language || '').split('-')[1] || '';
+  return { BR: 'BRL', US: 'USD', GB: 'GBP', JP: 'JPY', CA: 'CAD', AU: 'AUD', CH: 'CHF', CN: 'CNY', MX: 'MXN', AR: 'ARS', IN: 'INR', KR: 'KRW' }[region]
+    || (/^(PT|ES|FR|DE|IT|NL|BE|AT|IE|FI|GR)$/.test(region) ? 'EUR' : 'USD');
+}
+/** A typed number, with a decimal comma in the languages that use it. */
+function amountOf(t) {
+  if (!t) return 1;
+  let x = t.replace(/\s/g, '');
+  x = i18n.lang !== 'en' ? x.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.') : x.replace(/,(?=\d{3}(\D|$))/g, '');
+  const n = Number(x);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+const TO = '(?:em|in|to|para|en|a|=|→|->)';
+/** "100 usd em brl", "50 euros to dollars", "dólar hoje", "cotação do euro" → { amount, from, to }. */
+function currencyQuery(text) {
+  const s = plain(text).replace(/\s+/g, ' ');
+  if (s.length > 60) return null;
+  let m = new RegExp(`^([\\d.,]+)?\\s*([a-z$€£¥ ]+?)\\s+${TO}\\s+([a-z$€£¥ ]+)$`).exec(s);
+  if (m) {
+    const from = currencyOf(m[2]), to = currencyOf(m[3]), amount = amountOf(m[1]);
+    return from && to && from !== to && amount ? { amount, from, to } : null;
+  }
+  m = /^(?:cotacao\s+(?:do|da|de)\s+|cambio\s+(?:do|da|de|del)\s+)?([\d.,]+\s*)?([a-z$€£¥ ]+?)(?:\s+(?:hoje|hoy|today|agora))?$/.exec(s);
+  if (!m || !/(cotacao|cambio|hoje|hoy|today|agora|\d)/.test(s)) return null;
+  const from = currencyOf(m[2]), to = localCurrency(), amount = amountOf(m[1]?.trim());
+  return from && amount ? { amount, from, to: from === to ? (to === 'USD' ? 'EUR' : 'USD') : to } : null;
+}
+// units: factor to the category's base (metre, kilogram, litre, m/s); temperatures apart
+const UNITS = {
+  length: { km: 1000, m: 1, cm: 0.01, mm: 0.001, mi: 1609.344, milha: 1609.344, milhas: 1609.344, mile: 1609.344, miles: 1609.344, ft: 0.3048, pe: 0.3048, pes: 0.3048, feet: 0.3048, foot: 0.3048, in: 0.0254, pol: 0.0254, polegada: 0.0254, polegadas: 0.0254, inch: 0.0254, inches: 0.0254, yd: 0.9144, jarda: 0.9144, jardas: 0.9144, yard: 0.9144, yards: 0.9144 },
+  mass: { kg: 1, g: 0.001, mg: 1e-6, t: 1000, lb: 0.45359237, lbs: 0.45359237, libra: 0.45359237, libras: 0.45359237, pound: 0.45359237, pounds: 0.45359237, oz: 0.028349523, onca: 0.028349523, oncas: 0.028349523, ounce: 0.028349523, ounces: 0.028349523 },
+  volume: { l: 1, litro: 1, litros: 1, liter: 1, liters: 1, ml: 0.001, gal: 3.785411784, galao: 3.785411784, galoes: 3.785411784, gallon: 3.785411784, gallons: 3.785411784, 'fl oz': 0.0295735, xicara: 0.24, xicaras: 0.24, cup: 0.24, cups: 0.24 },
+  speed: { 'km/h': 1 / 3.6, kmh: 1 / 3.6, mph: 0.44704, 'm/s': 1, kn: 0.514444, no: 0.514444, nos: 0.514444, knots: 0.514444 },
+  temp: { c: 'C', '°c': 'C', celsius: 'C', f: 'F', '°f': 'F', fahrenheit: 'F', k: 'K', kelvin: 'K' },
+};
+const unitOf = (u) => { const k = plain(u); for (const [cat, t] of Object.entries(UNITS)) if (k in t) return { cat, k, f: t[k] }; return null; };
+/** "10 km em milhas", "70 f to c", "5 ft in cm" → { text: "16,09 km", sub: "10 mi" }, worked out here. */
+function unitAnswer(text) {
+  const m = new RegExp(`^(-?[\\d.,]+)\\s*([a-z°/ ]+?)\\s+${TO}\\s+([a-z°/ ]+)$`).exec(plain(text).replace(/\s+/g, ' '));
+  if (!m) return null;
+  const a = unitOf(m[2]), b = unitOf(m[3]);
+  const neg = m[1].startsWith('-'), n = amountOf(m[1].replace(/^-/, ''));
+  if (!a || !b || a.cat !== b.cat || a.k === b.k || n == null) return null;
+  const v = neg ? -n : n;
+  let out;
+  if (a.cat === 'temp') {
+    const c = a.f === 'C' ? v : a.f === 'F' ? (v - 32) * 5 / 9 : v - 273.15;
+    out = b.f === 'C' ? c : b.f === 'F' ? c * 9 / 5 + 32 : c + 273.15;
+  } else out = (v * a.f) / b.f;
+  const fmt = (x) => x.toLocaleString(i18n.locale, { maximumFractionDigits: Math.abs(x) < 1 ? 4 : 2 });
+  const unit = (u) => (u.cat === 'temp' ? `°${u.f}` : u.k);
+  return { value: fmt(out), text: `${fmt(out)} ${unit(b)}`, sub: `${fmt(v)} ${unit(a)}` };
+}
+/** "hora em Tóquio", "time in Tokyo", "que horas são em Lisboa" → { place }; "tokyo time" → { place, big }
+ * (big: only a large city counts, so "first time" isn't taken for a village called First). */
+function timeQuery(text) {
+  const s = String(text || '').trim().replace(/\s+/g, ' ');
+  if (s.length < 6 || s.length > 70) return null;
+  const m = /^(?:time|hora|horas|hor[aá]rio|que horas s[aã]o|qu[eé] hora es|what time is it)\s+(?:in|em|no|na|en|de|at)\s+(.+)$/i.exec(s);
+  const loose = !m && /^(.+?)\s+(?:local\s+)?time(?:\s+now)?$/i.exec(s);
+  const place = (m || loose)?.[1]?.replace(/[?!.]+$/, '').trim();
+  return place && place.length >= 2 ? { place, big: !!loose } : null;
+}
+/** "define saudade", "significado de saudade", "o que significa saudade" → the word (up to three words). */
+function defineQuery(text) {
+  const m = /^(?:define|definition of|meaning of|what does (.+?) mean|defini[cç][aã]o de|significado de|o que significa|qu[eé] significa|definici[oó]n de)\s*(.*)$/i.exec(String(text || '').trim());
+  const w = (m?.[1] || m?.[2] || '').replace(/[?!.]+$/, '').trim();
+  return w && w.split(/\s+/).length <= 3 && w.length <= 40 ? w : null;
+}

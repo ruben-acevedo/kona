@@ -55,7 +55,7 @@ function smartMain(responses, env = {}) {
     asked.push({ url, opts });
     const hit = Object.entries(responses).find(([k]) => url.includes(k));
     if (!hit) throw new Error('offline');
-    return { ok: hit[1] !== 404, json: async () => hit[1] };
+    return { ok: hit[1] !== 404, status: hit[1] === 404 ? 404 : 200, json: async () => hit[1] };
   } };
   const electron = { session: { fromPartition: (p) => { assert.equal(p, 'kona-suggest'); return ses; } }, app: { getLocale: () => 'pt-BR', getSystemLocale: () => env.locale || 'pt-BR' } };
   const mod = load('main/features/smart-answers.js', { electron, '../ipc': ipc }, { process: { env: {} }, AbortSignal });
@@ -68,15 +68,45 @@ test('Wikipedia card: matching title only, safe links and images, no cookies', a
     thumbnail: { source: 'https://upload.wikimedia.org/a.jpg' }, content_urls: { desktop: { page: 'https://pt.wikipedia.org/wiki/Albert_Einstein' } } };
   const { call, asked } = smartMain({ 'search/title': { pages: [{ title: 'Albert Einstein', key: 'Albert_Einstein' }] }, 'page/summary/Albert_Einstein': summary });
   const card = await call('smart:wiki', 'einstein', 'pt');
-  assert.deepEqual(card, { title: 'Albert Einstein', description: 'physicist', extract: 'German-born theoretical physicist.', thumb: 'https://upload.wikimedia.org/a.jpg', url: 'https://pt.wikipedia.org/wiki/Albert_Einstein' });
+  assert.deepEqual(card, { lang: 'pt', qid: '', title: 'Albert Einstein', description: 'physicist', extract: 'German-born theoretical physicist.', thumb: 'https://upload.wikimedia.org/a.jpg', url: 'https://pt.wikipedia.org/wiki/Albert_Einstein', others: [] });
   assert.ok(asked.every((a) => a.opts.credentials === 'omit'));
-  assert.match(asked[0].url, /^https:\/\/pt\.wikipedia\.org\/w\/rest\.php\/v1\/search\/title\?q=einstein&limit=1$/);
-  // an unknown language falls back to English; bad input asks nothing
+  assert.match(asked[0].url, /^https:\/\/pt\.wikipedia\.org\/w\/rest\.php\/v1\/search\/title\?q=einstein&limit=5$/);
+  // an unknown language asks the system's edition and English; bad input asks nothing
+  const before = asked.length;
   await call('smart:wiki', 'einstein', 'xx');
-  assert.match(asked.at(-2).url, /^https:\/\/en\.wikipedia\.org\//);
+  assert.deepEqual(asked.slice(before, before + 2).map((a) => a.url.slice(0, 26)), ['https://pt.wikipedia.org/w', 'https://en.wikipedia.org/w']);
   const n = asked.length;
   for (const q of ['', '   ', 42, 'x'.repeat(121)]) assert.equal(await call('smart:wiki', q, 'en'), null);
   assert.equal(asked.length, n);
+});
+
+test('Wikipedia card comes from another edition when the UI one has no article (Fabio Akita only in Portuguese)', async () => {
+  const summary = { type: 'standard', title: 'Fabio Akita', extract: 'Programador brasileiro.', content_urls: { desktop: { page: 'https://pt.wikipedia.org/wiki/Fabio_Akita' } } };
+  const responses = { 'en.wikipedia.org/w/rest.php': { pages: [{ title: 'Fabio Vitaioli' }] }, 'pt.wikipedia.org/w/rest.php': { pages: [{ title: 'Fabio Akita', key: 'Fabio_Akita' }] }, 'pt.wikipedia.org/api/rest_v1/page/summary/Fabio_Akita': summary };
+  const { call } = smartMain(responses);
+  assert.equal((await call('smart:wiki', 'fabio akita', 'en')).url, 'https://pt.wikipedia.org/wiki/Fabio_Akita');
+  // a disambiguation in the first edition moves on to the next
+  const { call: call2 } = smartMain({ ...responses, 'en.wikipedia.org/w/rest.php': { pages: [{ title: 'Fabio Akita', key: 'Fabio_Akita' }] }, 'en.wikipedia.org/api': { type: 'disambiguation', extract: 'x' } });
+  assert.equal((await call2('smart:wiki', 'fabio akita', 'en')).title, 'Fabio Akita');
+});
+
+test('Predictive Wikipedia: half-typed names, questions, a subject inside a phrase, Wikidata facts', () => {
+  const { mod } = smartMain({});
+  const hits = (...t) => ({ pages: t.map((title) => ({ title })) });
+  assert.equal(mod.pickWikiPage('albert ein', hits('Albert Einstein')).title, 'Albert Einstein');
+  assert.equal(mod.pickWikiPage('pizz', hits('Pizza')), null); // too short to guess
+  assert.equal(mod.pickWikiPage('albert ein', hits('Albert', 'Albert Einstein')), null); // only the top hit may complete
+  for (const [q, want] of [['quem é Fabio Akita?', 'Fabio Akita'], ['who was Einstein', 'Einstein'], ['o que é bitcoin', 'bitcoin'], ['lula wikipedia', 'lula'], ['história do Brasil', 'Brasil']]) assert.equal(mod.cleanQuery(q), want);
+  const found = (...t) => ({ query: { search: t.map((title) => ({ title })) } });
+  assert.equal(mod.pickFromSearch('neymar idade', found('Neymar', 'Instituto Neymar Jr.')).title, 'Neymar');
+  assert.equal(mod.pickFromSearch('melhor pizza perto de mim', found('Cininha de Paula', 'Wikipédia')), null);
+  assert.equal(mod.pickFromSearch('x', null), null);
+  const row = (p, v, label) => ({ p: { value: `http://www.wikidata.org/prop/direct/${p}` }, v: { value: v }, ...(label ? { vLabel: { value: label } } : {}) });
+  const props = { P569: 'born', P106: 'occupation', P856: 'website', P1082: 'population', P17: 'country' };
+  const f = mod.factsOf({ results: { bindings: [row('P569', '1879-03-14T00:00:00Z', '1879-03-14T00:00:00Z'), row('P106', 'Q1', 'physicist'), row('P106', 'Q2', 'writer'),
+    row('P106', 'Q3', 'Q3'), row('P856', 'javascript:alert(1)', 'javascript:alert(1)'), row('P1082', '5', '5'), row('P1082', '9', '9'), row('P17', 'Q4', 'Germany')] } }, props);
+  assert.deepEqual(f, { born: '1879-03-14', occupation: ['physicist', 'writer'], population: '9', country: 'Germany' });
+  assert.equal(mod.factsOf({ results: { bindings: [] } }, props), null);
 });
 
 test('Wikipedia card is skipped for loose matches, disambiguations, odd links and failures', async () => {
@@ -88,6 +118,9 @@ test('Wikipedia card is skipped for loose matches, disambiguations, odd links an
   assert.equal(mod.pickWikiPage('best pizza near me', page('Pizza')), null);
   assert.equal(mod.pickWikiPage('pizza', page('Pizza Hut chain restaurant')), null);
   assert.equal(mod.pickWikiPage('x', { pages: [] }), null);
+  // found by a redirect ("lula" → the article's other name), or a later hit when the first doesn't fit
+  assert.equal(mod.pickWikiPage('akitaonrails', { pages: [{ title: 'Fabio Akita', matched_title: 'AkitaOnRails' }] }).title, 'Fabio Akita');
+  assert.equal(mod.pickWikiPage('fabio akita', { pages: [{ title: 'Fabio Attard' }, { title: 'Fabio Akita' }] }).title, 'Fabio Akita');
   assert.equal(mod.pickWikiPage('x', null), null);
   assert.equal(mod.wikiCard({ type: 'disambiguation', extract: 'Many' }, 'en'), null);
   assert.equal(mod.wikiCard({ extract: '  ' }, 'en'), null);
@@ -96,10 +129,15 @@ test('Wikipedia card is skipped for loose matches, disambiguations, odd links an
   const odd = mod.wikiCard({ title: 'T', extract: 'E', thumbnail: { source: 'https://evil.test/a.jpg' }, content_urls: { desktop: { page: 'javascript:alert(1)' } } }, 'es');
   assert.equal(odd.thumb, '');
   assert.equal(odd.url, 'https://es.wikipedia.org/');
-  const failing = smartMain({ 'search/title': 404 });
+  const failing = smartMain({ 'wikipedia.org': 404 }); // found nowhere
   assert.equal(await failing.call('smart:wiki', 'einstein', 'en'), null);
+  // offline: an error, not "nothing found", so the UI asks again later instead of keeping an empty answer
   const offline = smartMain({});
-  assert.equal(await offline.call('smart:wiki', 'einstein', 'en'), null);
+  await assert.rejects(offline.call('smart:wiki', 'einstein', 'en'));
+  // searches for doing or buying something never ask Wikipedia
+  const { call: callIntent, asked: askedIntent } = smartMain({});
+  for (const q of ['how to tie a tie', 'como fazer bolo', 'best laptop 2026', 'restaurants near me', 'login gmail']) assert.equal(await callIntent('smart:wiki', q, 'en'), null, q);
+  assert.equal(askedIntent.length, 0);
 });
 
 test('Weather asks the place, then the forecast in the local unit; nothing for unknown places', async () => {
