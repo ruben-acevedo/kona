@@ -45,41 +45,40 @@ module.exports = [
     omnibox.close(); input.blur();
     return [shown, rows.includes('search:old search'), rows.includes('engine:Bing'), rows.includes('engine:Google'), on, chip, input.value === '' ? 'cleared' : 'kept', url, esc, closed];
   }, [true, true, true, false, true, 'Bing', 'kept', 'https://www.bing.com/search?q=cats', true, true]],
-  ['Weather and flight answers sit on top without taking Enter, and the Wikipedia card follows the selection', async () => {
+  ['Answers get their own section under the Enter item: weather, flights and the Wikipedia summary', async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     settings.suggestions = false;
     const t = active(), input = $('#tabs .active input');
     input.focus(); omnibox.open(input, t);
     input.value = 'weather lisboa'; omnibox.update();
     await sleep(450);
-    const w = omnibox.items[0];
+    const w = omnibox.items[1];
     const enter = omnibox.choice().kind;
     input.value = 'LA 3456'; omnibox.update();
     const f = omnibox.items.find(x => x.kind === 'answer');
-    const rect = omnibox.el.getBoundingClientRect;
-    omnibox.el.getBoundingClientRect = () => ({ left: 20, right: 60, top: 50, bottom: 300, width: 40, height: 250 }); // room on the right
-    const iw = Object.getOwnPropertyDescriptor(window, 'innerWidth');
-    Object.defineProperty(window, 'innerWidth', { value: 1400, configurable: true }); // the headless view has no size
     input.value = 'einstein'; omnibox.update();
-    await sleep(600);
-    const card = $('#om-card');
-    const cardShown = !!card && card.classList.contains('show') && card.textContent.includes('Albert Einstein') && card.style.left === '70px' && card.style.top === '50px';
-    // no room beside the list (a narrow window): no card, rather than one over the toolbar
-    omnibox.el.getBoundingClientRect = () => ({ left: 4, right: 1396, top: 50, bottom: 300, width: 1392, height: 250 });
-    omnibox.hideCard();
-    omnibox.showCard({ title: 'Albert Einstein', extract: 'Physicist.', url: 'https://en.wikipedia.org/wiki/A' }, omnibox.items[omnibox.sel]);
-    const cramped = card.classList.contains('show');
-    omnibox.el.getBoundingClientRect = rect;
-    Object.defineProperty(window, 'innerWidth', iw);
-    // private windows ask nothing
+    await sleep(450);
+    const wiki = omnibox.items.find(x => x.wiki);
+    const row = omnibox.el.querySelector('.om-wiki');
+    const heads = [...omnibox.el.querySelectorAll('.om-head')].map(h => h.textContent);
+    const enterStays = omnibox.choice().kind;
+    // private windows (or the setting off) ask nothing
     const before = fixture.calls.filter(c => c[0] === 'smartWiki').length;
     settings.smartAnswers = false;
-    input.value = 'einstein physics'; omnibox.update(); await sleep(600);
+    input.value = 'einstein physics'; omnibox.update(); await sleep(450);
     const after = fixture.calls.filter(c => c[0] === 'smartWiki').length;
     settings.smartAnswers = true;
     omnibox.close();
-    return [w.kind, w.text, w.sub, enter, f.text, f.url, cardShown, cramped, card.classList.contains('show'), after - before];
-  }, ['answer', '22°C · Lisboa, Portugal', 'Clear sky · High 24° · Low 16°', 'search', 'Track flight LA 3456', 'https://www.flightaware.com/live/flight/LA3456', true, false, false, 0]],
+    return [w.kind, w.text, w.sub, enter, f.text, f.url, wiki?.url.startsWith('https://en.wikipedia.org/'), !!row && row.textContent.includes('Albert Einstein') && row.textContent.includes('Wikipedia'), heads.includes('Kona Suggestions'), enterStays, after - before];
+  }, ['answer', '22°C · Lisboa, Portugal', 'Clear sky · High 24° · Low 16°', 'search', 'Track flight LA 3456', 'https://www.flightaware.com/live/flight/LA3456', true, true, true, 'search', 0]],
+  ['Closing the tab whose address is being edited (Ctrl+W) closes the suggestions too', async () => {
+    const t = newTab('https://one.test/', true);
+    const input = $('#tabs .active input');
+    input.focus(); omnibox.open(input, t); input.value = 'dfs'; omnibox.update();
+    const open = omnibox.isOpen();
+    closeTab(t.id);
+    return [open, omnibox.isOpen(), omnibox.input];
+  }, [true, false, null]],
   ['Holding the + button lists closed tabs, and releasing on one reopens it', async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const t = newTab('https://closed.test/', false); t.title = 'Closed page';

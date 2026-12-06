@@ -1,0 +1,53 @@
+// The features that depend on the outside world, against the real services and sites (no fake servers):
+// address bar answers (Wikipedia with its picture, the weather with and without a place, flights) and the
+// price tag on a real product page. Needs internet. Screenshots go to the temp folder (kona-real-*.png).
+const os = require('os'); const path = require('path');
+process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-real-${process.pid}`);
+require('../../main/main.js');
+const { app, BrowserWindow } = require('electron');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`); };
+const wins = () => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('index.html'));
+
+app.whenReady().then(async () => {
+  let w; while (!(w = wins()[0])) await sleep(50);
+  await sleep(3000);
+  const js = (c) => w.webContents.executeJavaScript(c);
+  const shot = async (name) => { const img = await w.webContents.capturePage(); require('fs').writeFileSync(path.join(os.tmpdir(), `kona-real-${name}.png`), img.toPNG()); };
+  const type = async (text) => {
+    await js("(() => { const i = document.querySelector('#tabs .active input'); i.focus(); i.select(); return 0; })()");
+    for (const ch of text) { w.webContents.sendInputEvent({ type: 'char', keyCode: ch }); await sleep(30); }
+  };
+  const rows = () => js("[...document.querySelectorAll('#omnibox .om-row')].map((r) => r.className.replace('om-row', '').trim() + ': ' + r.textContent.replace(/\\s+/g, ' ').trim())");
+  try {
+    await js('settings.sounds = false; 0');
+    // Wikipedia: the summary inside the list, with its picture loaded
+    await type('albert einstein'); await sleep(2500);
+    const wiki = await js(`(() => { const r = document.querySelector('#omnibox .om-wiki'); const img = r?.querySelector('.om-thumb img');
+      return r ? { text: r.textContent.replace(/\\s+/g, ' ').trim().slice(0, 90), img: img ? img.complete && img.naturalWidth : 'none' } : null; })()`);
+    check('Wikipedia summary inside the list', !!wiki && wiki.text.includes('Albert Einstein'), wiki);
+    check('its picture loads', !!wiki && wiki.img > 0, wiki?.img);
+    await shot('wiki');
+    // the weather for a place, and with no place (the computer's city)
+    for (const q of ['weather honolulu', 'clima em São Paulo', 'weather', 'clima']) {
+      await type(q); await sleep(2500);
+      const r = await rows();
+      check(`weather: "${q}"`, r.some((x) => x.startsWith('om-answer') && /°[CF]/.test(x)), r.slice(0, 3));
+      if (q === 'weather') await shot('weather');
+    }
+    await type('ha 11'); await sleep(800);
+    const fl = await rows();
+    check('flight: "ha 11"', fl.some((x) => x.includes('Track flight HA 11')), fl.slice(0, 3));
+    await js("document.querySelector('#tabs .active input').blur(); 0");
+    // the price tag on a real product page
+    await js("navigate(active(), 'https://www.ikea.com/us/en/p/billy-bookcase-white-00263850/'); 0");
+    let tag = false;
+    for (let i = 0; i < 30 && !tag; i++) { await sleep(1000); tag = await js("!!document.querySelector('#tabs .active .pricebtn:not([hidden])')"); }
+    check('price tag on a real product page (IKEA)', tag);
+    await shot('price');
+  } catch (e) { check('script', false, e.stack); }
+  const fail = results.filter((x) => !x).length;
+  console.log(`R ${results.length - fail}/${results.length} passed`);
+  app.exit(fail ? 1 : 0);
+});

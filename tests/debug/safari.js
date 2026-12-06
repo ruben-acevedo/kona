@@ -69,10 +69,9 @@ app.whenReady().then(async () => {
     const weather = await js(w1, "[...document.querySelectorAll('.om-row.om-answer')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())");
     check('weather answer in the suggestions', weather.some((t) => t.includes('21°') && t.includes('Lisbon') && t.includes('24')), weather);
     await js(w1, "$('#tabs .active input').select(); 0");
-    await type(w1, 'albert einstein'); await sleep(400);
-    key(w1, 'Down'); await sleep(1400);
-    const card = await js(w1, "(() => { const c = document.querySelector('#om-card'); return c && getComputedStyle(c).display !== 'none' && !c.hidden ? c.textContent.replace(/\\s+/g, ' ').trim() : ''; })()");
-    check('Wikipedia card next to the selected suggestion', card.includes('Albert Einstein') && card.includes('physicist'), card.slice(0, 80));
+    await type(w1, 'albert einstein'); await sleep(1400);
+    const card = await js(w1, "(() => { const c = document.querySelector('#omnibox .om-wiki'); return c ? c.textContent.replace(/\\s+/g, ' ').trim() : ''; })()");
+    check('Wikipedia summary inside the suggestions', card.includes('Albert Einstein') && card.includes('Wikipedia'), card.slice(0, 80));
     await shot(w1, 'card');
     await js(w1, "$('#tabs .active input').select(); 0");
     await type(w1, 'ua 917'); await sleep(500);
@@ -273,6 +272,13 @@ app.whenReady().then(async () => {
     await guest.executeJavaScript('document.exitPictureInPicture().then(() => 1)', true).catch(() => {});
     await sleep(1500);
     check('the helper ends when the video leaves picture in picture', !pip.pipRunning());
+    /* ── Ctrl+W while the suggestions are open: they close with the tab ── */
+    await js(w1, `newTab('${base}/typed', true); 0`); await sleep(900);
+    await click(await at(w1, '#tabs .active input'));
+    await type(w1, 'dfs'); await sleep(500);
+    const openBefore = await js(w1, 'omnibox.isOpen()');
+    key(w1, 'W', ['control']); await sleep(700);
+    check('Ctrl+W with the suggestions open closes them too', openBefore && !(await js(w1, "omnibox.isOpen() || document.querySelector('#omnibox').classList.contains('show')")), openBefore);
   } catch (e) { check('script', false, e.stack); }
   const fail = results.filter((x) => !x).length;
   console.log(`R ${results.length - fail}/${results.length} passed`);

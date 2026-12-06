@@ -711,6 +711,8 @@ function closeTab(id, { moved = false, force = false } = {}) {
   if (!moved && typeof rememberClosed === 'function') rememberClosed(t, i); // Ctrl+Shift+T
   if (!moved) sfx.play('tabClose');
   t.wv?.remove();
+  // its address field was being edited (Ctrl+W with the list open): the field goes away without a blur, so the list is closed here
+  if (typeof omnibox !== 'undefined' && omnibox.tab === t) { const input = omnibox.input; omnibox.close(); input?.blur(); }
   discardParked(t);
   if (t.restore) api?.tabStashDrop?.(t.restore); // suspended: the saved history is no longer needed
   mru = mru.filter((x) => x !== id);

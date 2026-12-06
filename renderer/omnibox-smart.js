@@ -140,9 +140,17 @@ const WEATHER_PATTERNS = [
   /^(?:el\s+)?tiempo\s+(?:en|de|para)\s+(.+)$/i,
   /^(.+?)\s+(?:clima|tempo|tiempo)$/i,
 ];
-function weatherQuery(text) {
+// "weather", "clima", "tempo hoje"… with no place: the weather where the computer is
+const WEATHER_HERE = /^(?:weather|forecast|clima|tempo|previs[aã]o do tempo|(?:el )?tiempo)(?: (?:today|now|hoje|agora|hoy|ahora))?$/i;
+/** The city of the computer's time zone ("America/Sao_Paulo" → "Sao Paulo"): nothing is sent to find it. */
+function localPlace() {
+  const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
+  return /^(?:America|Europe|Asia|Africa|Australia|Pacific|Atlantic|Indian)\//.test(tz) ? tz.split('/').pop().replace(/_/g, ' ') : null;
+}
+function weatherQuery(text, here = localPlace()) {
   const s = String(text || '').trim().replace(/\s+/g, ' ');
   if (s.length < 4 || s.length > 80 || /[/:@]/.test(s)) return null;
+  if (WEATHER_HERE.test(s)) return here || null;
   for (const re of WEATHER_PATTERNS) {
     const m = re.exec(s);
     const place = m?.[1]?.trim().replace(/[?!.]+$/, '');
@@ -153,7 +161,8 @@ function weatherQuery(text) {
 // Common airline codes (IATA): a bare "LA 3456" is a flight only for a known airline;
 // with "flight/voo/vuelo" in front, any code counts.
 const AIRLINES = new Set(('AA AC AD AF AM AR AS AV AY AZ B6 BA CA CM CX CZ DL EK EY F9 FR G3 IB JJ JL KL LA LH LX ' +
-  'MU NH NK OS QF QR SK SN SQ SU TK TP U2 UA UX VS VY WN WS H2 JA 2Z O6 AT ET SA MS').split(' '));
+  'MU NH NK OS QF QR SK SN SQ SU TK TP U2 UA UX VS VY WN WS H2 JA 2Z O6 AT ET SA MS ' +
+  'HA NZ VA KE OZ CI BR MH TG GA VN EI LO A3 SV WY PC W6 DY D8 Y4 5J G4 SY HU 3K TR FZ').split(' '));
 function flightQuery(text) {
   const s = String(text || '').trim();
   const m = /^(?:(?:flight|voo|vuelo|v[oô]o)\s+)?([a-z][a-z0-9]|[0-9][a-z])\s?(\d{1,4})$/i.exec(s);

@@ -18,9 +18,14 @@ test('Weather questions in three languages give the place; other text gives noth
     'tempo em São Paulo': 'São Paulo', 'previsão do tempo no Rio de Janeiro': 'Rio de Janeiro', 'clima em Curitiba': 'Curitiba',
     'clima en Madrid': 'Madrid', 'el tiempo en Sevilla': 'Sevilla', 'Lima clima': 'Lima',
   };
-  for (const [q, place] of Object.entries(cases)) assert.equal(weatherQuery(q), place, q);
-  for (const q of ['weather', 'weather today', 'tempo', 'clima hoje', 'https://weather.com', 'pizza', '', null, 'x'.repeat(90) + ' weather']) {
-    assert.equal(weatherQuery(q), null, String(q));
+  for (const [q, place] of Object.entries(cases)) assert.equal(weatherQuery(q, null), place, q);
+  // no place: the city of the computer's time zone, or nothing when it isn't known
+  for (const q of ['weather', 'weather today', 'tempo', 'clima', 'clima hoje', 'previsão do tempo', 'el tiempo']) {
+    assert.equal(weatherQuery(q, 'Sao Paulo'), 'Sao Paulo', q);
+    assert.equal(weatherQuery(q, null), null, q);
+  }
+  for (const q of ['https://weather.com', 'pizza', '', null, 'x'.repeat(90) + ' weather', 'weather tomorrow']) {
+    assert.equal(weatherQuery(q, 'Sao Paulo'), null, String(q));
   }
 });
 
@@ -28,6 +33,8 @@ test('Flight numbers need a known airline unless the word "flight" is typed', ()
   const { flightQuery } = smartRenderer();
   assert.deepEqual({ ...flightQuery('LA 3456') }, { code: 'LA', number: '3456', id: 'LA3456', url: 'https://www.flightaware.com/live/flight/LA3456' });
   assert.equal(flightQuery('aa100').id, 'AA100');
+  assert.equal(flightQuery('ha 11').id, 'HA11'); // Hawaiian, the site's example
+  assert.equal(flightQuery('vb 6'), null); // Visual Basic, not a flight
   assert.equal(flightQuery('G3 1234').id, 'G31234');
   assert.equal(flightQuery('voo XQ 12').id, 'XQ12');
   assert.equal(flightQuery('flight ZZ 0042').number, '42');
@@ -84,6 +91,8 @@ test('Wikipedia card is skipped for loose matches, disambiguations, odd links an
   assert.equal(mod.pickWikiPage('x', null), null);
   assert.equal(mod.wikiCard({ type: 'disambiguation', extract: 'Many' }, 'en'), null);
   assert.equal(mod.wikiCard({ extract: '  ' }, 'en'), null);
+  // Wikipedia now serves its pictures from thumb.wikimedia.org too
+  assert.equal(mod.wikiCard({ title: 'T', extract: 'E', thumbnail: { source: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a.jpg' } }, 'en').thumb, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a.jpg');
   const odd = mod.wikiCard({ title: 'T', extract: 'E', thumbnail: { source: 'https://evil.test/a.jpg' }, content_urls: { desktop: { page: 'javascript:alert(1)' } } }, 'es');
   assert.equal(odd.thumb, '');
   assert.equal(odd.url, 'https://es.wikipedia.org/');

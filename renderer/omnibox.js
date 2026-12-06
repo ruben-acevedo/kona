@@ -29,7 +29,6 @@ const omnibox = {
   },
   close() {
     this.closeSearchMenu();
-    this.hideCard();
     this.el.classList.remove('show');
     this.leaveKeyword(false);
     this.input = null;
@@ -76,7 +75,7 @@ const omnibox = {
     }
     const first = this.compose(q, this.cache.get(q.toLowerCase()) || []);
     this.render(first, this.defaultSel(first));
-    this.askWeather(q);
+    this.askAnswers(q);
     if (this.cache.has(q.toLowerCase())) return;
     const mySeq = ++this.seq;
     this.timer = setTimeout(async () => {
@@ -96,20 +95,18 @@ const omnibox = {
   /** The Enter item: the first one that isn't a calculation answer (Enter keeps searching). */
   defaultSel(items) { const i = items.findIndex((x) => x.kind !== 'calc' && x.kind !== 'answer'); return i < 0 ? 0 : i; },
 
-  /* ── Answers (D2): weather on request, a Wikipedia card for the selected search ── */
+  /* ── Answers (D2): weather and a Wikipedia summary for what was typed, inside the list ── */
   weather: new Map(), // place (lowercase) → answer | null
   wiki: new Map(), // text (lowercase) → card | null
   smartOn() { return settings.smartAnswers !== false && !library.isPrivate(); },
-  /** Asks for the weather of "weather <place>" after a pause in typing; the list is redone when it arrives. */
-  askWeather(q) {
-    const place = this.smartOn() && weatherQuery(q);
-    if (!place || this.weather.has(place.toLowerCase())) return;
-    clearTimeout(this.weatherTimer);
-    this.weatherTimer = setTimeout(async () => {
-      const key = place.toLowerCase();
-      const ans = await (api?.smartWeather?.(place, wikiLang()) ?? Promise.resolve(null)).catch(() => null);
-      this.weather.set(key, ans || null);
-      if (this.weather.size > 50) this.weather.delete(this.weather.keys().next().value);
+  /** Asks for an answer after a pause in typing (cached by text); the list is redone when it arrives. */
+  ask(cache, timer, key, fetch, q) {
+    if (!key || cache.has(key.toLowerCase())) return;
+    clearTimeout(this[timer]);
+    this[timer] = setTimeout(async () => {
+      const ans = await fetch().catch(() => null);
+      cache.set(key.toLowerCase(), ans || null);
+      if (cache.size > 100) cache.delete(cache.keys().next().value);
       if (!ans || !this.input || this.keyword || this.input.value.trim() !== q) return;
       const keep = this.items[this.sel];
       const items = this.compose(q, this.cache.get(q.toLowerCase()) || []);
@@ -117,68 +114,13 @@ const omnibox = {
       this.render(items, idx >= 0 ? idx : this.defaultSel(items));
     }, 350);
   },
-  /** The card follows the selected search suggestion, after it stays selected for a moment. */
-  scheduleCard() {
-    clearTimeout(this.cardTimer);
-    const it = this.items[this.sel];
-    const text = it && it.kind === 'search' && !this.menuOpen && this.smartOn() ? String(it.query || it.text).trim() : '';
-    if (!text || text.length < 3 || text.length > 100 || toUrl(text) && !isSearchUrl(toUrl(text))) { this.hideCard(); return; }
-    const key = text.toLowerCase();
-    if (this.wiki.has(key)) { this.showCard(this.wiki.get(key), it); return; }
-    if (this.cardFor !== key) this.hideCard();
-    this.cardTimer = setTimeout(async () => {
-      const card = await (api?.smartWiki?.(text, wikiLang()) ?? Promise.resolve(null)).catch(() => null);
-      this.wiki.set(key, card || null);
-      if (this.wiki.size > 100) this.wiki.delete(this.wiki.keys().next().value);
-      if (this.items[this.sel] === it && this.isOpen()) this.showCard(card, it);
-    }, 450);
-  },
-  showCard(card, it) {
-    if (!card) { this.hideCard(); return; }
-    let el = document.getElementById('om-card');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'om-card';
-      el.setAttribute('role', 'region');
-      el.addEventListener('mousedown', (e) => {
-        e.preventDefault(); // the bar keeps the focus until the click opens the article
-        const url = el.dataset.url;
-        if (!url || !this.input) return;
-        const tab = this.tab;
-        sfx.play('select');
-        this.input.blur();
-        navigate(tab, url);
-      });
-      document.body.appendChild(el);
-    }
-    const key = String(it.query || it.text).toLowerCase();
-    if (this.cardFor === key && el.classList.contains('show')) { this.placeCard(); return; }
-    this.cardFor = key;
-    el.dataset.url = card.url;
-    el.setAttribute('aria-label', card.title);
-    el.innerHTML = `${card.thumb ? `<img class="omc-img" src="${escapeHtml(card.thumb)}" alt="" />` : ''}
-      <div class="omc-title">${escapeHtml(card.title)}</div>
-      ${card.description ? `<div class="omc-desc">${escapeHtml(card.description)}</div>` : ''}
-      <div class="omc-text">${escapeHtml(card.extract)}</div>
-      <div class="omc-src">${icon('globe')}Wikipedia</div>`;
-    if (this.placeCard()) el.classList.add('show');
-  },
-  placeCard() {
-    const el = document.getElementById('om-card');
-    if (!el || !this.isOpen()) return false;
-    const r = this.el.getBoundingClientRect();
-    const w = 300, gap = 10;
-    let left = r.right + gap;
-    if (left + w > innerWidth - 8) left = r.left - gap - w; // no room on the right: on the left
-    if (left < 8) { el.classList.remove('show'); return false; } // nor there: no card (the list matters more)
-    el.style.left = `${left}px`;
-    el.style.top = `${r.top}px`;
-    return true;
-  },
-  hideCard() {
-    clearTimeout(this.cardTimer);
-    this.cardFor = null;
-    document.getElementById('om-card')?.classList.remove('show');
+  askAnswers(q) {
+    if (!this.smartOn()) return;
+    const place = weatherQuery(q);
+    if (place) { this.ask(this.weather, 'weatherTimer', place, () => api?.smartWeather?.(place, wikiLang()) ?? Promise.resolve(null), q); return; }
+    // the Wikipedia summary: not for addresses, calculations or very short/long text
+    if (q.length < 3 || q.length > 100 || calcAnswer(q) || flightQuery(q) || (toUrl(q) && !isSearchUrl(toUrl(q)))) return;
+    this.ask(this.wiki, 'wikiTimer', q, () => api?.smartWiki?.(q, wikiLang()) ?? Promise.resolve(null), q);
   },
 
   /** Tabs matching the text, from this window and the others: [{ tabId, winId?, title, url }]. */
@@ -206,16 +148,6 @@ const omnibox = {
     // calculations: the answer at the top (Enter keeps searching; choosing the answer copies it)
     const calc = calcAnswer(q);
     if (calc) items.push({ kind: 'calc', text: `= ${calc.text}`, value: calc.text, sub: q });
-    // weather (when it has arrived) and flights: answers on top, like the calculation (Enter keeps searching)
-    const w = this.smartOn() && weatherQuery(q) ? this.weather.get(weatherQuery(q).toLowerCase()) : null;
-    if (w) {
-      const look = weatherLook(w.code, w.day);
-      const where = [w.place, w.region && w.region !== w.place ? w.region : '', w.country].filter(Boolean).join(', ');
-      items.push({ kind: 'answer', icon: look.icon, text: `${w.temp}°${w.unit} · ${where}`, query: q, url: searchUrl(q),
-        sub: [tl(look.text), w.high != null ? tl('High {high}° · Low {low}°', { high: w.high, low: w.low }) : ''].filter(Boolean).join(' · ') });
-    }
-    const flight = flightQuery(q);
-    if (flight) items.push({ kind: 'answer', icon: 'plane', text: tl('Track flight {flight}', { flight: `${flight.code} ${flight.number}` }), url: flight.url, sub: 'FlightAware' });
     // with inline autocomplete, the 1st item (the Enter one) is the completed site
     const inline = this.inline && this.inline.typed.trim() === q ? this.inline : null;
     if (inline) items.push({ kind: 'go', text: inline.full, url: inline.url, sub: tl('Go to site') });
@@ -225,6 +157,18 @@ const omnibox = {
     // "Press Tab to search YouTube" (or @tabs, @favorites, @history)
     const kw = keywordFor(q);
     if (kw) items.push({ kind: 'keyword', kw, text: kw.kind === 'site' ? tl('Search {name}', { name: kw.site.name }) : tl(kw.scope.label), sub: tl('press Tab') });
+    // answers (weather when it has arrived, flights, the Wikipedia summary): their own section under the Enter item, like Safari's suggestions
+    const w = this.smartOn() && weatherQuery(q) ? this.weather.get(weatherQuery(q).toLowerCase()) : null;
+    if (w) {
+      const look = weatherLook(w.code, w.day);
+      const where = [w.place, w.region && w.region !== w.place ? w.region : '', w.country].filter(Boolean).join(', ');
+      items.push({ kind: 'answer', icon: look.icon, text: `${w.temp}°${w.unit} · ${where}`, query: q, url: searchUrl(q),
+        sub: [tl(look.text), w.high != null ? tl('High {high}° · Low {low}°', { high: w.high, low: w.low }) : ''].filter(Boolean).join(' · ') });
+    }
+    const flight = flightQuery(q);
+    if (flight) items.push({ kind: 'answer', icon: 'plane', text: tl('Track flight {flight}', { flight: `${flight.code} ${flight.number}` }), url: flight.url, sub: 'FlightAware' });
+    const wiki = this.smartOn() ? this.wiki.get(q.toLowerCase()) : null;
+    if (wiki) items.push({ kind: 'answer', wiki, text: wiki.title, url: wiki.url });
     const seen = new Set([q.toLowerCase()]);
     const shown = new Set();
     const sites = []; // listed after the searches (as in Safari)
@@ -323,6 +267,7 @@ const omnibox = {
   groupOf(it) {
     if (it.group !== undefined) return it.group;
     return this.heading || this.keyword ? '' : ['tab', 'fav', 'visit'].includes(it.kind) ? tl('Favorites and History')
+      : it.kind === 'answer' ? tl('Kona Suggestions')
       : it.kind === 'search' && it.from !== 'typed' ? tl('{engine} Suggestions', { engine: engine().name }) : '';
   },
   /** Ctrl+↓/↑: first item of the next section / of this section (or the previous one, when already on its first). */
@@ -348,7 +293,7 @@ const omnibox = {
   render(items, sel, heading = '') {
     this.items = items;
     this.sel = sel;
-    if (!items.length || !this.input) { this.el.classList.remove('show'); this.hideCard(); return; }
+    if (!items.length || !this.input) { this.el.classList.remove('show'); return; }
     this.heading = heading;
     const groupOf = (it) => this.groupOf(it);
     let group = '';
@@ -362,6 +307,15 @@ const omnibox = {
       const g = groupOf(it);
       const head = g && g !== group ? `<div class="om-head">${escapeHtml(g)}</div>` : '';
       group = g;
+      // the Wikipedia summary: picture, title, what it is and the first lines of the article
+      if (it.wiki) {
+        const c = it.wiki;
+        return `${head}<div class="om-row om-wiki${i === sel ? ' sel' : ''}" data-i="${i}" role="option">
+          <span class="om-thumb">${c.thumb ? `<img src="${escapeHtml(c.thumb)}" alt="" />` : icon('globe')}</span>
+          <span class="om-text"><span class="om-title">${escapeHtml(c.title)}</span>${c.description ? `<span class="om-desc">${escapeHtml(c.description)}</span>` : ''}<span class="om-extract">${escapeHtml(c.extract)}</span></span>
+          <span class="om-src">${icon('globe')}Wikipedia</span>
+        </div>`;
+      }
       return `${head}<div class="om-row${i === sel ? ' sel' : ''} om-${it.kind}${site ? ' om-site' : ''}" data-i="${i}" role="option">
         <span class="om-ic">${site ? siteIcon(it.url) : icon(ic)}</span>
         <span class="om-text"><span class="om-title">${this.highlight(it.text)}</span>${sub}</span>
@@ -371,7 +325,6 @@ const omnibox = {
     this.el.innerHTML = (heading ? `<div class="om-head">${heading}</div>` : '') + rows;
     this.place();
     this.el.classList.add('show');
-    this.scheduleCard();
   },
 
   place() {
@@ -383,7 +336,6 @@ const omnibox = {
     this.el.style.left = `${left}px`;
     this.el.style.width = `${width}px`;
     this.el.style.top = `${r.bottom + 6}px`;
-    if (document.getElementById('om-card')?.classList.contains('show')) this.placeCard();
   },
 
   select(i) {
@@ -392,7 +344,6 @@ const omnibox = {
     this.sel = (i + this.items.length) % this.items.length;
     if (this.sel !== prev) sfx.play('tick');
     $$('.om-row', this.el).forEach((row, j) => row.classList.toggle('sel', j === this.sel));
-    this.scheduleCard();
     const it = this.items[this.sel];
     // the "Press Tab…" row and the calculation answer don't replace the typed text
     if (it.kind === 'keyword' || it.kind === 'calc' || it.kind === 'engine' || it.kind === 'answer') { this.input.value = this.typed; return; }
@@ -531,7 +482,6 @@ omnibox.el.addEventListener('mousemove', (e) => {
   if (i !== omnibox.sel) {
     omnibox.sel = i;
     $$('.om-row', omnibox.el).forEach((r, j) => r.classList.toggle('sel', j === i));
-    omnibox.scheduleCard();
   }
 });
-window.addEventListener('resize', () => { if (omnibox.isOpen()) { omnibox.place(); omnibox.placeCard(); } });
+window.addEventListener('resize', () => { if (omnibox.isOpen()) { omnibox.place(); } });

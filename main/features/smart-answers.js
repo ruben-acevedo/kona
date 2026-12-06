@@ -30,7 +30,7 @@ function wikiCard(summary, lang) {
     title: str(summary.title, 200),
     description: str(summary.description, 200),
     extract: str(summary.extract, 600),
-    thumb: typeof thumb === 'string' && /^https:\/\/upload\.wikimedia\.org\//.test(thumb) ? thumb : '',
+    thumb: typeof thumb === 'string' && /^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(thumb) ? thumb : '',
     url: typeof url === 'string' && /^https:\/\/[a-z]+\.wikipedia\.org\//.test(url) ? url : `https://${lang}.wikipedia.org/`,
   };
 }

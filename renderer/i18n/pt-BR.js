@@ -663,6 +663,7 @@
   "Zoom {n}%": "Zoom {n}%",
   "{added} added · {updated} updated": "{added} adicionadas · {updated} atualizadas",
   "{engine} Suggestions": "Sugestões do {engine}",
+  "Kona Suggestions": "Sugestões do Kona",
   "{engine} Search": "Pesquisa {engine}",
   "{got} of {total}": "{got} de {total}",
   "{host} is sharing a tab": "{host} está compartilhando uma aba",
