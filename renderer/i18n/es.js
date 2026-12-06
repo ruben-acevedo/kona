@@ -919,6 +919,7 @@
   "Switch": "Ir a la pestaña",
   "Search": "Buscar",
   "Search site": "Buscar en el sitio",
+  "More definitions": "Más definiciones",
   "Open article": "Abrir artículo",
   "Copy summary": "Copiar resumen",
   "Images": "Imágenes",

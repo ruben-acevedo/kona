@@ -6,6 +6,70 @@
 const ctx = { items: [], sel: -1, open: false, restore: null };
 const menuEl = $('#ctx-menu');
 
+/* ───────────── Dictionary card (like Kindle's) ─────────────
+   Right click on 1 to 3 selected words: their meaning (Wiktionary) or, for a name, the Wikipedia summary, in a
+   card above the menu. Only on that click, never on a plain selection; the menu never moves for it, and
+   nothing shows when nothing is found. Off with the address bar's answers (and in private windows). */
+const dictEl = document.createElement('div');
+dictEl.id = 'ctx-dict'; dictEl.setAttribute('aria-live', 'polite');
+document.body.append(dictEl);
+const dict = { cache: new Map(), turn: 0 };
+const lookable = (q) => q.length >= 2 && q.length <= 40 && q.split(' ').length <= 3 && /^\p{L}[\p{L}\p{M}'’\- ]*$/u.test(q);
+/** The meaning; a name ("Mauna Kea": capitalised or a phrase) shows its Wikipedia summary when there is one. */
+function dictLookup(q) {
+  const k = q.toLowerCase();
+  if (!dict.cache.has(k)) {
+    const nameLike = /^\p{Lu}/u.test(q) || q.includes(' ');
+    const find = (async () => {
+      const [d, w] = await Promise.all([api?.smartDefine?.(q, wikiLang()).catch(() => null), nameLike ? api?.smartWiki?.(q, wikiLang()).catch(() => null) : null]);
+      // a proper noun reads better as its encyclopedia entry, with its picture
+      if (w && (!d || /proper noun|nome próprio|nombre propio/i.test(d.pos || ''))) return { kind: 'wiki', ...w };
+      return d ? { kind: 'define', ...d } : null;
+    })();
+    find.then((c) => { if (!c) dict.cache.delete(k); }); // nothing (or offline): asked again next time
+    dict.cache.set(k, find);
+  }
+  return dict.cache.get(k);
+}
+function dictHtml(c) {
+  if (c.kind === 'define') {
+    return `<div class="cd-head"><span class="cd-word">${escapeHtml(c.word)}</span>${c.pos ? `<span class="cd-pos">${escapeHtml(c.pos)}</span>` : ''}</div>
+      <ol class="cd-defs">${c.defs.slice(0, 2).map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ol>
+      <div class="cd-foot"><span>Wiktionary</span><button class="cd-more" data-url="${escapeHtml(c.url)}">${escapeHtml(tl('More definitions'))}</button></div>`;
+  }
+  return `<div class="cd-wiki">${c.thumb ? `<img class="cd-pic" src="${escapeHtml(c.thumb)}" alt="" />` : ''}
+      <div><div class="cd-word">${escapeHtml(c.title)}</div>${c.description ? `<div class="cd-pos">${escapeHtml(c.description)}</div>` : ''}</div></div>
+    <p class="cd-extract">${escapeHtml(c.extract || '')}</p>
+    <div class="cd-foot"><span>Wikipedia</span><button class="cd-more" data-url="${escapeHtml(c.url)}">${escapeHtml(tl('Open article'))}</button></div>`;
+}
+async function showDict(q, clickY) {
+  const turn = ++dict.turn;
+  const c = await dictLookup(q);
+  if (turn !== dict.turn || !ctx.open || !c) return;
+  dictEl.innerHTML = dictHtml(c);
+  // above the clicked line (never over the word) and the menu, else below the menu; where it fits nowhere it stays away
+  const m = menuEl.getBoundingClientRect();
+  const w = Math.max(m.width, 300);
+  dictEl.style.width = `${w}px`;
+  dictEl.style.left = `${Math.max(8, Math.min(m.left, innerWidth - w - 8))}px`;
+  const h = dictEl.offsetHeight;
+  const above = Math.min(m.top, clickY - 18) - h - 6;
+  const top = above >= 8 ? above : m.bottom + 6 + h <= innerHeight - 8 ? m.bottom + 6 : null;
+  if (top === null) return;
+  dictEl.style.top = `${top}px`;
+  dictEl.classList.add('show');
+}
+function hideDict() { dict.turn++; dictEl.classList.remove('show'); }
+dictEl.addEventListener('mouseover', (e) => { if (e.target.closest('.cd-more') && !e.target.closest('.cd-more').contains(e.relatedTarget)) sfx.play('tick'); });
+dictEl.addEventListener('click', (e) => {
+  const b = e.target.closest('.cd-more');
+  if (!b) return;
+  closeMenu(true);
+  sfx.play('select');
+  openInBackground(b.dataset.url);
+});
+dictEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
 /* ───────────── The menu ───────────── */
 /**
  * items: [{ label, run, key?, disabled?, checked?, bold? } | '-' (separador)].
@@ -46,6 +110,7 @@ function closeMenu(chosen = false) {
   if (!ctx.open) return false;
   ctx.open = false;
   menuEl.classList.remove('show');
+  hideDict();
   const restore = ctx.restore;
   ctx.restore = null;
   if (!chosen) restore?.();
@@ -95,8 +160,8 @@ menuEl.addEventListener('keydown', (e) => {
   e.stopPropagation();
 });
 // Closes on a click outside (in the UI or a page), on scroll, resize or when the window loses focus
-document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu')) closeMenu(); }, true);
-document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu')) closeMenu(); }, { capture: true, passive: true });
+document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict')) closeMenu(); }, true);
+document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict')) closeMenu(); }, { capture: true, passive: true });
 addEventListener('resize', () => closeMenu());
 api?.on('page:mousedown', () => closeMenu());
 api?.on('win:state', ({ focused }) => { if (!focused) closeMenu(); });
@@ -252,6 +317,8 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   sections.push([{ label: tl('Inspect'), key: 'Ctrl+Shift+I', run: doPage('inspect') }]);
   const items = sections.flatMap((s) => ['-', ...s]);
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
+  const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+  if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, r.top + p.y);
 });
 
 /* ───────────── Tabs and address bar ───────────── */

@@ -919,6 +919,7 @@
   "Switch": "Ir para a aba",
   "Search": "Pesquisar",
   "Search site": "Pesquisar no site",
+  "More definitions": "Mais definições",
   "Open article": "Abrir artigo",
   "Copy summary": "Copiar resumo",
   "Images": "Imagens",

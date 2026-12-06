@@ -1179,6 +1179,26 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .ctx-key { margin-left: 18px; font-size: 11.5px; color: var(--text-2); }
 .ctx-item.sel .ctx-key { color: rgba(255, 255, 255, 0.8); }
 .ctx-sep { height: 1px; margin: 4px 8px; background: var(--stroke); }
+/* the dictionary card above the menu (context-menu.js) */
+#ctx-dict {
+  position: fixed; z-index: 200; padding: 12px 14px 10px; border-radius: 12px; font-size: 12.5px; color: var(--text);
+  background: var(--panel); backdrop-filter: var(--panel-blur);
+  box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
+  opacity: 0; transform: translateY(4px); pointer-events: none; visibility: hidden;
+  transition: opacity .12s, transform .18s var(--ease), visibility 0s .12s;
+}
+#ctx-dict.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .14s, transform .2s var(--ease), visibility 0s; }
+.cd-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cd-word { font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.cd-pos { font-size: 12px; color: var(--text-2); font-style: italic; }
+.cd-defs { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
+.cd-defs li + li { margin-top: 4px; }
+.cd-wiki { display: flex; align-items: center; gap: 10px; }
+.cd-pic { width: 48px; height: 48px; flex: none; border-radius: 8px; object-fit: cover; }
+.cd-extract { margin: 6px 0 0; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.cd-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--text-2); }
+.cd-more { border: 0; background: none; padding: 2px 4px; border-radius: 5px; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
+.cd-more:hover { background: var(--accent-fill); color: #fff; }
 
 /* ───────────── Find in page ───────────── */
 #find-bar {
@@ -1682,7 +1702,7 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
 /* Windows high contrast: the system swaps the colors, but drops shadows, blurs and translucent
    backgrounds. Real borders instead of shadows; selection in the system accent color. */
 @media (forced-colors: active) {
-  .glass, .sheet, .popover-pf, .panel-pop, #ctx-menu, #omnibox, #ext-pop, #reader-pop, #folder-pop,
+  .glass, .sheet, .popover-pf, .panel-pop, #ctx-menu, #ctx-dict, #omnibox, #ext-pop, #reader-pop, #folder-pop,
   #pw-bubble, #af-bubble, #sidebar, #toast, #overview .ov-card, #infobar { border: 1px solid CanvasText; backdrop-filter: none; }
   .tab { border: 1px solid ButtonBorder; }
   .tab.active { border: 2px solid Highlight; }
