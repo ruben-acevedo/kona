@@ -71,7 +71,7 @@ const settingsPage = {
   mark(id) { $$('.st-nav-item').forEach((b) => b.classList.toggle('on', b.dataset.go === id)); },
 
   scrollTo(id) {
-    this.render();
+    if (this.built) this.refresh(); else this.render(); // built earlier: lists changed elsewhere (tracked prices…) since
     const sec = $(`#st-${id}`);
     if (sec) $('#st-scroll').scrollTo({ top: sec.offsetTop - 12, behavior: 'smooth' });
     this.mark(id);

@@ -83,6 +83,7 @@ function renderMainNow() {
   $('#sb-bm-count').textContent = bookmarks.count() || '';
   $('#sb-rl-count').textContent = readingList.unread() || '';
   $('#sb-note-count').textContent = notes.items.length || '';
+  $('#sb-price-count').textContent = watchList().length || '';
   $('#sb-dl-count').textContent = downloadsList.active().length || '';
   focusEditor();
 }
@@ -97,6 +98,7 @@ const SUBVIEWS = {
   bookmarks: { title: /*i18n*/'Favorites', action: /*i18n*/'Add this page to Favorites' },
   reading: { title: /*i18n*/'Reading List', action: /*i18n*/'Save this page to Reading List' },
   notes: { title: /*i18n*/'Highlights', action: /*i18n*/'Highlight the selected text' },
+  prices: { title: /*i18n*/'Tracked prices', action: null },
   downloads: { title: /*i18n*/'Downloads', action: null },
   history: { title: /*i18n*/'History', action: null },
 };
@@ -166,6 +168,15 @@ function renderSubNow() {
       : empty('glasses', sb.readingFilter === 'unread' ? tl('All caught up') : tl('Your list is empty'), tl('Save pages to read later with Ctrl+Shift+D.'));
   } else if (sb.view === 'notes') {
     renderNotes(list);
+  } else if (sb.view === 'prices') {
+    const items = [...watchList()].reverse(); // newest first
+    list.innerHTML = items.length ? items.map((w) => `
+      <div class="sb-row" data-price="${escapeHtml(w.url)}" data-url="${escapeHtml(w.url)}" title="${escapeHtml(w.url)}">
+        ${siteRowIcon(w.url)}
+        <div class="sb-row-text"><b>${escapeHtml(w.title)}</b><span>${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` · ↓ ${escapeHtml(fmtPrice(w.start, w.currency))}` : ''} · ${escapeHtml(hostOf(w.url))}</span></div>
+        <span class="sb-acts"><button class="sb-act" data-act="remove-price" title="${tl('Stop tracking')}">${icon('x')}</button></span>
+      </div>`).join('')
+      : empty('tag', tl('No tracked prices'), tl('On a product page, click the tag in the address bar to be notified when the price drops.'));
   } else if (sb.view === 'history') {
     renderHistory(list);
   } else if (sb.view === 'downloads') {
@@ -277,6 +288,7 @@ $('#sidebar').addEventListener('click', async (e) => {
   if (notesClick(e, act, row)) return;
   if (act === 'toggle-read') { const x = readingList.items.find((i) => i.id === row.dataset.rl); readingList.setRead(x.id, !x.read); return; }
   if (act === 'remove-rl') { readingList.remove(row.dataset.rl); return; }
+  if (act === 'remove-price') { unwatchPrice(row.dataset.price); return; }
   if (act === 'remove-hist') { browseHistory.remove('visit', row.dataset.hist); renderSub(); return; }
   if (act === 'clear-history') { openClearSheet({ historyOnly: true }); return; }
 

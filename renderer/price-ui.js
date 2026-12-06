@@ -52,8 +52,22 @@ function togglePriceWatch(t) {
   }
   saveSettings();
   paintPriceBtn(t);
-  if (typeof settingsPage !== 'undefined' && active()?.url === SETTINGS) settingsPage.render();
+  priceListsChanged();
   sfx.play('select');
+}
+/** The lists that show tracked products: the sidebar (and its count) and Settings. */
+function priceListsChanged() {
+  if (typeof renderSidebar === 'function') renderSidebar();
+  if (typeof settingsPage !== 'undefined') settingsPage.refresh(); // no-op until Settings is built
+}
+/** Stops tracking a product (from the sidebar). */
+function unwatchPrice(url) {
+  settings.priceWatch = watchList().filter((w) => w.url !== url);
+  saveSettings();
+  tabs.filter((t) => priceKey(t.url) === url).forEach(paintPriceBtn);
+  priceListsChanged();
+  toast(tl('Stopped tracking the price'));
+  sfx.play('close');
 }
 function priceMenu(t, anchor) {
   if (!t.product) return;
@@ -64,7 +78,7 @@ function priceMenu(t, anchor) {
     ...(w && w.start !== t.product.price ? [{ label: tl('When you started tracking: {price}', { price: fmtPrice(w.start, w.currency) }), disabled: true }] : []),
     '-',
     { label: tl('Notify me when the price drops'), checked: !!w, run: () => togglePriceWatch(t) },
-    { label: tl('Tracked prices…'), run: () => openSettings('geral') },
+    { label: tl('Tracked prices…'), run: () => openSidebarView('prices') },
   ], r.left, r.bottom + 6);
 }
 
@@ -76,6 +90,7 @@ function priceSeen(w, price, background) {
   w.checked = Date.now();
   w.low = Math.min(w.low ?? price, price);
   saveSettings();
+  priceListsChanged();
   if (price < before - 0.004) {
     const body = `${w.title}: ${fmtPrice(before, w.currency)} → ${fmtPrice(price, w.currency)}`;
     toast(tl('Price dropped · {body}', { body }));
