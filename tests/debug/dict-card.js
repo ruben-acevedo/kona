@@ -9,7 +9,8 @@ const OUT = path.join(__dirname, '..', 'output-windows', 'dict-card'); fs.mkdirS
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Dictionary test</title>
 <style>body{font:18px sans-serif;margin:260px 40px 40px}</style></head><body>
 <p>The <span id="w1">serendipity</span> of finding <span id="w2">Mauna Kea</span> on a <span id="w3">qwzxkv</span> map.
-This is <span id="long">a whole sentence that is too long</span> to look up. <a id="lk" href="/x">link</a></p></body></html>`;
+This is <span id="long">a whole sentence that is too long</span> to look up. <a id="lk" href="/x">link</a></p>
+<p>Uma <span id="pt">cadeira</span> e uma <span id="es">ventana</span>.</p></body></html>`;
 const server = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); });
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${JSON.stringify(detail)}`); };
@@ -44,6 +45,13 @@ app.whenReady().then(async () => {
     const b = await lookUp('#w2');
     check('a name shows the Wikipedia summary', /Mauna Kea/.test(b.text) && /Wikipedia/.test(b.text), b.text.slice(0, 120));
     fs.writeFileSync(path.join(OUT, 'name.png'), (await wc.capturePage()).toPNG());
+    await esc();
+    const pt = await lookUp('#pt');
+    check('a Portuguese word, with Kona in English, is explained in Portuguese', /Substantivo/.test(pt.text) && /assenta/.test(pt.text), pt.text.slice(0, 120));
+    fs.writeFileSync(path.join(OUT, 'pt.png'), (await wc.capturePage()).toPNG());
+    await esc();
+    const es = await lookUp('#es');
+    check('a Spanish word without a page language still gets a meaning', !!es.text, es.text.slice(0, 120));
     await esc();
     const c = await lookUp('#w3');
     check('nonsense shows no card', !c.text, c.text);

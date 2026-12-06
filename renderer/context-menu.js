@@ -16,12 +16,12 @@ document.body.append(dictEl);
 const dict = { cache: new Map(), turn: 0 };
 const lookable = (q) => q.length >= 2 && q.length <= 40 && q.split(' ').length <= 3 && /^\p{L}[\p{L}\p{M}'’\- ]*$/u.test(q);
 /** The meaning; a name ("Mauna Kea": capitalised or a phrase) shows its Wikipedia summary when there is one. */
-function dictLookup(q) {
-  const k = q.toLowerCase();
+function dictLookup(q, pageLang) {
+  const k = `${pageLang}|${q.toLowerCase()}`;
   if (!dict.cache.has(k)) {
     const nameLike = /^\p{Lu}/u.test(q) || q.includes(' ');
     const find = (async () => {
-      const [d, w] = await Promise.all([api?.smartDefine?.(q, wikiLang()).catch(() => null), nameLike ? api?.smartWiki?.(q, wikiLang()).catch(() => null) : null]);
+      const [d, w] = await Promise.all([api?.smartDefine?.(q, wikiLang(), pageLang).catch(() => null), nameLike ? api?.smartWiki?.(q, wikiLang(), pageLang).catch(() => null) : null]);
       // a proper noun reads better as its encyclopedia entry, with its picture
       if (w && (!d || /proper noun|nome próprio|nombre propio/i.test(d.pos || ''))) return { kind: 'wiki', ...w };
       return d ? { kind: 'define', ...d } : null;
@@ -35,16 +35,16 @@ function dictHtml(c) {
   if (c.kind === 'define') {
     return `<div class="cd-head"><span class="cd-word">${escapeHtml(c.word)}</span>${c.pos ? `<span class="cd-pos">${escapeHtml(c.pos)}</span>` : ''}</div>
       <ol class="cd-defs">${c.defs.slice(0, 2).map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ol>
-      <div class="cd-foot"><span>Wiktionary</span><button class="cd-more" data-url="${escapeHtml(c.url)}">${escapeHtml(tl('More definitions'))}</button></div>`;
+      <div class="cd-foot"><span>${/^https:\/\/pt\.wiktionary/.test(c.url) ? 'Wikcionário' : /^https:\/\/es\.wiktionary/.test(c.url) ? 'Wikcionario' : 'Wiktionary'}</span><button class="cd-more" data-url="${escapeHtml(c.url)}">${escapeHtml(tl('More definitions'))}</button></div>`;
   }
   return `<div class="cd-wiki">${c.thumb ? `<img class="cd-pic" src="${escapeHtml(c.thumb)}" alt="" />` : ''}
       <div><div class="cd-word">${escapeHtml(c.title)}</div>${c.description ? `<div class="cd-pos">${escapeHtml(c.description)}</div>` : ''}</div></div>
     <p class="cd-extract">${escapeHtml(c.extract || '')}</p>
     <div class="cd-foot"><span>Wikipedia</span><button class="cd-more" data-url="${escapeHtml(c.url)}">${escapeHtml(tl('Open article'))}</button></div>`;
 }
-async function showDict(q, clickY) {
+async function showDict(q, clickY, pageLang = '') {
   const turn = ++dict.turn;
-  const c = await dictLookup(q);
+  const c = await dictLookup(q, pageLang);
   if (turn !== dict.turn || !ctx.open || !c) return;
   dictEl.innerHTML = dictHtml(c);
   // above the clicked line (never over the word) and the menu, else below the menu; where it fits nowhere it stays away
@@ -318,7 +318,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   const items = sections.flatMap((s) => ['-', ...s]);
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
   const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
-  if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, r.top + p.y);
+  if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, r.top + p.y, t.tr?.lang || '');
 });
 
 /* ───────────── Tabs and address bar ───────────── */

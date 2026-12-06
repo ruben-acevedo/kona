@@ -93,7 +93,7 @@ const base = {
   geo: () => process.env.KONA_GEO_URL || 'https://geocoding-api.open-meteo.com',
   meteo: () => process.env.KONA_METEO_URL || 'https://api.open-meteo.com',
   fx: () => process.env.KONA_FX_URL || 'https://api.frankfurter.dev',
-  wikt: () => process.env.KONA_WIKT_URL || 'https://en.wiktionary.org',
+  wikt: (lang = 'en') => process.env.KONA_WIKT_URL || `https://${lang}.wiktionary.org`,
   wikidata: () => process.env.KONA_WIKIDATA_URL || 'https://query.wikidata.org',
 };
 /** Wikidata's answer as { born: '1879-03-14', occupation: ['physicist', …], website: 'https://…', … }. Only plain values go through. */
@@ -117,16 +117,69 @@ function factsOf(r, props) {
 /** Wiktionary definitions come as HTML: only the text, entities decoded. */
 const textOf = (html) => String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/\s+/g, ' ').trim();
-/** A word's meanings from Wiktionary's definition API: the entry in the UI language if there is one, else English. */
-function defineCard(word, data, lang) {
+/** A word's meanings from Wiktionary's definition API (English Wiktionary: English definitions of words in any language):
+ * the entry in the first of the languages given that has one, else in English, else in any language the word exists in. */
+function defineCard(word, data, langs) {
   if (!data || typeof data !== 'object') return null;
-  const entries = (Array.isArray(data[lang]) && data[lang]) || (Array.isArray(data.en) && data.en) || null;
+  const order = [...[].concat(langs), 'en', ...Object.keys(data)];
+  const code = order.find((l) => Array.isArray(data[l]) && data[l].some((x) => Array.isArray(x?.definitions)));
+  const entries = code ? data[code] : null;
   if (!entries) return null;
   const e = entries.find((x) => Array.isArray(x?.definitions) && x.definitions.some((d) => textOf(d?.definition)));
   if (!e) return null;
   const defs = e.definitions.map((d) => textOf(d?.definition)).filter(Boolean).slice(0, 3).map((d) => str(d, 300));
-  return { word: str(word, 40), pos: str(e.partOfSpeech, 40), language: str(e.language, 40), defs,
+  return { word: str(word, 40), pos: str(e.partOfSpeech, 40), language: str(e.language, 40), code, defs,
     url: `https://en.wiktionary.org/wiki/${encodeURIComponent(word.replace(/ /g, '_'))}` };
+}
+/** One line of wikitext as plain text: the words of links and of {{plm|…}}, without other templates, refs, quotes or tags. */
+function plainWiki(line) {
+  let t = String(line).replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/g, '');
+  for (let i = 0; i < 3; i++) {
+    t = t.replace(/\{\{plm\|([^{}|]*)[^{}]*\}\}/gi, (_m, w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .replace(/\{\{(?:l|ll|link)\|(?:[a-z-]+\|)?([^{}|]*)[^{}]*\}\}/gi, '$1')
+      .replace(/\{\{[^{}]*\}\}/g, '');
+  }
+  t = t.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'{2,}/g, '').replace(/<[^>]+>/g, '');
+  return t.replace(/\s+/g, ' ').replace(/^[\s:;,.]+/, '').trim();
+}
+/** Definitions written in the word's own language, from that language's Wiktionary (its own page layout):
+ * Portuguese ("={{-pt-}}=", "==Substantivo==", "# …") and Spanish ("== {{lengua|es}} ==", "=== {{sustantivo femenino|es}} ===", ";1: …"). */
+const NATIVE = {
+  pt(text) {
+    const m = /^=\s*\{\{-pt-\}\}\s*=\s*$/m.exec(text);
+    if (!m) return null;
+    let sec = text.slice(m.index + m[0].length);
+    const end = sec.search(/^=\s*\{\{-[a-z-]+-\}\}\s*=\s*$/m);
+    if (end >= 0) sec = sec.slice(0, end);
+    for (const part of sec.split(/\n==(?!=)/).slice(1)) {
+      const defs = part.split('\n').filter((l) => /^#(?![*:#])/.test(l)).map((l) => plainWiki(l.slice(1))).filter(Boolean);
+      if (defs.length) return { pos: plainWiki(part.slice(0, part.indexOf('=='))), defs };
+    }
+    return null;
+  },
+  es(text) {
+    const m = /^==\s*\{\{lengua\|es\}\}\s*==\s*$/m.exec(text);
+    if (!m) return null;
+    let sec = text.slice(m.index + m[0].length);
+    const end = sec.search(/^==\s*\{\{lengua\|/m);
+    if (end >= 0) sec = sec.slice(0, end);
+    let pos = '';
+    const defs = [];
+    for (const line of sec.split('\n')) {
+      const h = /^={3,}\s*\{\{([^|}]+)/.exec(line);
+      if (h) { if (defs.length) break; pos = h[1].trim(); continue; }
+      const d = /^;\d+[^:]*:\s*(.+)$/.exec(line);
+      if (d) { const t = plainWiki(d[1]); if (t) defs.push(t); }
+    }
+    return defs.length ? { pos, defs } : null;
+  },
+};
+function nativeCard(word, data, code) {
+  const text = data?.parse?.wikitext;
+  const found = typeof text === 'string' && NATIVE[code]?.(text);
+  if (!found) return null;
+  return { word: str(word, 40), pos: str(found.pos, 40), language: '', code, defs: found.defs.slice(0, 3).map((d) => str(d, 300)),
+    url: `https://${code}.wiktionary.org/wiki/${encodeURIComponent(word.replace(/ /g, '_'))}` };
 }
 async function getJson(url, timeout = 3000) {
   const ses = session.fromPartition('kona-suggest'); // in memory, no cookies: the same one as the suggestions
@@ -149,19 +202,19 @@ function registerSmartAnswers() {
   /** Other pages the text may mean, for the panel's "Also" chips. */
   const othersOf = (l, list, chosen) => list.filter((p) => typeof p?.title === 'string' && p.title !== chosen && !/\(desambigua|disambiguation|desambiguaci/i.test(p.title))
     .slice(0, 3).map((p) => ({ title: str(p.title, 120), key: str(p.key || p.title.replace(/ /g, '_'), 200), lang: l }));
-  handleUi('smart:wiki', async (_e, raw, lang) => {
+  handleUi('smart:wiki', async (_e, raw, lang, pageLang) => {
     if (typeof raw !== 'string' || !raw.trim() || raw.length > 120 || INTENT.test(raw.trim())) return null;
     const q = cleanQuery(raw);
     if (q.length < 2) return null;
     const mine = { failed: false };
-    const card = await lookup(q, lang, requests(mine));
+    const card = await lookup(q, lang, requests(mine), typeof pageLang === 'string' ? pageLang.toLowerCase().split('-')[0] : '');
     if (!card && mine.failed) throw new Error('Wikipedia unreachable'); // the UI asks again later instead of keeping "nothing"
     return card;
   });
-  async function lookup(q, lang, { summaryOf, titleSearch, fullSearch }) {
+  async function lookup(q, lang, { summaryOf, titleSearch, fullSearch }, pageLang = '') {
     // like Safari's knowledge answers, not tied to one edition: the UI language's, the system's, then English
     const sys = String(app.getSystemLocale?.() || app.getLocale() || '').slice(0, 2).toLowerCase();
-    const langs = [...new Set([lang, sys, 'en'].filter((l) => WIKI_LANGS.has(l)))];
+    const langs = [...new Set([/^[a-z]{2,3}$/.test(pageLang) ? pageLang : '', ...[lang, sys, 'en'].filter((l) => WIKI_LANGS.has(l))].filter(Boolean))];
     const tryPages = async (l, pages, list) => {
       for (const page of pages) {
         const card = await summaryOf(l, page);
@@ -249,14 +302,24 @@ function registerSmartAnswers() {
       return { place: str(p.name, 100), country: str(p.country, 100), tz: p.timezone };
     } catch { return null; }
   });
-  handleUi('smart:define', async (_e, word, lang) => {
+  handleUi('smart:define', async (_e, word, lang, pageLang) => {
     if (typeof word !== 'string' || !word.trim() || word.length > 40) return null;
     const w = word.trim();
+    // which language the word is in, with nothing to set up: the page's, then the UI's and Windows' languages; else any it exists in
+    const code = (l) => (typeof l === 'string' && /^[a-z]{2,3}(-|$)/i.test(l) ? l.toLowerCase().split('-')[0] : null);
+    const langs = [...new Set([code(pageLang), code(lang), ...(app.getPreferredSystemLanguages?.() || []).map(code)].filter(Boolean))];
     try {
       // Wiktionary keeps lower-case entries; a capitalised word is tried as typed only after that
-      const tries = [...new Set([w.toLowerCase(), w])];
-      for (const t of tries) {
-        const card = defineCard(t, await getJson(`${base.wikt()}/api/rest_v1/page/definition/${encodeURIComponent(t.replace(/ /g, '_'))}`), ['en', 'pt', 'es'].includes(lang) ? lang : 'en');
+      for (const t of [...new Set([w.toLowerCase(), w])]) {
+        const slug = encodeURIComponent(t.replace(/ /g, '_'));
+        const data = await getJson(`${base.wikt()}/api/rest_v1/page/definition/${slug}`).catch(() => null);
+        const card = defineCard(t, data, langs);
+        // written in the word's own language where that Wiktionary is read (Portuguese, Spanish); English definitions otherwise
+        const own = (card ? [card.code] : langs).find((l) => NATIVE[l]);
+        if (own && (!card || card.code === own)) {
+          const native = nativeCard(t, await getJson(`${base.wikt(own)}/w/api.php?action=parse&page=${slug}&prop=wikitext&format=json&formatversion=2`).catch(() => null), own);
+          if (native) return native;
+        }
         if (card) return card;
       }
       return null;
@@ -279,4 +342,4 @@ function registerSmartAnswers() {
   });
 }
 
-module.exports = { registerSmartAnswers, pickWikiPage, pickFromSearch, cleanQuery, factsOf, INTENT, wikiCard, weatherCard, defineCard };
+module.exports = { registerSmartAnswers, pickWikiPage, pickFromSearch, cleanQuery, factsOf, INTENT, wikiCard, weatherCard, defineCard, nativeCard, plainWiki };

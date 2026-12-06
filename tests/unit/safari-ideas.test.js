@@ -57,7 +57,7 @@ function smartMain(responses, env = {}) {
     if (!hit) throw new Error('offline');
     return { ok: hit[1] !== 404, status: hit[1] === 404 ? 404 : 200, json: async () => hit[1] };
   } };
-  const electron = { session: { fromPartition: (p) => { assert.equal(p, 'kona-suggest'); return ses; } }, app: { getLocale: () => 'pt-BR', getSystemLocale: () => env.locale || 'pt-BR' } };
+  const electron = { session: { fromPartition: (p) => { assert.equal(p, 'kona-suggest'); return ses; } }, app: { getLocale: () => 'pt-BR', getSystemLocale: () => env.locale || 'pt-BR', getPreferredSystemLanguages: () => ['en-US', 'pt-BR'] } };
   const mod = load('main/features/smart-answers.js', { electron, '../ipc': ipc }, { process: { env: {} }, AbortSignal });
   mod.registerSmartAnswers();
   return { mod, asked, call: (ch, ...a) => ipc.call(ch, {}, ...a) };
@@ -78,6 +78,30 @@ test('Wikipedia card: matching title only, safe links and images, no cookies', a
   const n = asked.length;
   for (const q of ['', '   ', 42, 'x'.repeat(121)]) assert.equal(await call('smart:wiki', q, 'en'), null);
   assert.equal(asked.length, n);
+});
+
+test('Word meanings: the language comes from the page, the UI or Windows, written in the word\'s own language for Portuguese and Spanish', async () => {
+  const ptPage = "[[Imagem:x.jpg|thumb]]\n={{-pt-}}=\n==Substantivo==\n{{flex.pt|fs=cadeira}}\n# [[objeto]] do [[mobiliário]] sobre o qual se [[assentar|assenta]]\n#* ''exemplo''\n# [[disciplina]] escolar<ref>x</ref>\n\n={{-gl-}}=\n==Substantivo==\n# outra coisa";
+  const esPage = "== {{lengua|es}} ==\n=== Etimología ===\n==== {{sustantivo femenino|es}} ====\n;1 {{csem|vivienda}}: {{plm|edificación}} destinada a [[vivienda]].\n;2: {{plm|domicilio}}.\n==== {{verbo|es}} ====\n;1: no";
+  const { call, asked } = smartMain({
+    'en.wiktionary.org/api/rest_v1/page/definition/cadeira': { gl: [{ partOfSpeech: 'Noun', language: 'Galician', definitions: [{ definition: 'chair' }] }], pt: [{ partOfSpeech: 'Noun', language: 'Portuguese', definitions: [{ definition: 'chair' }] }] },
+    'pt.wiktionary.org/w/api.php?action=parse&page=cadeira': { parse: { wikitext: ptPage } },
+    'en.wiktionary.org/api/rest_v1/page/definition/casa': { pt: [{ partOfSpeech: 'Noun', language: 'Portuguese', definitions: [{ definition: 'house' }] }], es: [{ partOfSpeech: 'Noun', language: 'Spanish', definitions: [{ definition: 'house' }] }] },
+    'es.wiktionary.org/w/api.php?action=parse&page=casa': { parse: { wikitext: esPage } },
+    'en.wiktionary.org/api/rest_v1/page/definition/chaise': { fr: [{ partOfSpeech: 'Noun', language: 'French', definitions: [{ definition: 'chair' }] }] },
+  });
+  // UI in English, page in English, Windows also in Portuguese: a Portuguese word gets its Portuguese meaning (not the Galician one listed first)
+  const c = await call('smart:define', 'cadeira', 'en', 'en');
+  assert.equal(c.pos, 'Substantivo');
+  assert.deepEqual(c.defs, ['objeto do mobiliário sobre o qual se assenta', 'disciplina escolar']);
+  assert.equal(c.url, 'https://pt.wiktionary.org/wiki/cadeira');
+  // a word in two languages: the page says which
+  const es = await call('smart:define', 'casa', 'en', 'es-MX');
+  assert.deepEqual([es.pos, ...es.defs], ['sustantivo femenino', 'Edificación destinada a vivienda.', 'Domicilio.']);
+  // any other language: English definitions from English Wiktionary
+  const fr = await call('smart:define', 'chaise', 'en', '');
+  assert.deepEqual([fr.language, fr.defs[0]], ['French', 'chair']);
+  assert.ok(!asked.some((a) => /fr\.wiktionary/.test(a.url)));
 });
 
 test('Wikipedia card comes from another edition when the UI one has no article (Fabio Akita only in Portuguese)', async () => {
