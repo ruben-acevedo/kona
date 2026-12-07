@@ -1,6 +1,6 @@
 // Builds the app icons from assets/icon.svg:
-//   assets/icon.ico (16–256 px: window, taskbar, shortcuts, installer): icon.svg from 48 px up, and
-//     icon-small.svg below (relief and grain don't fit in 16–32 px: the same pineapple, flat)
+//   assets/icon.ico (16–256 px: window, taskbar, shortcuts, installer): icon.svg from 64 px up, and
+//     icon-small.svg below (relief and grain don't fit in 16–48 px: the same pineapple, flat)
 //   assets/icon-256.png, assets/icon-512.png from assets/icon.svg (with the background; README and app screens)
 // Usage: npx electron scripts/icons.js   (run again whenever icon.svg changes)
 const { app, BrowserWindow } = require('electron');
@@ -44,7 +44,7 @@ app.whenReady().then(async () => {
   })`).then((b64) => Buffer.from(b64, 'base64'));
 
   const ico = [];
-  for (const size of ICO_SIZES) ico.push({ size, png: await render(size, read(size >= 48 ? 'icon.svg' : 'icon-small.svg')) });
+  for (const size of ICO_SIZES) ico.push({ size, png: await render(size, read(size >= 64 ? 'icon.svg' : 'icon-small.svg')) });
   fs.writeFileSync(path.join(ASSETS, 'icon.ico'), packIco(ico));
   for (const size of PNG_SIZES) fs.writeFileSync(path.join(ASSETS, `icon-${size}.png`), await render(size, read('icon.svg')));
   console.log('icons generated in', ASSETS);
