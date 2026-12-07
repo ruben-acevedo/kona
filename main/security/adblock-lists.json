@@ -1,0 +1,30 @@
+{
+  "about": [
+    "The lists Kona's ad blocker downloads, each with its mirrors (the first one that answers is used).",
+    "Every installed Kona reads this file from the main branch once a day: a push here changes the lists of all of them, with no new version of Kona.",
+    "own: uBlock Origin's own lists, the only ones that may use its trusted scriptlets. others: lists the build can't do without. optional: lists left out when they are gone (Brave's).",
+    "catalog: uBlock Origin's catalogue, which says the regional lists for each language. resources: uBlock's scriptlets, in the engine's format.",
+    "An address from outside the publishers named in main/security/adblock-build.js makes Kona ignore this file and use the copy it came with: tests/unit/adblock.test.js checks this one."
+  ],
+  "own": [
+    ["https://ublockorigin.github.io/uAssets/filters/filters.min.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/filters/filters.min.txt"],
+    ["https://ublockorigin.github.io/uAssets/filters/badware.min.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/filters/badware.min.txt"],
+    ["https://ublockorigin.github.io/uAssets/filters/privacy.min.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/filters/privacy.min.txt"],
+    ["https://ublockorigin.github.io/uAssets/filters/quick-fixes.min.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/filters/quick-fixes.min.txt"],
+    ["https://ublockorigin.github.io/uAssets/filters/unbreak.min.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/filters/unbreak.min.txt"],
+    ["https://ublockorigin.github.io/uAssets/filters/resource-abuse.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/filters/resource-abuse.txt"]
+  ],
+  "others": [
+    ["https://ublockorigin.github.io/uAssets/thirdparties/easylist.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/thirdparties/easylist.txt", "https://easylist.to/easylist/easylist.txt"],
+    ["https://ublockorigin.github.io/uAssets/thirdparties/easyprivacy.txt", "https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/thirdparties/easyprivacy.txt", "https://easylist.to/easylist/easyprivacy.txt"],
+    ["https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext", "https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/peter-lowe/serverlist.txt", "https://cdn.jsdelivr.net/gh/ghostery/adblocker@master/packages/adblocker/assets/peter-lowe/serverlist.txt"]
+  ],
+  "optional": [
+    ["https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-firstparty.txt", "https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/brave-lists/brave-firstparty.txt"],
+    ["https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-firstparty-regional.txt", "https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/brave-lists/brave-firstparty-regional.txt"],
+    ["https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-specific.txt", "https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/brave-lists/brave-specific.txt"],
+    ["https://raw.githubusercontent.com/brave/adblock-lists/master/brave-unbreak.txt", "https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/brave-unbreak.txt"]
+  ],
+  "catalog": ["https://ublockorigin.github.io/uAssetsCDN/ublock/assets.json", "https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json", "https://cdn.jsdelivr.net/gh/gorhill/uBlock@master/assets/assets.json"],
+  "resources": ["https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/resources.json", "https://cdn.jsdelivr.net/gh/ghostery/adblocker@master/packages/adblocker/assets/ublock-origin/resources.json"]
+}

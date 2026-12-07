@@ -23,31 +23,16 @@ const crypto = require('crypto');
 const paths = require('../paths');
 const { currentLanguage } = require('../i18n');
 
-const UBO = (file) => [`https://ublockorigin.github.io/uAssets/${file}`, `https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/${file}`];
-const GHOSTERY = (file) => [`https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/${file}`,
-  `https://cdn.jsdelivr.net/gh/ghostery/adblocker@master/packages/adblocker/assets/${file}`];
-// each list with its mirrors; the *.min.txt ones already include uBlock's per-year files
-// uBlock's own: the only ones allowed its "trusted" scriptlets (adblock-build.js)
-const OWN = [
-  UBO('filters/filters.min.txt'),
-  UBO('filters/badware.min.txt'),
-  UBO('filters/privacy.min.txt'),
-  UBO('filters/quick-fixes.min.txt'),
-  UBO('filters/unbreak.min.txt'),
-  UBO('filters/resource-abuse.txt'),
-];
-// Brave's own lists: the ads sites serve from their own servers, and fixes for sites the other lists break
-const BRAVE = (file) => [`https://raw.githubusercontent.com/brave/adblock-lists/master/${file}`, `https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/${file}`];
-const OTHERS = [
-  BRAVE('brave-lists/brave-firstparty.txt'), BRAVE('brave-lists/brave-firstparty-regional.txt'), BRAVE('brave-lists/brave-specific.txt'), BRAVE('brave-unbreak.txt'),
-  [...UBO('thirdparties/easylist.txt'), 'https://easylist.to/easylist/easylist.txt'],
-  [...UBO('thirdparties/easyprivacy.txt'), 'https://easylist.to/easylist/easyprivacy.txt'],
-  ['https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext', ...GHOSTERY('peter-lowe/serverlist.txt')],
-];
-// uBlock Origin's catalogue of lists, which says what languages each regional list is for
-const CATALOG = ['https://ublockorigin.github.io/uAssetsCDN/ublock/assets.json', 'https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json',
-  'https://cdn.jsdelivr.net/gh/gorhill/uBlock@master/assets/assets.json'];
-const RESOURCES = GHOSTERY('ublock-origin/resources.json'); // uBlock's scriptlets, in the engine's format
+// The lists, each with its mirrors, are in adblock-lists.json: uBlock Origin's own (the only ones allowed its
+// "trusted" scriptlets; the *.min.txt ones already include its yearly, general and link shortener files),
+// EasyList, EasyPrivacy and Peter Lowe's, and Brave's own (the ads sites serve from their own servers, and fixes
+// for sites the other lists break; optional, because Brave moves its files around). An installed Kona reads
+// that file again from the repository before each build, so a list that moves, or a new one, takes a push and
+// no new version of Kona: adblock-build.js says what the file may hold, and scripts/adblock-lists.js watches
+// the lists Brave uses. A development copy keeps to its own file.
+const { about: _about, ...LISTS } = require('./adblock-lists.json');
+const REMOTE = ['https://raw.githubusercontent.com/ruben-acevedo/kona/main/main/security/adblock-lists.json',
+  'https://cdn.jsdelivr.net/gh/ruben-acevedo/kona@main/main/security/adblock-lists.json'];
 // Ad-Shield (html-load.com…) is an anti-adblock service: it renames the page's ad classes and hooks the DOM
 // so hiding rules stop matching, then re-inserts the ads. The lists only handle it site by site, because a
 // plain block makes its loader send the tab to a "turn your blocker off" page, and because its servers keep
@@ -66,7 +51,7 @@ const FILE = () => path.join(app.getPath('userData'), 'adblock', 'engine.bin');
 /** The languages the person reads: Kona's and the system's ("pt-BR" → "pt"). */
 const languages = () => [...new Set([currentLanguage(), ...(app.getPreferredSystemLanguages?.() || [])].map((l) => String(l).toLowerCase().split('-')[0]))].sort();
 /** What the engine is made from; the saved engine remembers it (engine.bin.key), and one made from something else is rebuilt. */
-const recipe = () => ({ file: FILE(), own: OWN, others: OTHERS, catalog: CATALOG, languages: languages(), resources: RESOURCES, extra: EXTRA, config: CONFIG, minFilters: MIN_FILTERS });
+const recipe = () => ({ file: FILE(), ...LISTS, remote: app.isPackaged ? REMOTE : [], languages: languages(), extra: EXTRA, config: CONFIG, minFilters: MIN_FILTERS });
 const keyOf = (r) => crypto.createHash('sha1').update(JSON.stringify(r)).digest('hex');
 const COLLAPSE = new Set(['image', 'subFrame', 'media', 'object']);
 const WEB = /^https?:/;
@@ -108,7 +93,8 @@ function rebuild() {
     child.once('message', async (m) => {
       if (!m.ok) console.warn('adblock: lists not updated:', m.error);
       else {
-        if (m.missing.length) console.warn('adblock: regional lists left out (no download):', m.missing.join(', '));
+        if (m.missing.length) console.warn('adblock: lists left out (gone, or no download):', m.missing.join(', '));
+        if (m.lists === 'refused') console.warn("adblock: the catalogue of lists in Kona's repository is not one this Kona accepts: its own was used");
         try { await load(); await fs.promises.writeFile(`${made.file}.key`, keyOf(made)); } catch (e) { console.warn('adblock:', e.message); m.ok = false; }
       }
       done(m.ok);

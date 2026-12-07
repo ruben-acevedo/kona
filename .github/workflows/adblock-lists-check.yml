@@ -1,0 +1,40 @@
+# Once a week, checks whether Brave changed the filter lists it uses by default: scripts/adblock-lists.js
+# has the ones reviewed for Kona's ad blocker. If so, opens an issue (GitHub emails the owner). Nothing
+# changes in the app here: the lists Kona downloads are in main/security/adblock-lists.json (installed
+# Konas read that file from this branch every day, so following Brave takes a push, not a release), and
+# what is inside each list needs no watching (Kona downloads them again every day).
+name: Ad blocker lists check
+
+on:
+  schedule:
+    - cron: '0 12 * * 1' # Mondays, 12:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare with Brave's catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          status=0
+          node scripts/adblock-lists.js > body.md || status=$?
+          cat body.md
+          # 0: nothing changed. Anything but 1: the catalogue didn't download or changed format, and the run fails
+          if [ "$status" -ne 1 ]; then exit "$status"; fi
+
+          title="Brave changed its default filter lists"
+          if gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number' | grep -q .; then
+            echo "Issue already open."
+            exit 0
+          fi
+
+          gh issue create --title "$title" --body-file body.md

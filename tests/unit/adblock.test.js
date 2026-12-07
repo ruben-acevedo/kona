@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const ghostery = require('@ghostery/adblocker'); // the real engine, on a handful of known filters
 const { load } = require('./helpers');
+const { compare, report, REVIEWED } = require('../../scripts/adblock-lists'); // the weekly check of the lists Brave uses
 
 const FILTERS = `
 ||ads.test^
@@ -31,8 +32,9 @@ function engineBytes() {
   return Buffer.from(e.serialize());
 }
 const BIN = require('node:path').join('ud', 'adblock', 'engine.bin');
+const CATALOGUE = require('../../main/security/adblock-lists.json'); // Kona's catalogue of lists, the real one
 
-function setup({ saved = true, key = '', age = 0, build = 'ok', language = 'pt-BR', missing = [] } = {}) {
+function setup({ saved = true, key = '', age = 0, build = 'ok', language = 'pt-BR', missing = [], packaged = true, lists = 'repository' } = {}) {
   const files = new Map(saved ? [[BIN, engineBytes()], ...(key ? [[`${BIN}.key`, key]] : [])] : []);
   // the selectors library, reduced to what the page-side runner asks of it
   const lib = 'module.exports = { querySelectorAll: (root, ast) => root.query(ast), handlePseudoDirective: (el, d) => { el.acted = d.name; } };';
@@ -41,20 +43,20 @@ function setup({ saved = true, key = '', age = 0, build = 'ok', language = 'pt-B
     readFile: async (f) => { if (!files.has(f)) throw new Error('ENOENT'); return files.get(f); },
     writeFile: async (f, d) => { files.set(f, d); } } };
   const forks = [], ipc = {}, tabs = [], warns = [];
-  const app = Object.assign(new EventEmitter(), { getPath: () => 'ud', getPreferredSystemLanguages: () => ['pt-BR', 'en-US'] });
+  const app = Object.assign(new EventEmitter(), { isPackaged: packaged, getPath: () => 'ud', getPreferredSystemLanguages: () => ['pt-BR', 'en-US'] });
   const utilityProcess = { fork(file) {
     const child = Object.assign(new EventEmitter(), { killed: false, kill() { child.killed = true; },
       postMessage(m) { // the build, as adblock-build.js answers it
         forks.push({ file, m, blocking: !!mod.block({ id: 1, url: 'https://ads.test/a.js', resourceType: 'script', frame: { url: 'https://news.test/', parent: null } }) });
         if (build === 'ok') files.set(m.file, engineBytes());
-        setImmediate(() => child.emit('message', build === 'ok' ? { ok: true, filters: 9, missing } : { ok: false, error: 'offline' }));
+        setImmediate(() => child.emit('message', build === 'ok' ? { ok: true, filters: 9, missing, lists } : { ok: false, error: 'offline' }));
       } });
     setImmediate(() => child.emit('spawn'));
     return child;
   } };
   const frames = new Map();
   const mod = load('main/security/adblock.js', {
-    fs, '@ghostery/adblocker': ghostery, '../paths': { preload: (n) => `preload/${n}` }, '../i18n': { currentLanguage: () => language },
+    fs, '@ghostery/adblocker': ghostery, '../paths': { preload: (n) => `preload/${n}` }, '../i18n': { currentLanguage: () => language }, './adblock-lists.json': CATALOGUE,
     electron: { app, utilityProcess, webFrameMain: { fromId: (p, r) => frames.get(`${p}:${r}`) },
       ipcMain: { on: (c, fn) => { ipc[c] = fn; }, handle: (c, fn) => { ipc[c] = fn; } } },
   }, { console: { warn: (...a) => warns.push(a.join(' ')) }, setInterval() { return 1; }, setTimeout, clearTimeout, Response, Buffer, URL });
@@ -77,8 +79,18 @@ test('A saved engine made from the same lists is used as is; a missing, old or d
   assert.match(first.forks[0].file, /adblock-build\.js$/);
   const m = first.forks[0].m;
   assert.equal(m.file, BIN);
-  assert.ok(m.own.length > 4 && m.others.length === 7 && m.others.every((urls) => urls.length > 1) && m.catalog.length > 1 && m.extra.includes('||html-load.com^'));
+  assert.ok(m.own.length > 4 && m.others.length === 3 && [...m.others, ...m.optional].every((urls) => urls.length > 1) && m.catalog.length > 1 && m.extra.includes('||html-load.com^'));
+  // Brave's: the build can do without one that is gone, and the weekly check of Brave's lists knows them as the ones Kona uses
+  const braves = Object.keys(REVIEWED).filter((url) => url.includes('/brave/adblock-lists/') && REVIEWED[url] === 'used');
+  assert.deepEqual(m.optional.map(([url]) => url).sort(), braves.sort());
+  assert.equal(braves.length, 4);
   assert.deepEqual(m.languages, ['en', 'pt']); // Kona's language and the system's, for the regional lists
+  // an installed Kona reads the catalogue again from the repository (two mirrors of the same file); a development copy keeps to its own
+  assert.ok(m.remote.length === 2 && m.remote.every((url) => /\/kona(\/|@)main\/main\/security\/adblock-lists\.json$/.test(url)));
+  assert.equal(m.about, undefined);
+  const dev = setup({ saved: false, packaged: false });
+  await dev.mod.start();
+  assert.deepEqual([dev.forks[0].m.remote, dev.forks[0].m.own], [[], m.own]);
   assert.deepEqual(first.mod.block(req(first.tab(), 'https://ads.test/a.js')), { cancel: true });
   const key = first.files.get(`${BIN}.key`); // what the engine was made from
   assert.match(key, /^[0-9a-f]{40}$/);
@@ -107,9 +119,13 @@ test('A saved engine made from the same lists is used as is; a missing, old or d
   assert.equal(offline.files.has(`${BIN}.key`), false);
   assert.match(offline.warns.join(), /lists not updated: offline/);
 
-  const partial = setup({ saved: false, missing: ['https://pt/list'] }); // a regional list didn't download: said, and the rest is used
+  const partial = setup({ saved: false, missing: ['https://pt/list'] }); // a list was left out of the build: said, and the rest is used
   await partial.mod.start();
-  assert.match(partial.warns.join(), /regional lists left out.*https:\/\/pt\/list/);
+  assert.match(partial.warns.join(), /lists left out.*https:\/\/pt\/list/);
+  assert.ok(!partial.warns.join().includes('catalogue'));
+  const refused = setup({ saved: false, lists: 'refused' }); // the repository's catalogue was not one this Kona accepts: said
+  await refused.mod.start();
+  assert.match(refused.warns.join(), /catalogue of lists in Kona's repository is not one this Kona accepts/);
   assert.deepEqual(partial.mod.block(req(partial.tab(), 'https://ads.test/a.js')), { cancel: true });
 });
 
@@ -249,7 +265,7 @@ test('The build takes the first mirror that answers with a list, adds the script
   const t = builder({ 'https://a/list': 503, 'https://b/list': '<html>' + 'x'.repeat(3000), 'https://c/list': LIST, 'https://r/res': RES, 'https://cat/assets.json': CATALOG });
   await t.run();
   assert.deepEqual(t.asked.filter((u) => u.includes('list')), ['https://a/list', 'https://b/list', 'https://c/list']); // English: no regional list
-  assert.deepEqual(t.posted, [{ ok: true, filters: 11, missing: [] }]);
+  assert.deepEqual(t.posted, [{ ok: true, filters: 11, missing: [], lists: 'app' }]); // nowhere to read the catalogue again: the app's own
   assert.deepEqual([...t.files.keys()], [BIN]); // written under another name first: never a half-written engine
   const engine = t.engine();
   assert.equal(match(engine, 'https://ads.test/a.js').match, true);
@@ -295,6 +311,78 @@ test("The build adds the regional lists of the person's languages, and only uBlo
   assert.equal(match(partial.engine(), 'https://ads.test/a.js').match, true);
 });
 
+test("The build takes the catalogue of lists from Kona's repository when it holds only what the app's own could, and its own otherwise", async () => {
+  const pad = '! padding\n'.repeat(300);
+  const U = 'https://ublockorigin.github.io/uAssets/', B = 'https://raw.githubusercontent.com/brave/adblock-lists/master/', G = 'https://raw.githubusercontent.com/ghostery/adblocker/master/';
+  const good = { about: ['ignored'], own: [[`${U}own.txt`]], others: [['https://easylist.to/moved.txt']], optional: [[`${B}new.txt`]], catalog: [`${U}assets.json`], resources: [`${G}res.json`] };
+  const net = { [`${U}own.txt`]: `${LIST}news.test##+js(risky, theirs)\n`, 'https://easylist.to/moved.txt': `||moved.test^\n${pad}`, [`${B}new.txt`]: `||new.test^\nnews.test##+js(risky, brave)\n${pad}`,
+    [`${U}assets.json`]: CATALOG, [`${G}res.json`]: RES, 'https://a/list': LIST, 'https://o/list': `||other.test^\n${pad}`, 'https://r/res': RES, 'https://cat/assets.json': CATALOG };
+  const run = async (catalogue) => {
+    const t = builder({ ...net, ...(catalogue === undefined ? {} : { 'https://k/lists.json': typeof catalogue === 'string' ? catalogue : JSON.stringify(catalogue).padEnd(300) }) });
+    await t.run({ own: [['https://a/list']], others: [['https://o/list']], remote: ['https://k/down', 'https://k/lists.json'] });
+    return { ...t.posted[0], blocks: ['moved', 'new', 'other'].map((h) => match(t.engine(), `https://${h}.test/a.js`).match), scripts: scriptsFor(t.engine(), 'news.test') };
+  };
+  // the repository's catalogue is the one used: a list that moved and a new one, with no new version of Kona
+  const theirs = await run(good);
+  assert.deepEqual([theirs.ok, theirs.lists, theirs.blocks], [true, 'repository', [true, true, false]]);
+  assert.ok(theirs.scripts.includes('theirs') && !theirs.scripts.includes('brave')); // trusted scriptlets still only for uBlock's own lists
+  // nothing to read there (offline, or the file isn't in the repository yet): the app's own, and nothing to say
+  const own = await run(undefined);
+  assert.deepEqual([own.ok, own.lists, own.blocks], [true, 'app', [false, false, true]]);
+  // a catalogue that could do more than the app's own is refused whole, and said
+  const bad = {
+    'a list from somewhere else': { ...good, others: [['https://evil.test/list.txt']] },
+    "a trusted list that isn't uBlock's": { ...good, own: [[`${B}new.txt`]] },
+    'a way out of the publisher\'s folder': { ...good, own: [['https://raw.githubusercontent.com/uBlockOrigin/../evil/repo/list.txt']] },
+    'a look-alike server': { ...good, own: [['https://ublockorigin.github.io.evil.test/list.txt']] },
+    "a commit of somebody's fork, asked for under uBlock's repository": { ...good, own: [['https://raw.githubusercontent.com/uBlockOrigin/uAssets/0123456789abcdef0123456789abcdef01234567/filters/filters.txt']] },
+    'another branch of a mirror': { ...good, own: [['https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@other/filters/filters.min.txt']] },
+    'an encoded way out': { ...good, others: [['https://raw.githubusercontent.com/brave/adblock-lists/master/%2E%2E%2F%2E%2E%2Fevil/repo/main/list.txt']] },
+    'an empty folder name': { ...good, others: [['https://easylist.to//evil.test/list.txt']] },
+    'scriptlets from somewhere else': { ...good, resources: [`${U}res.json`] },
+    'a catalogue of regional lists from somewhere else': { ...good, catalog: ['https://easylist.to/assets.json'] },
+    'a plain http address': { ...good, others: [['http://easylist.to/moved.txt']] },
+    'no trusted lists at all': { ...good, own: [] },
+    'a list with no address': { ...good, optional: [[]] },
+    'another shape': { lists: good },
+    'not a catalogue': 'not json'.padEnd(300),
+  };
+  for (const [what, catalogue] of Object.entries(bad)) {
+    const r = await run(catalogue);
+    assert.deepEqual([r.ok, r.lists, r.blocks], [true, 'refused', [false, false, true]], what);
+  }
+  // the catalogue in this repository, the one every installed Kona will read, passes: its own addresses are asked for
+  const real = builder({ 'https://k/lists.json': JSON.stringify(CATALOGUE) });
+  await real.run({ remote: ['https://k/lists.json'] });
+  assert.ok(real.asked.includes(CATALOGUE.own[0][0]) && real.asked.includes(CATALOGUE.resources[0]) && !real.asked.includes('https://a/list'));
+});
+
+test('The build goes on without an optional list that is no longer there, and waits for one whose servers do not answer', async () => {
+  const pad = '! padding\n'.repeat(300);
+  const base = { 'https://a/list': LIST, 'https://r/res': RES, 'https://cat/assets.json': CATALOG, 'https://o/list': `||other.test^\n${pad}` };
+  const run = async (answers) => {
+    const t = builder({ ...base, ...answers });
+    await t.run({ own: [['https://a/list']], others: [['https://o/list']], optional: [['https://x/gone', 'https://y/gone'], ['https://x/kept']] });
+    return t;
+  };
+  const kept = `||kept.test^\n${pad}`;
+  // removed on one mirror and left as an empty stub on the other: gone, so it is left out and said
+  const gone = await run({ 'https://x/gone': 404, 'https://y/gone': '! moved', 'https://x/kept': kept });
+  assert.deepEqual([gone.posted[0].ok, gone.posted[0].missing], [true, ['https://x/gone']]);
+  assert.deepEqual(['ads', 'other', 'kept'].map((h) => match(gone.engine(), `https://${h}.test/a.js`).match), [true, true, true]);
+  // one mirror down and the other without the file, a mirror out of reach, a login page in the way: none of these says the list is gone
+  for (const answers of [{ 'https://x/gone': 503, 'https://y/gone': 404 }, { 'https://x/gone': 404 }, { 'https://x/gone': 404, 'https://y/gone': '<html>sign in' }]) {
+    const t = await run({ ...answers, 'https://x/kept': kept });
+    assert.equal(t.posted[0].ok, false);
+    assert.equal(t.files.size, 0);
+  }
+  // a list the build can't do without is never left out, gone or not
+  const needed = await run({ 'https://o/list': 404, 'https://x/gone': kept, 'https://x/kept': kept });
+  assert.deepEqual([needed.posted[0].ok, needed.files.size], [false, 0]);
+  const all = await run({ 'https://x/gone': kept, 'https://x/kept': kept });
+  assert.deepEqual([all.posted[0].ok, all.posted[0].missing], [true, []]);
+});
+
 test('The build keeps the saved engine when a download fails or comes back too small', async () => {
   const short = builder({ 'https://a/list': LIST, 'https://r/res': RES, 'https://cat/assets.json': CATALOG });
   await short.run({ minFilters: 100000 });
@@ -317,6 +405,20 @@ test('The build keeps the saved engine when a download fails or comes back too s
     assert.equal(t.posted[0].ok, false);
     assert.equal(t.files.size, 0);
   }
+});
+
+/* ───────────── The weekly check of the lists Brave uses (scripts/adblock-lists.js) ───────────── */
+test("The lists check tells what Brave added to its default lists, and what it took from them, since they were reviewed", () => {
+  const list = (title, on, ...urls) => ({ title, default_enabled: on, sources: urls.map((url) => ({ url })) });
+  const reviewed = { 'https://u/filters-(year).txt': 'used', 'https://b/kept.txt': 'used', 'https://b/moved.txt': 'used', 'https://b/android.txt': 'Android only' };
+  const catalog = [list('Ads', true, 'https://u/filters-2026.txt', 'https://u/filters-2027.txt', 'https://b/refs/heads/kept.txt', 'https://b/new.txt'), list('Android', true, 'https://b/android.txt'),
+    list('Regional', false, 'https://b/regional.txt'), list('Embeds', null, 'https://b/embeds.txt')]; // lists that are not on by default are not Kona's business
+  const diff = compare(catalog, reviewed);
+  assert.deepEqual(diff, { added: [{ url: 'https://b/new.txt', list: 'Ads' }], gone: [{ url: 'https://b/moved.txt', was: 'used' }] }); // a new year of uBlock's is not news, nor GitHub's other spelling of a branch
+  assert.match(report(diff), /Added by Brave\*\*\n- `https:\/\/b\/new\.txt` \(in "Ads"\)\n\n\*\*No longer among Brave's defaults\*\*\n- `https:\/\/b\/moved\.txt` \(for Kona: used\)/);
+  assert.deepEqual(compare([...catalog, list('More', true, 'https://b/moved.txt')], { ...reviewed, 'https://b/new.txt': 'used' }), { added: [], gone: [] });
+  // a catalogue in another shape is an error to look into, not every list gone
+  for (const odd of [[list('Regional', false, 'https://b/regional.txt')], { lists: catalog }, [], null]) assert.throws(() => compare(odd, reviewed), /no default lists/);
 });
 
 /* ───────────── The page side (preload/page-adblock.js) ───────────── */

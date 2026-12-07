@@ -179,6 +179,7 @@ Besides the sites you open, Kona only connects to:
 - Kona’s website, for the list of curated new tab photos;
 - Quad9’s secure DNS, which you can turn off in Settings;
 - the public scam and malware lists, downloaded every few hours (the sites you visit are checked on your computer and never sent);
+- the public ad and tracker blocking lists, and Kona’s own list of which ones to use, downloaded once a day (pages are filtered on your computer and nothing about them is sent);
 - Google, once, to download the Widevine component that plays protected video;
 - Google Translate, only when you translate a page (its text is sent to Google);
 - the Chrome Web Store, when you install extensions;

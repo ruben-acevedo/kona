@@ -7,18 +7,26 @@ const fs = require('fs');
 const path = require('path');
 const { FiltersEngine, Config, parseFilters } = require('@ghostery/adblocker');
 
-/** The first mirror that answers with something that looks like a list (not an error or a login page). */
+/**
+ * The first mirror that answers with something that looks like a list (not an error or a login page). When every
+ * mirror says the list is no longer there (no such file, or one left empty), the error says so: gone.
+ */
 async function download(urls, min) {
   let last = new Error('no address');
+  let gone = 0;
   for (const url of urls) {
     try {
       const res = await net.fetch(url, { signal: AbortSignal.timeout(30000) });
+      if (res.status === 404 || res.status === 410) gone++;
       if (!res.ok) throw new Error(`${res.status} ${url}`);
       const text = await res.text();
-      if (text.length < min || /^\s*</.test(text)) throw new Error(`not a list: ${url}`);
+      const page = /^\s*</.test(text);
+      if (!page && text.length < min) gone++;
+      if (page || text.length < min) throw new Error(`not a list: ${url}`);
       return text;
     } catch (e) { last = e; }
   }
+  last.gone = urls.length > 0 && gone === urls.length;
   throw last;
 }
 
@@ -35,12 +43,42 @@ const regional = (catalog, languages) => Object.values(JSON.parse(catalog))
 const dialect = (text) => text.split('\n').map((l) => (l.includes('#+js(') ? l
   : l.replace(/#(@?)\?#/, '#$1#').replaceAll(':-abp-has(', ':has(').replaceAll(':-abp-contains(', ':has-text(').replaceAll(':contains(', ':has-text('))).join('\n');
 
-process.parentPort.once('message', async ({ data: { file, own, others, catalog, languages, resources, extra, config, minFilters } }) => {
+// Kona's catalogue of lists (adblock-lists.json) is read again from its repository before each build, so that a
+// list that moves needs no new version of Kona. That file must not be able to do more than the copy the app came
+// with: lists only from the publishers Kona already uses; the ones allowed uBlock's trusted scriptlets (own), and
+// its catalogue, only from uBlock's own addresses; and the scriptlets themselves only from Ghostery's. On GitHub a
+// publisher is its repository and branch: under the repository alone, a commit of anyone's fork can be asked for.
+const UBLOCK = ['https://ublockorigin.github.io/', 'https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/', 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/',
+  'https://raw.githubusercontent.com/gorhill/uBlock/master/', 'https://cdn.jsdelivr.net/gh/gorhill/uBlock@master/'];
+const GHOSTERY = ['https://raw.githubusercontent.com/ghostery/adblocker/master/', 'https://cdn.jsdelivr.net/gh/ghostery/adblocker@master/'];
+const PUBLISHERS = [...UBLOCK, ...GHOSTERY, 'https://easylist.to/', 'https://pgl.yoyo.org/',
+  'https://raw.githubusercontent.com/brave/adblock-lists/master/', 'https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/'];
+// (in plain characters and as the network stack reads it: no "../", "%2F" or "//" to lead out of the publisher's folder)
+const from = (publishers) => (url) => typeof url === 'string' && /^https:\/\/[\w.~@/?=&+-]+$/.test(url) && !url.slice(8).includes('//')
+  && URL.canParse(url) && new URL(url).href === url && publishers.some((p) => url.startsWith(p));
+const mirrors = (v, ok) => Array.isArray(v) && v.length > 0 && v.length <= 6 && v.every(ok);
+const lists = (v, ok) => Array.isArray(v) && v.length <= 40 && v.every((m) => mirrors(m, ok));
+/** The catalogue as the build takes it, or null when it has another shape or an address from somewhere else. */
+const checked = (c) => (c && lists(c.own, from(UBLOCK)) && c.own.length > 0 && lists(c.others, from(PUBLISHERS)) && lists(c.optional, from(PUBLISHERS))
+  && mirrors(c.catalog, from(UBLOCK)) && mirrors(c.resources, from(GHOSTERY))
+  ? { own: c.own, others: c.others, optional: c.optional, catalog: c.catalog, resources: c.resources } : null);
+
+process.parentPort.once('message', async ({ data: { file, remote = [], languages, extra, config, minFilters, ...bundled } }) => {
   try {
-    const [res, cat, ...texts] = await Promise.all([download(resources, 50000), download(catalog, 2000), ...[...own, ...others].map((urls) => download(urls, 2000))]);
+    // shortcut: when the repository doesn't answer, the catalogue that came with the app is used, not the last one
+    // read from there; save the last good one if lists start moving often
+    const text = remote.length ? await download(remote, 200).catch(() => '') : '';
+    let read = null;
+    try { read = checked(JSON.parse(text)); } catch { /* no catalogue there, or not one */ }
+    const { own, others, optional = [], catalog, resources } = read || bundled;
+    const missing = [];
+    // an optional list that is no longer there (renamed, removed, emptied) is left out and said: it must not stop the
+    // others from updating. One whose servers don't answer is another matter: the saved engine stays for the next try
+    const spared = (urls) => download(urls, 2000).catch((e) => { if (!e.gone) throw e; missing.push(urls[0]); return ''; });
+    const [res, cat, ...texts] = await Promise.all([download(resources, 50000), download(catalog, 2000),
+      ...[...own, ...others].map((urls) => download(urls, 2000)), ...optional.map(spared)]);
     // shortcut: a regional list that doesn't download is left out of this build (they live on small servers,
     // and one of them must not hold everything back); keep each list's last good copy if that shows in practice
-    const missing = [];
     const local = await Promise.all(regional(cat, languages).map((urls) => download(urls, 200).catch(() => { missing.push(urls[0]); return ''; })));
     const cfg = new Config(config);
     const ours = parseFilters(dialect([...texts.slice(0, own.length), extra].join('\n')), cfg);
@@ -59,7 +97,7 @@ process.parentPort.once('message', async ({ data: { file, own, others, catalog, 
     await fs.promises.mkdir(path.dirname(file), { recursive: true });
     await fs.promises.writeFile(`${file}.tmp`, engine.serialize());
     await fs.promises.rename(`${file}.tmp`, file); // never a half-written engine
-    process.parentPort.postMessage({ ok: true, filters, missing });
+    process.parentPort.postMessage({ ok: true, filters, missing, lists: read ? 'repository' : text ? 'refused' : 'app' });
   } catch (e) {
     process.parentPort.postMessage({ ok: false, error: String(e?.message || e) });
   }
