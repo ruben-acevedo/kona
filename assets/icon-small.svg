@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Kona's icon at 16–32 px (scripts/icons.js): the same pineapple, flat and filling the tile (93 %), as taskbar icons do -->
-  <defs><mask id="mk"><g fill="#fff" transform="translate(-53 -56.1) scale(6.18)"><g><path d="M31 66a19 23 0 1 0 38 0a19 23 0 1 0 -38 0z"/><path transform="rotate(0 50 44)" d="M50 44C43 32.8 45.8 18.4 50 12C54.2 18.4 57 32.8 50 44z"/><path transform="rotate(-38 50 44)" d="M50 44C44 34.9 46.4 23.2 50 18C53.6 23.2 56 34.9 50 44z"/><path transform="rotate(38 50 44)" d="M50 44C44 34.9 46.4 23.2 50 18C53.6 23.2 56 34.9 50 44z"/></g></g>
-    <g transform="translate(-53 -56.1) scale(6.18)" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g><path d="M40 56l10 5.5 10-5.5"/><path d="M40 66l10 5.5 10-5.5"/><path d="M40 76l10 5.5 10-5.5"/></g></g></mask></defs>
-  <rect x="4" y="4" width="504" height="504" rx="112" fill="#0b0b0d" stroke="#4a4a52" stroke-width="8"/>
+  <!-- Kona's icon at 16–32 px (scripts/icons.js): the same pineapple, flat, 70 % of a tile that fills the icon and shows on a dark taskbar -->
+  <defs><mask id="mk"><g fill="#fff" transform="translate(23.5 20.6) scale(4.65)"><g><path d="M31 66a19 23 0 1 0 38 0a19 23 0 1 0 -38 0z"/><path transform="rotate(0 50 44)" d="M50 44C43 32.8 45.8 18.4 50 12C54.2 18.4 57 32.8 50 44z"/><path transform="rotate(-38 50 44)" d="M50 44C44 34.9 46.4 23.2 50 18C53.6 23.2 56 34.9 50 44z"/><path transform="rotate(38 50 44)" d="M50 44C44 34.9 46.4 23.2 50 18C53.6 23.2 56 34.9 50 44z"/></g></g>
+    <g transform="translate(23.5 20.6) scale(4.65)" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g><path d="M40 56l10 5.5 10-5.5"/><path d="M40 66l10 5.5 10-5.5"/><path d="M40 76l10 5.5 10-5.5"/></g></g></mask></defs>
+  <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a40"/><stop offset="1" stop-color="#1a1a1e"/></linearGradient></defs>
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#tg)"/>
   <rect width="512" height="512" fill="#f5f5f7" mask="url(#mk)"/>
 </svg>
