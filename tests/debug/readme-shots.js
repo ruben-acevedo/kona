@@ -107,18 +107,5 @@ app.whenReady().then(async () => {
   await sleep(1200);
   await js(`document.activeElement?.blur(); 0`);
   await shot('new-tab-light.png');
-  // the website's copies (site/img): WebP, Reader at 1600 px, the scrolling article at 1000 px
-  const enc = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
-  await enc.loadURL('data:text/html,<body></body>');
-  fs.mkdirSync(path.join(OUT, 'site'), { recursive: true });
-  for (const [src, dst, width] of [['reader.png', 'reader.webp', 1600], ['reader-scroll.png', 'reader-scroll.webp', 1000]]) {
-    const png = fs.readFileSync(path.join(OUT, src)).toString('base64');
-    const webp = await enc.webContents.executeJavaScript(`new Promise((ok) => { const i = new Image(); i.onload = () => {
-      const h = Math.round(i.height * ${width} / i.width), c = document.createElement('canvas'); c.width = ${width}; c.height = h;
-      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, ${width}, h);
-      ok(c.toDataURL('image/webp', 0.82).split(',')[1]); }; i.src = 'data:image/png;base64,${png}'; })`);
-    fs.writeFileSync(path.join(OUT, 'site', dst), Buffer.from(webp, 'base64'));
-    console.log('R site/' + dst);
-  }
   app.exit(0);
 });
