@@ -155,13 +155,25 @@ const LOCAL_ICONS = {
   'en.wikipedia.org': 'wikipedia.png', 'instagram.com': 'instagram.webp', 'open.spotify.com': 'spotify.png',
 };
 
-/** Site icon: the bundled icon, or the site's large icon, then the favicon, finally the letter. */
+// Icons the pages themselves declared (<link rel="icon">), by host: sites like framer.com keep theirs on another
+// address, not at /apple-touch-icon.png or /favicon.ico
+const PAGE_ICONS_KEY = 'kona.pageIcons';
+const pageIcons = (() => { try { return JSON.parse(localStorage.getItem(PAGE_ICONS_KEY)) || {}; } catch { return {}; } })();
+function rememberPageIcon(url, icon) {
+  const host = hostOf(url);
+  if (!host || !/^https:\/\//.test(icon || '') || pageIcons[host] === icon || library.isPrivate?.()) return;
+  pageIcons[host] = icon;
+  try { localStorage.setItem(PAGE_ICONS_KEY, JSON.stringify(pageIcons)); } catch { /* no space: the letter shows */ }
+}
+
+/** Site icon: the bundled icon, or the site's large icon, then the icon the page declared (or the favicon), finally the letter. */
 function siteIcon(url, letterClass = '') {
   const origin = (() => { try { return new URL(url).origin; } catch { return ''; } })();
   const letter = brandOf(url)[0]?.toUpperCase() || '?';
   const local = LOCAL_ICONS[hostOf(url)];
   if (local) return `<img src="sites/${local}" data-fallback="${origin}/favicon.ico" data-letter="${letter}" class="${letterClass}" alt="" />`;
-  return `<img src="${origin}/apple-touch-icon.png" data-fallback="${origin}/favicon.ico" data-letter="${letter}" class="${letterClass}" alt="" />`;
+  const fallback = escapeHtml(pageIcons[hostOf(url)] || `${origin}/favicon.ico`);
+  return `<img src="${origin}/apple-touch-icon.png" data-fallback="${fallback}" data-letter="${letter}" class="${letterClass}" alt="" />`;
 }
 document.addEventListener('error', (e) => {
   const img = e.target;
@@ -207,20 +219,20 @@ const SECTIONS = [
   { id: 'privacy', name: /*i18n*/'Privacy Report' },
   { id: 'reading', name: /*i18n*/'Reading List' },
 ];
-const AURORA = {
-  light: 'radial-gradient(60% 70% at 12% 8%, #a9c9ff 0%, transparent 70%), radial-gradient(50% 60% at 92% 12%, #f6c6e2 0%, transparent 70%), radial-gradient(60% 60% at 40% 105%, #ffdcb0 0%, transparent 70%), radial-gradient(45% 50% at 88% 95%, #c3b4ff 0%, transparent 70%), #eceef6',
-  dark: 'radial-gradient(60% 70% at 12% 8%, rgba(40,90,190,.55) 0%, transparent 70%), radial-gradient(50% 60% at 92% 12%, rgba(120,50,125,.5) 0%, transparent 70%), radial-gradient(60% 60% at 40% 105%, rgba(140,85,35,.45) 0%, transparent 70%), radial-gradient(45% 50% at 88% 95%, rgba(70,50,160,.5) 0%, transparent 70%), #121319',
-};
+// The built-in backgrounds follow the website's: thin iridescent lines bent by waves, each in its own colors, with a
+// dark and a light version picked by the theme (renderer/wallpapers/, rendered by tests/debug/app-wallpapers.js).
+// The base color shows while the image loads; single quotes, since the css also goes inside style="…".
 const WALLPAPERS = [
-  { id: 'aurora', name: /*i18n*/'Aurora', tone: 'theme' },
-  { id: 'grafite', name: /*i18n*/'Graphite', tone: 'dark', css: 'radial-gradient(120% 90% at 50% 0%, #2a2a2f 0%, #161618 60%, #0e0e10 100%)' },
-  { id: 'noite', name: /*i18n*/'Night', tone: 'dark', css: 'radial-gradient(90% 70% at 15% 0%, #22305e 0%, transparent 60%), radial-gradient(80% 60% at 95% 100%, #3a1f52 0%, transparent 60%), #0c0e18' },
-  { id: 'oceano', name: /*i18n*/'Ocean', tone: 'dark', css: 'linear-gradient(165deg, #0d2230 0%, #1a4559 55%, #3c7a86 100%)' },
-  { id: 'floresta', name: /*i18n*/'Forest', tone: 'dark', css: 'linear-gradient(165deg, #101712 0%, #1f3326 55%, #46664b 100%)' },
-  { id: 'brasa', name: /*i18n*/'Ember', tone: 'dark', css: 'radial-gradient(100% 80% at 85% 100%, #b5432c 0%, transparent 60%), radial-gradient(80% 70% at 10% 0%, #521c36 0%, transparent 60%), #180e12' },
-  { id: 'areia', name: /*i18n*/'Sand', tone: 'light', css: 'linear-gradient(165deg, #f5efe7 0%, #e2d2bf 100%)' },
-  { id: 'nevoa', name: /*i18n*/'Mist', tone: 'light', css: 'linear-gradient(180deg, #f6f6f8 0%, #e1e2e7 100%)' },
+  { id: 'aurora', name: /*i18n*/'Aurora', base: ['#08080b', '#eef0f6'] },
+  { id: 'grafite', name: /*i18n*/'Graphite', base: ['#0b0b0d', '#eeeff1'] },
+  { id: 'noite', name: /*i18n*/'Night', base: ['#07081a', '#eeeefa'] },
+  { id: 'oceano', name: /*i18n*/'Ocean', base: ['#04101a', '#eaf5f6'] },
+  { id: 'floresta', name: /*i18n*/'Forest', base: ['#05100a', '#eef4ea'] },
+  { id: 'brasa', name: /*i18n*/'Ember', base: ['#120607', '#f8eeea'] },
+  { id: 'areia', name: /*i18n*/'Sand', base: ['#120d08', '#f5efe6'] },
+  { id: 'nevoa', name: /*i18n*/'Mist', base: ['#0b0d12', '#f3f4f7'] },
 ];
+const wallpaperCss = (w) => `center / cover no-repeat url('wallpapers/${w.id}-${isDark ? 'dark' : 'light'}.webp'), ${w.base[isDark ? 0 : 1]}`;
 const { DEFAULTS, MAIN_KEYS: PREF_KEYS } = window.KONA_SETTINGS; // renderer/settings-schema.js
 
 function loadSettings() {
@@ -268,6 +280,8 @@ function applyTheme(animate = false) {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
     $$('#seg-theme button').forEach((b) => b.setAttribute('aria-pressed', String(b.classList.toggle('on', b.dataset.theme === settings.theme))));
     applyWallpaper();
+    // the built-in swatches show the version of the theme
+    $$('#wp-grid .wp-swatch').forEach((b) => { const w = WALLPAPERS.find((x) => x.id === b.dataset.wp); if (w) b.style.background = wallpaperCss(w); });
   };
   // Animated switch with View Transitions: Chromium fades between a "snapshot" of the UI
   // before and the new UI (two layers on the GPU), instead of animating each element's color.
@@ -285,11 +299,10 @@ function wallpaperStyle() {
     return { css: `center / cover no-repeat url("${settings.customImage}")`, tone: settings.customImageTone };
   const cur = curationPhoto();
   if (id === 'curation' && cur)
-    return { css: `center / cover no-repeat url("${CURATION_URL}${cur.file}"), ${isDark ? AURORA.dark : AURORA.light}`, tone: cur.tone };
+    return { css: `center / cover no-repeat url("${CURATION_URL}${cur.file}"), ${wallpaperCss(WALLPAPERS[0])}`, tone: cur.tone };
   if (id === 'color') return { css: settings.customColor, tone: luminance(settings.customColor) > 0.4 ? 'light' : 'dark' };
   const w = WALLPAPERS.find((x) => x.id === id) || WALLPAPERS[0];
-  if (w.tone === 'theme') return { css: isDark ? AURORA.dark : AURORA.light, tone: isDark ? 'dark' : 'light' };
-  return { css: w.css, tone: w.tone };
+  return { css: wallpaperCss(w), tone: isDark ? 'dark' : 'light' };
 }
 
 /** Switches the background with a fade: the new layer comes in on top, the old one leaves after. */
@@ -329,7 +342,7 @@ function applySections() {
 function buildCustomize() {
   const grid = $('#wp-grid');
   grid.innerHTML =
-    WALLPAPERS.map((w) => `<button class="wp-swatch" data-wp="${w.id}" title="${tl(w.name)}" style="background:${w.css || AURORA.light}"></button>`).join('') +
+    WALLPAPERS.map((w) => `<button class="wp-swatch" data-wp="${w.id}" title="${tl(w.name)}" style="background:${wallpaperCss(w)}"></button>`).join('') +
     (curationPhoto()
       ? `<button class="wp-swatch" data-wp="curation" title="${tl('From the Curation')}" style="background:center / cover url('${CURATION_URL}${curationPhoto().file}')"></button>`
       : '') +
@@ -390,6 +403,7 @@ async function refreshCuration() {
     settings.curation = list;
     saveSettings();
     buildCustomize();
+    showCuration(); // the first start, with the curation as the default: the photo comes in once the list arrives
   } catch { /* offline or site down: keeps the last list */ }
 }
 // shortcut: offline, the photos come only from Chromium's HTTP cache (else the Aurora shows), store them locally if that bothers
@@ -484,6 +498,7 @@ $('#toggles').addEventListener('click', (e) => {
   settings.sections[t.dataset.sec] = !settings.sections[t.dataset.sec];
   saveSettings();
   applySections();
+  if (settings.sections[t.dataset.sec]) renderStartContent(); // a card turned on fills in now (the Privacy Report came up empty)
 });
 
 $('#tg-sounds').addEventListener('click', () => {
@@ -624,7 +639,7 @@ function ensureWebview(t) {
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
   on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
-  on('page-favicon-updated', (e) => { t.favicon = e.favicons?.[0] || null; render(); });
+  on('page-favicon-updated', (e) => { t.favicon = e.favicons?.[0] || null; rememberPageIcon(t.url, t.favicon); render(); });
   performance.mark('kona:webview-create');
   $('#views').appendChild(wv);
   performance.measure('kona:webview-append', 'kona:webview-create');
