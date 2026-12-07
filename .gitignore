@@ -8,3 +8,6 @@ build-extra/
 # certificate for local tests only (generated: openssl req -x509 ... see tests/debug/autofill.js)
 tests/fixtures/tls/
 __pycache__/
+
+# personal planning notes, kept local
+ROADMAP.md
