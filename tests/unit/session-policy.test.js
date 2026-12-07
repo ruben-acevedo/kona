@@ -23,9 +23,12 @@ function setup({ threat = null, google = null, files = {}, priv = false, platfor
     uniquePath: (d, n) => d + '/' + n, track: (...a) => downloads.tracked.push(a), tracked: [] };
   const safe = { start() {}, check: (u) => (u.includes('bad') ? threat : null), checkGoogle: async () => google,
     status: () => 's', update: async () => {} };
+  const adblock = { start() {}, attach(x) { adblock.attached = x; }, init(fn) { adblock.gate = fn; },
+    block: (d) => (d.url.includes('ads.') ? { cancel: true } : d.url.includes('track=') ? { redirectURL: d.url.replace(/\?track=.*/, '') } : null),
+    csp: (d) => (d.url.includes('csp') ? "script-src 'none'" : undefined) };
   const { createPolicy, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS } = load('main/security/session-policy.js', {
     fs, electron, os: { type: () => 'Linux', release: () => (platform === 'win32' ? '10.0.22631' : '1') }, child_process: { execFile: (_c, _a, _o, done) => done(regOut === 'error' ? new Error('x') : null, regOut) },
-    '../features/downloads': downloads, './safe-browsing': safe, '../ipc': ipc, '../paths': { asset: (n) => n },
+    '../features/downloads': downloads, './safe-browsing': safe, './adblock': adblock, '../ipc': ipc, '../paths': { asset: (n) => n },
     '../../package.json': { version: '9' },
   }, { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {}, process: { ...process, platform, versions: {} } });
   const policy = createPolicy({ isPrivate: () => priv, parentOf: () => 'persist:kona', winFor: () => win,
@@ -37,7 +40,7 @@ function setup({ threat = null, google = null, files = {}, priv = false, platfor
     setSpellCheckerLanguages: (l) => { handlers.spell = l; }, setPermissionRequestHandler: (fn) => { handlers.request = fn; }, setPermissionCheckHandler: (fn) => { handlers.check = fn; } });
   policy.install(s, 'persist:kona');
   const run = (name, details) => new Promise((r) => hooks[name](details, r));
-  return { dialogResult, policy, ipc, fs, hooks, run, s, timers, app, downloads, removed, cleared, wcs, handlers, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };
+  return { adblock, dialogResult, policy, ipc, fs, hooks, run, s, timers, app, downloads, removed, cleared, wcs, handlers, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };
 }
 
 test('Site helpers map hosts to registrable domains and flag third parties', () => {
@@ -315,4 +318,27 @@ test('Site data tolerates cookies without domains and downloads honor an existin
   clear.app.emit('before-quit', e); clear.app.emit('before-quit', e);
   await new Promise((r) => setImmediate(r));
   assert.equal(clear.app.quit.called, true);
+});
+
+test('Ad blocking cancels ads in pages, respects the setting and per-site allow, and adds list CSP', async () => {
+  const t = setup();
+  const wc = { getURL: () => 'https://news.com/', session: t.s };
+  const req = (url, resourceType = 'image') => t.run('onBeforeRequest', { resourceType, url, webContents: wc });
+  assert.equal(t.adblock.attached, t.s);
+  assert.deepEqual(await req('https://ads.tracker.net/x.gif'), { cancel: true });
+  assert.deepEqual(await req('https://ads.tracker.net/frame', 'subFrame'), { cancel: true });
+  assert.deepEqual(await req('https://cdn.news.com/a.png'), {});
+  assert.deepEqual(await req('https://news.com/a?track=1', 'mainFrame'), { redirectURL: 'https://news.com/a' }); // what the lists say comes before the page checks
+  const h = await t.run('onHeadersReceived', { resourceType: 'mainFrame', url: 'https://news.com/csp', webContents: wc, responseHeaders: {} });
+  assert.deepEqual(h.responseHeaders['Content-Security-Policy'], ["script-src 'none'"]);
+  assert.equal(t.adblock.gate(wc, 'https://x.com/'), true);
+  t.ipc.call('prefs:set', {}, 'persist:kona', { siteRules: { 'news.com': { ads: 'allow' } } });
+  assert.deepEqual(await req('https://ads.tracker.net/x.gif'), {});
+  assert.equal(t.adblock.gate(wc, 'https://news.com/a'), false); // the page side follows the same rule, by the tab's address
+  assert.equal(t.adblock.gate(wc, 'https://x.com/'), true);
+  assert.equal(t.adblock.gate({ session: {} }, 'https://x.com/'), false); // not one of Kona's profiles
+  t.ipc.call('prefs:set', {}, 'persist:kona', { adblock: false });
+  assert.equal(t.adblock.gate(wc, 'https://x.com/'), false);
+  assert.deepEqual(await req('https://ads.tracker.net/x.gif'), {});
+  assert.equal(t.policy.prefsFor('persist:kona').adblock, false);
 });

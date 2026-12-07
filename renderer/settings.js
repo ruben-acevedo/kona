@@ -175,6 +175,7 @@ const settingsPage = {
       stRow(tl('Protection against scams and malware'), safeDesc, stSwitch('safeBrowsing')) +
       (settings.safeBrowsing ? stRow(tl('Google Safe Browsing key (optional)'), tl('With your own free key from Google, Google also checks the pages you open (their address is sent to Google). Leave empty to use only the open lists.'),
         `<input class="pf-input st-key" data-set="safeBrowsingKey" value="${escapeHtml(settings.safeBrowsingKey || '')}" placeholder="AIza…" spellcheck="false" autocomplete="off" />`) : '') +
+      stRow(tl('Block ads and trackers'), tl('Uses the EasyList, EasyPrivacy and uBlock Origin lists, checked on this computer. If a site breaks, allow ads on it in the padlock panel.'), stSwitch('adblock')) +
       stRow(tl('Cookies'), {
         allow: tl('All sites can save and read cookies.'),
         'block-third-party': tl('Recommended. Blocks cookies that other sites (ads, trackers) use inside the page you’re viewing.'),

@@ -5,6 +5,7 @@ const { onUi, handleUi } = require('../ipc');
 const { isProfilePartition, readJSON, writeJSON, debounced } = require('../data/store');
 const downloads = require('../features/downloads');
 const safe = require('./safe-browsing');
+const adblock = require('./adblock');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -62,11 +63,12 @@ function sanitize(p = {}) {
     httpsFirst: p.httpsFirst !== false,
     secureDns: p.secureDns !== false,
     safeBrowsing: p.safeBrowsing !== false,
+    adblock: p.adblock !== false,
     safeBrowsingKey: typeof p.safeBrowsingKey === 'string' && /^[\w-]{20,80}$/.test(p.safeBrowsingKey.trim()) ? p.safeBrowsingKey.trim() : '',
   };
 }
 
-const RULE_VALUES = { js: ['allow', 'block'], popups: ['allow', 'block'], cookies: ['allow', 'block'] };
+const RULE_VALUES = { js: ['allow', 'block'], popups: ['allow', 'block'], cookies: ['allow', 'block'], ads: ['allow'] };
 function sanitizeRules(rules) {
   const out = {};
   if (!rules || typeof rules !== 'object') return out;
@@ -158,6 +160,7 @@ function createPolicy(ctx) {
   const privateRules = new Map(); // private partition → { site: { js, popups, cookies } }
   const partitionOfSession = new WeakMap();
   app.whenReady().then(() => safe.start()); // scam and malware lists: load the saved ones and update
+  app.whenReady().then(() => adblock.start()); // ad and tracker lists: same
   onUi('siterules:private', (_e, partition, rules) => {
     if (!ctx.isPrivate(partition)) return;
     privateRules.set(partition, sanitizeRules(rules));
@@ -210,6 +213,13 @@ function createPolicy(ctx) {
     return own === 'allow' || top === 'allow' || p.cookies === 'allow';
   }
 
+  // Ad and tracker blocking: on in the profile and not allowed on the site open in the tab
+  const adsOn = (partition, site) => prefsFor(partition).adblock && ruleFor(partition, (site || '').toLowerCase(), 'ads') !== 'allow';
+  adblock.init((wc, tabUrl) => {
+    const partition = partitionOfSession.get(wc.session);
+    return !!partition && adsOn(partition, siteKeyOf(tabUrl));
+  });
+
   function install(ses, partition) {
     partitionOfSession.set(ses, partition);
     // Spell checker: Windows' languages (Settings → Language), in the same order
@@ -220,10 +230,18 @@ function createPolicy(ctx) {
         .filter((l, i, a) => l && a.indexOf(l) === i);
       if (want.length) ses.setSpellCheckerLanguages(want);
     } catch { /* no spell checker: carry on without */ }
-    // A single interceptor per session (Electron keeps the last one): scam protection and, then,
-    // HTTPS first. Only pages and frames (not every image or script), to keep it light.
-    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'], types: ['mainFrame', 'subFrame'] }, (details, callback) => {
+    adblock.attach(ses);
+    // A single interceptor per session (Electron keeps the last one): ad blocking, scam protection
+    // and, then, HTTPS first. Scams and HTTPS only look at pages and frames, to keep it light.
+    ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
       const pr = prefsFor(partition);
+      const frame = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
+      // ads and trackers: cancelled, swapped for a harmless stand-in or (pages too) stripped of tracking parameters
+      if (adsOn(partition, topSiteOf(details))) {
+        const r = adblock.block(details);
+        if (r) { callback(r); return; }
+      }
+      if (!frame) { callback({}); return; }
       if (pr.safeBrowsing && !safeAllowed(partition, details.url)) {
         const threat = safe.check(details.url);
         if (threat) {
@@ -292,6 +310,12 @@ function createPolicy(ctx) {
           const wc = details.webContents;
           try { wc?.hostWebContents?.send('site:jsblocked', { id: wc.id, url: details.url }); } catch { /* tab already closed */ }
         }
+      }
+      const extra = frame && adsOn(partition, topSiteOf(details)) && adblock.csp(details);
+      if (extra) {
+        const key = Object.keys(rh).find((k) => k.toLowerCase() === 'content-security-policy') || 'Content-Security-Policy';
+        rh[key] = [...[].concat(rh[key] || []), extra];
+        changed = true;
       }
       callback(changed ? { responseHeaders: rh } : {});
     });

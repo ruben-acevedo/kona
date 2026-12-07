@@ -26,6 +26,7 @@
     httpsFirst: true, // tries HTTPS before HTTP (falls back to HTTP if the site doesn't have it)
     secureDns: true, // encrypted DNS (Quad9), which also blocks malware and phishing domains
     safeBrowsing: true, safeBrowsingKey: '', // scam and malware protection (O2); own Google key optional
+    adblock: true, // blocks ads and trackers (adblock.js); per site: siteRules[site].ads = 'allow'
     permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
     sites: {}, // { "https://site.com": { camera: 'allow' | 'block', ... } }
     siteZoom: {}, // zoom saved per site (host → factor), as in Chrome
@@ -44,5 +45,5 @@
     downloadDir: null, downloadAsk: false,
   },
   // The settings the main process applies, per profile (sent over prefs:set)
-  MAIN_KEYS: ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'safeBrowsingKey', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'],
+  MAIN_KEYS: ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'safeBrowsingKey', 'adblock', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'],
 });

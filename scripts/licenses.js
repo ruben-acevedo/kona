@@ -63,11 +63,17 @@ for (const dir of dirs) {
 }
 packages.sort((a, b) => a.name.replace(/^@/, '').localeCompare(b.name.replace(/^@/, '')));
 
-// Open lists of the scam and malware protection (safe-browsing.js)
+// Open lists of the scam and malware protection (safe-browsing.js) and of the ad blocker (adblock.js)
 const data = [
   { name: 'URLhaus (malware-filter)', license: 'CC0-1.0 / MIT', url: 'https://gitlab.com/malware-filter/urlhaus-filter', note: 'Malicious URLs from abuse.ch URLhaus, packaged by malware-filter.' },
   { name: 'OpenPhish Community Feed', license: 'OpenPhish terms of use', url: 'https://openphish.com/', note: 'Free phishing feed for non-commercial use.' },
   { name: 'Phishing.Database', license: 'MIT', url: 'https://github.com/mitchellkrogza/Phishing.Database', note: 'Active phishing domains.' },
+  { name: 'EasyList and EasyPrivacy', license: 'GPL-3.0 / CC BY-SA 3.0', url: 'https://easylist.to/', note: 'Ad and tracker filter lists, downloaded by the ad blocker.' },
+  { name: 'uBlock Origin filter lists and scriptlets (uAssets)', license: 'GPL-3.0', url: 'https://github.com/uBlockOrigin/uAssets', note: 'Filters, quick fixes, badware, privacy and unbreak lists, and the scriptlets they use, downloaded by the ad blocker.' },
+  { name: "Peter Lowe's Ad and tracking server list", license: "See the list's page", url: 'https://pgl.yoyo.org/adservers/', note: 'Ad and tracking servers, downloaded by the ad blocker.' },
+  { name: 'Brave filter lists (adblock-lists)', license: 'MPL-2.0', url: 'https://github.com/brave/adblock-lists', note: "Filters for ads that sites serve from their own servers and fixes for sites that break, downloaded by the ad blocker." },
+  { name: 'Regional filter lists (AdGuard, EasyList and community lists)', license: 'Each under its own (GPL-3.0 or CC BY-SA, most of them)', url: 'https://github.com/gorhill/uBlock/blob/master/assets/assets.json',
+    note: "Ad filter lists for sites in the person's languages, chosen from uBlock Origin's catalogue and downloaded by the ad blocker." },
 ];
 
 // Kona itself and Electron (the same license applies to castLabs' build, with Widevine)

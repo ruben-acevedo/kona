@@ -8,8 +8,9 @@ const SITE_KINDS = [
   ['js', /*i18n*/'JavaScript', 'code'],
   ['popups', /*i18n*/'Pop-ups', 'popupBlocked'],
   ['cookies', /*i18n*/'Cookies', 'cookie'],
+  ['ads', /*i18n*/'Ads and trackers', 'shield'],
 ];
-const RELOAD_KINDS = new Set(['js', 'cookies']); // only apply after reloading the page
+const RELOAD_KINDS = new Set(['js', 'cookies', 'ads']); // only apply after reloading the page
 const privateSiteRules = {}; // private partition → { site: { js, popups, cookies } }
 
 function siteRulesStore() {
@@ -59,15 +60,16 @@ const sitePop = $('#site-pop');
 const sp = { open: false, t: null, site: '', url: '', origin: '', loaded: {} };
 
 function siteSelect(kind, value) {
-  const opts = kind === 'js'
-    ? [['', tl('Default')], ['block', tl('Block')]]
-    : [['', tl('Default')], ['allow', tl('Allow')], ['block', tl('Block')]];
+  const opts = kind === 'js' ? [['', tl('Default')], ['block', tl('Block')]]
+    : kind === 'ads' ? [['', tl('Default')], ['allow', tl('Allow')]]
+      : [['', tl('Default')], ['allow', tl('Allow')], ['block', tl('Block')]];
   return `<select class="st-select" data-kind="${kind}">${opts.map(([v, l]) => `<option value="${v}"${v === value ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 const DEFAULT_HINT = {
   js: /*i18n*/'Default: on',
   popups: /*i18n*/'Default: only after you click',
   cookies: { allow: /*i18n*/'Default: allowed', 'block-third-party': /*i18n*/'Default: third-party blocked', 'block-all': /*i18n*/'Default: blocked' },
+  ads: { true: /*i18n*/'Default: blocked', false: /*i18n*/'Default: allowed' },
 };
 
 function renderSitePop() {
@@ -76,7 +78,7 @@ function renderSitePop() {
   const host = hostOf(sp.url);
   const priv = library.isPrivate();
   const rows = SITE_KINDS.map(([k, label, ic]) => {
-    const hint = k === 'cookies' ? DEFAULT_HINT.cookies[settings.cookies] : DEFAULT_HINT[k];
+    const hint = k === 'cookies' ? DEFAULT_HINT.cookies[settings.cookies] : k === 'ads' ? DEFAULT_HINT.ads[settings.adblock !== false] : DEFAULT_HINT[k];
     return `<div class="si-row"><span class="si-ic">${icon(ic)}</span>
       <span class="si-label">${tl(label)}${hint && !getSiteRule(sp.site, k) ? `<small>${tl(hint)}</small>` : ''}</span>
       ${siteSelect(k, getSiteRule(sp.site, k))}</div>`;

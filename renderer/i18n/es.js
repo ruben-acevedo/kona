@@ -945,4 +945,7 @@
   "Actual size": "Tamaño real",
   "Tab overview": "Vista general de pestañas",
   "Notes": "Notas",
+  "Block ads and trackers": "Bloquear anuncios y rastreadores",
+  "Uses the EasyList, EasyPrivacy and uBlock Origin lists, checked on this computer. If a site breaks, allow ads on it in the padlock panel.": "Usa las listas EasyList, EasyPrivacy y uBlock Origin, comprobadas en este equipo. Si un sitio deja de funcionar, permite los anuncios en él desde el panel del candado.",
+  "Ads and trackers": "Anuncios y rastreadores",
 });

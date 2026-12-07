@@ -54,10 +54,11 @@ async function browser(opts = {}) {
   const nativeImage = {createFromDataURL:u => ({isEmpty:() => false, url:u}), createFromPath:p => ({isEmpty:() => p.endsWith('none.png'), resize:() => ({toDataURL:() => 'data:' + p})})};
   const opened = [];
   const electron = {app, session, nativeImage, shell:{openExternal:async u => { opened.push(u); if (opts.shellFails && u.includes('registeredAppMachine')) throw new Error('no'); }}, BrowserWindow:Window, nativeTheme:{}, Menu:{setApplicationMenu:noop}, screen:{getCursorScreenPoint:() => ({x:40,y:20})},
-    ipcMain:new EventEmitter(), webContents:{fromId:id=>guests.get(id)}};
+    ipcMain:new EventEmitter(), webContents:{fromId:id=>guests.get(id)}, protocol:{registerSchemesAsPrivileged:list => { reg.schemes = list.map(x => x.scheme); }}};
   load('main/main.js', {
     fs, electron, child_process:{execFile:(_c,args,_o,done) => { const out = opts.reg?.(args[1]); done(out == null ? new Error('missing') : null, out || ''); }}, './ipc':ipc, './paths':require('../../main/paths'),
     './security/session-policy':{createPolicy:ctx => { reg.policy = ctx; return policy; }, siteKeyOf:url=>new URL(url).hostname, siteOf:host=>host.split('.').slice(-2).join('.')}, './i18n':{startupLanguage:() => 'en', tl:s => s},
+    './security/adblock':{STUB:{scheme:'kona-stub'}},
     './session':{startSession:noop, registerSession:o => { reg.session = o; }, windowClosed:noop},
     './updater':{startUpdater:noop}, './data/importer':{registerImporter:(_h,o) => { reg.importer = o; }},
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},
@@ -83,8 +84,9 @@ async function browser(opts = {}) {
 }
 
 test('Startup maximizes the primary window and opens external links in it', async () => {
-  const {windows,app} = await browser();
+  const {windows,app,reg} = await browser();
   const [w] = windows;
+  assert.deepEqual(reg.schemes,['crx','kona-stub']); // Electron keeps only the last registration: the extensions' scheme goes along
   w.emit('ready-to-show');
   app.emit('second-instance',{},['kona','--','https://one.test','unknown.txt']);
   assert.equal(w.opts.webPreferences.nodeIntegration,false);

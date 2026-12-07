@@ -1,4 +1,4 @@
-const { app, BrowserWindow, nativeTheme, nativeImage, Menu, session, shell, components, ipcMain, webContents, screen } = require('electron');
+const { app, BrowserWindow, nativeTheme, nativeImage, Menu, session, shell, components, ipcMain, webContents, screen, protocol } = require('electron');
 const path = require('path');
 const paths = require('./paths');
 const fs = require('fs');
@@ -43,6 +43,10 @@ if (process.env.KONA_USER_DATA) app.setPath('userData', process.env.KONA_USER_DA
 // language sites receive. Must be set before the app is ready.
 const i18nMain = require('./i18n');
 app.commandLine.appendSwitch('lang', ((l) => (l === 'en' ? 'en-US' : l))(i18nMain.startupLanguage()));
+
+// Kona's own schemes, before the app is ready. Electron only keeps the last call: the extensions library made
+// one for "crx" when it was loaded above, so that one is repeated here beside the ad blocker's stand-ins.
+protocol.registerSchemesAsPrivileged([{ scheme: 'crx', privileges: { bypassCSP: true } }, require('./security/adblock').STUB]);
 
 // Single instance: opening Kona again (or a link from another program, when it is the default
 // browser) opens a tab in the existing window. The lock is per data folder, so tests

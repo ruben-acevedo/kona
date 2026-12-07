@@ -14,7 +14,7 @@ function permissionSession(partition) {
   const app = { on() {}, getPath: () => 'fixture', whenReady: () => Promise.resolve() };
   const { createPolicy } = load('main/security/session-policy.js', {
     fs, electron: { app }, os: {}, child_process: {}, '../features/downloads': {},
-    './safe-browsing': { start() {} }, '../ipc': { onUi() {}, handleUi() {} },
+    './safe-browsing': { start() {} }, './adblock': { start() {}, attach() {}, init() {} }, '../ipc': { onUi() {}, handleUi() {} },
   });
   const policy = createPolicy({ isPrivate: () => false, winFor: () => null });
   const session = {
