@@ -1,87 +1,99 @@
 <p align="center">
-  <img src="assets/icon.svg" width="128" height="128" alt="Kona icon: a golden pineapple" />
+  <img src="assets/icon.svg" width="128" height="128" alt="Kona icon: a silver pineapple on black" />
 </p>
 
 <h1 align="center">Kona</h1>
 
-<p align="center"><b>smart design, high performance</b></p>
+<p align="center"><b>Designed for humans.</b></p>
 
 <p align="center">
-  A light, beautiful browser for Windows, with the calm of a well-designed interface<br />
-  and the speed and compatibility of Chromium underneath.
+  Kona brings design and productivity together in a browser<br />
+  made for the most demanding users.
 </p>
 
 <p align="center">
-  <a href="https://github.com/ruben-acevedo/kona/releases/latest"><img src="https://img.shields.io/github/v/release/ruben-acevedo/kona?label=version&color=f7a823" alt="Latest version" /></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3b82ff" alt="Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/languages-English%20%7C%20Portugu%C3%AAs%20%7C%20Espa%C3%B1ol-22c55e" alt="English, Portuguese and Spanish" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8b5cf6" alt="MIT license" /></a>
+  <a href="https://github.com/ruben-acevedo/kona/releases/latest"><img src="https://img.shields.io/github/v/release/ruben-acevedo/kona?label=version&color=1d1d1f" alt="Latest version" /></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1d1d1f" alt="Windows 10 and 11" />
+  <img src="https://img.shields.io/badge/languages-English%20%7C%20Portugu%C3%AAs%20%7C%20Espa%C3%B1ol-1d1d1f" alt="English, Portuguese and Spanish" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d1d1f" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ruben-acevedo/kona/releases/latest"><b>Download Kona for Windows</b></a>
+  <a href="https://github.com/ruben-acevedo/kona/releases/latest"><b>Download Kona for Windows</b></a> · <a href="https://ruben-acevedo.github.io/kona/">Website</a>
 </p>
 
 <br />
 
 <p align="center">
-  <img src="assets/screenshots/new-tab.png" alt="Kona’s new tab: the Aurora background in shades of blue, violet and orange, with favorites in the center" />
+  <img src="assets/screenshots/new-tab.png" alt="Kona’s new tab, with favorites in the center over the background" />
 </p>
 
-## What it is
+## The idea
 
-Kona is a browser for people who like things done well. Tabs and the address share a single compact bar that takes on the colors of the site you're on, panels glide in without hurry, and the new tab is a nice place to land. Underneath, it runs the same engine as Google Chrome: sites work the way you expect, Google sign-in works, and extensions come from the Chrome Web Store.
+Most browsers give you a window around a page and leave the rest to you. Kona is built on a different idea: a browser should think a step ahead, stay out of the way and look good doing it, because it is the app you spend the most hours in.
+
+So every feature here answers the same question: *what would make this moment easier for the person in front of the screen?* Answers show up in the address bar before you finish typing. The bar takes on each site’s colors so the page gets the whole window. A product page tells you when the price drops. An article turns into a clean page to read. Every click has a sound, every panel moves with care, and none of it asks for an account.
+
+Underneath, it is Chromium, the engine of Google Chrome: sites, Google sign-in, web apps and Chrome extensions work the way you expect.
 
 The name comes from the Kona pineapple, a sweet variety grown on the Kona coast of Hawaii.
 
-## Features
+## Meet the smartest search bar
 
-### Design
-- **One bar** for tabs and the address. On a site it takes on the page's own colors, gradients included, so it seems to disappear into the page; on the new tab its buttons float over the background.
-- **Smooth page changes:** a page you open appears once it has painted, fading in together with the bar, with no white flash.
-- **See-through panels:** the sidebar, menus, address suggestions and dialogs are frosted glass that lets the page show through, in the light and dark themes.
-- **A new tab worth landing on:** backgrounds to choose from (Aurora, solid colors or your own photo), favorites with real site icons, and sections you can turn on and off.
-- **Light, dark or system theme.**
-- **Tab overview:** every tab as a live thumbnail, and you can drive it from the keyboard.
-- **Reader:** a clean, Safari-style version of any article, with 8 fonts, 4 backgrounds, text size and *Listen to Page*. Open it from the address bar, the right-click menu or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>.
-- **Print preview:** the whole sheet on the left and every option on the right.
-- **Illustrated profile avatars** in the style of the pineapple logo.
-- **Subtle interface sounds**, for mouse and keyboard alike, which you can turn off.
+- **Faster results, right in the bar:** Wikipedia summaries with a picture, the weather, conversions and flights show up as you type, before you press Enter.
+- **It thinks ahead:** inline autocomplete for the sites you visit, your search engine’s suggestions, then your favorites and history, each with the site’s icon.
+- **Shortcuts:** *Switch to tab*, and site search (type `yt`, press <kbd>Tab</kbd>, search YouTube).
 
-### Intelligence
-- **An address bar that thinks ahead:** inline autocomplete for sites you visit, then your search engine's suggestions, and below them your favorites and history, each with the site's icon and address. Also *Switch to tab* and site search shortcuts (type `yt`, press <kbd>Tab</kbd>, search YouTube).
-- **Passwords built in:** saved and filled in automatically, encrypted by Windows, protected by **Windows Hello**, with a strong password generator. You can import them from Chrome.
-- **Addresses and cards** filled in for you on checkout forms.
-- **Memory Saver:** tabs you haven't used in a while go to sleep and wake up instantly when you click them. It never touches the tab that's playing music, sharing your screen or holding a half-filled form.
-- **Remembers what you prefer:** zoom per site, and JavaScript, pop-ups and cookies per site from the lock icon.
-- **Crash recovery:** if something goes wrong, every window comes back with its tabs.
-- **Sensible pop-ups:** real pop-ups (sign-in windows, call controls) open as windows; ad pop-ups are blocked.
+## Design that blends in
 
-### Everything you expect from a browser
-- **Multiple windows:** drag a tab out to make a new window, or into another one.
-- **Pinned tabs, tab groups** and favorites with folders.
-- **Sidebar** with tabs, groups, favorites, reading list, downloads and history.
-- **Netflix, Spotify, Prime Video and Disney+**, with protected video (Widevine).
-- **Extensions** from the Chrome Web Store, with toolbar buttons and popups (ad blockers, password managers…).
-- **Install sites as apps:** they get their own window, Start menu icon and taskbar icon.
+- **One bar** for tabs and the address. On a site it takes on the page’s own colors, gradients included, so it seems to disappear into the page.
+- **Smooth page changes:** a page appears once it has painted, fading in with the bar, with no white flash.
+- **See-through panels:** the sidebar, menus, suggestions and dialogs are frosted glass, in the light and dark themes.
+- **A new tab worth landing on:** backgrounds drawn from the same flowing lines as the website, each in a light and a dark version, a curated photo of the moment, a solid color or your own picture.
+- **Tab overview** with live thumbnails, driven from the keyboard too.
+- **Subtle interface sounds** for mouse and keyboard, which you can turn off.
+
+## Buy at the right time
+
+Track a product from the price tag in the address bar. Kona checks the page now and then and lets you know when it gets cheaper. Your tracked prices live in the sidebar.
+
+## The best way to read the web
+
+- **Reader:** any article as a clean page, with 8 fonts, 4 backgrounds, text size and *Listen to Page* (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>).
+- **Highlights:** mark what matters in five colors and write a comment next to it. It’s all there when you come back.
+- **Dictionary:** right click a word and its meaning shows up above the menu, in the word’s own language.
+- **Hide anything:** click a banner, a cookie notice or a sticky video and it’s gone, every time you come back.
+- **Translation:** the whole page in one click, or always for a language, with Google Translate.
+
+## See more in every picture
+
+- **Live Text:** copy or select the text inside any image. Windows reads it on your computer; nothing is sent anywhere.
+- **Google Lens:** right click a photo to find out what’s in it, from a dog’s breed to a place or a painting.
+
+## Stream in 4K
+
+Netflix, Prime Video, Disney+ and Spotify, with protected video (Widevine), in up to 4K HDR. Media controls for whatever is playing in any tab, plus your keyboard’s media keys.
+
+## Your browsing stays yours
+
+- **Scam and malware protection:** dangerous sites are stopped before they open, checked against open lists of about 500,000 sites right on your computer, so your browsing never leaves it.
+- **HTTPS first**, encrypted DNS, third-party cookies blocked by default, **Global Privacy Control**, and WebRTC that doesn’t expose your local network.
+- **Passwords built in:** encrypted by Windows, protected by **Windows Hello**, with a strong password generator. Addresses and cards are filled in for you too.
+- **Dangerous download warnings**, and every download is scanned by Windows’ antivirus.
+- **Profiles** that are truly separate, and private browsing that deletes everything when you leave.
+
+## Everything you need, within reach
+
+- **Multiple windows**, pinned tabs, tab groups and favorites with folders.
+- **Sidebar** with tabs, groups, favorites, reading list, tracked prices, downloads, history and highlights.
+- **Extensions** from the Chrome Web Store, with toolbar buttons and popups.
+- **Install sites as apps**, with their own window, Start menu and taskbar icon.
 - **Screen sharing** for Meet, Teams, Zoom and Discord.
-- **Media controls** for whatever is playing in any tab, plus your keyboard's media keys.
-- PDFs right in the tab, find in page, full screen and per-tab mute.
-- Import favorites, history and extensions from **Chrome, Edge and Brave**.
-- **Profiles** that are truly separate (each with its own sign-ins, extensions, history and settings), and private browsing that deletes everything when you leave.
-- **Translate pages** with Google Translate in one click, or always for a language.
-- **Live Text:** copy or select the text inside any image (right click on it). Read by Windows itself, on your computer.
-- **Search an image with Google Lens** from its right-click menu, to find out what's in a photo.
-- **Highlights:** mark a passage on any page in five colors and write a comment on it. They come back when you open the page again and are listed in the sidebar. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the one you just made.
-- **English, Portuguese and Spanish**, and fully usable from the keyboard and with a screen reader.
-
-### Performance and security
-- **Chromium underneath:** sites, Google sign-in and web apps behave exactly as in Chrome, in Chromium's sandbox.
-- **Light on memory:** sleeping tabs give their memory back, and when you open Kona only recent tabs load right away.
-- **Scam and malware protection:** dangerous sites are stopped before they open. Kona checks against open lists of about 500,000 sites, right on your computer, so your browsing never leaves it. You can add your own Google Safe Browsing key.
-- **Dangerous download warnings** for files that can run programs, and every download is scanned by Windows' antivirus.
-- **HTTPS first**, secure encrypted DNS, and third-party cookies blocked by default.
-- **Global Privacy Control** and WebRTC that doesn't expose your local network.
+- **Memory Saver:** tabs you haven’t used in a while go to sleep and wake up instantly. Never the one playing music, sharing your screen or holding a half-filled form.
+- **Per-site memory:** zoom, JavaScript, pop-ups and cookies, from the lock icon.
+- **Crash recovery**, print preview, PDFs in the tab, find in page, full screen and per-tab mute.
+- **Import** favorites, history and extensions from Chrome, Edge and Brave.
+- **English, Portuguese and Spanish**, fully usable from the keyboard and with a screen reader.
 - **Always up to date:** new versions download in the background and install when you close Kona.
 
 <table>
@@ -160,7 +172,11 @@ Everything Kona stores (favorites, history, profiles, passwords, addresses, card
 
 Besides the sites you open, Kona only connects to:
 - your chosen search engine, for search suggestions;
+- Wikipedia, Open-Meteo (weather) and Frankfurter (currency rates), for the answers in the address bar, only as you type them;
+- Wiktionary, when you look up a word;
+- the pages of products you track, to check their price;
 - the sites in your favorites, to show their icons;
+- Kona’s website, for the list of curated new tab photos;
 - Quad9’s secure DNS, which you can turn off in Settings;
 - the public scam and malware lists, downloaded every few hours (the sites you visit are checked on your computer and never sent);
 - Google, once, to download the Widevine component that plays protected video;

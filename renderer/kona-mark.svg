@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 12 60 80">
+  <!-- Kona's mark for the toolbar: the pineapple of the app icon, flat (used as a mask in styles.css) -->
+  <defs><mask id="mk"><g fill="#fff"><path d="M31 66a19 23 0 1 0 38 0a19 23 0 1 0 -38 0z"/><path transform="rotate(0 50 44)" d="M50 44C43 32.8 45.8 18.4 50 12C54.2 18.4 57 32.8 50 44z"/><path transform="rotate(-38 50 44)" d="M50 44C44 34.9 46.4 23.2 50 18C53.6 23.2 56 34.9 50 44z"/><path transform="rotate(38 50 44)" d="M50 44C44 34.9 46.4 23.2 50 18C53.6 23.2 56 34.9 50 44z"/></g><g fill="none" stroke="#000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M40 56l10 5.5 10-5.5"/><path d="M40 66l10 5.5 10-5.5"/><path d="M40 76l10 5.5 10-5.5"/></g></mask></defs>
+  <rect x="20" y="12" width="60" height="80" fill="#000" mask="url(#mk)"/>
+</svg>

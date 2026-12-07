@@ -408,8 +408,11 @@ body.sidebar-open #sidebar { transform: none; opacity: 1; }
   color: var(--text); opacity: .75; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, .35)); transition: opacity .2s, transform .5s var(--ease);
 }
 .wp-next .ic { width: 14px; height: 14px; }
-.wp-next:hover { opacity: 1; transform: rotate(180deg); }
-.wp-next:active { transform: rotate(180deg) scale(.85); transition-duration: .12s; }
+.wp-next:hover { opacity: 1; }
+.wp-next:active { transform: scale(.85); transition-duration: .12s; }
+.wp-next.spin { opacity: 1; cursor: default; animation: wp-spin 1s var(--ease); }
+@keyframes wp-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wp-next.spin { animation: none; } }
 .wp-credit {
   min-width: 0; padding: 2px 0; background: none; border: none;
   font-size: 11.5px; font-style: italic; color: var(--text); opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1813,7 +1816,7 @@ button.lic-head:hover { background: var(--glass-hover); }
 
 /* ───────────── Toolbar buttons: loose icons (ROADMAP D4) ─────────────
    No capsules around the buttons, on sites and on the new tab alike; the tabs and the address bar keep their look.
-   The sidebar button is the Kona pineapple, in color: on hover it sways and a glint crosses it. */
+   The sidebar button is Kona's pineapple, in the bar's color: on hover it sways and a glint crosses it. */
 #toolbar .group, body.on-start:not(.ov-open):not(.private) #toolbar .group { background: none; border: none; box-shadow: none; backdrop-filter: none; }
 #btn-sidebar { position: relative; }
 #btn-sidebar .ic { display: none; }
@@ -1821,11 +1824,12 @@ button.lic-head:hover { background: var(--glass-hover); }
   content: ""; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; margin: -10.5px 0 0 -10.5px; pointer-events: none;
   transform-origin: 50% 85%; /* sways from the base, like a plant */
 }
-#btn-sidebar::before { background: url(pineapple.svg) center / contain no-repeat; }
+/* Kona's mark (the app icon's pineapple, flat), in the bar's text color */
+#btn-sidebar::before { background: currentColor; -webkit-mask: url(kona-mark.svg) center / contain no-repeat; mask: url(kona-mark.svg) center / contain no-repeat; }
 /* the glint: a band of light crossing the fruit, cut to the pineapple's shape */
 #btn-sidebar::after {
   background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .9) 50%, transparent 62%) 150% 0 / 300% 100% no-repeat;
-  -webkit-mask: url(pineapple.svg) center / contain no-repeat; mask: url(pineapple.svg) center / contain no-repeat; opacity: 0;
+  -webkit-mask: url(kona-mark.svg) center / contain no-repeat; mask: url(kona-mark.svg) center / contain no-repeat; opacity: 0;
 }
 #btn-sidebar:is(:hover, :focus-visible)::before { animation: pine-sway .7s cubic-bezier(.36, .07, .19, .97) both; }
 #btn-sidebar:is(:hover, :focus-visible)::after { animation: pine-sway .7s cubic-bezier(.36, .07, .19, .97) both, pine-glint .75s .08s ease-out; }

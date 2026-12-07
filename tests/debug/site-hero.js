@@ -6,9 +6,13 @@ process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-hero-${process.pid}`);
 require('../../main/main.js');
 // entries of site/wallpapers/curation.json, in the hero's order (site/ is not copied to Windows)
 const HERO_PHOTOS = [
+  {"file":"040.webp","tone":"dark","author":"Ahmad Odeh","link":"https://unsplash.com/photos/dancing-woman-on-concrete-pavement-JhqhGfX_Wd8"},
+  {"file":"035.webp","tone":"dark","author":"Damon Lam","link":"https://unsplash.com/photos/white-3-storey-building-kD_soSjFSsU"},
+  {"file":"055.webp","tone":"dark","author":"Sumit Kr Sau","link":"https://unsplash.com/photos/a-person-riding-a-camel-in-the-desert-at-sunset-DmK8oBcHLck"},
+  {"file":"047.webp","tone":"dark","author":"Ozan Safak","link":"https://unsplash.com/photos/silhouette-of-boy-running-near-brown-concrete-building-during-daytime-2HaV3cQ3-LI"},
   {"file":"080.webp","tone":"dark","author":"Diana Parkhouse","link":"https://unsplash.com/photos/red-panda-bear-ERB4MTXEkbo"},
   {"file":"065.webp","tone":"dark","author":"Europeana","link":"https://unsplash.com/photos/festive-garland-of-fruit-and-flowers-8xd8LoQJyFk"},
-
+  {"file":"066.webp","tone":"dark","author":"Zetong Li","link":"https://unsplash.com/photos/a-group-of-sand-dunes-in-the-desert-HEf0fKgJA1Q"},
 ];
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

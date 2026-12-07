@@ -427,7 +427,12 @@ $('#wp-credit').addEventListener('click', () => {
   if (/^https:\/\//.test(link)) newTab(link);
 });
 // the wheel jumps to the next photo of the list (it is already in the disk cache, see showCuration)
-$('#wp-next').addEventListener('click', () => {
+// one turn per click, 1 s: clicks in a row can't skip photos before they load
+$('#wp-next').addEventListener('click', (e) => {
+  const b = e.currentTarget;
+  if (b.classList.contains('spin')) return;
+  b.classList.add('spin');
+  setTimeout(() => b.classList.remove('spin'), 1000);
   settings.curationSkip = (settings.curationSkip || 0) + 1;
   saveSettings();
   sfx.play('select');
@@ -689,6 +694,7 @@ function activate(id) {
   if (id !== activeId && document.body.classList.contains('page-fullscreen')) {
     document.body.classList.remove('page-fullscreen');
     active()?.wv?.executeJavaScript('document.fullscreenElement && document.exitFullscreen()').catch(() => {});
+    refocusAfterFullscreen = true; // the window leaves fullscreen a moment later and hands focus back to the old page
   }
   activeId = id;
   mru = [id, ...mru.filter((x) => x !== id)].slice(0, 12);
@@ -697,11 +703,13 @@ function activate(id) {
   if (typeof extTabChanged === 'function') requestAnimationFrame(extTabChanged); // extensions: active tab and badges
 }
 
+let refocusAfterFullscreen = false;
 function newTab(url = START, focus = true) {
   // app window (N11): new tabs and links asking for a new window go to the browser
   if (APP_MODE) { api?.apps.toBrowser(url === START ? '' : url); return active(); }
   const t = makeTab(url, { index: active()?.pinned ? tabs.length : tabs.indexOf(active()) + 1 });
   sfx.play('tabOpen');
+  if (document.body.classList.contains('sidebar-open')) toggleSidebar(false);
   activate(t.id);
   // with the overview open, the new tab shows up there right away (and is selected)
   if (ovOpen()) { ovSel = tabs.indexOf(t); buildOverview(); }
@@ -1807,6 +1815,7 @@ api?.on('win:state', ({ focused, maximized, fullscreen }) => {
   document.body.classList.toggle('blurred', !focused);
   document.body.classList.toggle('win-fullscreen', !!fullscreen);
   if (!fullscreen) document.body.classList.remove('page-fullscreen', 'peek');
+  if (!fullscreen && refocusAfterFullscreen) { refocusAfterFullscreen = false; focusIfBlank(); }
   setMaximized(maximized);
   if (wasMaximized !== null && wasMaximized !== maximized) settle(maximized);
   wasMaximized = maximized;
