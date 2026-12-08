@@ -520,6 +520,14 @@ function toggleCustomize(force) {
   pop.classList.toggle('show', show);
   $('#btn-customize').classList.toggle('on', show);
   if (!show && pop.contains(document.activeElement)) document.activeElement.blur();
+  if (show) warmOtherTheme();
+}
+// The theme switch is here: decode the other theme's wallpapers ahead, so the switch doesn't decode 9 images at once
+function warmOtherTheme() {
+  const other = isDark ? 'light' : 'dark';
+  warmOtherTheme.done ??= new Map();
+  if (warmOtherTheme.done.has(other)) return;
+  warmOtherTheme.done.set(other, WALLPAPERS.map((w) => { const img = new Image(); img.src = `wallpapers/${w.id}-${other}.webp`; img.decode().catch(() => {}); return img; }));
 }
 // keyboard: the arrows move between the panel's buttons by position, Enter presses (native), Esc closes (global handler)
 $('#custom-pop').addEventListener('keydown', (e) => {
