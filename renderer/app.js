@@ -682,10 +682,13 @@ async function captureThumb(t) {
   } catch { /* ignore */ }
 }
 
-// Most recently used tabs: only they stay painted (instant switching);
-// the rest are "parked" (not painted) so the GPU isn't overloaded.
+// Only the active tab is painted (plus the one leaving, during the fade); the rest are "parked"
+// (visibility: hidden), which stops their animations and frees their GPU memory, as background tabs in Chrome.
+// Measured: switching to a parked tab takes as long as to a painted one (~30 ms, tests/debug/bg-tabs.js).
+// KEEP_RENDERED: how many recent tabs prewarmTabs loads in the background (loaded, not painted).
 const KEEP_RENDERED = 3;
 let mru = [];
+let parkTimer = 0;
 
 function activate(id) {
   if (typeof findBar !== 'undefined' && findBar.tab && findBar.tab.id !== id) findBar.close(false);
@@ -1215,17 +1218,17 @@ function render() {
   });
 
   const a = active();
-  const ai = tabs.indexOf(a);
-  const hot = new Set([...mru.slice(0, KEEP_RENDERED), tabs[ai - 1]?.id, tabs[ai + 1]?.id]);
   tabs.forEach((t) => {
     if (!t.wv) return;
-    t.wv.classList.toggle('parked', t !== a && !hot.has(t.id));
     const was = t.wv.classList.contains('active');
+    t.wv.classList.toggle('parked', t !== a && !was); // the one leaving stays visible under the fade
     if (was && t !== a) t.wv.classList.add('under'); // stays underneath during the next one's fade
     else if (t === a || !was) t.wv.classList.remove('under');
     t.wv.classList.toggle('active', t === a);
   });
   $$('#views webview.under').forEach((wv) => { if (!tabs.some((t) => t.wv === wv && t !== a)) wv.classList.remove('under'); });
+  clearTimeout(parkTimer);
+  parkTimer = setTimeout(() => $$('#views webview.under').forEach((wv) => { wv.classList.remove('under'); wv.classList.add('parked'); }), 300); // after the .22 s fade
   const onStart = a.url === START;
   const onSettings = a.url === SETTINGS;
   const showStart = onStart || !!(a.wv && a.pending); // a page that hasn't painted yet: the new tab stays (revealPage)
