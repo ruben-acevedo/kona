@@ -6,6 +6,7 @@ const { isProfilePartition, readJSON, writeJSON, debounced } = require('../data/
 const downloads = require('../features/downloads');
 const safe = require('./safe-browsing');
 const adblock = require('./adblock');
+const { createForget } = require('./forget-sites');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -68,7 +69,7 @@ function sanitize(p = {}) {
   };
 }
 
-const RULE_VALUES = { js: ['allow', 'block'], popups: ['allow', 'block'], cookies: ['allow', 'block'], ads: ['allow'] };
+const RULE_VALUES = { js: ['allow', 'block'], popups: ['allow', 'block'], cookies: ['allow', 'block'], ads: ['allow'], forget: ['on'] };
 function sanitizeRules(rules) {
   const out = {};
   if (!rules || typeof rules !== 'object') return out;
@@ -436,15 +437,25 @@ function createPolicy(ctx) {
     return true;
   });
 
-  // Delete cookies and data on close (profiles with the option on)
+  // "Forget this site when I close it" (forget-sites.js): the site's data goes when its last tab does
+  const forget = createForget({
+    siteOf: siteKeyOf,
+    partitionOf: (wc) => { const p = partitionOfSession.get(wc.session); return p && !ctx.isPrivate(p) ? p : null; },
+    forgets: (partition, site) => prefsFor(partition).siteRules?.[site]?.forget === 'on',
+    clear: (partition, origins) => session.fromPartition(partition).clearData({ origins }),
+  });
+  app.on('web-contents-created', (_e, wc) => { if (wc.getType() === 'webview') forget.track(wc); });
+
+  // Delete cookies and data on close (profiles with the option on), and the sites to forget still open
   let clearing = false;
   app.on('before-quit', (e) => {
     if (clearing) return;
     const targets = [...prefsByPartition].filter(([, p]) => p.clearOnExit).map(([part]) => part);
-    if (!targets.length) return;
+    const forgetting = forget.flush();
+    if (!targets.length && !forgetting) return;
     e.preventDefault();
     clearing = true;
-    Promise.all(targets.map((part) => session.fromPartition(part).clearStorageData().catch(() => {})))
+    Promise.all([forgetting, ...targets.map((part) => session.fromPartition(part).clearStorageData().catch(() => {}))])
       .finally(() => app.quit());
   });
 

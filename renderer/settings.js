@@ -223,6 +223,8 @@ const settingsPage = {
           <div class="st-site-perms">${SITE_KINDS.map(([k, label, ic]) => `
             <label class="st-chip"><span>${icon(ic)}${tl(label)}</span>
               ${stSelect(null, opts(k), r[k] || '', `data-rule-site="${escapeHtml(site)}" data-rule-kind="${k}"`)}</label>`).join('')}
+            <label class="st-chip"><span>${icon('trash')}${tl('Forget when closed')}</span>
+              ${stSelect(null, [['', tl('Off')], ['on', tl('On')]], r.forget || '', `data-rule-site="${escapeHtml(site)}" data-rule-kind="forget"`)}</label>
           </div>
         </div>`).join('')
       : `<p class="st-empty">${tl('No site settings yet. Click the lock in the address bar to choose JavaScript, pop-ups and cookies for a site.')}</p>`;

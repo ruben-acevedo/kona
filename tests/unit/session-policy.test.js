@@ -12,7 +12,7 @@ function setup({ threat = null, google = null, files = {}, priv = false, platfor
   const cookies = [{ domain: '.a.example.com', name: 'x', path: '/', secure: true }, { domain: 'b.com', name: 'y' }];
   const removed = [], cleared = [];
   const ses = (partition) => ({ cookies: { get: async () => cookies, remove: async (...a) => removed.push(a) },
-    clearStorageData: async (o) => cleared.push([partition, o]) });
+    clearStorageData: async (o) => cleared.push([partition, o]), clearData: async (o) => cleared.push([partition, 'data', o]) });
   const sessions = new Map();
   const dialogResult = { canceled: false, filePaths: ['/x'] };
   const electron = { app, dialog: { showOpenDialog: async () => dialogResult }, shell: {},
@@ -26,11 +26,13 @@ function setup({ threat = null, google = null, files = {}, priv = false, platfor
   const adblock = { start() {}, attach(x) { adblock.attached = x; }, init(fn) { adblock.gate = fn; },
     block: (d) => (d.url.includes('ads.') ? { cancel: true } : d.url.includes('track=') ? { redirectURL: d.url.replace(/\?track=.*/, '') } : null),
     csp: (d) => (d.url.includes('csp') ? "script-src 'none'" : undefined) };
+  const timerGlobals = { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {} };
+  const forgetSites = load('main/security/forget-sites.js', {}, timerGlobals);
   const { createPolicy, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS } = load('main/security/session-policy.js', {
     fs, electron, os: { type: () => 'Linux', release: () => (platform === 'win32' ? '10.0.22631' : '1') }, child_process: { execFile: (_c, _a, _o, done) => done(regOut === 'error' ? new Error('x') : null, regOut) },
     '../features/downloads': downloads, './safe-browsing': safe, './adblock': adblock, '../ipc': ipc, '../paths': { asset: (n) => n },
-    '../../package.json': { version: '9' },
-  }, { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {}, process: { ...process, platform, versions: {} } });
+    '../../package.json': { version: '9' }, './forget-sites': forgetSites,
+  }, { ...timerGlobals, process: { ...process, platform, versions: {} } });
   const policy = createPolicy({ isPrivate: () => priv, parentOf: () => 'persist:kona', winFor: () => win,
     uaHints: () => ({ 'Sec-CH-UA': 'x' }), win: () => ({}), onPrefs() {} });
   const hooks = {};
@@ -342,3 +344,4 @@ test('Ad blocking cancels ads in pages, respects the setting and per-site allow,
   assert.deepEqual(await req('https://ads.tracker.net/x.gif'), {});
   assert.equal(t.policy.prefsFor('persist:kona').adblock, false);
 });
+

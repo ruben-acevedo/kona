@@ -15,6 +15,7 @@ function permissionSession(partition) {
   const { createPolicy } = load('main/security/session-policy.js', {
     fs, electron: { app }, os: {}, child_process: {}, '../features/downloads': {},
     './safe-browsing': { start() {} }, './adblock': { start() {}, attach() {}, init() {} }, '../ipc': { onUi() {}, handleUi() {} },
+    './forget-sites': { createForget: () => ({ track() {}, flush: () => null }) },
   });
   const policy = createPolicy({ isPrivate: () => false, winFor: () => null });
   const session = {

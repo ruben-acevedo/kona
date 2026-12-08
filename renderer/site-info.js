@@ -102,6 +102,10 @@ function renderSitePop() {
       const on = (settings.keepActive || []).includes(keepHostOf(sp.url));
       return `<button class="si-keep" data-si="keep" role="switch" aria-checked="${on}"><span data-icon="gauge"></span><span class="si-keep-label">${tl('Always keep this site active')}</span><span class="sw${on ? ' on' : ''}"><span></span></span></button>`;
     })() : ''}
+    ${priv ? '' : (() => { // AC3d: the site's data goes when its last tab closes (main/security/forget-sites.js)
+      const on = getSiteRule(sp.site, 'forget') === 'on';
+      return `<button class="si-keep" data-si="forget" role="switch" aria-checked="${on}"><span data-icon="trash"></span><span class="si-keep-label">${tl('Forget this site when I close it')}<small>${tl('Its cookies and data are deleted when its last tab closes')}</small></span><span class="sw${on ? ' on' : ''}"><span></span></span></button>`;
+    })()}
     <div class="si-sep"></div>
     <div class="si-foot"><span class="si-cookies">${icon('cookie')}<span id="si-cookie-count">…</span></span>
       <button class="btn-link" data-si="clear">${tl('Clear site data')}</button></div>
@@ -165,6 +169,11 @@ sitePop.addEventListener('click', async (e) => {
     saveSettings(); settingsPage.refresh?.();
     renderSitePop();
     $('#site-pop [data-si="keep"]')?.focus();
+  }
+  else if (b.dataset.si === 'forget') {
+    setSiteRule(sp.site, 'forget', getSiteRule(sp.site, 'forget') === 'on' ? '' : 'on', { profile: true });
+    renderSitePop();
+    $('#site-pop [data-si="forget"]')?.focus();
   }
   else if (b.dataset.si === 'settings') { toggleSitePop(null, null, false); openSettings('permissoes'); }
   else if (b.dataset.si === 'clear') {

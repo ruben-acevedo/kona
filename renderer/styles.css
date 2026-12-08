@@ -1744,6 +1744,8 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
 .si-keep:hover { background: var(--glass-hover); }
 .si-keep [data-icon] { color: var(--text-2); display: grid; } .si-keep [data-icon] .ic { width: 16px; height: 16px; }
 .si-keep-label { flex: 1; }
+.si-keep-label small { display: block; font-size: 11px; font-weight: 400; color: var(--text-2); }
+.si-keep:has(small) { height: auto; min-height: 34px; padding-block: 6px; }
 .si-keep .sw { transform: scale(.8); transform-origin: right center; }
 
 /* ───────────── Sidebar by keyboard: selection cursor ───────────── */
