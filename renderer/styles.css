@@ -5,7 +5,7 @@
   --accent-fill: #0071e3; /* buttons with white text: AA contrast */
   --accent-text: #0066cc; /* text and icons in the accent color */
   --text: #1d1d1f;
-  --text-2: rgba(60, 60, 67, 0.76);
+  --text-2: rgba(60, 60, 67, 0.84); /* 0.76 fell under 4.5:1 on the glass panels */
   --text-3: rgba(60, 60, 67, 0.5);
   --glass: rgba(255, 255, 255, 0.55);
   --glass-strong: rgba(255, 255, 255, 0.82);
