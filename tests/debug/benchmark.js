@@ -6,6 +6,7 @@
 //   KONA_RUN_TIMEOUT=7200000 node scripts/windows.js --run=tests/debug/benchmark.js      (about 1 h, PC idle)
 //   KONA_BENCH_ONLY=startup,load   only some sections (startup idle load speedometer motionmark video scroll memory disk)
 //   KONA_BENCH_BROWSERS=Kona,Chrome   only some browsers
+//   KONA_BENCH_ONLY=shots   screenshots of SHOT_URL in each browser for the website's comparison (only when asked for by name)
 //   KONA_BENCH_QUICK=1   short waits and 2 pages, to check that the script works (numbers mean nothing)
 //
 // shortcut: Kona here is the development copy (electron.exe + the app folder), not the installed build;
@@ -17,7 +18,8 @@ const { app } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);
 const QUICK = !!process.env.KONA_BENCH_QUICK;
-const want = (s) => !process.env.KONA_BENCH_ONLY || process.env.KONA_BENCH_ONLY.split(',').includes(s);
+const ONLY = process.env.KONA_BENCH_ONLY?.split(',');
+const want = (s) => (ONLY ? ONLY.includes(s) : s !== 'shots');
 const median = (a) => { const s = a.filter((x) => x != null && !Number.isNaN(x)).sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null; };
 const round = (x, d = 0) => (x == null ? null : Math.round(x * 10 ** d) / 10 ** d);
 
@@ -36,6 +38,7 @@ const PAGES = [
 ].slice(0, QUICK ? 2 : 10);
 const VIDEO = 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_30MB.mp4';
 const LONG_PAGE = 'https://en.wikipedia.org/wiki/History_of_the_Internet';
+const SHOT_URL = process.env.KONA_SHOT_URL || 'https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/';
 const BROWSERS = [
   { name: 'Chrome', port: 9341, exe: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', install: 'C:\\Program Files\\Google\\Chrome\\Application' },
   { name: 'Edge', port: 9342, exe: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', install: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application' },
@@ -247,6 +250,23 @@ async function scroll(c) {
   return { fps: round(1000 / (f.reduce((s, x) => s + x, 0) / f.length), 1), lateFrames: f.filter((x) => x > usual * 1.5).length, frames: f.length };
 }
 
+/** The same page at the same size: Kona at its real tab size (a webview can't be resized by emulation: it tiles),
+ *  then Chrome and Edge emulating that size. Run Kona first (KONA_BENCH_BROWSERS=Kona), then Chrome,Edge. */
+const SHOT_SIZE = path.join(os.tmpdir(), 'kona-shot-size.json');
+async function shots(c, b) {
+  if (b.kona) fs.writeFileSync(SHOT_SIZE, JSON.stringify(await evalIn(c, '({ width: innerWidth, height: innerHeight, deviceScaleFactor: devicePixelRatio })')));
+  else await c.send('Emulation.setDeviceMetricsOverride', { ...JSON.parse(fs.readFileSync(SHOT_SIZE, 'utf8')), mobile: false });
+  await loadPage(c, SHOT_URL); await sleep(12000);
+  const out = {};
+  for (const y of [0, 1400]) {
+    await evalIn(c, `scrollTo(0, ${y}); 0`); await sleep(6000);
+    const { data } = await c.send('Page.captureScreenshot', { format: 'png' });
+    const file = path.join(os.tmpdir(), `kona-shot-${b.name.replace(/\W+/g, '')}-${y}.png`);
+    fs.writeFileSync(file, Buffer.from(data, 'base64')); out[y] = file;
+  }
+  return out;
+}
+
 async function run(b) {
   const r = { browser: b.name }; const does = (s) => want(s) && (!b.only || b.only.includes(s));
   const dir = path.join(os.tmpdir(), `kona-bench-${b.name.replace(/\W+/g, '')}-${Date.now()}`);
@@ -261,6 +281,7 @@ async function run(b) {
       return { processUpMs: round(median(times.map((t) => t.upMs))), readyMs: round(median(times.map((t) => t.readyMs))) };
     });
     await part('idle', async () => { await sleep(QUICK ? 3000 : 20000); return sample(inst, QUICK ? 5 : 30); }); // the start page alone
+    await part('shots', async () => shots(await inst.tab(), b));
     if (['load', 'speedometer', 'motionmark', 'video', 'scroll'].some(does)) {
       const c = await inst.tab();
       await part('load', () => pageLoads(c));
