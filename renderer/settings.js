@@ -176,6 +176,7 @@ const settingsPage = {
       (settings.safeBrowsing ? stRow(tl('Google Safe Browsing key (optional)'), tl('With your own free key from Google, Google also checks the pages you open (their address is sent to Google). Leave empty to use only the open lists.'),
         `<input class="pf-input st-key" data-set="safeBrowsingKey" value="${escapeHtml(settings.safeBrowsingKey || '')}" placeholder="AIza…" spellcheck="false" autocomplete="off" />`) : '') +
       stRow(tl('Block ads and trackers'), tl('Uses the EasyList, EasyPrivacy and uBlock Origin lists, checked on this computer. If a site breaks, allow ads on it in the padlock panel.'), stSwitch('adblock')) +
+      stRow(tl('Make fingerprinting harder'), tl('Sites that try to recognize your browser by its canvas, audio, processor and plugins get slightly different answers on each site and each time Kona opens. Turns off on sites where you allow ads.'), stSwitch('fingerprinting')) +
       stRow(tl('Cookies'), {
         allow: tl('All sites can save and read cookies.'),
         'block-third-party': tl('Recommended. Blocks cookies that other sites (ads, trackers) use inside the page you’re viewing.'),

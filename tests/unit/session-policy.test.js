@@ -26,12 +26,13 @@ function setup({ threat = null, google = null, files = {}, priv = false, platfor
   const adblock = { start() {}, attach(x) { adblock.attached = x; }, init(fn) { adblock.gate = fn; },
     block: (d) => (d.url.includes('ads.') ? { cancel: true } : d.url.includes('track=') ? { redirectURL: d.url.replace(/\?track=.*/, '') } : null),
     csp: (d) => (d.url.includes('csp') ? "script-src 'none'" : undefined) };
+  const farbling = { attach(x) { farbling.attached = x; }, init(fn) { farbling.gate = fn; } };
   const timerGlobals = { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {} };
   const forgetSites = load('main/security/forget-sites.js', {}, timerGlobals);
   const { createPolicy, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS } = load('main/security/session-policy.js', {
     fs, electron, os: { type: () => 'Linux', release: () => (platform === 'win32' ? '10.0.22631' : '1') }, child_process: { execFile: (_c, _a, _o, done) => done(regOut === 'error' ? new Error('x') : null, regOut) },
     '../features/downloads': downloads, './safe-browsing': safe, './adblock': adblock, '../ipc': ipc, '../paths': { asset: (n) => n },
-    '../../package.json': { version: '9' }, './forget-sites': forgetSites,
+    '../../package.json': { version: '9' }, './forget-sites': forgetSites, './farbling': farbling,
   }, { ...timerGlobals, process: { ...process, platform, versions: {} } });
   const policy = createPolicy({ isPrivate: () => priv, parentOf: () => 'persist:kona', winFor: () => win,
     uaHints: () => ({ 'Sec-CH-UA': 'x' }), win: () => ({}), onPrefs() {} });
@@ -42,7 +43,7 @@ function setup({ threat = null, google = null, files = {}, priv = false, platfor
     setSpellCheckerLanguages: (l) => { handlers.spell = l; }, setPermissionRequestHandler: (fn) => { handlers.request = fn; }, setPermissionCheckHandler: (fn) => { handlers.check = fn; } });
   policy.install(s, 'persist:kona');
   const run = (name, details) => new Promise((r) => hooks[name](details, r));
-  return { adblock, dialogResult, policy, ipc, fs, hooks, run, s, timers, app, downloads, removed, cleared, wcs, handlers, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };
+  return { farbling, adblock, dialogResult, policy, ipc, fs, hooks, run, s, timers, app, downloads, removed, cleared, wcs, handlers, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };
 }
 
 test('Site helpers map hosts to registrable domains and flag third parties', () => {
@@ -345,3 +346,15 @@ test('Ad blocking cancels ads in pages, respects the setting and per-site allow,
   assert.equal(t.policy.prefsFor('persist:kona').adblock, false);
 });
 
+test('Fingerprinting protection: on by default, off with the setting or where the site has ads allowed', () => {
+  const t = setup();
+  const tab = { session: t.s };
+  assert.equal(t.farbling.attached, t.s); // the page side is in the session
+  assert.deepEqual(t.farbling.gate(tab, 'https://www.news.example.com/a'), { partition: 'persist:kona', site: 'example.com' });
+  assert.equal(t.farbling.gate(tab, 'file:///x'), null);
+  t.ipc.call('prefs:set', {}, 'persist:kona', { siteRules: { 'example.com': { ads: 'allow' } } });
+  assert.equal(t.farbling.gate(tab, 'https://example.com/'), null);
+  assert.deepEqual(t.farbling.gate(tab, 'https://other.com/'), { partition: 'persist:kona', site: 'other.com' });
+  t.ipc.call('prefs:set', {}, 'persist:kona', { fingerprinting: false });
+  assert.equal(t.farbling.gate(tab, 'https://other.com/'), null);
+});

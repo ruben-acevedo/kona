@@ -113,6 +113,8 @@
   "Confirm": "Confirmar",
   "Connection is not secure": "A conexão não é segura",
   "Connection is secure": "A conexão é segura",
+  "Make fingerprinting harder": "Dificultar a identificação do navegador",
+  "Sites that try to recognize your browser by its canvas, audio, processor and plugins get slightly different answers on each site and each time Kona opens. Turns off on sites where you allow ads.": "Sites que tentam reconhecer seu navegador pelo canvas, áudio, processador e plugins recebem respostas um pouco diferentes em cada site e a cada vez que o Kona abre. Desliga nos sites em que você libera anúncios.",
   "Cookies": "Cookies",
   "Cookies allowed": "Cookies permitidos",
   "Cookies and site data": "Cookies e dados de sites",

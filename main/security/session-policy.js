@@ -7,6 +7,7 @@ const downloads = require('../features/downloads');
 const safe = require('./safe-browsing');
 const adblock = require('./adblock');
 const { createForget } = require('./forget-sites');
+const farbling = require('./farbling');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -65,6 +66,7 @@ function sanitize(p = {}) {
     secureDns: p.secureDns !== false,
     safeBrowsing: p.safeBrowsing !== false,
     adblock: p.adblock !== false,
+    fingerprinting: p.fingerprinting !== false,
     safeBrowsingKey: typeof p.safeBrowsingKey === 'string' && /^[\w-]{20,80}$/.test(p.safeBrowsingKey.trim()) ? p.safeBrowsingKey.trim() : '',
   };
 }
@@ -220,6 +222,12 @@ function createPolicy(ctx) {
     const partition = partitionOfSession.get(wc.session);
     return !!partition && adsOn(partition, siteKeyOf(tabUrl));
   });
+  // fingerprinting protection: on unless turned off, or the site's "Ads and trackers" is allowed (as Brave's Shields)
+  farbling.init((wc, tabUrl) => {
+    const partition = partitionOfSession.get(wc.session);
+    const site = siteKeyOf(tabUrl);
+    return partition && site && prefsFor(partition).fingerprinting && ruleFor(partition, site, 'ads') !== 'allow' ? { partition, site } : null;
+  });
 
   function install(ses, partition) {
     partitionOfSession.set(ses, partition);
@@ -232,6 +240,7 @@ function createPolicy(ctx) {
       if (want.length) ses.setSpellCheckerLanguages(want);
     } catch { /* no spell checker: carry on without */ }
     adblock.attach(ses);
+    farbling.attach(ses);
     // A single interceptor per session (Electron keeps the last one): ad blocking, scam protection
     // and, then, HTTPS first. Scams and HTTPS only look at pages and frames, to keep it light.
     ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {

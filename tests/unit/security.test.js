@@ -16,6 +16,7 @@ function permissionSession(partition) {
     fs, electron: { app }, os: {}, child_process: {}, '../features/downloads': {},
     './safe-browsing': { start() {} }, './adblock': { start() {}, attach() {}, init() {} }, '../ipc': { onUi() {}, handleUi() {} },
     './forget-sites': { createForget: () => ({ track() {}, flush: () => null }) },
+    './farbling': { attach() {}, init() {} },
   });
   const policy = createPolicy({ isPrivate: () => false, winFor: () => null });
   const session = {
