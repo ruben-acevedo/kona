@@ -63,8 +63,14 @@ async function renderShareGrid() {
   if (share.kind === 'tab') {
     // Kona tabs with a page (thumbnails captured once per request: going back and forth doesn't recapture)
     r.tabItems ||= await Promise.all(tabs.filter((t) => t.wv && /^https?:/.test(t.url)).map(async (t) => {
-      let thumb = null;
-      try { const img = await t.wv.capturePage(); if (!img.isEmpty()) thumb = img.resize({ width: 320 }).toDataURL(); } catch { /* parked tab */ }
+      // a parked tab never answers capturePage: it shows the thumbnail taken while it was active (captureThumb)
+      let thumb = t.thumb || null;
+      if (!t.wv.classList.contains('parked')) {
+        try {
+          const img = await Promise.race([t.wv.capturePage(), new Promise((r) => setTimeout(r, 1000))]);
+          if (img && !img.isEmpty()) thumb = img.resize({ width: 320 }).toDataURL();
+        } catch { /* keeps the stored thumbnail */ }
+      }
       return { id: `tab:${t.wv.getWebContentsId()}`, name: t.title || hostOf(t.url), thumb, icon: t.favicon };
     }));
     if (share.req !== r || share.kind !== 'tab') return;
