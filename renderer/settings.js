@@ -173,8 +173,6 @@ const settingsPage = {
       + (settings.safeBrowsing ? ` <span class="st-safe-status">${when ? tl('Lists updated {when} · {n} sites.', { when, n: fmt.format(safeInfo.entries || 0) }) : tl('Downloading the lists…')}</span>` : '');
     return this.section('privacidade', /*i18n*/'Privacy and security',
       stRow(tl('Protection against scams and malware'), safeDesc, stSwitch('safeBrowsing')) +
-      (settings.safeBrowsing ? stRow(tl('Google Safe Browsing key (optional)'), tl('With your own free key from Google, Google also checks the pages you open (their address is sent to Google). Leave empty to use only the open lists.'),
-        `<input class="pf-input st-key" data-set="safeBrowsingKey" value="${escapeHtml(settings.safeBrowsingKey || '')}" placeholder="AIza…" spellcheck="false" autocomplete="off" />`) : '') +
       stRow(tl('Block ads and trackers'), tl('Uses the EasyList, EasyPrivacy and uBlock Origin lists, checked on this computer. If a site breaks, allow ads on it in the padlock panel.'), stSwitch('adblock')) +
       stRow(tl('Make fingerprinting harder'), tl('Sites that try to recognize your browser by its canvas, audio, processor and plugins get slightly different answers on each site and each time Kona opens. Turns off on sites where you allow ads.'), stSwitch('fingerprinting')) +
       stRow(tl('Cookies'), {

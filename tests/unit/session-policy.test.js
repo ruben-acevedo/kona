@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { load, memoryFiles, mockIpc } = require('./helpers');
 
-function setup({ threat = null, google = null, files = {}, priv = false, platform = 'linux', regOut = '', win = null, existing = [] } = {}) {
+function setup({ threat = null, files = {}, priv = false, platform = 'linux', regOut = '', win = null, existing = [] } = {}) {
   const fs = memoryFiles(), ipc = mockIpc(), app = new EventEmitter(), timers = [];
   Object.entries(files).forEach(([k, v]) => fs.files.set(k, v));
   Object.assign(app, { getPath: (k) => (k === 'userData' ? 'ud' : 'dl'), whenReady: () => Promise.resolve(),
@@ -21,7 +21,7 @@ function setup({ threat = null, google = null, files = {}, priv = false, platfor
   const wcs = new Map();
   const downloads = { riskOf: (n) => (n.endsWith('.exe') ? 'exe' : null), holdingPath: (n) => 'hold/' + n,
     uniquePath: (d, n) => d + '/' + n, track: (...a) => downloads.tracked.push(a), tracked: [] };
-  const safe = { start() {}, check: (u) => (u.includes('bad') ? threat : null), checkGoogle: async () => google,
+  const safe = { start() {}, check: (u) => (u.includes('bad') ? threat : null),
     status: () => 's', update: async () => {} };
   const adblock = { start() {}, attach(x) { adblock.attached = x; }, init(fn) { adblock.gate = fn; },
     block: (d) => (d.url.includes('ads.') ? { cancel: true } : d.url.includes('track=') ? { redirectURL: d.url.replace(/\?track=.*/, '') } : null),
@@ -64,13 +64,12 @@ test('Preferences are sanitized, persisted and forgotten per profile', async () 
     'persist:kona': { cookies: 'bogus', gpc: false }, 'evil': { gpc: false } }) } });
   assert.equal(t.policy.prefsFor('persist:kona').cookies, 'block-third-party');
   assert.equal(t.policy.prefsFor('persist:kona').gpc, false);
-  t.ipc.call('prefs:set', {}, 'persist:kona-work', { cookies: 'block-all', downloadDir: 'rel', safeBrowsingKey: ' ' + 'k'.repeat(30) + ' ',
+  t.ipc.call('prefs:set', {}, 'persist:kona-work', { cookies: 'block-all', downloadDir: 'rel',
     sites: { 'https://a.com': { camera: 'allow', mic: 'x' }, bad: {} }, siteRules: { 'A.com': { js: 'block', x: 1 }, '!!': {} } });
   t.ipc.call('prefs:set', {}, 'nope', {});
   const p = t.policy.prefsFor('persist:kona-work');
   assert.equal(p.cookies, 'block-all');
   assert.equal(p.downloadDir, null);
-  assert.equal(p.safeBrowsingKey, 'k'.repeat(30));
   assert.deepEqual(p.sites, { 'https://a.com': { camera: 'allow' } });
   assert.deepEqual(p.siteRules, { 'a.com': { js: 'block' } });
   t.policy.forgetPrefs('persist:kona-work');
@@ -105,8 +104,8 @@ test('HTTPS first reacts to HTTPS errors, loops and responses', async () => {
   t.hooks.onErrorOccurred({ resourceType: 'mainFrame', error: 'x', url: 'bad' });
 });
 
-test('Safe Browsing blocks flagged pages, lets allowed sites through and consults Google', async () => {
-  const t = setup({ threat: 'malware', google: 'phishing' });
+test('Safe Browsing blocks flagged pages, lets allowed sites through', async () => {
+  const t = setup({ threat: 'malware' });
   const sent = [];
   const host = { isDestroyed: () => false, send: (...a) => sent.push(a) };
   const wc = { id: 5, hostWebContents: host, isDestroyed: () => false, stop() { sent.push(['stop']); }, session: t.s };
@@ -119,13 +118,6 @@ test('Safe Browsing blocks flagged pages, lets allowed sites through and consult
   assert.equal(t.ipc.call('safe:allow', { sender: host }, 'x', 'https://x'), false);
   assert.equal(t.ipc.call('safe:status'), 's');
   assert.equal(await t.ipc.call('safe:update'), 's');
-  const g = setup({ google: 'phishing' });
-  g.ipc.call('prefs:set', {}, 'persist:kona', { safeBrowsingKey: 'k'.repeat(30) });
-  const gs = [];
-  const gwc = { id: 1, isDestroyed: () => false, stop() { gs.push('stop'); }, hostWebContents: { isDestroyed: () => false, send: (...a) => gs.push(a) } };
-  await g.run('onBeforeRequest', { resourceType: 'mainFrame', url: 'https://ok.test/', webContents: gwc });
-  await new Promise((r) => setImmediate(r));
-  assert.equal(gs[0], 'stop');
 });
 
 test('Request headers add hints and GPC and strip cookies when blocked; CSP disables scripts per site', async () => {

@@ -5,7 +5,6 @@
 // The lists are downloaded in the background and each address is checked ON THIS computer: nothing
 // visited leaves the machine. In memory, each entry becomes a 53-bit "fingerprint" in a
 // sorted Float64Array (a few MB for hundreds of thousands of entries; instant binary search).
-// Optional: with one's own Google Safe Browsing key, Google checks too (Lookup API).
 const { app, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -197,34 +196,6 @@ function status() {
   return { updated: state.meta.updated || 0, entries: Object.values(c).reduce((a, b) => a + b, 0), updating: !!state.updating };
 }
 
-/* ───────────── Google Safe Browsing (optional, with the person's own key) ───────────── */
-const googleCache = new Map(); // host+caminho → { threat, at }
-async function checkGoogle(url, key) {
-  if (!key || !/^https?:/i.test(url)) return null;
-  const k = expressions(url)[0] || url; // the exact page: another path on the same host has its own verdict
-  const hit = googleCache.get(k);
-  if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.threat;
-  try {
-    const res = await net.fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(key)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        client: { clientId: 'kona', clientVersion: app.getVersion() },
-        threatInfo: {
-          threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE'],
-          platformTypes: ['ANY_PLATFORM'], threatEntryTypes: ['URL'], threatEntries: [{ url }],
-        },
-      }),
-    });
-    if (!res.ok) return null;
-    const m = (await res.json()).matches?.[0];
-    const threat = m ? (m.threatType === 'SOCIAL_ENGINEERING' ? 'phishing' : 'malware') : null;
-    googleCache.set(k, { threat, at: Date.now() });
-    if (googleCache.size > 2000) googleCache.delete(googleCache.keys().next().value);
-    return threat;
-  } catch { return null; }
-}
-
 /** Tests only: puts entries in the list without downloading anything. */
 function _inject(lines, threat) {
   const extra = lines.map((l) => entryOf(l, false)).filter(Boolean).map(hash);
@@ -232,4 +203,4 @@ function _inject(lines, threat) {
   state.index[threat] = Float64Array.from(new Set([...state.index[threat], ...extra])).sort();
 }
 
-module.exports = { start, check, update, status, checkGoogle, expressions, entryOf, hash, _inject };
+module.exports = { start, check, update, status, expressions, entryOf, hash, _inject };

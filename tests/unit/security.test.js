@@ -74,28 +74,6 @@ function safeBrowsing(fetch) {
   });
 }
 
-test('Safe Browsing skips lookups without a key or for local files', async () => {
-  const calls = [];
-  const safe = safeBrowsing((...args) => calls.push(args));
-  assert.equal(await safe.checkGoogle('https://example.test', ''), null);
-  assert.equal(await safe.checkGoogle('file:///fixture.txt', 'fixture'), null);
-  assert.deepEqual(calls, []);
-});
-
-test('Safe Browsing retries after a network failure and caches a successful verdict', async () => {
-  const requested = [];
-  const url = 'https://example.test/item';
-  const safe = safeBrowsing(async (_endpoint, options) => {
-    requested.push(JSON.parse(options.body).threatInfo.threatEntries);
-    if (requested.length === 1) throw new Error('Offline');
-    return { ok: true, json: async () => ({ matches: [{ threatType: 'SOCIAL_ENGINEERING' }] }) };
-  });
-  assert.equal(await safe.checkGoogle(url, 'fixture'), null);
-  assert.equal(await safe.checkGoogle(url, 'fixture'), 'phishing');
-  assert.equal(await safe.checkGoogle(url, 'fixture'), 'phishing');
-  assert.deepEqual(requested, [[{ url }], [{ url }]]);
-});
-
 test('Safe Browsing indexes downloaded lists, retains cached feeds and honors the refresh interval', async () => {
   const fs=memoryFiles(), requests=[];
   fs.promises={mkdir:async()=>{},readFile:async name=>fs.readFileSync(name),writeFile:async(name,data)=>fs.writeFileSync(name,data)};
@@ -143,7 +121,7 @@ test('Every preload API method forwards one message on a channel that the main p
   assert.deepEqual(unhandled, []);
 });
 
-test('Safe Browsing ignores comments and platform roots, decodes paths, and survives broken feeds and Google errors', async () => {
+test('Safe Browsing ignores comments and platform roots, decodes paths, and survives broken feeds', async () => {
   const fs = memoryFiles(), served = [];
   fs.promises = {mkdir:async()=>{},readFile:async name=>fs.readFileSync(name),writeFile:async(name,data)=>fs.writeFileSync(name,data)};
   let mode = 'ok';
@@ -152,10 +130,6 @@ test('Safe Browsing ignores comments and platform roots, decodes paths, and surv
   const safe = load('main/security/safe-browsing.js', {fs, electron:{app:{getPath:()=>'fixture',getVersion:()=>'t'},net:{
     fetch: async (url, options) => {
       served.push(url);
-      if (url.includes('safebrowsing')) {
-        if (mode === 'google-bad') return {ok:false};
-        return {ok:true,json:async()=>(mode === 'google-malware' ? {matches:[{threatType:'MALWARE'}]} : {})};
-      }
       if (mode === 'feed-bad') return {ok:false,status:500};
       if (mode === 'feed-throw') throw new Error('offline');
       return {ok:true,status:200,text:async()=>feed(url),headers:{get:()=>null}};
@@ -174,27 +148,6 @@ test('Safe Browsing ignores comments and platform roots, decodes paths, and surv
   mode = 'feed-bad'; await safe.update({force:true});
   mode = 'feed-throw'; await safe.update({force:true});
   assert.equal(safe.check('https://evil.test/a b/c'),'malware');
-  mode = 'google-bad';
-  assert.equal(await safe.checkGoogle('https://g1.test/a','key'),null);
-  mode = 'google-malware';
-  assert.equal(await safe.checkGoogle('https://g2.test/a','key'),'malware');
-  mode = 'google-none';
-  assert.equal(await safe.checkGoogle('https://g3.test/a','key'),null);
-  assert.equal(await safe.checkGoogle('https://g3.test/a','key'),null);
-  assert.equal(served.filter(u => u.includes('safebrowsing')).length,3);
-});
-
-test('Google verdicts are cached per page, not shared by sibling paths on the same host', async () => {
-  const asked = [];
-  const safe = safeBrowsing(async (_e, options) => {
-    const { url } = JSON.parse(options.body).threatInfo.threatEntries[0];
-    asked.push(url);
-    return { ok: true, json: async () => (url.endsWith('/bad') ? { matches: [{ threatType: 'MALWARE' }] } : {}) };
-  });
-  assert.equal(await safe.checkGoogle('https://shared.test/bad', 'k'), 'malware');
-  assert.equal(await safe.checkGoogle('https://shared.test/good', 'k'), null);
-  assert.equal(await safe.checkGoogle('https://shared.test/bad', 'k'), 'malware');
-  assert.deepEqual(asked, ['https://shared.test/bad', 'https://shared.test/good']);
 });
 
 test('Safe Browsing list downloads always clear their abort timer and end when the body stalls', async () => {

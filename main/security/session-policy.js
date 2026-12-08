@@ -67,7 +67,6 @@ function sanitize(p = {}) {
     safeBrowsing: p.safeBrowsing !== false,
     adblock: p.adblock !== false,
     fingerprinting: p.fingerprinting !== false,
-    safeBrowsingKey: typeof p.safeBrowsingKey === 'string' && /^[\w-]{20,80}$/.test(p.safeBrowsingKey.trim()) ? p.safeBrowsingKey.trim() : '',
   };
 }
 
@@ -258,13 +257,6 @@ function createPolicy(ctx) {
           callback({ cancel: true });
           if (details.resourceType === 'mainFrame') tellBlocked(details.webContents, details.url, threat);
           return;
-        }
-        // with the Google key: also checks there, without holding the page (if dangerous, stops and warns)
-        if (pr.safeBrowsingKey && details.resourceType === 'mainFrame') {
-          const wc = details.webContents;
-          safe.checkGoogle(details.url, pr.safeBrowsingKey).then((t) => {
-            if (t && wc && !wc.isDestroyed()) { wc.stop(); tellBlocked(wc, details.url, t); }
-          });
         }
       }
       if (details.resourceType !== 'mainFrame' || !details.url.startsWith('http:') || !pr.httpsFirst) { callback({}); return; }

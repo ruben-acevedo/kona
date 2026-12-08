@@ -26,7 +26,7 @@
     fingerprinting: true, // noise in what fingerprinting scripts read (main/security/farbling.js)
     httpsFirst: true, // tries HTTPS before HTTP (falls back to HTTP if the site doesn't have it)
     secureDns: true, // encrypted DNS (Quad9), which also blocks malware and phishing domains
-    safeBrowsing: true, safeBrowsingKey: '', // scam and malware protection (O2); own Google key optional
+    safeBrowsing: true, // scam and malware protection (O2)
     adblock: true, // blocks ads and trackers (adblock.js); per site: siteRules[site].ads = 'allow'
     permissions: { camera: 'ask', microphone: 'ask', location: 'ask', notifications: 'ask', clipboard: 'ask', apps: 'ask' },
     sites: {}, // { "https://site.com": { camera: 'allow' | 'block', ... } }
@@ -46,5 +46,5 @@
     downloadDir: null, downloadAsk: false,
   },
   // The settings the main process applies, per profile (sent over prefs:set)
-  MAIN_KEYS: ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'safeBrowsingKey', 'adblock', 'fingerprinting', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'],
+  MAIN_KEYS: ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'adblock', 'fingerprinting', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'],
 });

@@ -1784,7 +1784,6 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
 #safe-pane .sp-go { color: rgba(255, 255, 255, .7); font-size: 12px; text-decoration: underline; padding: 0; }
 #safe-pane .sp-go:hover { color: #fff; }
 @media (forced-colors: active) { #safe-pane { background: Canvas; color: CanvasText; border: 3px solid Mark; } }
-.st-key { width: 260px; height: 32px; font-size: 12.5px; font-family: ui-monospace, Consolas, monospace; }
 .st-safe-status { display: block; margin-top: 4px; color: var(--text-2); font-weight: 500; }
 #safe-pane :focus-visible { outline-color: #fff; }
 
