@@ -613,7 +613,8 @@ async function suiteBugs() {
 
   // The floating bar follows the new tab background's tone (no bar of its own there: the address capsule is glass,
   // the buttons float loose)
-  await js(`settings.wallpaper = 'areia'; applyWallpaper(); 0`); await sleep(400);
+  // built-in wallpapers have a dark variant in the dark theme: a light custom color is the light background
+  await js(`settings.customColor = '#f5efe6'; settings.wallpaper = 'color'; applyWallpaper(); 0`); await sleep(400);
   const tone = await js(`({ cls: document.getElementById('toolbar').className, filter: getComputedStyle(document.querySelector('#toolbar .tab.active')).backdropFilter })`);
   await js(`settings.wallpaper = 'aurora'; applyWallpaper(); 0`); await sleep(400);
   record(S, 'floating bar follows the background tone (light background in dark theme)', tone.cls.includes('tone-light') && tone.filter.includes('blur') ? 'PASS' : 'FAIL', JSON.stringify(tone));
@@ -799,7 +800,8 @@ async function suiteLibrary() {
   await click('[data-view="reading"]'); await sleep(500);
   const rl = await js(`[...document.querySelectorAll('#sb-list .sb-row')].map((r) => r.querySelector('b').textContent)`);
   record(S, 'Ctrl+Shift+D saves to the Reading List', rl.includes('Test article') ? 'PASS' : 'FAIL', JSON.stringify(rl));
-  await js(`newTab(START, false); 0`); await sleep(300);
+  // a new tab closes the menu (as Ctrl+T does): reopen it before clicking the item
+  await js(`newTab(START, false); toggleSidebar(true); 0`); await sleep(500);
   await click('#sb-list .sb-row'); await sleep(600);
   const read = await js(`({ url: active().url, read: readingList.items[0].read, unreadShown: document.querySelectorAll('#sb-list .sb-row').length })`);
   record(S, 'opening a list item marks it read (and it leaves “Unread”)', read.url.endsWith('/text') && read.read && read.unreadShown === 0 ? 'PASS' : 'FAIL', JSON.stringify(read));
