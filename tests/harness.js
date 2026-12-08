@@ -127,6 +127,12 @@ async function click(sel, index = 0) {
   wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
   wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
 }
+// insertText is asynchronous: an Enter sent right after it can arrive before the text (1 in ~20 runs)
+async function typeEnter(text) {
+  wc.insertText(text);
+  await until(() => js(`document.activeElement?.value?.includes(${JSON.stringify(text)})`), 2000);
+  key('Return');
+}
 async function hover(sel, index = 0) {
   const [x, y] = await center(sel, index);
   wc.sendInputEvent({ type: 'mouseMove', x, y });
@@ -752,7 +758,7 @@ async function suiteLibrary() {
   await click('[data-act="new-group"]');
   // type only once the name field has focus (a fixed wait sometimes lost the text)
   await until(() => js(`document.activeElement?.matches('#sidebar .sb-edit')`), 3000);
-  wc.insertText('Trip'); key('Return'); await sleep(900);
+  await typeEnter('Trip'); await sleep(900);
   const g = await js(`({ key: library.currentKey(), name: tabSets.group(library.currentKey())?.name, tabs: tabs.length, start: active().url === START })`);
   record(S, 'create a tab group (opens with a new tab)', g.name === 'Trip' && g.tabs === 1 && g.start ? 'PASS' : 'FAIL', JSON.stringify(g));
   await openUrlInActiveTab(T('/fixed')); await sleep(300);
@@ -767,7 +773,7 @@ async function suiteLibrary() {
   // rename and delete
   await hover('#sb-groups .sb-item.set'); await sleep(150);
   await click('#sb-groups [data-act="rename-group"]'); await sleep(200);
-  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('Lisbon'); key('Return'); await sleep(300);
+  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); await typeEnter('Lisbon'); await sleep(300);
   const renamed = await js(`tabSets.data.groups[0]?.name`);
   record(S, 'rename a group', renamed === 'Lisbon' ? 'PASS' : 'FAIL', renamed);
   await hover('#sb-groups .sb-item.set'); await sleep(150);
@@ -789,7 +795,7 @@ async function suiteLibrary() {
   const idx = bmRows.indexOf('Test article');
   await hover('#sb-list .sb-row', idx); await sleep(120);
   await click('#sb-list .sb-row [data-act="rename-bm"]', 0 + (await js(`[...document.querySelectorAll('#sb-list .sb-row')].slice(0, ${idx}).length`) )); await sleep(200);
-  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); wc.insertText('My article'); key('Return'); await sleep(300);
+  await js(`document.querySelector('#sidebar .sb-edit').select(); 0`); await typeEnter('My article'); await sleep(300);
   record(S, 'rename a favorite', (await js(`bookmarks.find(${JSON.stringify(T('/text'))})?.title`)) === 'My article' ? 'PASS' : 'FAIL');
   key('D', ['control']); await sleep(300);
   record(S, 'Ctrl+D removes the page’s favorite', !(await js(`!!bookmarks.find(active().url)`)) ? 'PASS' : 'FAIL');
@@ -835,7 +841,7 @@ async function suiteLibrary() {
   await js('toggleSidebar(false); 0'); await sleep(300);
   await openUrlInActiveTab(T('/text')); await sleep(300);
   await (await guestOf()).executeJavaScript(`document.cookie = 'private_test=1; max-age=3600'; 0`);
-  await click('#tabs .tab.active'); await sleep(150); wc.insertText('secret search'); key('Return'); await sleep(400);
+  await click('#tabs .tab.active'); await sleep(150); await typeEnter('secret search'); await sleep(400);
   const noHist = await js(`!browseHistory.data.visits.length && !browseHistory.data.searches.length`);
   record(S, 'private mode doesn’t record history or searches', noHist ? 'PASS' : 'FAIL');
   await js('toggleSidebar(true); 0'); await sleep(400);
@@ -879,7 +885,7 @@ async function suiteSettings() {
 
   // search engine and suggestions
   await setSel('[data-set="searchEngine"]', 'duckduckgo'); await sleep(200);
-  key('T', ['control']); await sleep(400); wc.insertText('test'); key('Return'); await sleep(400);
+  key('T', ['control']); await sleep(400); await typeEnter('test'); await sleep(400);
   const ddg = await js('active().url');
   record(S, 'changing the search engine applies to the address bar', ddg.startsWith('https://duckduckgo.com/?q=test') ? 'PASS' : 'FAIL', ddg);
   await js(`settings.searchEngine = 'google'; settings.suggestions = false; saveSettings(); closeTab(activeId); 0`); await sleep(400);
