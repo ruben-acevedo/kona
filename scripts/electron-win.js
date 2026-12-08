@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const TAG = 'v45.2.1+wvcus';
+const TAG = 'v45.5.0+wvcus';
 const VERSION = TAG.slice(1);                 // 45.2.1+wvcus
 const PLAIN_VERSION = VERSION.split('+')[0];  // 45.2.1 (for electron-builder)
 const ASSET = `electron-${TAG}-win32-x64.zip`;
