@@ -1,7 +1,6 @@
 // Runs in the page's isolated world (see main/features/notes.js): the site's scripts can't reach it.
 // window.__konaNotes: capture() — the selected passage with a little text before and after it;
-// paint(items) — paints the saved passages with the browser's own text highlights (the page's HTML isn't
-// touched) and returns the ids it couldn't find; at(x, y) — the id of the highlight under a point;
+// paint(items, colors) — paints the saved passages in a layer of Kona's own and returns the ids it couldn't find; at(x, y) — the id of the highlight under a point;
 // show(id) — scrolls to a highlight; rect(id) — where a highlight is on screen; pick() — after a click: the
 // selection's place (for the floating bar, with the highlight it touches, if any) or the highlight that was clicked.
 (() => {
@@ -66,7 +65,7 @@
     return { text: full.slice(a, b), before: full.slice(Math.max(0, a - AROUND), a), after: full.slice(b, b + AROUND) };
   }
 
-  function paint(items) {
+  function paint(items, colors) {
     painted = new Map();
     const missing = [];
     const byColor = new Map(); const withNote = [];
@@ -82,11 +81,52 @@
       byColor.get(it.color).push(r);
       if (it.note) withNote.push(r);
     }
-    for (const name of [...CSS.highlights.keys()]) if (name.startsWith('kona-note-')) CSS.highlights.delete(name);
-    for (const [color, ranges] of byColor) CSS.highlights.set(`kona-note-${color}`, new Highlight(...ranges));
-    if (withNote.length) CSS.highlights.set('kona-note-written', new Highlight(...withNote));
+    marks = { byColor, withNote, colors: colors || {} };
+    draw();
     return missing;
   }
+
+  // The marks are drawn in Kona's own layer, under a closed shadow root: the page sees an empty element, never what was
+  // marked. (The browser's text highlights, CSS.highlights, are the document's: the page could read the passages
+  // from them.) Like a highlighter: multiplied over dark text, screened over light text (dark pages), so the
+  // letters stay as they were. Drawn again when the page scrolls, resizes or changes.
+  let marks = null, layers = null, queued = 0;
+  function layer(blend) {
+    const host = document.createElement(`k-${Math.random().toString(36).slice(2, 10)}`);
+    host.style.cssText = `all: initial; position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; z-index: 2147483647; mix-blend-mode: ${blend};`;
+    return { host, root: host.attachShadow({ mode: 'closed' }) };
+  }
+  const light = (rgb) => { const [r, g, b] = (rgb.match(/[\d.]+/g) || [0, 0, 0]).map(Number); return 0.299 * r + 0.587 * g + 0.114 * b > 140; };
+  function draw() {
+    queued = 0;
+    if (!marks || !document.documentElement) return;
+    layers ||= { dark: layer('multiply'), light: layer('screen') };
+    const parts = { dark: [], light: [] };
+    const sx = scrollX, sy = scrollY;
+    const rects = (r, fn) => { for (const c of r.getClientRects()) if (c.width && c.height) fn(c); };
+    const textColor = (r) => getComputedStyle(r.startContainer.parentElement || document.documentElement).color;
+    for (const [color, ranges] of marks.byColor) {
+      for (const r of ranges) {
+        const on = light(textColor(r)) ? 'light' : 'dark';
+        rects(r, (c) => parts[on].push(`<i style="left:${c.left + sx}px;top:${c.top + sy}px;width:${c.width}px;height:${c.height}px;background:rgba(${marks.colors[color] || '255, 214, 10'}, .42)"></i>`));
+      }
+    }
+    for (const r of marks.withNote) {
+      const tc = textColor(r);
+      rects(r, (c) => parts[light(tc) ? 'light' : 'dark'].push(`<i style="left:${c.left + sx}px;top:${c.top + sy + c.height - 2}px;width:${c.width}px;height:0;border-bottom:1.5px dotted ${tc}"></i>`));
+    }
+    for (const k of ['dark', 'light']) {
+      const { host, root } = layers[k];
+      root.innerHTML = parts[k].length ? `<style>i{position:absolute;display:block;border-radius:2px}</style>${parts[k].join('')}` : '';
+      if (parts[k].length && !host.isConnected) document.documentElement.appendChild(host);
+      else if (!parts[k].length) host.remove();
+    }
+  }
+  const redraw = () => { if (marks && !queued) queued = requestAnimationFrame(draw); };
+  addEventListener('scroll', redraw, { capture: true, passive: true });
+  addEventListener('resize', redraw);
+  new MutationObserver(redraw) // (adding its own layer redraws once more, then nothing changes)
+    .observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
 
   function at(x, y) {
     const p = document.caretPositionFromPoint?.(x, y);

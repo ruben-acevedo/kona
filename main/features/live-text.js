@@ -1,12 +1,12 @@
 // Live Text (like Safari's): reads the text inside an image on the page, with the OCR that comes with
-// Windows 10/11 (Windows.Media.Ocr). Everything stays on the computer: the image's piece of the screen is
-// captured, read by a PowerShell process that stays open while it's being used, and the words come back
+// Windows 10/11 (Windows.Media.Ocr). Everything stays on the computer, in memory (never a file: the image may come
+// from a private window): the image's piece of the screen is captured, handed to a PowerShell process that stays
+// open while it's being used, and the words come back
 // with their positions. "Copy text from image" puts the text on the clipboard; "Select text in image" lays
 // the words over the image, selectable (preload/live-text-page.js).
 const { clipboard, webContents } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { handleUi } = require('../ipc');
 
@@ -15,7 +15,8 @@ const PAGE = fs.readFileSync(require('../paths').preload('live-text-page.js'), '
 const IDLE_MS = 120000; // the OCR process closes after 2 minutes without use
 const TIMEOUT_MS = 20000;
 
-// Reads one request per line ({id, path, lang}) and answers one JSON line per request.
+// Reads one request as two lines ({id, lang}, then the PNG in base64: Windows PowerShell's ConvertFrom-Json refuses
+// texts over 2 MB) and answers one JSON line per request.
 const PS = String.raw`
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = New-Object Text.UTF8Encoding $false
@@ -23,7 +24,6 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
-$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
 $null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | ? { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation` + '`' + String.raw`1' })[0]
 function Await($op, $t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); $task.Wait() | Out-Null; $task.Result }
@@ -39,11 +39,11 @@ function Engine($tag) {
 [Console]::Out.WriteLine((@{ ready = $true; max = [int][Windows.Media.Ocr.OcrEngine]::MaxImageDimension } | ConvertTo-Json -Compress))
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $q = $line | ConvertFrom-Json
+  $png = [Console]::In.ReadLine()
   try {
     $eng = Engine ([string]$q.lang)
     if (-not $eng) { throw 'unavailable' }
-    $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($q.path)) ([Windows.Storage.StorageFile])
-    $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream((New-Object IO.MemoryStream (, [Convert]::FromBase64String($png))))
     $dec = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
     $bmp = Await ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
     $r = Await ($eng.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
@@ -115,15 +115,11 @@ async function recognize(png, lang) {
   await start();
   clearTimeout(idle); idle = setTimeout(stop, IDLE_MS);
   const id = ++seq;
-  const file = path.join(os.tmpdir(), `kona-ocr-${process.pid}-${id}.png`);
-  fs.writeFileSync(file, png);
-  try {
-    return await new Promise((ok, fail) => {
-      const timer = setTimeout(() => { waiting.delete(id); fail(new Error('timeout')); }, TIMEOUT_MS);
-      waiting.set(id, { ok, fail, timer });
-      proc.stdin.write(`${JSON.stringify({ id, path: file, lang: lang || '' })}\n`);
-    });
-  } finally { fs.rm(file, () => {}); }
+  return new Promise((ok, fail) => {
+    const timer = setTimeout(() => { waiting.delete(id); fail(new Error('timeout')); }, TIMEOUT_MS);
+    waiting.set(id, { ok, fail, timer });
+    proc.stdin.write(`${JSON.stringify({ id, lang: lang || '' })}\n${Buffer.from(png).toString('base64')}\n`);
+  });
 }
 
 /* ───────────── The page ───────────── */

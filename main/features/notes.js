@@ -8,10 +8,6 @@ const { handleUi } = require('../ipc');
 const WORLD = 1996; // isolated world for notes (Live Text uses 1997, translation 1998, reader mode 1999)
 const PAGE = fs.readFileSync(require('../paths').preload('notes-page.js'), 'utf8');
 const COLORS = { yellow: '255, 214, 10', green: '48, 209, 88', blue: '100, 180, 255', pink: '255, 110, 170', purple: '191, 130, 255' };
-const CSS = Object.entries(COLORS).map(([name, rgb]) => `::highlight(kona-note-${name}) { background-color: rgba(${rgb}, .42); }`).join('\n')
-  + '\n::highlight(kona-note-written) { text-decoration: underline dotted; text-underline-offset: 3px; }'; // has something written
-
-const styled = new Map(); // tab → the inserted style's key
 
 async function page(wc, code) {
   const ready = await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: 'typeof window.__konaNotes === "object"' }]);
@@ -25,6 +21,7 @@ const forPage = (items) => (Array.isArray(items) ? items : []).slice(0, 500)
   .filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string' && n.text)
   .map((n) => ({ id: str(n.id, 40), text: str(n.text, 5000), before: str(n.before, 64), after: str(n.after, 64), color: COLORS[n.color] ? n.color : 'yellow', note: !!n.note }));
 
+const painted = new Set(); // tabs whose page has highlights painted
 const scaled = (r, zoom) => (r && [r.x, r.y, r.w, r.h].every(Number.isFinite) ? { x: r.x * zoom, y: r.y * zoom, w: r.w * zoom, h: r.h * zoom } : null);
 
 /**
@@ -63,12 +60,9 @@ function registerNotes() {
   handleUi('notes:capture', safe(async (wc) => { const got = await page(wc, '__konaNotes.capture()'); if (got) undoable.add(wc); return got; }, null));
   handleUi('notes:paint', safe(async (wc, items) => {
     const list = forPage(items);
-    const old = styled.get(wc.id);
-    if (old) await wc.removeInsertedCSS(old).catch(() => {});
-    if (!list.length && !old) return []; // nothing to paint and nothing painted: the page stays untouched
-    styled.set(wc.id, await wc.insertCSS(CSS));
-    if (!styled.has(`w${wc.id}`)) { styled.set(`w${wc.id}`, true); wc.once('destroyed', () => { styled.delete(wc.id); styled.delete(`w${wc.id}`); }); }
-    return page(wc, `__konaNotes.paint(${JSON.stringify(list)})`);
+    if (!list.length && !painted.has(wc.id)) return []; // nothing to paint and nothing painted: the page stays untouched
+    if (list.length && !painted.has(wc.id)) { const id = wc.id; painted.add(id); wc.once('destroyed', () => painted.delete(id)); }
+    return page(wc, `__konaNotes.paint(${JSON.stringify(list)}, ${JSON.stringify(COLORS)})`);
   }, []));
   handleUi('notes:at', safe((wc, x, y) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
