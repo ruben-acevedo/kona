@@ -494,3 +494,25 @@ test('Page side: new classes, ids and links are reported once and their CSS appl
   await p.tick();
   assert.deepEqual([ad.style.set, photo.style.set], [['display', 'none', 'important'], undefined]);
 });
+
+test("Kona's own rules strip the tracking parameters Brave strips and the lists don't, except where Brave keeps them", () => {
+  const { EXTRA, CONFIG } = setup().mod;
+  const engine = ghostery.FiltersEngine.parse(EXTRA, CONFIG); // Kona's own engine settings
+  // the engine takes one parameter off per match; in Kona the cleaned address comes back as a new request, until nothing is left
+  // with the engine's optimizations on (Ghostery 2.20.3), only the first generic $removeparam filter is ever found
+  const fused = ghostery.FiltersEngine.parse(EXTRA, { loadExtendedSelectors: true, loadPreprocessors: true });
+  assert.equal(fused.match(ghostery.Request.fromRawDetails({ url: 'https://shop.test/p?irclickid=1', type: 'main_frame', sourceUrl: 'https://mail.test/' })).rewrite, undefined);
+  const once = (url) => engine.match(ghostery.Request.fromRawDetails({ url, type: 'main_frame', sourceUrl: 'https://mail.test/' })).rewrite?.url || url;
+  const clean = (url) => { for (let next = once(url); next !== url; next = once(url)) url = next; return url; };
+  assert.equal(clean('https://shop.test/p?irclickid=1&id=2&syclid=3&__s=4&oly_enc_id=5'), 'https://shop.test/p?id=2');
+  assert.equal(clean('https://www.instagram.com/p/x/?stkn=1&img_index=2'), 'https://www.instagram.com/p/x/?img_index=2');
+  assert.equal(clean('https://other.test/p/x/?stkn=1'), 'https://other.test/p/x/?stkn=1'); // stkn only on Instagram
+  assert.equal(clean('https://news.test/a?mkt_tok=abc&q=1'), 'https://news.test/a?q=1');
+  // unsubscribe links keep what they need
+  assert.equal(clean('https://news.test/Unsubscribe?mkt_tok=abc'), 'https://news.test/Unsubscribe?mkt_tok=abc');
+  assert.equal(clean('https://news.test/unsubscribe/?ck_subscriber_id=9'), 'https://news.test/unsubscribe/?ck_subscriber_id=9');
+  assert.equal(clean('https://news.test/post?ck_subscriber_id=9'), 'https://news.test/post');
+  assert.equal(clean('https://shop.test/email/view?h_sid=1&h_slt=2'), 'https://shop.test/email/view?h_sid=1&h_slt=2');
+  assert.equal(clean('https://shop.test/p?h_sid=1&h_slt=2&x=3'), 'https://shop.test/p?x=3');
+  assert.equal(clean('https://urldefense.com/v3/__https://a.test__;?__s=1'), 'https://urldefense.com/v3/__https://a.test__;?__s=1');
+});

@@ -44,9 +44,22 @@ const REMOTE = ['https://raw.githubusercontent.com/ruben-acevedo/kona/main/main/
 // recognising it by what it looks like (preload/page-adblock.js); the servers known so far are blocked as
 // well, and that navigation is stopped (NAG).
 const SHIELD_HOSTS = ['html-load.com', 'html-load.cc', 'content-loader.com', 'css-load.com', 'img-load.com', 'heronbranch.biz', '07c225f3.online', 'error-report.com'];
-const EXTRA = SHIELD_HOSTS.map((h) => `||${h}^$third-party`).join('\n');
+// Tracking parameters Brave strips (brave/adblock-lists, brave-lists/query-filter.json, and the conditional ones in
+// brave-core's query_filter/browser/utils.cc) that uBlock's lists don't: compared on 2026-12-08, the lists cover the
+// other 66 of Brave's 74. The email ones stay on unsubscribe pages, where the link needs them, as in Brave.
+const QUERY_TRACKERS = [
+  '$removeparam=__s', '$removeparam=irclickid', '$removeparam=oly_enc_id', '$removeparam=syclid', '||instagram.com^$removeparam=stkn',
+  '$removeparam=mkt_tok', '@@/[uU]nsubscribe|emailWebview/$removeparam=mkt_tok',
+  '$removeparam=ck_subscriber_id', '@@/unsubscribe/$removeparam=ck_subscriber_id',
+  '$removeparam=h_sid', '$removeparam=h_slt', '@@/\\/email\\//$removeparam=h_sid', '@@/\\/email\\//$removeparam=h_slt',
+  '@@||urldefense.com^$removeparam', // a link-protection service: its links carry the real address in the query
+];
+const EXTRA = [...SHIELD_HOSTS.map((h) => `||${h}^$third-party`), ...QUERY_TRACKERS].join('\n');
 const NAG = /(^|\.)error-report\.com$/;
-const CONFIG = { loadExtendedSelectors: true, loadPreprocessors: true };
+// shortcut: optimizations off because Ghostery 2.20.3's "Group simple patterns" fuses every generic $removeparam filter
+// into one that keeps only the first parameter, so with them on no tracking parameter came off (found 2026-12-08).
+// Matching costs ~14 µs a request instead of ~5. Turn them back on once Ghostery fixes its optimizer.
+const CONFIG = { loadExtendedSelectors: true, loadPreprocessors: true, enableOptimizations: false };
 // the lists' "!#if" conditions, answered as uBlock Origin on Chromium does
 const ENV = new Map([['ext_ublock', true], ['env_chromium', true], ['cap_user_stylesheet', true]]);
 const MIN_FILTERS = 100000;
@@ -279,4 +292,4 @@ function init(gateFn) {
   });
 }
 
-module.exports = { start, block, csp, attach, init, STUB };
+module.exports = { start, block, csp, attach, init, STUB, EXTRA, CONFIG };
