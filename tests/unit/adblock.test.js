@@ -252,7 +252,7 @@ function builder(answers) {
   load('main/security/adblock-build.js', { fs, electron: { net }, '@ghostery/adblocker': ghostery },
     { process: { parentPort: { once: (_e, fn) => { onMessage = fn; }, postMessage: (m) => posted.push(m) } }, AbortSignal });
   const run = (over = {}) => onMessage({ data: { file: BIN, own: [['https://a/list', 'https://b/list', 'https://c/list']], others: [], catalog: ['https://cat/assets.json'], languages: ['en'],
-    resources: ['https://r/res'], extra: '||shield.test^', config: { loadExtendedSelectors: true, loadPreprocessors: true }, minFilters: 5, ...over } });
+    resources: RES, extra: '||shield.test^', config: { loadExtendedSelectors: true, loadPreprocessors: true }, minFilters: 5, ...over } });
   const engine = () => ghostery.FiltersEngine.deserialize(files.get(BIN));
   return { run, files, posted, asked, engine };
 }
@@ -262,7 +262,7 @@ const scriptsFor = (engine, host) => engine.getCosmeticsFilters({ url: `https://
 
 test('The build takes the first mirror that answers with a list, adds the scriptlets and saves the engine whole', async () => {
   // the first mirror is down, the second answers with a web page (a captive portal), the third has the list
-  const t = builder({ 'https://a/list': 503, 'https://b/list': '<html>' + 'x'.repeat(3000), 'https://c/list': LIST, 'https://r/res': RES, 'https://cat/assets.json': CATALOG });
+  const t = builder({ 'https://a/list': 503, 'https://b/list': '<html>' + 'x'.repeat(3000), 'https://c/list': LIST, 'https://cat/assets.json': CATALOG });
   await t.run();
   assert.deepEqual(t.asked.filter((u) => u.includes('list')), ['https://a/list', 'https://b/list', 'https://c/list']); // English: no regional list
   assert.deepEqual(t.posted, [{ ok: true, filters: 11, missing: [], lists: 'app' }]); // nowhere to read the catalogue again: the app's own
@@ -271,6 +271,7 @@ test('The build takes the first mirror that answers with a list, adds the script
   assert.equal(match(engine, 'https://ads.test/a.js').match, true);
   assert.equal(match(engine, 'https://shield.test/a.js').match, true); // Kona's own rules go in
   assert.equal(match(engine, 'https://redir.test/a.js').redirect.filename, 'noop.js'); // and uBlock's resources
+  assert.ok(!t.asked.some((u) => /res/.test(u))); // the scriptlets come with the app: never downloaded
 });
 
 test("The build adds the regional lists of the person's languages, and only uBlock's own lists get its trusted scriptlets", async () => {
@@ -339,7 +340,6 @@ test("The build takes the catalogue of lists from Kona's repository when it hold
     'another branch of a mirror': { ...good, own: [['https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@other/filters/filters.min.txt']] },
     'an encoded way out': { ...good, others: [['https://raw.githubusercontent.com/brave/adblock-lists/master/%2E%2E%2F%2E%2E%2Fevil/repo/main/list.txt']] },
     'an empty folder name': { ...good, others: [['https://easylist.to//evil.test/list.txt']] },
-    'scriptlets from somewhere else': { ...good, resources: [`${U}res.json`] },
     'a catalogue of regional lists from somewhere else': { ...good, catalog: ['https://easylist.to/assets.json'] },
     'a plain http address': { ...good, others: [['http://easylist.to/moved.txt']] },
     'no trusted lists at all': { ...good, own: [] },
@@ -354,7 +354,11 @@ test("The build takes the catalogue of lists from Kona's repository when it hold
   // the catalogue in this repository, the one every installed Kona will read, passes: its own addresses are asked for
   const real = builder({ 'https://k/lists.json': JSON.stringify(CATALOGUE) });
   await real.run({ remote: ['https://k/lists.json'] });
-  assert.ok(real.asked.includes(CATALOGUE.own[0][0]) && real.asked.includes(CATALOGUE.resources[0]) && !real.asked.includes('https://a/list'));
+  assert.ok(real.asked.includes(CATALOGUE.own[0][0]) && !real.asked.includes('https://a/list'));
+  // scriptlets named in the repository's catalogue (as older ones had) are never fetched: only the app's own run in pages
+  const named = builder({ ...net, 'https://k/lists.json': JSON.stringify({ ...good, resources: ['https://evil.test/res.json'] }).padEnd(300) });
+  await named.run({ own: [['https://a/list']], others: [['https://o/list']], remote: ['https://k/lists.json'] });
+  assert.deepEqual([named.posted[0].ok, named.asked.includes('https://evil.test/res.json'), named.asked.includes(`${G}res.json`)], [true, false, false]);
 });
 
 test('The build goes on without an optional list that is no longer there, and waits for one whose servers do not answer', async () => {

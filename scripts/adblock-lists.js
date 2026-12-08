@@ -4,7 +4,11 @@
 // opens an issue when they differ; then someone decides whether Kona follows, and records the decision here.
 // Following takes no new version of Kona: installed ones read adblock-lists.json from the main branch every day.
 //
+// It also says when Ghostery has newer uBlock scriptlets than the ones Kona ships (main/security/adblock-resources.json):
+// those are code run inside every page, so they come with a release, never from the network.
+//
 //   node scripts/adblock-lists.js → prints what changed, as Markdown. Exit code: 0 nothing, 1 something, 2 it failed
+//   node scripts/adblock-lists.js --update-resources → brings in Ghostery's latest scriptlets, from a fixed commit
 //
 // (What is inside each list needs no watching: Kona downloads the lists themselves again every day.)
 const CATALOG = 'https://raw.githubusercontent.com/brave/adblock-resources/master/filter_lists/list_catalog.json';
@@ -74,16 +78,43 @@ const report = ({ added, gone }) => [
   `Brave's catalogue: ${CATALOG.replace('raw.githubusercontent.com/brave/adblock-resources/', 'github.com/brave/adblock-resources/blob/')}`,
 ].join('\n');
 
+// uBlock's scriptlets in the engine's format, as Ghostery publishes them, and the copy Kona ships
+const RES_PATH = 'packages/adblocker/assets/ublock-origin/resources.json';
+const RES_FILE = require('path').join(__dirname, '..', 'main', 'security', 'adblock-resources.json');
+const getOk = async (url, as) => { const res = await fetch(url, { signal: AbortSignal.timeout(30000) }); if (!res.ok) throw new Error(`${res.status} ${url}`); return res[as](); };
+/** The last commit that changed Ghostery's scriptlets, and the file at that commit. */
+async function latestResources() {
+  const [{ sha, commit }] = await getOk(`https://api.github.com/repos/ghostery/adblocker/commits?path=${RES_PATH}&per_page=1`, 'json');
+  const text = await getOk(`https://raw.githubusercontent.com/ghostery/adblocker/${sha}/${RES_PATH}`, 'text');
+  JSON.parse(text); // a page instead of the file is refused
+  return { sha, date: commit.committer.date.slice(0, 10), text };
+}
+const resourcesReport = ({ sha, date }) => [
+  "Ghostery has newer uBlock scriptlets than the ones Kona ships.", '',
+  `Commit: https://github.com/ghostery/adblocker/commit/${sha} (${date})`, '',
+  'Scriptlets run inside every page, so they come with a new version of Kona: review the commit, run '
+    + '`node scripts/adblock-lists.js --update-resources`, test the ad blocker and release.',
+].join('\n');
+
 if (require.main === module) {
-  fetch(CATALOG, { signal: AbortSignal.timeout(30000) })
-    .then((res) => { if (!res.ok) throw new Error(`${res.status} ${CATALOG}`); return res.json(); })
-    .then((catalog) => {
-      const diff = compare(catalog);
-      if (!diff.added.length && !diff.gone.length) { console.log("Brave's default filter lists are the ones reviewed for Kona."); return; }
-      console.log(report(diff));
-      process.exitCode = 1;
-    })
-    .catch((e) => { console.error(`adblock-lists: ${e.message}`); process.exitCode = 2; });
+  const fs = require('fs');
+  if (process.argv.includes('--update-resources')) {
+    latestResources()
+      .then(({ sha, date, text }) => { fs.writeFileSync(RES_FILE, text); console.log(`adblock-resources.json ← ghostery/adblocker@${sha.slice(0, 7)} (${date})`); })
+      .catch((e) => { console.error(`adblock-lists: ${e.message}`); process.exitCode = 2; });
+  } else {
+    Promise.all([getOk(CATALOG, 'json'), latestResources()])
+      .then(([catalog, latest]) => {
+        const diff = compare(catalog);
+        const parts = [];
+        if (diff.added.length || diff.gone.length) parts.push(report(diff));
+        if (latest.text !== fs.readFileSync(RES_FILE, 'utf8')) parts.push(resourcesReport(latest));
+        if (!parts.length) { console.log("Brave's default filter lists are the ones reviewed for Kona, and Kona ships Ghostery's latest scriptlets."); return; }
+        console.log(parts.join('\n\n---\n\n'));
+        process.exitCode = 1;
+      })
+      .catch((e) => { console.error(`adblock-lists: ${e.message}`); process.exitCode = 2; });
+  }
 }
 
 module.exports = { compare, report, REVIEWED };

@@ -3,7 +3,8 @@
     "The lists Kona's ad blocker downloads, each with its mirrors (the first one that answers is used).",
     "Every installed Kona reads this file from the main branch once a day: a push here changes the lists of all of them, with no new version of Kona.",
     "own: uBlock Origin's own lists, the only ones that may use its trusted scriptlets. others: lists the build can't do without. optional: lists left out when they are gone (Brave's).",
-    "catalog: uBlock Origin's catalogue, which says the regional lists for each language. resources: uBlock's scriptlets, in the engine's format.",
+    "catalog: uBlock Origin's catalogue, which says the regional lists for each language.",
+    "The scriptlets are not here: code that runs inside pages ships with the app (adblock-resources.json).",
     "An address from outside the publishers named in main/security/adblock-build.js makes Kona ignore this file and use the copy it came with: tests/unit/adblock.test.js checks this one."
   ],
   "own": [
@@ -25,6 +26,5 @@
     ["https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/brave-specific.txt", "https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/brave-lists/brave-specific.txt"],
     ["https://raw.githubusercontent.com/brave/adblock-lists/master/brave-unbreak.txt", "https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/brave-unbreak.txt"]
   ],
-  "catalog": ["https://ublockorigin.github.io/uAssetsCDN/ublock/assets.json", "https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json", "https://cdn.jsdelivr.net/gh/gorhill/uBlock@master/assets/assets.json"],
-  "resources": ["https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/resources.json", "https://cdn.jsdelivr.net/gh/ghostery/adblocker@master/packages/adblocker/assets/ublock-origin/resources.json"]
+  "catalog": ["https://ublockorigin.github.io/uAssetsCDN/ublock/assets.json", "https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json", "https://cdn.jsdelivr.net/gh/gorhill/uBlock@master/assets/assets.json"]
 }

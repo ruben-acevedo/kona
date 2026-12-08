@@ -31,6 +31,10 @@ const { currentLanguage } = require('../i18n');
 // no new version of Kona: adblock-build.js says what the file may hold, and scripts/adblock-lists.js watches
 // the lists Brave uses. A development copy keeps to its own file.
 const { about: _about, ...LISTS } = require('./adblock-lists.json');
+// uBlock Origin's scriptlets and redirect resources, in the engine's format, from a fixed commit of Ghostery's repository:
+// code that runs inside pages ships with the app (as uBlock and Brave do), never downloaded. scripts/adblock-lists.js
+// says when Ghostery has a newer one, and `node scripts/adblock-lists.js --update-resources` brings it in.
+const RESOURCES = fs.readFileSync(path.join(__dirname, 'adblock-resources.json'), 'utf8');
 const REMOTE = ['https://raw.githubusercontent.com/ruben-acevedo/kona/main/main/security/adblock-lists.json',
   'https://cdn.jsdelivr.net/gh/ruben-acevedo/kona@main/main/security/adblock-lists.json'];
 // Ad-Shield (html-load.com…) is an anti-adblock service: it renames the page's ad classes and hooks the DOM
@@ -51,7 +55,7 @@ const FILE = () => path.join(app.getPath('userData'), 'adblock', 'engine.bin');
 /** The languages the person reads: Kona's and the system's ("pt-BR" → "pt"). */
 const languages = () => [...new Set([currentLanguage(), ...(app.getPreferredSystemLanguages?.() || [])].map((l) => String(l).toLowerCase().split('-')[0]))].sort();
 /** What the engine is made from; the saved engine remembers it (engine.bin.key), and one made from something else is rebuilt. */
-const recipe = () => ({ file: FILE(), ...LISTS, remote: app.isPackaged ? REMOTE : [], languages: languages(), extra: EXTRA, config: CONFIG, minFilters: MIN_FILTERS });
+const recipe = () => ({ file: FILE(), ...LISTS, resources: RESOURCES, remote: app.isPackaged ? REMOTE : [], languages: languages(), extra: EXTRA, config: CONFIG, minFilters: MIN_FILTERS });
 const keyOf = (r) => crypto.createHash('sha1').update(JSON.stringify(r)).digest('hex');
 const COLLAPSE = new Set(['image', 'subFrame', 'media', 'object']);
 const WEB = /^https?:/;

@@ -45,12 +45,13 @@ const dialect = (text) => text.split('\n').map((l) => (l.includes('#+js(') ? l
 
 // Kona's catalogue of lists (adblock-lists.json) is read again from its repository before each build, so that a
 // list that moves needs no new version of Kona. That file must not be able to do more than the copy the app came
-// with: lists only from the publishers Kona already uses; the ones allowed uBlock's trusted scriptlets (own), and
-// its catalogue, only from uBlock's own addresses; and the scriptlets themselves only from Ghostery's. On GitHub a
-// publisher is its repository and branch: under the repository alone, a commit of anyone's fork can be asked for.
+// with: lists only from the publishers Kona already uses; and the ones allowed uBlock's trusted scriptlets (own), and
+// its catalogue, only from uBlock's own addresses. On GitHub a publisher is its repository and branch: under the
+// repository alone, a commit of anyone's fork can be asked for. The scriptlets themselves are code run inside every
+// page: they never come from the network, only from the file the app ships with (adblock-resources.json).
 const UBLOCK = ['https://ublockorigin.github.io/', 'https://cdn.jsdelivr.net/gh/uBlockOrigin/uAssetsCDN@main/', 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/',
   'https://raw.githubusercontent.com/gorhill/uBlock/master/', 'https://cdn.jsdelivr.net/gh/gorhill/uBlock@master/'];
-const GHOSTERY = ['https://raw.githubusercontent.com/ghostery/adblocker/master/', 'https://cdn.jsdelivr.net/gh/ghostery/adblocker@master/'];
+const GHOSTERY = ['https://raw.githubusercontent.com/ghostery/adblocker/master/', 'https://cdn.jsdelivr.net/gh/ghostery/adblocker@master/']; // mirrors of lists
 const PUBLISHERS = [...UBLOCK, ...GHOSTERY, 'https://easylist.to/', 'https://pgl.yoyo.org/',
   'https://raw.githubusercontent.com/brave/adblock-lists/master/', 'https://cdn.jsdelivr.net/gh/brave/adblock-lists@master/'];
 // (in plain characters and as the network stack reads it: no "../", "%2F" or "//" to lead out of the publisher's folder)
@@ -60,22 +61,22 @@ const mirrors = (v, ok) => Array.isArray(v) && v.length > 0 && v.length <= 6 && 
 const lists = (v, ok) => Array.isArray(v) && v.length <= 40 && v.every((m) => mirrors(m, ok));
 /** The catalogue as the build takes it, or null when it has another shape or an address from somewhere else. */
 const checked = (c) => (c && lists(c.own, from(UBLOCK)) && c.own.length > 0 && lists(c.others, from(PUBLISHERS)) && lists(c.optional, from(PUBLISHERS))
-  && mirrors(c.catalog, from(UBLOCK)) && mirrors(c.resources, from(GHOSTERY))
-  ? { own: c.own, others: c.others, optional: c.optional, catalog: c.catalog, resources: c.resources } : null);
+  && mirrors(c.catalog, from(UBLOCK))
+  ? { own: c.own, others: c.others, optional: c.optional, catalog: c.catalog } : null);
 
-process.parentPort.once('message', async ({ data: { file, remote = [], languages, extra, config, minFilters, ...bundled } }) => {
+process.parentPort.once('message', async ({ data: { file, remote = [], languages, extra, config, minFilters, resources: res, ...bundled } }) => {
   try {
     // shortcut: when the repository doesn't answer, the catalogue that came with the app is used, not the last one
     // read from there; save the last good one if lists start moving often
     const text = remote.length ? await download(remote, 200).catch(() => '') : '';
     let read = null;
     try { read = checked(JSON.parse(text)); } catch { /* no catalogue there, or not one */ }
-    const { own, others, optional = [], catalog, resources } = read || bundled;
+    const { own, others, optional = [], catalog } = read || bundled;
     const missing = [];
     // an optional list that is no longer there (renamed, removed, emptied) is left out and said: it must not stop the
     // others from updating. One whose servers don't answer is another matter: the saved engine stays for the next try
     const spared = (urls) => download(urls, 2000).catch((e) => { if (!e.gone) throw e; missing.push(urls[0]); return ''; });
-    const [res, cat, ...texts] = await Promise.all([download(resources, 50000), download(catalog, 2000),
+    const [cat, ...texts] = await Promise.all([download(catalog, 2000),
       ...[...own, ...others].map((urls) => download(urls, 2000)), ...optional.map(spared)]);
     // shortcut: a regional list that doesn't download is left out of this build (they live on small servers,
     // and one of them must not hold everything back); keep each list's last good copy if that shows in practice

@@ -1,13 +1,12 @@
 // Each ad blocking mechanism on its own, with a small engine made of known test filters (not the real
 // lists, which change every day) against pages served from this computer ("localhost" is the site, 127.0.0.1
-// plays the third party). Needs internet only for uBlock's scriptlets.
+// plays the third party). No internet needed.
 //   scriptlets and site CSS in place before the page is parsed · generic CSS as classes appear · procedural
 //   filters · $removeparam on navigations · redirect resources · blocked images collapsed · scriptlets in
 //   sub-frames · boxes left empty collapsed · Ad-Shield's loader never runs nor fires events, whatever server it comes from, and its "turn
 //   your blocker off" navigation is stopped · off per site. The page has a strict CSP: nothing here may
 //   depend on what a site allows.
 const os = require('os'); const path = require('path'); const fs = require('fs');
-const { execFileSync } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-adblock-mech-${process.pid}`);
 const FILTERS = `
 localhost##+js(set-constant, konaConst, 42)
@@ -36,9 +35,8 @@ const server = require('http').createServer((req, res) => {
 }).listen(0);
 const PORT = server.address().port;
 const SITE = `http://localhost:${PORT}`; const OTHER = `http://127.0.0.1:${PORT}`;
-// the engine has to be on disk before Kona starts: the scriptlets come over a synchronous download
-const resources = execFileSync(process.execPath, ['-e', "fetch('https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/resources.json').then((r) => r.text()).then((t) => process.stdout.write(t))"],
-  { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, maxBuffer: 64e6, encoding: 'utf8' });
+// the engine has to be on disk before Kona starts: the scriptlets are the ones Kona ships
+const resources = fs.readFileSync(path.join(__dirname, '..', '..', 'main', 'security', 'adblock-resources.json'), 'utf8');
 const { FiltersEngine } = require('@ghostery/adblocker');
 const engine = FiltersEngine.parse(FILTERS, { loadExtendedSelectors: true, loadPreprocessors: true });
 engine.updateResources(resources, `${resources.length}`);
