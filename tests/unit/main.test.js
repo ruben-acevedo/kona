@@ -58,7 +58,7 @@ async function browser(opts = {}) {
   load('main/main.js', {
     fs, electron, child_process:{execFile:(_c,args,_o,done) => { const out = opts.reg?.(args[1]); done(out == null ? new Error('missing') : null, out || ''); }}, './ipc':ipc, './paths':require('../../main/paths'),
     './security/session-policy':{createPolicy:ctx => { reg.policy = ctx; return policy; }, siteKeyOf:url=>new URL(url).hostname, siteOf:host=>host.split('.').slice(-2).join('.')}, './i18n':{startupLanguage:() => 'en', tl:s => s},
-    './security/adblock':{STUB:{scheme:'kona-stub'}},
+    './security/adblock':{STUB:{scheme:'kona-stub'}}, './security/crx-verify':{wrapFetch() {}},
     './session':{startSession:noop, registerSession:o => { reg.session = o; }, windowClosed:noop},
     './updater':{startUpdater:noop}, './data/importer':{registerImporter:(_h,o) => { reg.importer = o; }},
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},

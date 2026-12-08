@@ -3,6 +3,7 @@ const path = require('path');
 const paths = require('./paths');
 const fs = require('fs');
 const { installChromeWebStore, uninstallExtension } = require('electron-chrome-web-store');
+require('./security/crx-verify').wrapFetch(); // extension packages only install with valid signatures (A6)
 const { createPolicy, siteKeyOf, siteOf } = require('./security/session-policy');
 const { onUi, handleUi } = require('./ipc');
 const { startUpdater } = require('./updater');
