@@ -21,6 +21,7 @@ const { registerSmartAnswers } = require('./features/smart-answers');
 const { registerDistractions } = require('./features/distractions');
 const { registerPipSnap } = require('./features/pip-snap');
 const { registerPriceWatch } = require('./features/price-watch');
+const siteIcons = require('./features/site-icons');
 const { installShare, registerShare, shareEndedFrom } = require('./features/screen-share');
 const { watchMedia, registerMedia } = require('./features/media');
 const apps = require('./features/apps');
@@ -46,7 +47,7 @@ app.commandLine.appendSwitch('lang', ((l) => (l === 'en' ? 'en-US' : l))(i18nMai
 
 // Kona's own schemes, before the app is ready. Electron only keeps the last call: the extensions library made
 // one for "crx" when it was loaded above, so that one is repeated here beside the ad blocker's stand-ins.
-protocol.registerSchemesAsPrivileged([{ scheme: 'crx', privileges: { bypassCSP: true } }, require('./security/adblock').STUB]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'crx', privileges: { bypassCSP: true } }, require('./security/adblock').STUB, siteIcons.SCHEME]);
 
 // Single instance: opening Kona again (or a link from another program, when it is the default
 // browser) opens a tab in the existing window. The lock is per data folder, so tests
@@ -1081,6 +1082,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   // extension icons on the bar (crx://extension-icon/...) served to the UI
   extensionsApi.ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
+  siteIcons.registerSiteIcons(); // favorites' icons fetched once, without cookies, then from disk (kona-icon:)
   // Widevine (castLabs' Electron): protected video from Netflix, Spotify, Prime Video, Disney+.
   // Doesn't hold up startup: the 1st time the component is downloaded from Google in the background.
   components?.whenReady?.().catch((err) => console.error('Widevine unavailable:', err?.message || err));

@@ -64,7 +64,7 @@ async function browser(opts = {}) {
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},
     'electron-chrome-web-store':{installChromeWebStore:async () => {}},
     './features/apps':{register:o => { reg.apps = o; },iconPaths:() => ({png:'a.png',ico:'a.ico'}),appUserModelId:id => id,launchArgs:id => id,get:() => null,appIdFrom:() => null, forgetProfile:noop},
-    './features/reader':{registerReader:noop, watchReader:noop}, './features/translate':{registerTranslate:noop, watchTranslate:noop}, './features/live-text':{registerLiveText:noop}, './features/smart-answers':{registerSmartAnswers:noop}, './features/distractions':{registerDistractions:noop}, './features/pip-snap':{registerPipSnap:noop}, './features/price-watch':{registerPriceWatch:noop}, './features/notes':{registerNotes:noop, watchNotes:noop}, './features/print':{register:noop},
+    './features/reader':{registerReader:noop, watchReader:noop}, './features/translate':{registerTranslate:noop, watchTranslate:noop}, './features/live-text':{registerLiveText:noop}, './features/smart-answers':{registerSmartAnswers:noop}, './features/distractions':{registerDistractions:noop}, './features/pip-snap':{registerPipSnap:noop}, './features/price-watch':{registerPriceWatch:noop}, './features/site-icons':{SCHEME:{scheme:'kona-icon'}, registerSiteIcons:noop}, './features/notes':{registerNotes:noop, watchNotes:noop}, './features/print':{register:noop},
     './features/downloads':{registerDownloads:o => { reg.downloads = o; }}, './features/context-menu':{registerContextMenu:o => { reg.ctxMenu = o; }, watchPage:noop},
     './features/screen-share':{registerShare:o => { reg.share = o; },installShare:noop}, './features/media':{registerMedia:o => { reg.media = o; }, watchMedia:noop},
     './features/extensions':{attach:noop,trackTab:noop,registerExtensions:o => { reg.extensions = o; },ElectronChromeExtensions:{handleCRXProtocol:noop}},
@@ -86,7 +86,7 @@ async function browser(opts = {}) {
 test('Startup maximizes the primary window and opens external links in it', async () => {
   const {windows,app,reg} = await browser();
   const [w] = windows;
-  assert.deepEqual(reg.schemes,['crx','kona-stub']); // Electron keeps only the last registration: the extensions' scheme goes along
+  assert.deepEqual(reg.schemes,['crx','kona-stub','kona-icon']); // Electron keeps only the last registration: the extensions' scheme goes along
   w.emit('ready-to-show');
   app.emit('second-instance',{},['kona','--','https://one.test','unknown.txt']);
   assert.equal(w.opts.webPreferences.nodeIntegration,false);

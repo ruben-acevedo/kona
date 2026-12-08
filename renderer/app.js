@@ -166,14 +166,15 @@ function rememberPageIcon(url, icon) {
   try { localStorage.setItem(PAGE_ICONS_KEY, JSON.stringify(pageIcons)); } catch { /* no space: the letter shows */ }
 }
 
-/** Site icon: the bundled icon, or the site's large icon, then the icon the page declared (or the favicon), finally the letter. */
+/** Site icon: the bundled icon, or the one Kona keeps for the site (main/features/site-icons.js: the site's large icon,
+ *  the icon the page declared or the favicon, fetched once without cookies), finally the letter. */
 function siteIcon(url, letterClass = '') {
   const origin = (() => { try { return new URL(url).origin; } catch { return ''; } })();
   const letter = brandOf(url)[0]?.toUpperCase() || '?';
+  const kept = `kona-icon://site/?o=${encodeURIComponent(origin)}${pageIcons[hostOf(url)] ? `&f=${encodeURIComponent(pageIcons[hostOf(url)])}` : ''}`;
   const local = LOCAL_ICONS[hostOf(url)];
-  if (local) return `<img src="sites/${local}" data-fallback="${origin}/favicon.ico" data-letter="${letter}" class="${letterClass}" alt="" />`;
-  const fallback = escapeHtml(pageIcons[hostOf(url)] || `${origin}/favicon.ico`);
-  return `<img src="${origin}/apple-touch-icon.png" data-fallback="${fallback}" data-letter="${letter}" class="${letterClass}" alt="" />`;
+  if (local) return `<img src="sites/${local}" data-fallback="${escapeHtml(kept)}" data-letter="${letter}" class="${letterClass}" alt="" />`;
+  return `<img src="${escapeHtml(kept)}" data-letter="${letter}" class="${letterClass}" alt="" />`;
 }
 document.addEventListener('error', (e) => {
   const img = e.target;
