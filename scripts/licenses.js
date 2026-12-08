@@ -71,7 +71,7 @@ const data = [
   { name: 'EasyList and EasyPrivacy', license: 'GPL-3.0 / CC BY-SA 3.0', url: 'https://easylist.to/', note: 'Ad and tracker filter lists, downloaded by the ad blocker.' },
   { name: 'uBlock Origin filter lists and scriptlets (uAssets)', license: 'GPL-3.0', url: 'https://github.com/uBlockOrigin/uAssets', note: 'Filters, quick fixes, badware, privacy and unbreak lists, and the scriptlets they use, downloaded by the ad blocker.' },
   { name: "Peter Lowe's Ad and tracking server list", license: "See the list's page", url: 'https://pgl.yoyo.org/adservers/', note: 'Ad and tracking servers, downloaded by the ad blocker.' },
-  { name: 'Brave filter lists (adblock-lists)', license: 'MPL-2.0', url: 'https://github.com/brave/adblock-lists', note: "Filters for ads that sites serve from their own servers and fixes for sites that break, downloaded by the ad blocker." },
+  { name: 'Brave filter lists (adblock-lists)', license: 'MPL-2.0', url: 'https://github.com/brave/adblock-lists', note: "Filters for ads that sites serve from their own servers and fixes for sites that break, downloaded by the ad blocker, and the rules for skipping tracking redirects (debounce), which come with Kona." },
   { name: 'Regional filter lists (AdGuard, EasyList and community lists)', license: 'Each under its own (GPL-3.0 or CC BY-SA, most of them)', url: 'https://github.com/gorhill/uBlock/blob/master/assets/assets.json',
     note: "Ad filter lists for sites in the person's languages, chosen from uBlock Origin's catalogue and downloaded by the ad blocker." },
 ];

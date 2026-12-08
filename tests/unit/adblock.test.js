@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 const ghostery = require('@ghostery/adblocker'); // the real engine, on a handful of known filters
+const linkSkip = require('../../main/security/link-skip');
 const { load } = require('./helpers');
 const { compare, report, REVIEWED } = require('../../scripts/adblock-lists'); // the weekly check of the lists Brave uses
 
@@ -35,7 +36,7 @@ const BIN = require('node:path').join('ud', 'adblock', 'engine.bin');
 const CATALOGUE = require('../../main/security/adblock-lists.json'); // Kona's catalogue of lists, the real one
 
 function setup({ saved = true, key = '', age = 0, build = 'ok', language = 'pt-BR', missing = [], packaged = true, lists = 'repository' } = {}) {
-  const files = new Map(saved ? [[BIN, engineBytes()], ...(key ? [[`${BIN}.key`, key]] : [])] : []);
+  const files = new Map(saved ? [[BIN, engineBytes()], [`${BIN}.skip`, JSON.stringify(['||skip.test/go?$doc,urlskip=?to'])], ...(key ? [[`${BIN}.key`, key]] : [])] : []);
   // the selectors library, reduced to what the page-side runner asks of it
   const lib = 'module.exports = { querySelectorAll: (root, ast) => root.query(ast), handlePseudoDirective: (el, d) => { el.acted = d.name; } };';
   const fs = { readFileSync: () => lib, promises: {
@@ -56,7 +57,7 @@ function setup({ saved = true, key = '', age = 0, build = 'ok', language = 'pt-B
   } };
   const frames = new Map();
   const mod = load('main/security/adblock.js', {
-    fs, '@ghostery/adblocker': ghostery, '../paths': { preload: (n) => `preload/${n}` }, '../i18n': { currentLanguage: () => language }, './adblock-lists.json': CATALOGUE,
+    fs, '@ghostery/adblocker': ghostery, '../paths': { preload: (n) => `preload/${n}` }, '../i18n': { currentLanguage: () => language }, './adblock-lists.json': CATALOGUE, './link-skip': linkSkip,
     electron: { app, utilityProcess, webFrameMain: { fromId: (p, r) => frames.get(`${p}:${r}`) },
       ipcMain: { on: (c, fn) => { ipc[c] = fn; }, handle: (c, fn) => { ipc[c] = fn; } } },
   }, { console: { warn: (...a) => warns.push(a.join(' ')) }, setInterval() { return 1; }, setTimeout, clearTimeout, Response, Buffer, URL });
@@ -139,6 +140,9 @@ test('Requests: cancelled (images and frames collapse), answered with a stand-in
   // pages themselves are never blocked, but lose their tracking parameters
   assert.equal(t.mod.block(req(wc, 'https://ads.test/', 'mainFrame')), null);
   assert.deepEqual(t.mod.block(req(wc, 'https://news.test/?track=1&keep=2', 'mainFrame')), { redirectURL: 'https://news.test/?keep=2' });
+  // and skip a tracking redirect (uBlock's $urlskip, saved beside the engine): only pages, and after the parameters
+  assert.deepEqual(t.mod.block(req(wc, 'https://skip.test/go?to=https%3A%2F%2Fdest.test%2Fp', 'mainFrame')), { redirectURL: 'https://dest.test/p' });
+  assert.equal(t.mod.block(req(wc, 'https://skip.test/go?to=https%3A%2F%2Fdest.test%2Fp', 'image')), null);
 
   const { redirectURL } = t.mod.block(req(wc, 'https://redir.test/a.js'));
   assert.match(redirectURL, /^kona-stub:\/\/[0-9a-f]{24}\/noop\.js$/);
@@ -161,6 +165,10 @@ test('Page start: nothing where blocking is off; else the site CSS, the scriptle
   await t.mod.start();
   assert.equal(t.start(t.tab('https://allowed.test/'), 'https://allowed.test/'), null);
   assert.equal(t.start(wc, 'file:///x.html'), null);
+  // an AMP page goes to its original only where blocking is on
+  const amp = (tab, url) => { const e = { sender: tab }; t.ipc['adblock:amp'](e, url, 'https://news.test/story', ''); return e.returnValue; };
+  assert.equal(amp(t.tab('https://allowed.test/amp'), 'https://allowed.test/amp'), false);
+  assert.equal(amp(wc, 'https://news.test/amp/story'), true);
 
   const r = t.start(wc);
   assert.match(r.css, /\.site-ad/);
@@ -249,7 +257,7 @@ function builder(answers) {
     const a = answers[url];
     return { ok: typeof a === 'string', status: typeof a === 'string' ? 200 : a, text: async () => a };
   } };
-  load('main/security/adblock-build.js', { fs, electron: { net }, '@ghostery/adblocker': ghostery },
+  load('main/security/adblock-build.js', { fs, electron: { net }, '@ghostery/adblocker': ghostery, './link-skip': linkSkip },
     { process: { parentPort: { once: (_e, fn) => { onMessage = fn; }, postMessage: (m) => posted.push(m) } }, AbortSignal });
   const run = (over = {}) => onMessage({ data: { file: BIN, own: [['https://a/list', 'https://b/list', 'https://c/list']], others: [], catalog: ['https://cat/assets.json'], languages: ['en'],
     resources: RES, extra: '||shield.test^', config: { loadExtendedSelectors: true, loadPreprocessors: true }, minFilters: 5, ...over } });
@@ -265,8 +273,8 @@ test('The build takes the first mirror that answers with a list, adds the script
   const t = builder({ 'https://a/list': 503, 'https://b/list': '<html>' + 'x'.repeat(3000), 'https://c/list': LIST, 'https://cat/assets.json': CATALOG });
   await t.run();
   assert.deepEqual(t.asked.filter((u) => u.includes('list')), ['https://a/list', 'https://b/list', 'https://c/list']); // English: no regional list
-  assert.deepEqual(t.posted, [{ ok: true, filters: 11, missing: [], lists: 'app' }]); // nowhere to read the catalogue again: the app's own
-  assert.deepEqual([...t.files.keys()], [BIN]); // written under another name first: never a half-written engine
+  assert.deepEqual(t.posted, [{ ok: true, filters: 11, skips: 0, missing: [], lists: 'app' }]); // nowhere to read the catalogue again: the app's own
+  assert.deepEqual([...t.files.keys()], [`${BIN}.skip`, BIN]); // written under another name first: never a half-written engine
   const engine = t.engine();
   assert.equal(match(engine, 'https://ads.test/a.js').match, true);
   assert.equal(match(engine, 'https://shield.test/a.js').match, true); // Kona's own rules go in
@@ -277,14 +285,15 @@ test('The build takes the first mirror that answers with a list, adds the script
 test("The build adds the regional lists of the person's languages, and only uBlock's own lists get its trusted scriptlets", async () => {
   const pad = '! padding\n'.repeat(300);
   const answers = { 'https://r/res': RES, 'https://cat/assets.json': CATALOG,
-    'https://a/list': `${LIST}news.test##+js(risky, own)\n`,
-    'https://o/list': `||other.test^\nnews.test##+js(rk, other)\nnews.test##+js(mark, three)\n${pad}`
+    'https://a/list': `${LIST}news.test##+js(risky, own)\n||own.test/go?$doc,urlskip=?to\n`,
+    'https://o/list': `||other.test^\n||other.test/go?$doc,urlskip=?to\nnews.test##+js(rk, other)\nnews.test##+js(mark, three)\n${pad}`
       + 'news.test#?#.abp-box:-abp-has(.x)\nnews.test#?#.abp-text:-abp-contains(Sponsored)\nnews.test##.adg:contains(Publicidade)\nnews.test##+js(mark, a:contains(b))\nnews.test##+js(brave-only, five)\n',
     'https://pt/list': `||regional.test^\nnews.test##+js(risky.js, regional)\nnews.test##+js(mark, four)\n${pad}`,
     'https://de/list': `||german.test^\n${pad}`, 'https://ru/origin': `||russian.test^\n${pad}` };
   const t = builder(answers);
   await t.run({ others: [['https://o/list']], languages: ['en', 'pt'] });
   assert.equal(t.posted[0].ok, true);
+  assert.deepEqual(JSON.parse(t.files.get(`${BIN}.skip`)), ['||own.test/go?$doc,urlskip=?to']); // $urlskip only from uBlock's own lists, as uBlock allows it
   assert.deepEqual(t.posted[0].missing, []);
   assert.deepEqual(t.asked.filter((u) => /pt|de|ru|nope/.test(u)), ['https://pt/list']); // Portuguese only; a list outside "regions" is not chosen by language
   const engine = t.engine();
@@ -426,7 +435,7 @@ test("The lists check tells what Brave added to its default lists, and what it t
 });
 
 /* ───────────── The page side (preload/page-adblock.js) ───────────── */
-function page(start, { mainFrame = true, protocol = 'https:' } = {}) {
+function page(start, { mainFrame = true, protocol = 'https:', html, links = [] } = {}) {
   const calls = { css: [], js: [], dom: [], adopted: [], stored: {}, events: [] }, timers = [], listeners = {};
   let observe = null;
   const media = [];
@@ -434,8 +443,9 @@ function page(start, { mainFrame = true, protocol = 'https:' } = {}) {
     invoke: async (...a) => { calls.dom.push(a); return '.late{display:none}'; } };
   const webFrame = { insertCSS: (...a) => calls.css.push(a), executeJavaScript: async (code) => { calls.js.push(code); } };
   load('preload/page-adblock.js', { electron: { ipcRenderer, webFrame } }, {
-    process: { isMainFrame: mainFrame }, location: { protocol, href: 'https://news.test/a', host: 'news.test' },
-    document: { implementation: { createHTMLDocument: () => ({ adoptNode: (n) => calls.adopted.push(n) }) }, querySelectorAll: () => media },
+    process: { isMainFrame: mainFrame }, location: { protocol, href: 'https://news.test/a', host: 'news.test', replace: (u) => { calls.replaced = u; } },
+    document: { implementation: { createHTMLDocument: () => ({ adoptNode: (n) => calls.adopted.push(n) }) }, querySelectorAll: (sel) => (sel.startsWith('link') ? links : media),
+      documentElement: html, body: html && {}, referrer: '' },
     MutationObserver: class { constructor(fn) { observe = fn; } observe() {} },
     window: { addEventListener: (name) => calls.events.push(name) },
     setTimeout: (fn) => timers.push(fn), localStorage: { setItem: (k, v) => { calls.stored[k] = v; } },
@@ -449,6 +459,18 @@ function el(nodeName, attrs = {}, kids = []) {
     style: { setProperty(...a) { this.set = a; } } };
 }
 
+test('Page side: an AMP page asks to go to the page it is a copy of, without a step in the history', () => {
+  const start = { css: '', script: '', shield: [] };
+  const canonical = { rel: 'Canonical', href: 'https://news.test/story' };
+  const amp = page(start, { html: el('HTML', { amp: '' }), links: [{ rel: 'stylesheet', href: 'x.css' }, canonical] });
+  assert.deepEqual(amp.calls.sync, ['adblock:amp', 'https://news.test/a', 'https://news.test/story', '']);
+  assert.equal(amp.calls.replaced, 'https://news.test/story');
+  assert.equal(page(start, { html: el('HTML', { '⚡': 'true' }), links: [canonical] }).calls.replaced, 'https://news.test/story');
+  const plain = page(start, { html: el('HTML', { lang: 'en' }), links: [canonical] });
+  assert.deepEqual([plain.calls.sync[0], plain.calls.replaced], ['adblock:start', undefined]);
+  assert.equal(page(start, { html: el('HTML', { amp: 'no' }), links: [canonical] }).calls.replaced, undefined);
+});
+
 test('Page side: stays out of sub-frames, local pages and tabs where blocking is off; else CSS and scriptlets go in first', () => {
   assert.equal(page(null).calls.css.length, 0);
   assert.equal(page({ css: 'x', script: '', shield: [] }, { mainFrame: false }).calls.sync, undefined);
@@ -460,7 +482,8 @@ test('Page side: stays out of sub-frames, local pages and tabs where blocking is
   // the rule that collapses the boxes left empty: an attribute with a name of its own on every page
   assert.match(p.calls.css[1][0], /^\[k[a-z0-9]+\] \{ display: none !important; \}$/);
   assert.notEqual(p.calls.css[1][0], page({ css: '', script: '', shield: [] }).calls.css[0][0]);
-  assert.deepEqual(p.calls.events, ['DOMContentLoaded', 'load']); // the whole page is looked at again when it is complete
+  // the head is watched for AMP until the page is parsed; the whole page is looked at again when it is complete
+  assert.deepEqual(p.calls.events, ['DOMContentLoaded', 'DOMContentLoaded', 'load']);
   assert.deepEqual(p.calls.js, ['scriptlets()']);
   assert.equal(page({ css: '', script: '', shield: [] }).calls.js.length, 0);
 });

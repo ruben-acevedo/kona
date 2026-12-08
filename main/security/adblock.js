@@ -31,6 +31,7 @@ const { currentLanguage } = require('../i18n');
 // no new version of Kona: adblock-build.js says what the file may hold, and scripts/adblock-lists.js watches
 // the lists Brave uses. A development copy keeps to its own file.
 const { about: _about, ...LISTS } = require('./adblock-lists.json');
+const linkSkip = require('./link-skip');
 // uBlock Origin's scriptlets and redirect resources, in the engine's format, from a fixed commit of Ghostery's repository:
 // code that runs inside pages ships with the app (as uBlock and Brave do), never downloaded. scripts/adblock-lists.js
 // says when Ghostery has a newer one, and `node scripts/adblock-lists.js --update-resources` brings it in.
@@ -58,7 +59,8 @@ const EXTRA = [...SHIELD_HOSTS.map((h) => `||${h}^$third-party`), ...QUERY_TRACK
 const NAG = /(^|\.)error-report\.com$/;
 // shortcut: optimizations off because Ghostery 2.20.3's "Group simple patterns" fuses every generic $removeparam filter
 // into one that keeps only the first parameter, so with them on no tracking parameter came off (found 2026-12-08).
-// Matching costs ~14 µs a request instead of ~5. Turn them back on once Ghostery fixes its optimizer.
+// Matching costs ~14 µs a request instead of ~5. Turn them back on once Ghostery fixes its optimizer
+// (https://github.com/ghostery/adblocker/issues/5874).
 const CONFIG = { loadExtendedSelectors: true, loadPreprocessors: true, enableOptimizations: false };
 // the lists' "!#if" conditions, answered as uBlock Origin on Chromium does
 const ENV = new Map([['ext_ublock', true], ['env_chromium', true], ['cap_user_stylesheet', true]]);
@@ -68,7 +70,7 @@ const FILE = () => path.join(app.getPath('userData'), 'adblock', 'engine.bin');
 /** The languages the person reads: Kona's and the system's ("pt-BR" → "pt"). */
 const languages = () => [...new Set([currentLanguage(), ...(app.getPreferredSystemLanguages?.() || [])].map((l) => String(l).toLowerCase().split('-')[0]))].sort();
 /** What the engine is made from; the saved engine remembers it (engine.bin.key), and one made from something else is rebuilt. */
-const recipe = () => ({ file: FILE(), ...LISTS, resources: RESOURCES, remote: app.isPackaged ? REMOTE : [], languages: languages(), extra: EXTRA, config: CONFIG, minFilters: MIN_FILTERS });
+const recipe = () => ({ format: 2, file: FILE(), ...LISTS, resources: RESOURCES, remote: app.isPackaged ? REMOTE : [], languages: languages(), extra: EXTRA, config: CONFIG, minFilters: MIN_FILTERS });
 const keyOf = (r) => crypto.createHash('sha1').update(JSON.stringify(r)).digest('hex');
 const COLLAPSE = new Set(['image', 'subFrame', 'media', 'object']);
 const WEB = /^https?:/;
@@ -82,12 +84,15 @@ const stubToken = crypto.randomBytes(12).toString('hex');
 const stubs = new Map(); // file name → { body, contentType }, as the engine hands them out
 
 let engine = null; // null until loaded: requests pass meanwhile
+let skips = []; // uBlock's $urlskip filters (link-skip.js), saved beside the engine
 let gate = () => false; // (webContents, the tab's address) → blocking on there? (session-policy.js)
 
 /* ───────────── The engine: load the saved one, rebuild it daily ───────────── */
 async function load() {
   const fresh = FiltersEngine.deserialize(new Uint8Array(await fs.promises.readFile(FILE())));
   fresh.updateEnv(ENV);
+  const lines = JSON.parse(await fs.promises.readFile(`${FILE()}.skip`, 'utf8').catch(() => '[]'));
+  skips = (Array.isArray(lines) ? lines : []).map(linkSkip.parseSkip).filter(Boolean);
   engine = fresh;
 }
 
@@ -160,10 +165,16 @@ function requestOf(d) {
 /** For webRequest.onBeforeRequest: { cancel } or { redirectURL } when the lists have something to say, else null. */
 function block(details) {
   if (!engine) return null;
-  const { match, redirect, rewrite } = engine.match(requestOf(details));
+  const req = requestOf(details);
+  const { match, redirect, rewrite } = engine.match(req);
   const clean = rewrite && rewrite.url !== details.url ? { redirectURL: rewrite.url } : null; // $removeparam
-  // pages themselves are never blocked (that takes a "go on anyway" screen): only tracking parameters come off
-  if (details.resourceType === 'mainFrame') return clean;
+  // pages themselves are never blocked (that takes a "go on anyway" screen): tracking parameters come off, and then
+  // (as in uBlock, on the cleaned address's own request) a tracking redirect is skipped
+  if (details.resourceType === 'mainFrame') {
+    if (clean) return clean;
+    const to = linkSkip.skip(skips, req, !!match, details.id);
+    return to ? { redirectURL: to } : null;
+  }
   if (redirect) {
     stubs.set(redirect.filename, redirect);
     return { redirectURL: `${STUB.scheme}://${stubToken}/${encodeURIComponent(redirect.filename)}` };
@@ -270,6 +281,12 @@ function init(gateFn) {
     let out = null;
     try { out = startFor(e.sender, String(url)); } catch (err) { console.warn('adblock:', err.message); }
     e.returnValue = out;
+  });
+  // an AMP page and the page it is a copy of → whether to go there (link-skip.js)
+  ipcMain.on('adblock:amp', (e, url, canonical, referrer) => {
+    let ok = false;
+    try { ok = !!engine && WEB.test(String(url)) && gate(e.sender, String(url)) && linkSkip.deAmp(e.sender.id, url, canonical, referrer); } catch { /* tab closed */ }
+    e.returnValue = ok;
   });
   // classes, ids and links that showed up in the page → the generic hiding rules that mention them
   ipcMain.handle('adblock:dom', (e, url, seen) => {

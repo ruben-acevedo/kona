@@ -1,6 +1,6 @@
 # Once a week, checks whether Brave changed the filter lists it uses by default (scripts/adblock-lists.js
-# has the ones reviewed for Kona's ad blocker), and whether Ghostery has newer uBlock scriptlets than the ones
-# Kona ships (those come with a release). If so, opens an issue (GitHub emails the owner). Nothing
+# has the ones reviewed for Kona's ad blocker), whether Ghostery has newer uBlock scriptlets than the ones
+# Kona ships, and whether Brave changed its rules for skipping tracking redirects (both come with a release). If so, opens an issue (GitHub emails the owner). Nothing
 # changes in the app here: the lists Kona downloads are in main/security/adblock-lists.json (installed
 # Konas read that file from this branch every day, so following Brave takes a push, not a release), and
 # what is inside each list needs no watching (Kona downloads them again every day).
@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compare with Brave's catalogue and Ghostery's scriptlets
+      - name: Compare with Brave's catalogue and debounce rules, and Ghostery's scriptlets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

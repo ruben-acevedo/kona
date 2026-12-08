@@ -7,11 +7,30 @@
 //   3. images and frames the network side blocked are taken out of the layout (no empty boxes);
 //   4. the loader of the Ad-Shield anti-adblock service is taken away before it runs;
 //   5. the boxes all of that left empty (the room a site keeps for an ad, its label, its title) are
-//      collapsed as well.
+//      collapsed as well;
+//   6. an AMP page is left for the page it is a copy of, as Brave's De-AMP does (main/security/link-skip.js).
 const { ipcRenderer, webFrame } = require('electron');
 
 const start = process.isMainFrame && /^https?:$/.test(location.protocol) ? ipcRenderer.sendSync('adblock:start', location.href) : null;
 if (start) {
+  // AMP: Brave reads it in the first bytes of the page (an amp or ⚡ attribute on <html>, then <link rel=canonical>);
+  // here, as the head arrives. location.replace: the AMP copy leaves no step in the history to come back to.
+  const amp = () => {
+    const html = document.documentElement;
+    if (!html) return false;
+    const mark = html.getAttribute('amp') ?? html.getAttribute('⚡');
+    if (mark === null || !/^(true|\s*)$/i.test(mark)) return !!document.body; // not AMP: done once the head is there
+    const link = [...document.querySelectorAll('link[rel][href]')].find((l) => l.rel.toLowerCase().split(/\s+/).includes('canonical'));
+    if (!link) return !!document.body;
+    if (ipcRenderer.sendSync('adblock:amp', location.href, link.href, document.referrer)) location.replace(link.href);
+    return true;
+  };
+  if (!amp()) {
+    const watch = new MutationObserver(() => { if (amp()) watch.disconnect(); });
+    watch.observe(document, { childList: true, subtree: true });
+    window.addEventListener('DOMContentLoaded', () => { watch.disconnect(); amp(); }, { once: true });
+  }
+
   const insert = (css) => { if (css) webFrame.insertCSS(css, { cssOrigin: 'user' }); };
   insert(start.css);
   if (start.script) webFrame.executeJavaScript(start.script).catch(() => { /* the page moved on */ });

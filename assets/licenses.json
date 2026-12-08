@@ -334,7 +334,7 @@
    "name": "Brave filter lists (adblock-lists)",
    "license": "MPL-2.0",
    "url": "https://github.com/brave/adblock-lists",
-   "note": "Filters for ads that sites serve from their own servers and fixes for sites that break, downloaded by the ad blocker."
+   "note": "Filters for ads that sites serve from their own servers and fixes for sites that break, downloaded by the ad blocker, and the rules for skipping tracking redirects (debounce), which come with Kona."
   },
   {
    "name": "Regional filter lists (AdGuard, EasyList and community lists)",

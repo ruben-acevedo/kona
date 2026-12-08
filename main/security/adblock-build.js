@@ -6,6 +6,7 @@ const { net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { FiltersEngine, Config, parseFilters } = require('@ghostery/adblocker');
+const { urlskipLines } = require('./link-skip');
 
 /**
  * The first mirror that answers with something that looks like a list (not an error or a login page). When every
@@ -96,9 +97,13 @@ process.parentPort.once('message', async ({ data: { file, remote = [], languages
     // a build far smaller than expected is a broken download: the saved engine stays
     if (filters < minFilters) throw new Error(`only ${filters} filters`);
     await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    // uBlock's $urlskip filters, which the engine drops: only from uBlock's own lists, as uBlock allows them (link-skip.js)
+    const skips = texts.slice(0, own.length).flatMap(urlskipLines);
+    await fs.promises.writeFile(`${file}.skip.tmp`, JSON.stringify(skips));
+    await fs.promises.rename(`${file}.skip.tmp`, `${file}.skip`);
     await fs.promises.writeFile(`${file}.tmp`, engine.serialize());
     await fs.promises.rename(`${file}.tmp`, file); // never a half-written engine
-    process.parentPort.postMessage({ ok: true, filters, missing, lists: read ? 'repository' : text ? 'refused' : 'app' });
+    process.parentPort.postMessage({ ok: true, filters, skips: skips.length, missing, lists: read ? 'repository' : text ? 'refused' : 'app' });
   } catch (e) {
     process.parentPort.postMessage({ ok: false, error: String(e?.message || e) });
   }
