@@ -38,6 +38,12 @@ Underneath, it is Chromium, the engine of Google Chrome: sites, Google sign-in, 
 
 The name comes from the Kona pineapple, a sweet variety grown on the Kona coast of Hawaii.
 
+## No ads. Built right in.
+
+- **Ads, trackers and pop-ups are gone on every site,** with no extension to install. Kona uses the same lists as uBlock Origin and Brave, and the empty boxes ads leave behind fold away.
+- **Pages load with far less data:** opening 10 popular sites took 22 MB in Kona, against 61 MB in Chrome and 37 MB in Edge.
+- **On from the start.** If a site breaks, allow ads on it from the padlock.
+
 ## Meet the smartest search bar
 
 - **Faster results, right in the bar:** Wikipedia summaries with a picture, the weather, conversions and flights show up as you type, before you press Enter.
@@ -77,6 +83,9 @@ Netflix, Prime Video, Disney+ and Spotify, with protected video (Widevine), in u
 ## Your browsing stays yours
 
 - **Scam and malware protection:** dangerous sites are stopped before they open, checked against open lists of about 500,000 sites right on your computer, so your browsing never leaves it.
+- **Cleaner links:** tracking tags like `fbclid` are removed before a page opens, tracking redirects are skipped, and AMP pages open as the original article.
+- **Harder to fingerprint:** each site sees a slightly different browser, so it’s much harder to recognize you across the web.
+- **Forget a site when you close it:** turn it on from the padlock, and Kona deletes that site’s cookies and data once its last tab is closed.
 - **HTTPS first**, encrypted DNS, third-party cookies blocked by default, **Global Privacy Control**, and WebRTC that doesn’t expose your local network.
 - **Passwords built in:** encrypted by Windows, protected by **Windows Hello**, with a strong password generator. Addresses and cards are filled in for you too.
 - **Dangerous download warnings**, and every download is scanned by Windows’ antivirus.
@@ -175,7 +184,7 @@ Besides the sites you open, Kona only connects to:
 - Wikipedia, Open-Meteo (weather) and Frankfurter (currency rates), for the answers in the address bar, only as you type them;
 - Wiktionary, when you look up a word;
 - the pages of products you track, to check their price;
-- the sites in your favorites, to show their icons;
+- the sites in your favorites, once, to show their icons (without cookies; the icon is then kept on your computer);
 - Kona’s website, for the list of curated new tab photos;
 - Quad9’s secure DNS, which you can turn off in Settings;
 - the public scam and malware lists, downloaded every few hours (the sites you visit are checked on your computer and never sent);
