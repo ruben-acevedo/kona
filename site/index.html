@@ -594,6 +594,34 @@
     .js .mine .avatars img { opacity: 1; animation: none; }
     .langs span, .langs span::after { transition: none; }
   }
+  /* ad blocker: the same page in Kona and in another browser, split by a handle you drag (Kona on the left) */
+  .cmp-tabs { display: flex; gap: 8px; margin-top: 40px; }
+  .cmp-tabs button { height: 36px; padding: 0 18px; border-radius: 20px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; transition: background .2s, color .2s, scale .2s; }
+  .cmp-tabs button[aria-selected="true"] { background: var(--text); color: var(--base); border-color: transparent; }
+  .cmp-tabs button:active { scale: .95; }
+  .cmp-tabs button { display: inline-flex; align-items: center; gap: 7px; height: 40px; }
+  .cmp-tabs button span { font-weight: 400; opacity: .6; margin: 0 2px; }
+  .cmp-tabs img, .cmp-tag img { width: 18px; height: 18px; display: block; }
+  .cmp-tag { display: inline-flex; align-items: center; gap: 6px; }
+  .cmp-tag b { font-weight: 600; }
+  .cmp.framed { margin-top: 20px; }
+  .cmp-view { --x: 50%; position: relative; aspect-ratio: 1920 / 1026; border-radius: 14px; overflow: hidden; border: 1px solid rgba(0,0,0,.25); box-shadow: 0 30px 80px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06); background: #fff; touch-action: pan-y; user-select: none; }
+  .cmp-view > img, .cmp-kona > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  .cmp-kona { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--x)) 0 0); }
+  /* the divider: a thin line in the frame's own orange-to-blue (it reads on white pages), and a dark glass handle */
+  .cmp-line { position: absolute; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; pointer-events: none;
+    background: linear-gradient(#f4995c, #2ea7c4); box-shadow: 0 0 0 .5px rgba(255,255,255,.7), 0 0 18px rgba(46,167,196,.35); }
+  .cmp-knob { position: absolute; top: 50%; left: 50%; width: 34px; height: 60px; margin: -30px 0 0 -17px; border-radius: 18px; display: grid; place-items: center;
+    background: rgba(24, 24, 28, .72); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    border: 1px solid rgba(255,255,255,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 10px 30px rgba(0,0,0,.35); transition: scale .25s cubic-bezier(.2,.8,.2,1); }
+  .cmp-knob svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .92; }
+  .cmp-view:hover .cmp-knob, .cmp-view:active .cmp-knob { scale: 1.08; }
+  .cmp-tag { position: absolute; top: 14px; padding: 6px 12px; border-radius: 20px; background: rgba(40, 40, 46, .58); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 13px; font-weight: 600; backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 6px 20px rgba(0,0,0,.18); pointer-events: none; transition: opacity .3s; }
+  .cmp-tag.k { left: 14px; } .cmp-tag.o { right: 14px; }
+  .cmp-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .cmp-view:has(.cmp-range:focus-visible) .cmp-knob { outline: 3px solid #0a84ff; outline-offset: 3px; }
+  .cmp-note { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+  .ab-stats { margin-top: 40px; }
 </style>
 </head>
 <body>
@@ -678,6 +706,30 @@
   <section class="dtr-wrap">
     <div class="dtr-stage">
       <p class="dtr" data-i18n="dtr">Kona brings design and productivity together in a browser made for the most demanding users.</p>
+    </div>
+  </section>
+
+  <section class="feat" id="adblock">
+    <h2 class="duo reveal" data-i18n="ab.h">No ads. <span>Built right in.</span></h2>
+    <p class="lede reveal" data-i18n="ab.p">Kona blocks ads, trackers and pop-ups on its own, with no extension to install. Drag the line to see the same page in Kona and in another browser.</p>
+    <div class="cmp-tabs" role="tablist" data-i18n-label="ab.tabs" aria-label="Compare with">
+      <button type="button" role="tab" aria-selected="true" data-vs="chrome"><img src="img/icon.svg" alt="" width="18" height="18" />Kona <span>vs</span> <img src="img/adblock/chrome.svg" alt="" width="18" height="18" />Chrome</button>
+      <button type="button" role="tab" aria-selected="false" data-vs="edge"><img src="img/icon.svg" alt="" width="18" height="18" />Kona <span>vs</span> <img src="img/adblock/edge.svg" alt="" width="18" height="18" />Edge</button>
+    </div>
+    <div class="cmp framed reveal">
+      <div class="cmp-view" role="img" data-i18n-label="ab.alt" aria-label="The same Allrecipes page: clean in Kona, full of ads in the other browser">
+        <img class="cmp-other" src="img/adblock/chrome.webp" width="1920" height="1026" alt="" loading="lazy" />
+        <div class="cmp-kona"><img src="img/adblock/kona.webp" width="1920" height="1026" alt="" loading="lazy" /></div>
+        <span class="cmp-tag k"><img src="img/icon.svg" alt="" width="18" height="18" />Kona</span><span class="cmp-tag o"><img src="img/adblock/chrome.svg" alt="" width="18" height="18" /><b>Chrome</b></span>
+        <div class="cmp-line"><div class="cmp-knob"><svg viewBox="0 0 24 24"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div></div>
+        <input class="cmp-range" type="range" min="0" max="100" value="50" step="0.5" data-i18n-label="ab.range" aria-label="Move the line between Kona and the other browser" />
+      </div>
+    </div>
+    <p class="cmp-note" data-i18n="ab.note">allrecipes.com, the same recipe opened in each browser with a new profile, December 2026.</p>
+    <div class="bento ab-stats">
+      <div class="tile reveal fx-pop"><p class="big grad">22 MB</p><p class="small" data-i18n="ab.s1">downloaded to open 10 popular sites, against 61 MB in Chrome and 37 MB in Edge.</p></div>
+      <div class="tile reveal fx-pop"><p class="big grad">625 ms</p><p class="small" data-i18n="ab.s2">for a page to finish loading, against 1,087 ms in Chrome and 642 ms in Edge.</p></div>
+      <div class="tile reveal fx-pop"><p class="big grad" data-i18n="ab.s3b">Built in</p><p class="small" data-i18n="ab.s3">and on from the start, with the same lists as uBlock Origin and Brave. Allow ads on any site from the padlock.</p></div>
     </div>
   </section>
 
@@ -893,8 +945,10 @@
   <div class="night">
   <section class="center" id="privacy">
     <h2 class="duo reveal" data-i18n="p.h">Your browsing <span>stays yours.</span></h2>
-    <p class="sub reveal" data-i18n="p.p">Dangerous sites are stopped before they open, checked right on your computer, so your browsing never leaves it.</p>
+    <p class="sub reveal" data-i18n="p.p">Ads and trackers are blocked and dangerous sites are stopped before they open. It’s all checked right on your computer, so your browsing never leaves it.</p>
     <div class="bento">
+      <div class="tile wide reveal fx-pop"><p class="big grad">fbclid</p><p class="small" data-i18n="st5">and other tracking tags are removed from links before they open.</p></div>
+      <div class="tile reveal fx-pop"><p class="big grad" data-i18n="st6b">Every site</p><p class="small" data-i18n="st6">sees a slightly different browser, so it’s much harder to fingerprint you.</p></div>
       <div class="tile reveal fx-pop"><p class="big grad">500,000</p><p class="small" data-i18n="st1">dangerous sites checked on your device, not in the cloud.</p></div>
       <div class="tile reveal fx-pop"><p class="big grad">HTTPS</p><p class="small" data-i18n="st2">first, with encrypted DNS and Global Privacy Control.</p></div>
       <div class="tile reveal fx-pop"><p class="big grad">0</p><p class="small" data-i18n="st3">third-party cookies allowed by default.</p></div>
@@ -935,7 +989,9 @@ const I18N = {
     tag: 'Feito para humanos.', dtr: 'O Kona une design e produtividade num navegador feito para os usuários mais exigentes.', down: 'Role para baixo',
     cta: 'Baixar para Windows', meta: 'Gratuito e de código aberto · Windows 10 e 11, 64 bits',
     'alt.hero': 'Nova aba do Kona passando pelas fotos da Curadoria',
-    'p.p': 'Sites perigosos são barrados antes de abrir, com a verificação feita no seu computador, então sua navegação nunca sai dele.',
+    'p.p': 'Anúncios e rastreadores são bloqueados e sites perigosos são barrados antes de abrir. Tudo é verificado no seu computador, então sua navegação nunca sai dele.',
+    st5: 'e outras marcas de rastreio são tiradas dos links antes de abrir.',
+    st6b: 'Cada site', st6: 'vê um navegador um pouco diferente, o que torna bem mais difícil te identificar pela impressão digital.',
     st1: 'sites perigosos verificados no seu aparelho, não na nuvem.',
     st2: 'primeiro, com DNS criptografado e Global Privacy Control.',
     st3: 'cookies de terceiros permitidos por padrão.',
@@ -982,6 +1038,13 @@ const I18N = {
     'l7': 'Ferramentas',
     'h7x': 'Veja mais em cada imagem.',
     'l9': 'Privacidade',
+    'ab.h': 'Sem anúncios. <span>De fábrica.</span>',
+    'ab.p': 'O Kona bloqueia anúncios, rastreadores e pop-ups sozinho, sem extensão para instalar. Arraste a linha para ver a mesma página no Kona e em outro navegador.',
+    'ab.tabs': 'Comparar com', 'ab.alt': 'A mesma página do Allrecipes: limpa no Kona, cheia de anúncios no outro navegador', 'ab.range': 'Mover a linha entre o Kona e o outro navegador',
+    'ab.note': 'allrecipes.com, a mesma receita aberta em cada navegador com um perfil novo, dezembro de 2026.',
+    'ab.s1': 'baixados para abrir 10 sites populares, contra 61 MB no Chrome e 37 MB no Edge.',
+    'ab.s2': 'para uma página terminar de carregar, contra 1.087 ms no Chrome e 642 ms no Edge.',
+    'ab.s3b': 'De fábrica', 'ab.s3': 'e ligado desde o início, com as mesmas listas do uBlock Origin e do Brave. Libere anúncios em qualquer site pelo cadeado.',
     'p.h': 'Sua navegação <span>continua sua.</span>',
     'l10': 'E mais',
     'h10x': 'Tudo o que você precisa. <span>Ao seu alcance.</span>',
@@ -991,7 +1054,9 @@ const I18N = {
     tag: 'Diseñado para humanos.', dtr: 'Kona une diseño y productividad en un navegador hecho para los usuarios más exigentes.', down: 'Desplázate hacia abajo',
     cta: 'Descargar para Windows', meta: 'Gratis y de código abierto · Windows 10 y 11, 64 bits',
     'alt.hero': 'Nueva pestaña de Kona pasando por las fotos de la Curaduría',
-    'p.p': 'Los sitios peligrosos se detienen antes de abrirse, con la verificación hecha en tu computadora, así tu navegación nunca sale de ella.',
+    'p.p': 'Los anuncios y rastreadores se bloquean y los sitios peligrosos se detienen antes de abrirse. Todo se verifica en tu computadora, así tu navegación nunca sale de ella.',
+    st5: 'y otras marcas de rastreo se quitan de los enlaces antes de abrirlos.',
+    st6b: 'Cada sitio', st6: 've un navegador un poco distinto, lo que hace mucho más difícil identificarte por la huella digital.',
     st1: 'sitios peligrosos verificados en tu equipo, no en la nube.',
     st2: 'primero, con DNS cifrado y Global Privacy Control.',
     st3: 'cookies de terceros permitidas por defecto.',
@@ -1038,6 +1103,13 @@ const I18N = {
     'l7': 'Herramientas',
     'h7x': 'Ve más en cada imagen.',
     'l9': 'Privacidad',
+    'ab.h': 'Sin anuncios. <span>De serie.</span>',
+    'ab.p': 'Kona bloquea anuncios, rastreadores y ventanas emergentes por sí solo, sin extensiones que instalar. Arrastra la línea para ver la misma página en Kona y en otro navegador.',
+    'ab.tabs': 'Comparar con', 'ab.alt': 'La misma página de Allrecipes: limpia en Kona, llena de anuncios en el otro navegador', 'ab.range': 'Mover la línea entre Kona y el otro navegador',
+    'ab.note': 'allrecipes.com, la misma receta abierta en cada navegador con un perfil nuevo, diciembre de 2026.',
+    'ab.s1': 'descargados para abrir 10 sitios populares, frente a 61 MB en Chrome y 37 MB en Edge.',
+    'ab.s2': 'para que una página termine de cargar, frente a 1087 ms en Chrome y 642 ms en Edge.',
+    'ab.s3b': 'De serie', 'ab.s3': 'y activado desde el principio, con las mismas listas de uBlock Origin y Brave. Permite anuncios en cualquier sitio desde el candado.',
     'p.h': 'Tu navegación <span>sigue siendo tuya.</span>',
     'l10': 'Y más',
     'h10x': 'Todo lo que necesitas. <span>A tu alcance.</span>',
@@ -1629,6 +1701,27 @@ fetch('https://api.github.com/repos/ruben-acevedo/kona/releases/latest')
     document.querySelectorAll('.version').forEach((s) => { s.textContent = rel.tag_name + ' · '; });
   })
   .catch(() => {});
+// Ad blocker comparison: the range input sets where Kona ends; the tabs swap the other browser. When it first
+// comes into view Kona sweeps in from the left over the other browser, so the ads go away in front of you.
+(() => {
+  const view = document.querySelector('.cmp-view'); if (!view) return;
+  const range = view.querySelector('.cmp-range'), other = view.querySelector('.cmp-other'), tag = view.querySelector('.cmp-tag.o');
+  const set = (v) => { view.style.setProperty('--x', v + '%'); range.value = v; };
+  range.addEventListener('input', () => set(+range.value));
+  document.querySelectorAll('.cmp-tabs button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.cmp-tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    other.src = `img/adblock/${b.dataset.vs}.webp`; tag.querySelector('img').src = `img/adblock/${b.dataset.vs}.svg`; tag.querySelector('b').textContent = b.dataset.vs === 'edge' ? 'Edge' : 'Chrome';
+  }));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  set(0);
+  const io = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return; io.disconnect();
+    const t0 = performance.now(), D = 1600;
+    const step = (now) => { const k = Math.min(1, (now - t0) / D), ease = 1 - Math.pow(1 - k, 3); set(50 * ease); if (k < 1) requestAnimationFrame(step); };
+    setTimeout(() => requestAnimationFrame(step), 300);
+  }, { threshold: 0.5 });
+  io.observe(view);
+})();
 </script>
 </body>
 </html>
