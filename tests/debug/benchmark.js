@@ -166,6 +166,20 @@ async function launch(b, dir) {
     for (const u of rest) await getJson(b.port, `/json/new?${encodeURIComponent(u)}`, 'PUT');
     await getJson(b.port, `/json/activate/${first.id}`).catch(() => {});
   };
+  /** Brings each tab to the front for 1.5 s, the first one last, as a person going through them: a tab never shown
+   *  is never painted, and Chrome opening tabs in a burst measured 69 MB of video memory against ~310 once visited. */
+  inst.visitAll = async () => {
+    await sleep(8000); // pages load
+    if (b.kona) {
+      const n = await evalIn(start, 'tabs.length');
+      for (let i = n - 1; i >= 0; i--) { await ui(`activate(tabs[${i}].id)`); await sleep(1500); }
+      return;
+    }
+    const list = await tabs();
+    for (const t of [...list.filter((x) => x.id !== first.id), list.find((x) => x.id === first.id)].filter(Boolean)) {
+      await getJson(b.port, `/json/activate/${t.id}`).catch(() => {}); await sleep(1500);
+    }
+  };
   inst.version = async () => (await getJson(b.port, '/json/version'))['User-Agent'];
   inst.close = async () => {
     try { const c = await connect((await getJson(b.port, '/json/version')).webSocketDebuggerUrl); c.send('Browser.close').catch(() => {}); } catch { /* already closing */ }
@@ -259,7 +273,7 @@ async function run(b) {
       const out = {};
       for (const n of [1, PAGES.length]) {
         await inst.close(); inst = await launch(b, dir);
-        await inst.openAll(PAGES.slice(0, n)); await sleep(QUICK ? 8000 : 40000);
+        await inst.openAll(PAGES.slice(0, n)); await inst.visitAll(); await sleep(QUICK ? 8000 : 40000);
         out[`tabs${n}`] = sample(inst, QUICK ? 5 : 30);
       }
       return out;

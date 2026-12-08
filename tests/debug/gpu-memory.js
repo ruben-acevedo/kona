@@ -34,21 +34,13 @@ app.whenReady().then(async () => {
     await js(`navigate(active(), ${JSON.stringify(PAGES[0])}); 0`);
     await step('1 tab');
     for (const u of PAGES.slice(1)) { await js(`newTab(${JSON.stringify(u)}, false); 0`); await sleep(1500); }
-    await step('10 tabs (as is)');
-    await step('10 tabs (as is, again)');
-    // Chromium's memory pressure signal on the parked pages: do they drop their GPU tiles?
-    const ids = await js(`tabs.filter((t) => t.wv?.classList.contains('parked')).map((t) => t.wv.getWebContentsId())`);
-    for (const id of ids) {
-      const g = webContents.fromId(id);
-      try { g.debugger.attach('1.3'); await g.debugger.sendCommand('Memory.simulatePressureNotification', { level: 'critical' }); g.debugger.detach(); } catch (e) { log('pressure failed', e.message); }
-    }
-    await step(`critical memory pressure on ${ids.length} parked tabs`);
-    await step('10 tabs, parked webviews display:none', `document.head.insertAdjacentHTML('beforeend', '<style id=x1>#views webview.parked{display:none!important}</style>')`);
-    await step('…and back to the new tab page', `newTab(START); 0`);
-    await step('…and no tab thumbnails', `tabs.forEach((t) => { t.thumb = null; }); document.querySelectorAll('img').forEach((i) => { if (i.src.startsWith('data:image')) i.removeAttribute('src'); })`);
-    await step('…and no glass (backdrop-filter off)', `document.head.insertAdjacentHTML('beforeend', '<style id=x2>*{backdrop-filter:none!important}</style>')`);
-    await step('back to as is (styles removed)', `document.getElementById('x1').remove(); document.getElementById('x2').remove()`);
-    await step('only the active tab left (9 closed)', `tabs.filter((t) => t !== active()).forEach((t) => closeTab(t.id, { force: true }))`);
+    // over time: do parked tabs become hidden by themselves, and does the memory follow?
+    const visOf = async () => {
+      const ids = await js(`tabs.filter((t) => t.wv?.classList.contains('parked')).map((t) => t.wv.getWebContentsId())`);
+      const v = await Promise.all(ids.map((id) => Promise.race([webContents.fromId(id).executeJavaScript('document.visibilityState'), sleep(2000).then(() => 'timeout')]).catch(() => '?')));
+      return `${v.filter((x) => x === 'hidden').length}/${v.length} hidden`;
+    };
+    for (let k = 1; k <= 6; k++) { await sleep(15000); log(`10 tabs, after ${k * 15}s`.padEnd(30), gpuMem(), '·', await visOf()); }
   } catch (e) { log('error', e.stack); }
   app.exit(0);
 });
