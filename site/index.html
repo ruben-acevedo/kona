@@ -35,6 +35,7 @@
     background: radial-gradient(circle, rgba(255,255,255,.045) 1px, transparent 1.3px) 0 0 / 6px 6px, var(--base);
     font: 17px/1.5 "Inter", system-ui, sans-serif; letter-spacing: -.011em; -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01";
   }
+  body { overflow-x: clip; } /* on phones the html clip alone still lets wide pieces (the toast, the swinging chart) widen the layout */
   .night { position: relative; }
   a { color: inherit; }
   :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 8px; }
@@ -622,6 +623,31 @@
   .cmp-view:has(.cmp-range:focus-visible) .cmp-knob { outline: 3px solid #0a84ff; outline-offset: 3px; }
   .cmp-note { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
   .ab-stats { margin-top: 40px; }
+
+  /* Phones: tighter rhythm, the comparison tall enough to read, the long list in two columns */
+  @media (max-width: 640px) {
+    section { padding-top: 104px; }
+    .sub { font-size: 16.5px; }
+    .cmp-tabs { overflow-x: auto; scrollbar-width: none; margin: 32px -16px 0; padding: 0 16px; }
+    .cmp-tabs::-webkit-scrollbar { display: none; }
+    .cmp-tabs button { flex: none; height: 38px; padding: 0 14px; }
+    .cmp-view { aspect-ratio: 4 / 3; }
+    .cmp-view > img, .cmp-kona > img { object-fit: cover; object-position: 50% 0; }
+    .bento { gap: 12px; margin-top: 32px; }
+    .tile { padding: 22px; border-radius: 20px; }
+    .tile .big { font-size: 34px; margin-bottom: 8px; }
+    .tile p.small { font-size: 15px; line-height: 1.5; }
+    .tc-price .pc-head { flex-wrap: wrap; gap: 12px 14px; }
+    .tc-price .pchart .pack { width: 56px; height: 75px; }
+    .tc-price .pc-name { flex: 1; } .tc-price .pc-name b { font-size: 18px; }
+    .tc-price .pchart .pr { margin-left: 0; width: 100%; flex-direction: row; align-items: baseline; font-size: 40px; }
+    .checks { margin-top: 32px; padding: 22px 18px; columns: 2; column-gap: 16px; }
+    .checks li { gap: 8px; padding: 6px 0; font-size: 14px; line-height: 1.35; }
+    .checks li::before { width: 13px; height: 13px; margin-top: 2px; }
+    .install { margin-top: 48px; }
+    .meta { padding: 0 8px; text-wrap: balance; }
+    .edge-blur { height: 72px; }
+  }
 </style>
 </head>
 <body>
@@ -1261,7 +1287,8 @@ addEventListener('scroll', onScroll, { passive: true }); onScroll();
   const n = items.length, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 640, pos = 0, vel = 0, target = 0, raf = 0, last = 0, cur = -1;
   const size = () => {
-    W = Math.min(box.clientWidth / 1.45, box.clientHeight / 1.6 * 0.88, 1080);
+    // phones: the card takes the width (the fan only peeks out), not the short height left under the text
+    W = box.clientWidth < 600 ? box.clientWidth / 1.15 : Math.min(box.clientWidth / 1.45, box.clientHeight / 1.6 * 0.88, 1080);
     deck.style.setProperty('--w', W + 'px'); deck.style.setProperty('--k', W / 920);
   };
   // place by distance from the front: x (in card widths), scale, brightness, opacity
