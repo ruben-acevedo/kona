@@ -72,6 +72,9 @@ function registerShare(opts) {
     if (choice.audio) res.audio = 'loopback'; // system audio (Windows)
     reply(p.callback, res);
     active.set(Number(id), { wcId: p.wcId, origin: p.origin });
+    // closing or leaving the page ends the capture without any event from it
+    const pageWc = p.wcId && webContents.fromId(p.wcId);
+    if (pageWc && !pageWc.isDestroyed()) for (const ev of ['destroyed', 'did-navigate']) pageWc.once(ev, () => shareEndedFrom(p.wcId));
     broadcast('share:started', { id: Number(id), origin: p.origin, wcId: p.wcId, what: choice.source ? (choice.source.startsWith('screen') ? 'screen' : 'window') : 'tab' });
   });
   // "Stop sharing": the page ends the capture (page-share.js)

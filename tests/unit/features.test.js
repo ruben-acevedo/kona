@@ -75,7 +75,8 @@ test('Media controls route actions to the playing tab and remove it on navigatio
 test('Screen sharing hands over only the selected source and stops its capture', async () => {
   const ipc = mockIpc(), messages = [], replies = [];
   let request;
-  const wc = {id:5,isDestroyed:()=>false,send:(...a)=>messages.push(a)};
+  const on = {};
+  const wc = {id:5,isDestroyed:()=>false,send:(...a)=>messages.push(a),once:(ev,fn)=>{on[ev]=fn;}};
   const screen = {id:'screen:1',name:'Main',thumbnail:{isEmpty:()=>true}};
   const share = load('main/features/screen-share.js',{electron:{desktopCapturer:{getSources:async()=>[screen]},
     webContents:{fromFrame:()=>wc,fromId:()=>wc}},'../ipc':ipc});
@@ -89,6 +90,9 @@ test('Screen sharing hands over only the selected source and stops its capture',
   assert.deepEqual(replies,[null,{video:screen,audio:'loopback'}]);
   ipc.call('share:stop',{},2);
   assert.deepEqual(messages.slice(-2),[['share:stop'],['share:ended',{id:2}]]);
+  await start(); ipc.call('share:choice',{},3,{source:screen.id});
+  on.destroyed(); // closing the page ends the share
+  assert.deepEqual(messages.at(-1),['share:ended',{id:3}]);
 });
 
 test('Reader loads its scripts once in the isolated world and ignores unsupported speech commands', async () => {
@@ -282,7 +286,7 @@ test('Screen sharing refuses without a window or video, shares a tab, filters Ko
   ];
   let sources = captured;
   const share = load('main/features/screen-share.js',{electron:{desktopCapturer:{getSources:async()=>{ if (!sources) throw new Error('none'); return sources; }},
-    webContents:{fromFrame:f=>f?.bad?(()=>{throw new Error('closed');})():{id:5,isDestroyed:()=>false,send:(...a)=>messages.push(['wc',...a])},fromId:id=>id===6?tab:id===5?{id:5,isDestroyed:()=>false,send:(...a)=>messages.push(['wc',...a])}:null}},'../ipc':ipc});
+    webContents:{fromFrame:f=>f?.bad?(()=>{throw new Error('closed');})():{id:5,isDestroyed:()=>false,send:(...a)=>messages.push(['wc',...a])},fromId:id=>id===6?tab:id===5?{id:5,isDestroyed:()=>false,send:(...a)=>messages.push(['wc',...a]),once(){}}:null}},'../ipc':ipc});
   share.registerShare({winFor:()=>host,broadcast:(...a)=>messages.push(a)});
   share.installShare({setDisplayMediaRequestHandler:fn=>{request=fn;}});
   const ask = (req,cb) => request({frame:{url:'https://meet.test/x'},videoRequested:true,...req},cb||(r=>replies.push(r)));

@@ -104,18 +104,23 @@ contextBridge.executeInMainWorld({
     const md = navigator.mediaDevices;
     if (!md || typeof md.getDisplayMedia !== 'function') return;
     const original = md.getDisplayMedia.bind(md);
-    const live = new Set();
-    const check = () => { if (![...live].some((s) => s.getTracks().some((t) => t.readyState === 'live'))) { live.clear(); window.dispatchEvent(new CustomEvent('__kona_share_ended')); } };
+    const live = new Set(); // capture tracks, clones included
+    const check = () => { if (live.size && ![...live].some((t) => t.readyState === 'live')) { live.clear(); window.dispatchEvent(new CustomEvent('__kona_share_ended')); } };
+    // track.stop() (how Meet & co. stop presenting) never fires 'ended': it must be watched too
+    const watch = (t) => {
+      live.add(t);
+      t.addEventListener('ended', () => setTimeout(check, 0));
+      const stop = t.stop; const clone = t.clone;
+      Object.defineProperty(t, 'stop', { value: function () { stop.call(this); setTimeout(check, 0); }, writable: true, configurable: true });
+      Object.defineProperty(t, 'clone', { value: function () { return watch(clone.call(this)); }, writable: true, configurable: true });
+      return t;
+    };
     const getDisplayMedia = function getDisplayMedia(constraints) {
-      return original(constraints).then((stream) => {
-        live.add(stream);
-        for (const t of stream.getTracks()) t.addEventListener('ended', () => setTimeout(check, 0));
-        return stream;
-      });
+      return original(constraints).then((stream) => { stream.getTracks().forEach(watch); return stream; });
     };
     Object.defineProperty(md, 'getDisplayMedia', { value: getDisplayMedia, writable: true, configurable: true });
     window.addEventListener('__kona_share_stop', () => {
-      for (const s of live) for (const t of s.getTracks()) { t.stop(); t.dispatchEvent(new Event('ended')); }
+      for (const t of [...live]) { t.stop(); t.dispatchEvent(new Event('ended')); }
       live.clear();
     });
   },

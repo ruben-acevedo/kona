@@ -142,15 +142,16 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && share.re
 function renderShareBar() {
   const bar = $('#share-bar');
   const list = [...share.active.entries()];
-  bar.classList.toggle('show', list.length > 0);
+  bar.classList.toggle('show', list.length > 0 && !share.hidden);
   if (!list.length) return;
   const [id, a] = list[list.length - 1];
   const host = escapeHtml(shareHost(a.origin));
   const text = { window: tl('{host} is sharing a window', { host }), tab: tl('{host} is sharing a tab', { host }) }[a.what] || tl('{host} is sharing your screen', { host });
   bar.innerHTML = `<span class="share-dot"></span><span>${text}</span>
+    <button class="btn-secondary" data-hide>${tl('Hide')}</button>
     <button class="btn-primary danger" data-stop="${id}">${tl('Stop sharing')}</button>`;
 }
-api?.on('share:started', (a) => { share.active.set(a.id, a); renderShareBar(); });
+api?.on('share:started', (a) => { share.hidden = false; share.active.set(a.id, a); renderShareBar(); });
 api?.on('share:ended', ({ id }) => {
   // the site stopped on its own: closing sound (the "Stop sharing" already played its own)
   if (share.active.has(id) && !share.stopping) sfx.play('close');
@@ -159,6 +160,7 @@ api?.on('share:ended', ({ id }) => {
   renderShareBar();
 });
 $('#share-bar').addEventListener('click', (e) => {
+  if (e.target.closest('[data-hide]')) { share.hidden = true; sfx.play('close'); renderShareBar(); return; }
   const b = e.target.closest('[data-stop]');
   if (!b) return;
   share.stopping = true;

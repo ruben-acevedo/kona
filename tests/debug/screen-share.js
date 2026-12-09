@@ -97,7 +97,29 @@ app.whenReady().then(async () => {
   await capture('sharing.png');
   await js(`document.querySelector('#share-bar [data-stop]').click(); 0`); await sleep(1200);
   log('Stop sharing → page:', await out(), '· bar:', await js(`document.querySelector('#share-bar').classList.contains('show') ? 'visible' : 'hidden'`), '· sounds:', await sounds());
+  // 3. the site stops on its own with track.stop() (as Meet does): the bar must go away; "Hide" hides it while sharing
+  const shareAgain = async () => {
+    await present();
+    await until(`document.querySelector('#share-sheet').classList.contains('show')`);
+    await until(`document.querySelectorAll('#share-grid .share-item').length > 0`, 15000);
+    await sleep(500);
+    await js(`document.querySelector('#share-grid .share-item').click(); 0`); await sleep(200);
+    await js(`document.querySelector('#share-go').click(); 0`); await sleep(1500);
+  };
+  const bar = () => js(`document.querySelector('#share-bar').classList.contains('show') ? 'visible' : 'hidden'`);
+  await shareAgain();
+  await js('window.__sfxLog.length = 0; 0');
+  await js(`document.querySelector('#share-bar [data-hide]').click(); 0`); await sleep(500);
+  log('Hide → bar:', await bar(), '· sounds:', await sounds());
+  await g.executeJavaScript(`window._st.getTracks().forEach((t) => t.stop()); 0`); await sleep(1200);
+  await shareAgain();
+  log('new share after Hide → bar:', await bar());
+  await g.executeJavaScript(`const c = window._st.getVideoTracks()[0].clone(); window._st.getTracks().forEach((t) => t.stop()); window._c = c; 0`); await sleep(1200);
+  log('site stopped the original but a clone lives → bar:', await bar());
+  await g.executeJavaScript(`window._c.stop(); 0`); await sleep(1200);
+  log('site stopped everything (track.stop) → bar:', await bar(), '· sounds:', await sounds());
   log('main process errors:', mainErrors);
   server.close();
   app.exit(0);
-});
+}).catch((e) => { console.log('R FAILED:', e?.message); app.exit(1); });
+setTimeout(() => { console.log('R TIMEOUT'); process.exit(1); }, 150000).unref();
