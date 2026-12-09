@@ -1,7 +1,7 @@
 {
   "name": "kona",
   "productName": "Kona",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "A web browser with smart design and high performance",
   "main": "main/main.js",
   "scripts": {
