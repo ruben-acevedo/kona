@@ -783,8 +783,18 @@ function focusAddress() {
   for (const ms of [30, 120, 300]) setTimeout(() => { if (document.activeElement === document.body) put(); }, ms);
 }
 
-/** Switching by keyboard to an empty tab puts the cursor in its address bar, as a new tab does (no suggestions until typing). */
-const focusIfBlank = () => { if (active()?.url === START && !APP_MODE) focusAddress(); };
+/** Switching by keyboard to an empty tab puts the cursor in its address bar, as a new tab does (no suggestions until typing);
+    to a page, gives it the keyboard (AD5: else the keys keep going to the page that was left, now hidden). */
+/** Gives the keyboard to a tab's page (AD5). The page that had it lets go at once; the new one takes it a moment later, with a
+    blur first: right at the switch, or with a plain focus(), the keys stay with the old page (measured, tests/debug/tab-focus-probe.js). */
+function focusPage(t) {
+  if (document.activeElement?.tagName === 'WEBVIEW') document.activeElement.blur();
+  setTimeout(() => {
+    if (t?.id !== activeId || !t.wv || ![document.body, t.wv].includes(document.activeElement)) return; // switched again, or the user is somewhere else by now
+    t.wv.blur(); t.wv.focus();
+  }, 150);
+}
+const focusIfBlank = () => { if (active()?.url === START && !APP_MODE) focusAddress(); else focusPage(active()); };
 
 const tabEl = (t) => $(`#tabs .tab[data-id="${t.id}"]:not(.leaving)`);
 
@@ -829,15 +839,17 @@ function createTabEl(t) {
     }
     // inside a selection the press keeps it (to drag them all); the click without dragging ends it
     if (e.button === 0 && typeof pressPicked === 'function' && pressPicked(t, e.target.closest('.x'))) { e.preventDefault(); return; }
-    if (t.id !== activeId && !e.target.closest('.x')) { sfx.play('select'); activate(t.id); e.preventDefault(); }
+    // an inactive tab opens on the click, not on the press: it can be dragged away without taking the place of the current one (AD4)
+    if (t.id !== activeId && !e.target.closest('.x')) e.preventDefault();
   });
   // On the active tab, any point of the box (not just the text) starts editing the address.
   // It's done on "click" (not by cancelling mousedown): that way the click takes focus away from a
   // page opened before, and the field can receive it. Clicking an inactive tab only activates it.
   el.addEventListener('click', (e) => {
-    if (APP_MODE) return; // the app window has no address bar
     if (e.ctrlKey || e.shiftKey) return; // selecting tabs, not editing
     if (typeof releasePicked === 'function' && releasePicked()) return; // a click inside a selection only ends it
+    if (t.id !== activeId) { if (tabs.includes(t) && !e.target.closest('.x')) { sfx.play('select'); activate(t.id); focusPage(t); } return; }
+    if (APP_MODE) return; // the app window has no address bar
     if (!wasActive || t.id !== activeId || e.target.closest('.x, .reload, .bm, .lock, .mag, .jsind, .appbtn, .pricebtn, input')) return;
     // clicking the bar outside the text while editing closes the editing (the bar's focus would reopen it)
     if (wasEditing) input.blur(); else input.focus();
@@ -881,6 +893,7 @@ function linkDragStart(e, t) {
   dt.effectAllowed = 'copyLink';
   dt.setData('text/uri-list', t.url);
   dt.setData('text/plain', t.url);
+  dt.setData('application/x-kona-tab', '1'); // dropped on a Kona bar it becomes a new tab, never replaces one
   dt.setData('text/html', `<a href="${escapeHtml(t.url)}">${escapeHtml(t.title || t.url)}</a>`);
   const label = document.createElement('div');
   label.id = 'link-drag';

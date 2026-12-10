@@ -114,21 +114,43 @@ const DETACH = 46; // px above/below the bar for the tab to "leave"
 $('#tabs').addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   const el = e.target.closest('.tab:not(.leaving)');
-  if (!el || e.target.closest('button, .x') || el.classList.contains('editing')) return;
+  if (!el || e.target.closest('button, .x')) return;
   const t = tabs.find((x) => String(x.id) === el.dataset.id);
   if (!t) return;
   const r = el.getBoundingClientRect();
-  Object.assign(tabDrag, { t, el, startX: e.clientX, startY: e.clientY, grabX: e.clientX - r.left, on: false, out: false, pointer: e.pointerId });
+  // on the address being edited a press selects text: it turns into a tab drag only when the selected
+  // address itself is dragged (dragstart below) or the pointer leaves the bar (AD4)
+  const text = el.classList.contains('editing') && !!e.target.closest('input');
+  Object.assign(tabDrag, { t, el, startX: e.clientX, startY: e.clientY, grabX: e.clientX - r.left, on: false, out: false, pointer: e.pointerId, text, grab: false });
   // from the press on, pages ignore the mouse: a <webview> under the pointer would take the moves and
   // the release (pointer capture doesn't reach across it), and the drop would never happen
   document.body.classList.add('tab-pressed');
 });
+// dragging the selected address drags the tab, not its text (the lock still drags the link out)
+$('#tabs').addEventListener('dragstart', (e) => { if (tabDrag.t && tabDrag.text) { e.preventDefault(); tabDrag.grab = true; } });
+
+/** Runs a change of the tabs' order and lets the tabs that moved slide to their new place (skip: the dragged one). */
+function slideTabs(change, skip) {
+  const els = $$('#tabs .tab:not(.leaving)').filter((el) => el !== skip);
+  const before = new Map(els.map((el) => [el, el.getBoundingClientRect().left]));
+  const moved = change();
+  if (!moved || matchMedia('(prefers-reduced-motion: reduce)').matches) return moved;
+  for (const el of els) {
+    el.style.transition = 'none'; el.style.transform = 'none';
+    const dx = before.get(el) - el.getBoundingClientRect().left;
+    el.style.transform = dx ? `translateX(${dx}px)` : '';
+  }
+  $('#tabs').getBoundingClientRect(); // the starting point is applied before the slide begins
+  for (const el of els) { el.style.transition = ''; el.style.transform = ''; }
+  return moved;
+}
 
 addEventListener('pointermove', (e) => {
   const d = tabDrag;
   if (!d.t || e.pointerId !== d.pointer) return;
   if (!d.on) {
     if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_START) return;
+    if (d.text && !d.grab) { const s = $('#tabs').getBoundingClientRect(); if (e.clientY >= s.top - DETACH && e.clientY <= s.bottom + DETACH) return; } // still selecting text
     if (!tabs.includes(d.t)) { d.t = null; document.body.classList.remove('tab-pressed'); return; }
     d.on = true;
     if (d.el.contains(document.activeElement)) document.activeElement.blur(); // dragging doesn't edit the address
@@ -150,8 +172,7 @@ addEventListener('pointermove', (e) => {
   if (!out) {
     // reorder: the tab goes to the pointer's position
     // pinned only among pinned; the others only after them
-    if (placeTab(d.t, tabDropIndex(e.clientX, d.el))) {
-      render();
+    if (slideTabs(() => placeTab(d.t, tabDropIndex(e.clientX, d.el)) && (render(), true), d.el)) {
       try { d.el.setPointerCapture(e.pointerId); } catch { /* moving the element releases the capture */ }
     }
   }
@@ -282,6 +303,7 @@ const droppedUrl = (dt) => {
   const url = toUrl(text);
   return url && /^https?:/i.test(url) ? url : null; // files and other schemes don't come in this way
 };
+const ownLink = (dt) => [...(dt?.types || [])].includes('application/x-kona-tab'); // dragged from a Kona tab's lock
 const acceptsDrop = (dt) => !tabDrag.on && [...(dt?.types || [])].some((x) => x === 'text/uri-list' || x === 'text/plain');
 function markDrop(el, mode) {
   if (linkDrop.el === el && linkDrop.mode === mode) return;
@@ -290,35 +312,37 @@ function markDrop(el, mode) {
   el?.classList.add(`drop-${mode}`);
 }
 /** Where the link lands: { t, into } (open in the tab) or { index } (new tab there). */
-function linkDropTarget(x) {
+function linkDropTarget(x, own = false) {
   const els = $$('#tabs .tab:not(.leaving)');
+  if (els.length && x < els[0].getBoundingClientRect().left) return { el: els[0], mode: 'before', index: 0 };
   for (const [i, el] of els.entries()) {
     const r = el.getBoundingClientRect();
     if (x < r.left || x > r.right) continue;
     const t = tabs.find((o) => String(o.id) === el.dataset.id);
-    const edge = Math.min(14, r.width * 0.2);
+    const edge = own ? r.width / 2 : Math.min(14, r.width * 0.2); // a Kona tab's link always becomes a new tab
     if (x < r.left + edge) return { el, mode: 'before', index: i };
-    if (x > r.right - edge) return { el, mode: 'after', index: i + 1 };
+    if (x >= r.right - edge) return { el, mode: 'after', index: i + 1 };
     return { el, mode: 'into', t };
   }
   const last = els[els.length - 1];
   return { el: last, mode: 'after', index: els.length };
 }
-$('#tabs').addEventListener('dragover', (e) => {
+// the whole top bar takes the drop, not only the tab strip
+$('#toolbar').addEventListener('dragover', (e) => {
   if (!acceptsDrop(e.dataTransfer)) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'link';
-  const d = linkDropTarget(e.clientX);
+  const d = linkDropTarget(e.clientX, ownLink(e.dataTransfer));
   markDrop(d.el, d.mode);
 });
-$('#tabs').addEventListener('dragleave', (e) => { if (!e.currentTarget.contains(e.relatedTarget)) markDrop(null, null); });
-$('#tabs').addEventListener('drop', (e) => {
+$('#toolbar').addEventListener('dragleave', (e) => { if (!e.currentTarget.contains(e.relatedTarget)) markDrop(null, null); });
+$('#toolbar').addEventListener('drop', (e) => {
   if (!acceptsDrop(e.dataTransfer)) return;
   e.preventDefault();
   markDrop(null, null);
   const url = droppedUrl(e.dataTransfer);
   if (!url) return;
-  const d = linkDropTarget(e.clientX);
+  const d = linkDropTarget(e.clientX, ownLink(e.dataTransfer));
   if (d.t) { activate(d.t.id); navigate(d.t, url); return; }
   const t = makeTab(url, { index: d.index });
   sfx.play('tabOpen');
