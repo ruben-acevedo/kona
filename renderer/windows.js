@@ -121,13 +121,19 @@ $('#tabs').addEventListener('pointerdown', (e) => {
   // on the address being edited a press selects text: it turns into a tab drag only when the selected
   // address itself is dragged (dragstart below) or the pointer leaves the bar (AD4)
   const text = el.classList.contains('editing') && !!e.target.closest('input');
-  Object.assign(tabDrag, { t, el, startX: e.clientX, startY: e.clientY, grabX: e.clientX - r.left, on: false, out: false, pointer: e.pointerId, text, grab: false });
+  Object.assign(tabDrag, { t, el, startX: e.clientX, startY: e.clientY, grabX: e.clientX - r.left, on: false, out: false, pointer: e.pointerId, text, grab: false, watching: false });
   // from the press on, pages ignore the mouse: a <webview> under the pointer would take the moves and
   // the release (pointer capture doesn't reach across it), and the drop would never happen
   document.body.classList.add('tab-pressed');
 });
-// dragging the selected address drags the tab, not its text (the lock still drags the link out)
-$('#tabs').addEventListener('dragstart', (e) => { if (tabDrag.t && tabDrag.text) { e.preventDefault(); tabDrag.grab = true; } });
+// a press on a tab never becomes a native drag (it would cancel the tab drag): dragging the selected address
+// drags the tab, not its text. The lock still drags the link out (a press on it doesn't start a tab drag).
+$('#tabs').addEventListener('dragstart', (e) => { if (!tabDrag.t) return; e.preventDefault(); if (tabDrag.text) tabDrag.grab = true; });
+// the dragged tab keeps the pointer: without the capture the moves stop at the window's edge and the release is never seen
+addEventListener('lostpointercapture', (e) => {
+  const d = tabDrag;
+  if (d.t && d.on && e.pointerId === d.pointer && e.target === d.el) { try { d.el.setPointerCapture(e.pointerId); } catch { /* released for good */ } }
+}, true);
 
 /** Runs a change of the tabs' order and lets the tabs that moved slide to their new place (skip: the dragged one). */
 function slideTabs(change, skip) {
@@ -148,6 +154,7 @@ function slideTabs(change, skip) {
 addEventListener('pointermove', (e) => {
   const d = tabDrag;
   if (!d.t || e.pointerId !== d.pointer) return;
+  if (d.on && e.buttons === 0) { endTabDrag(e, true); return; } // released where the window couldn't see it: the tab goes back
   if (!d.on) {
     if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_START) return;
     if (d.text && !d.grab) { const s = $('#tabs').getBoundingClientRect(); if (e.clientY >= s.top - DETACH && e.clientY <= s.bottom + DETACH) return; } // still selecting text
@@ -165,8 +172,9 @@ addEventListener('pointermove', (e) => {
   // with a single tab there's nowhere to reorder; leaving the bar still takes the tab to another window
   if (out !== d.out) {
     d.out = out; d.el.classList.toggle('detaching', out); showGhost(out ? d.t : null);
-    // outside: main follows the cursor so another window can show where the tab would go in
-    api?.tabDragWatch?.(out ? { title: d.t.title || hostOf(d.t.url), url: d.t.url, count: pickedTabs(d.t).length } : null);
+    // outside: main follows the cursor so another window can show where the tab would go in, and carries the label
+    // between windows. It keeps watching until the drag ends (coming back in and out doesn't start over).
+    if (out && !d.watching) api?.tabDragWatch?.(d.watching = { title: d.t.title || hostOf(d.t.url), url: d.t.url, count: pickedTabs(d.t).length, icon: d.t.favicon || '', dark: document.documentElement.dataset.theme === 'dark' });
   }
   if (out) moveGhost(e.clientX, e.clientY);
   if (!out) {
@@ -207,7 +215,7 @@ function gatherAround(t, group) {
 function endTabDrag(e, cancel = false) {
   const d = tabDrag;
   if (!d.t || (e && e.pointerId !== d.pointer)) return;
-  if (d.out && (cancel || !d.on)) api?.tabDragWatch?.(null); // a drop (tab:move) ends the watch in main by itself
+  if (d.watching) { d.watching = false; api?.tabDragWatch?.(null); } // whatever happens next, the label and the other window's gap go away
   document.body.classList.remove('tab-pressed');
   const { t, el, on, out } = d;
   tabDrag.t = null;
@@ -237,7 +245,7 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !tabDrag.on || !tabDrag.t) return;
   e.stopPropagation();
   document.body.classList.remove('tab-pressed');
-  if (tabDrag.out) api?.tabDragWatch?.(null);
+  if (tabDrag.watching) { tabDrag.watching = false; api?.tabDragWatch?.(null); }
   const { el } = tabDrag;
   tabDrag.t = null;
   tabDrag.on = false;
@@ -281,6 +289,8 @@ function showDropHint(info) {
   hintEl.style.transform = `translate(${info.x - 24}px, ${info.y - 18}px)`;
 }
 api?.on('tab:drag-over', showDropHint);
+// Alt+Tab mid-drag took the mouse from this window (main sees it, tab:drag-watch): the tab goes back
+api?.on('tab:drag-cancel', () => { if (tabDrag.t && tabDrag.on) endTabDrag(null, true); });
 /** The arriving tab drops in (called by tab:adopt in app.js). */
 function tabArrived(t) {
   clearDropHint();

@@ -775,12 +775,16 @@ function focusAddress() {
   const put = () => {
     if (activeId !== id) return; // switched away meanwhile: the new tab keeps its own focus
     const input = $('#tabs .tab.active:not(.leaving) input');
-    if (input && document.activeElement !== input) { input.focus(); input.select(); }
+    if (!input || document.activeElement === input) return;
+    if (document.activeElement?.tagName === 'WEBVIEW') document.activeElement.blur(); // else the page keeps the keys (AD5)
+    input.focus(); input.select();
   };
   put();
-  // When closing a tab whose page had focus, Chromium gives focus back to the window a moment
-  // later and takes it from the bar. If focus falls into nothing right after, the bar takes it back.
-  for (const ms of [30, 120, 300]) setTimeout(() => { if (document.activeElement === document.body) put(); }, ms);
+  // When closing a tab whose page had focus, Chromium gives focus back to the window a moment later and takes it
+  // from the bar; leaving a page's fullscreen (Ctrl+T on YouTube) gives it back to that page, now hidden.
+  // If focus falls into nothing or into a page not on screen right after, the bar takes it back.
+  const lost = () => document.activeElement === document.body || (document.activeElement?.tagName === 'WEBVIEW' && document.activeElement !== active()?.wv);
+  for (const ms of [30, 120, 300, 600]) setTimeout(() => { if (lost()) put(); }, ms);
 }
 
 /** Switching by keyboard to an empty tab puts the cursor in its address bar, as a new tab does (no suggestions until typing);

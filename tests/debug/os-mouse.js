@@ -50,6 +50,8 @@ function osMouse() {
     move,
     down: () => send('down'),
     up: () => send('up'),
+    /** Holds (true) or releases (false) a real key by its virtual-key code (18 = Alt). */
+    key: (vk, on) => send(`key ${vk} ${on ? 'down' : 'up'}`),
     /** Holds (true) or releases (false) the real Ctrl key. */
     ctrl: (on) => send(`ctrl ${on ? 'down' : 'up'}`),
     /** Presses and releases a real key by its Windows virtual-key code (9 = Tab, 32 = Space). */

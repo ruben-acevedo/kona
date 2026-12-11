@@ -121,6 +121,9 @@ app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|kona)\/\S+/gi
 const windows = []; // in opening order
 const appWins = new Map(); // installed app windows (N11) → app id; kept out of the session and the groups
 let lastFocused = null;
+// which window was used last (opened or focused): among overlapping windows, that one is in front
+const frontSeq = new WeakMap();
+let frontCount = 0;
 const alive = (w) => w && !w.isDestroyed();
 /* Profiles per window (O7): each window (and app window) has its profile's partition. The "primary"
    (keeps the tabs and shows the groups) is one per profile: its 1st open window. */
@@ -213,7 +216,8 @@ function createWindow(opts = {}) {
     winPart.set(win, opts.partition && isPartition(opts.partition) ? opts.partition : lastPartition);
     claimPrimary(win);
     lastFocused = win;
-    win.on('focus', () => { lastFocused = win; });
+    frontSeq.set(win, ++frontCount);
+    win.on('focus', () => { lastFocused = win; frontSeq.set(win, ++frontCount); });
   }
   // The UI never leaves index.html nor opens windows of its own
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -822,20 +826,52 @@ handleUi('sys:memory', () => { const m = process.getSystemMemoryInfo(); return {
 
 /** The window whose tab strip is under a screen point (same profile, not private, not the source). */
 const STRIP_ZONE = 64; // px from the top of the window: the bar with the tabs
+const winHas = (w, pt, height) => { const b = w.getBounds(); return pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + (height ?? b.height); };
+/** The Kona window drawn in front at a screen point: the last one used or raised (a drag raises the others, raise below). */
+const frontAt = (pt) => windows.filter((w) => alive(w) && !w.isMinimized() && winHas(w, pt)).sort((a, b) => (frontSeq.get(b) || 0) - (frontSeq.get(a) || 0))[0] || null;
 function dropTargetAt(pt, src, zone = STRIP_ZONE) {
-  return windows.find((w) => {
-    if (!alive(w) || w === src || w.isMinimized() || privateWins.has(w) || partOfWin(w) !== partOfWin(src)) return false;
-    const b = w.getBounds();
-    return pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + zone;
-  }) || null;
+  // the window in front at that point decides (AD4): a bar covered by another Kona window doesn't take the tab
+  const top = frontAt(pt);
+  if (!top || top === src || privateWins.has(top) || partOfWin(top) !== partOfWin(src) || !winHas(top, pt, zone)) return null;
+  return top;
+}
+/* The dragged tab's label between windows (AD4): once the cursor leaves the source window its UI can't draw the label,
+   so a small see-through window that ignores the mouse carries it. Over the source window, or over a bar that takes
+   the tab, that window's own label shows instead. */
+function dragLabel({ title, count, icon, dark }) {
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:">
+<style>html,body{margin:0;background:transparent;overflow:hidden;font:13px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+div{position:absolute;left:0;top:0;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;max-width:240px;height:36px;padding:0 14px;border-radius:999px;
+background:${dark ? 'rgba(44,44,48,.94)' : 'rgba(250,250,252,.96)'};color:${dark ? '#f5f5f7' : '#1d1d1f'};border:.5px solid ${dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.14)'}}
+img{width:16px;height:16px;border-radius:4px;flex:none}span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+b{flex:none;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:#0a84ff;color:#fff;font-size:11.5px;display:grid;place-items:center}</style>
+<div>${icon ? `<img src="${esc(icon)}" alt="">` : ''}<span>${esc(title)}</span>${count > 1 ? `<b>${count}</b>` : ''}</div>`;
+  const w = new BrowserWindow({ width: 244, height: 40, show: false, frame: false, transparent: true, resizable: false, focusable: false, skipTaskbar: true,
+    hasShadow: false, alwaysOnTop: true, webPreferences: { sandbox: true, javascript: false } });
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.setIgnoreMouseEvents(true);
+  w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  return w;
 }
 /* While a tab is dragged outside its window, the window under the cursor shows where it would go in (D13):
    main follows the cursor (the source window stops seeing the mouse once it leaves) and tells that window. */
 let dragWatch = null;
+const WM_CANCELMODE = 0x001F; // the system takes the mouse away (Alt+Tab, Win key…)
+/** Brings a window to the front without giving it the keyboard (the dragging window keeps the mouse). */
+const raise = (w) => { w.setAlwaysOnTop(true); w.setAlwaysOnTop(false); frontSeq.set(w, ++frontCount); };
+let srcBack = null; // a drag that ended without moving the tab: its window comes back in front, unless a drop follows
 function stopDragWatch() {
   if (!dragWatch) return;
   clearInterval(dragWatch.timer);
+  dragWatch.hooked.forEach((x) => alive(x) && x.unhookWindowMessage(WM_CANCELMODE));
+  if (dragWatch.raised.length) {
+    const src = dragWatch.src;
+    clearTimeout(srcBack);
+    srcBack = setTimeout(() => { srcBack = null; if (alive(src)) raise(src); }, 300); // tab:move comes right after the UI ends the watch
+  }
   if (alive(dragWatch.last)) dragWatch.last.webContents.send('tab:drag-over', null);
+  if (alive(dragWatch.label)) dragWatch.label.destroy();
   dragWatch = null;
 }
 onUi('tab:drag-watch', (e, info) => {
@@ -843,15 +879,27 @@ onUi('tab:drag-watch', (e, info) => {
   const src = BrowserWindow.fromWebContents(e.sender);
   if (!src || !info || typeof info !== 'object') return;
   const tab = { title: typeof info.title === 'string' ? info.title.slice(0, 300) : '', url: typeof info.url === 'string' ? info.url.slice(0, 2000) : '', count: Math.min(50, Math.max(1, Number(info.count) || 1)) };
-  const w = { last: null, src, timer: null };
+  const icon = typeof info.icon === 'string' && /^(https?:\/\/|data:image\/)/.test(info.icon) && info.icon.length < 200000 ? info.icon : '';
+  // pressing the tab brought its window to the front, over the others: they come up again (without the keyboard),
+  // so the tab can be dropped on any of them (AD4)
+  const raised = windows.filter((x) => alive(x) && x !== src && !x.isMinimized() && !privateWins.has(x) && partOfWin(x) === partOfWin(src));
+  raised.forEach(raise);
+  const w = { last: null, src, timer: null, label: dragLabel({ ...tab, icon, dark: !!info.dark }), shown: false, raised };
+  // Alt+Tab mid-drag takes the mouse from the dragging window for good (the release never reaches it, nor any page):
+  // the drag is called off there, so the tab goes back and the label doesn't hang on the screen
+  w.hooked = process.platform === 'win32' ? [src] : [];
+  w.hooked.forEach((x) => x.hookWindowMessage(WM_CANCELMODE, () => { if (dragWatch === w && alive(src)) { w.raised = []; src.webContents.send('tab:drag-cancel'); } })); // the window Alt+Tab chose stays in front
   w.timer = setInterval(() => {
     if (!alive(src)) { stopDragWatch(); return; }
     const pt = screen.getCursorScreenPoint();
     const target = dropTargetAt(pt, src);
+    const show = !target && frontAt(pt) !== src; // over the source window, its own UI draws the label
+    if (alive(w.label) && show) w.label.setBounds({ x: Math.round(pt.x - 24), y: Math.round(pt.y - 18), width: 244, height: 40 }); // the same place under the cursor as the UI's label
+    if (alive(w.label) && show !== w.shown) { if (show) w.label.showInactive(); else w.label.hide(); w.shown = show; }
     if (w.last && w.last !== target && alive(w.last)) w.last.webContents.send('tab:drag-over', null);
     w.last = target;
     if (target) { const b = target.getBounds(); target.webContents.send('tab:drag-over', { x: pt.x - b.x, y: pt.y - b.y, ...tab }); }
-  }, 33);
+  }, 8); // as often as the system timer goes (~16 ms on Windows): the label keeps up with the hand
   dragWatch = w;
 });
 const movableUrl = (url) => typeof url === 'string' && (TAB_SCHEMES.has(schemeOf(url)) || /^kona:\/\/\w+$/.test(url));
@@ -872,6 +920,7 @@ function adoptFrom(sender, { wcId, url, title }) {
 }
 handleUi('tab:move', (e, { wcId, url, title, to, more } = {}) => {
   stopDragWatch();
+  clearTimeout(srcBack); srcBack = null; // the tab goes somewhere: the window it lands in comes to the front
   const src = BrowserWindow.fromWebContents(e.sender);
   if (!src || !movableUrl(url)) return false;
   const adopt = adoptFrom(e.sender, { wcId, url, title });

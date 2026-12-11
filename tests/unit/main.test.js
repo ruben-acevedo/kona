@@ -39,6 +39,8 @@ async function browser(opts = {}) {
     restore() { this.restored = true; }
     setBackgroundColor(c) { this.bg = c; }
     show() {}
+    setAlwaysOnTop(on) { (this.onTop ||= []).push(on); } setIgnoreMouseEvents(on) { this.ignoresMouse = on; } loadURL(u) { this.url = u; } setBounds(b) { this.bounds = b; }
+    showInactive() { this.visible = true; } hide() { this.visible = false; } destroy() { this.destroyed = true; }
     getBounds() { return this.getNormalBounds(); }
     getNormalBounds() { return {x:0,y:0,width:900,height:600}; }
   }
@@ -183,8 +185,8 @@ test('Moving a tab hands its history to a sibling window and rejects a different
   call('win:new','https://initial.test');
   await call('profile:open-window','persist:kona-work');
   const payload={wcId:tab.id,url:tab.getURL(),title:'x'.repeat(310)};
-  assert.equal(call('tab:move',{...payload,to:{window:windows[2].id}}),false);
-  assert.equal(call('tab:move',{...payload,to:{window:windows[1].id}}),true);
+  assert.equal(await call('tab:move',{...payload,to:{window:windows[2].id}}),false);
+  assert.equal(await call('tab:move',{...payload,to:{window:windows[1].id}}),true);
   const [,adopt]=windows[1].sent.find(([name])=>name==='tab:adopt');
   assert.equal(adopt.title.length,300);
   assert.match(adopt.restore,/^[0-9a-f]{16}$/);
@@ -337,6 +339,45 @@ test('Several selected tabs move together, after the first one, to a window or a
   // no more than 50 go along
   await call('tab:move',{url:'https://h.test',to:{window:second.id},more:Array.from({length:70},(_,i)=>({url:`https://m${i}.test`}))});
   assert.equal(adopted(second).length,3+1+50);
+});
+
+test('Among overlapping windows the one in front takes the dragged tab, and a label window follows it', async () => {
+  const {call, windows} = await browser();
+  await call('win:new'); await call('win:new');
+  const [first, second, third] = windows;
+  const over = (w) => w.sent.filter(([c]) => c === 'tab:drag-over').at(-1)?.[1];
+  const tick = () => new Promise((r) => setTimeout(r, 90));
+  await call('tab:drag-watch',{title:'<b>T</b>',url:'https://a.test',count:2,icon:'javascript:1',dark:true});
+  const label = windows.at(-1);
+  await tick();
+  // opened last = in front
+  assert.equal(over(third)?.x,40); assert.equal(over(second),undefined);
+  // the label: ignores the mouse, carries the title as text, refuses an icon that isn't an image address
+  assert.equal(label.opts.focusable,false); assert.equal(label.ignoresMouse,true);
+  const html = decodeURIComponent(label.url);
+  assert.ok(html.includes('&#60;b&#62;T&#60;/b&#62;') && !html.includes('javascript:1') && html.includes('<b>2</b>'));
+  assert.ok(!label.visible); // the cursor is over a window that shows its own label
+  second.focus(); await tick();
+  assert.equal(over(third),null); assert.equal(over(second)?.x,40);
+  // the source window in front covers the others: nobody takes the tab
+  first.focus(); await tick();
+  assert.equal(over(second),null);
+  await call('tab:drag-watch',null);
+  assert.equal(label.destroyed,true);
+});
+
+test('A drag raises the other windows over the source, so the one in front at the cursor takes the tab', async () => {
+  const {call, windows} = await browser();
+  await call('win:new');
+  const [first, second] = windows;
+  first.focus(); // pressing the tab brought the source window to the front, over the other one
+  await call('tab:drag-watch',{title:'T',url:'https://a.test'});
+  assert.equal(second.onTop.join(),'true,false'); // raised without the keyboard
+  await new Promise((r) => setTimeout(r, 90));
+  assert.equal(second.sent.filter(([c]) => c === 'tab:drag-over').at(-1)?.[1]?.x,40);
+  await call('tab:drag-watch',null); // the UI ends the watch right before asking for the move
+  assert.equal(await call('tab:move',{url:'https://b.test',to:{cursor:true}}),true);
+  assert.ok(second.sent.some(([c,a]) => c === 'tab:adopt' && a.url === 'https://b.test'));
 });
 
 test('While a tab is dragged outside, the window under the cursor is told where it would go in', async () => {

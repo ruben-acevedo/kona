@@ -11,7 +11,7 @@ const { app, BrowserWindow } = require('electron');
 const { osMouse } = require('./os-mouse');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wins = () => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('index.html'));
-setTimeout(() => { console.log('R TIMEOUT'); app.exit(1); }, 240000); // never leave a window behind
+setTimeout(() => { console.log('R TIMEOUT'); app.exit(1); }, 320000); // never leave a window behind
 
 app.whenReady().then(async () => {
   let mouse;
@@ -38,6 +38,11 @@ app.whenReady().then(async () => {
     const bar = await rect(w2, '#toolbar'), strip = await rect(w2, '#tabs'), tab = await rect(w2, '#tabs .tab');
     const mid = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
     console.log('R layout', JSON.stringify({ bar, strip, tab, bounds: w2.getBounds(), content: w2.getContentBounds() }));
+    // focus trace: does anything take the keyboard window away from window 1 during a drag
+    const T0 = Date.now(); const trace = [];
+    const mark = (m) => trace.push(`${Date.now() - T0}:${m}`);
+    w1.on('blur', () => mark('w1-blur')); w1.on('focus', () => mark('w1-focus')); w2.on('focus', () => mark('w2-focus'));
+    app.on('browser-window-created', (_e, w) => { mark('created'); w.on('show', () => mark('label-show')); w.on('focus', () => mark('new-focus')); });
     const drops = {
       'on the tab (middle)': mid(tab),
       'on the tab (left edge)': { x: tab.x + 5, y: tab.y + tab.h / 2 },
@@ -48,6 +53,7 @@ app.whenReady().then(async () => {
       'window controls': mid(await rect(w2, '#winctl')),
       'bottom edge of the bar': { x: tab.x + tab.w / 2, y: bar.h - 2 },
       'page, 20px under the bar': { x: tab.x + tab.w / 2, y: bar.h + 20 },
+      'desktop, beside both windows': { x: 1200, y: -260 }, // screen (1400, 300): outside window 1 (20..1120) and window 2 (200..1300 from y 560)
     };
     // where the drag starts in window 1: [label, setup, selector]
     const grabs = [
@@ -57,7 +63,7 @@ app.whenReady().then(async () => {
       ['active tab, address in edit (all selected), pressed on the text', 'activate(ID); setTimeout(focusAddress, 700); 0', (id) => `#tabs .tab[data-id="${id}"] input`, 25],
     ];
     let n = 0;
-    for (const [grab, setup, selOf, fx] of grabs) {
+    for (const [grab, setup, selOf, fx] of (process.env.KONA_PROBE_SHORT ? [grabs[0], grabs[0], grabs[1]] : grabs)) {
       for (const [where, p] of Object.entries(drops)) {
         if (grab !== 'inactive tab' && !/middle|right of|back button|page/.test(where)) continue;
         // target back to a single tab; source with a fresh tab to carry
@@ -70,18 +76,27 @@ app.whenReady().then(async () => {
         const gr = await rect(w1, selOf(id)); const from = scr(w1, { x: fx ? gr.x + fx : gr.x + gr.w / 2, y: gr.y + gr.h / 2 });
         const to = scr(w2, p);
         const before = await names(w2);
+        trace.length = 0; mark('down');
+        await js(w1, "window.__pe = []; if (!window.__peOn) { window.__peOn = 1; for (const k of ['pointerdown','pointerup','pointercancel','lostpointercapture','dragstart','mousedown']) addEventListener(k, (e) => __pe.push(k + ':' + String(e.target.className || e.target.tagName).slice(0, 18)), true); } 0".replace(/^/, ''));
         await mouse.move(from.x, from.y); await sleep(80); await mouse.down(); await sleep(150);
         for (let i = 1; i <= 30; i++) { await mouse.move(from.x + (to.x - from.x) * i / 30, from.y + (to.y - from.y) * i / 30); await sleep(20); }
         await sleep(250);
         const hint = await js(w2, "!!document.querySelector('#tabs .drop-gap, #tabs .drop-gap-end') && !!document.querySelector('#tab-ghost-in')");
         const ghost = await js(w1, "JSON.stringify({ g: !!document.querySelector('#tab-ghost'), on: tabDrag.on, out: tabDrag.out, t: !!tabDrag.t, body: document.body.className, n: tabs.length, focus: document.hasFocus(), act: active().url.replace(/^.*\\//, ''), editing: !!document.querySelector('.tab.editing') })");
+        // the label window that follows the cursor between windows (hidden over a window that draws its own label)
+        const lw = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('index.html'));
+        const cur = require('electron').screen.getCursorScreenPoint();
+        const label = !lw ? 'none' : !lw.isVisible() ? 'hidden' : `visible at ${lw.getBounds().x - cur.x},${lw.getBounds().y - cur.y} from the cursor`;
+        if (!hint && to.y < w2.getBounds().y + 52 && to.y >= w2.getBounds().y) console.log('R state', JSON.stringify({ cur, all: BrowserWindow.getAllWindows().map((w) => ({ id: w.id, url: w.webContents.getURL().slice(-22), b: w.getBounds(), min: w.isMinimized(), vis: w.isVisible(), foc: w.isFocused() })) }));
+        mark('up');
         await mouse.up(); await sleep(1500);
         const after = await names(w2);
         const extra = wins().filter((w) => w !== w1 && w !== w2);
         const left = !(await names(w1)).includes(name);
         const result = after.includes(name) ? `ATTACHED at ${after.indexOf(name)} of ${after.length}${after.length === before.length ? ' (REPLACED a tab)' : ''}`
           : extra.length ? 'NEW WINDOW' : left ? 'LOST' : 'stayed in source';
-        console.log('R', `[${grab}] → ${where}:`, result, `· hint=${hint} ghost=${ghost}`);
+        console.log('R trace', trace.join(' '), '· w1 events', JSON.stringify(await js(w1, 'window.__pe || []')));
+        console.log('R', `[${grab}] → ${where}:`, result, `· hint=${hint} label=${label} left=${BrowserWindow.getAllWindows().filter((w) => !w.webContents.getURL().includes('index.html')).length} ghost=${ghost}`);
         for (const w of extra) w.close();
         if (!left) await js(w1, `closeTab(${id}, { force: true }); 0`);
         await sleep(600);
