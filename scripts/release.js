@@ -4,8 +4,9 @@
 //   npm run release -- 0.3.0  → a chosen version
 //
 // Checks that it's on main, with no pending changes and the same as GitHub; changes the version in
-// package.json, makes the "Release vX" commit, pushes, builds the installer and creates Release vX with
-// Kona-Setup (to download), the engine and latest.yml (which the installed Kona checks to update itself).
+// package.json on a release/vX branch, merges it through a pull request (main takes no direct pushes),
+// then builds the installer from main and creates Release vX with Kona-Setup (to download), the engine
+// and latest.yml (which the installed Kona checks to update itself).
 // Run the full suite first: npm run test:windows.
 const fs = require('fs');
 const path = require('path');
@@ -31,9 +32,23 @@ if (sh('git', ['tag', '--list', tag]).trim() || sh('git', ['ls-remote', '--tags'
 
 console.log(`Publishing Kona ${version} (was: ${pkg.version})…`);
 if (version !== pkg.version) {
+  const rel = `release/${tag}`;
+  sh('git', ['checkout', '-q', '-b', rel]);
   fs.writeFileSync(PKG, fs.readFileSync(PKG, 'utf8').replace(/"version": "[^"]+"/, `"version": "${version}"`));
   sh('git', ['commit', '-q', '-am', `Release ${tag}`]);
+  sh('git', ['push', '-q', '-u', 'origin', rel], { stdio: 'inherit' });
+  sh('gh', ['pr', 'create', '--base', 'main', '--head', rel, '--title', `Release ${tag}`, '--body', `Bumps the version to ${version}.`], { stdio: 'inherit' });
+  // waits for the required checks, then merges and deletes the branch
+  for (let i = 0; ; i++) { // right after the push the checks may not be registered yet ("no checks reported")
+    try { sh('gh', ['pr', 'checks', rel, '--watch', '--required', '--fail-fast'], { stdio: 'inherit' }); break; } catch (e) {
+      if (i >= 12) fail(`The checks of ${rel} failed or never started. Fix them, merge the pull request and run dist.`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
+    }
+  }
+  sh('gh', ['pr', 'merge', rel, '--merge', '--delete-branch'], { stdio: 'inherit' });
+  sh('git', ['checkout', '-q', 'main']);
+  sh('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { stdio: 'inherit' });
+  if (JSON.parse(fs.readFileSync(PKG, 'utf8')).version !== version) fail(`main doesn't have ${version} after the merge.`);
 }
-sh('git', ['push', '-q', 'origin', 'main'], { stdio: 'inherit' });
 // builds everything, uploads to a draft Release (tag vX on the current commit) and publishes at the end (dist.js)
 sh('node', ['scripts/dist.js', '--publish'], { stdio: 'inherit' });

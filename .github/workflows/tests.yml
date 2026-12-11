@@ -1,0 +1,26 @@
+# Unit tests (Node's runner, mocked Electron, DOM tests in headless Electron) on every pull request.
+# main only takes changes through pull requests, and this check must pass first. The full suite
+# (npm run test:windows) needs Windows and stays local.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # Ubuntu 24.04 (AppArmor) blocks the user namespaces Chromium's sandbox runs in
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run test:unit
