@@ -196,6 +196,8 @@ Besides the sites you open, Kona only connects to:
 
 Found a bug? **Settings → About Kona → Report a problem** opens a GitHub issue with your Kona and Windows versions already filled in. Nothing is sent until you post it.
 
+Want to help? Read [CONTRIBUTING.md](CONTRIBUTING.md) and look for issues labeled [good first issue](https://github.com/ruben-acevedo/kona/labels/good%20first%20issue).
+
 ## Author and license
 
 Created by **Rubén Acevedo**.
