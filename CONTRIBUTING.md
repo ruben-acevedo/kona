@@ -30,6 +30,8 @@ Kona targets **Windows**. You can develop on Linux or WSL (`npm start`), but the
 
 ## Pull requests
 
+- Fork the repository, work on a branch and open the pull request against `main`. Nobody pushes to `main`, the maintainer included: every change goes through a pull request.
+- The unit tests run on every pull request and must pass before it can be merged. On a first contribution the maintainer approves the run.
 - Write the title and description in English.
 - Say what changed, why, and how you tested it (on which OS).
 - Link the issue (`Closes #123`).
@@ -38,6 +40,10 @@ Kona targets **Windows**. You can develop on Linux or WSL (`npm start`), but the
 ## Reporting bugs
 
 In Kona, **Settings → About Kona → Report a problem** opens an issue with your Kona and Windows versions filled in. Add what you did, what you expected and what happened. A screenshot or a short video helps a lot.
+
+## Security
+
+Security problems are reported privately: see [SECURITY.md](SECURITY.md).
 
 ## License
 

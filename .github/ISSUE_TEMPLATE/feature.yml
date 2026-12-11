@@ -1,0 +1,11 @@
+name: Idea
+description: Something Kona could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: What you want to do, description: The situation and what gets in the way today. }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: How Kona could help, description: "Other browsers that do it well are a great reference. Note: Kona won't ship AI features." }
