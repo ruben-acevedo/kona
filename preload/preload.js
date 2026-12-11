@@ -4,7 +4,7 @@ const CHANNELS = ['win:state', 'win:shown', 'tab:open', 'shortcut', 'ext:confirm
   'perm:ask', 'download:start', 'download:done', 'update:ready', 'tab:external', 'download:progress', 'ctx:page',
   'browserAction.update', 'ext:tab-create', 'ext:tab-select', 'ext:tab-remove',
   'pw:suggest', 'pw:suggest-hide', 'pw:offer-save', 'pw:saved', 'pw:changed', 'tab:audio', 'reader:state', 'translate:state', 'popup:blocked', 'site:jsblocked', 'apps:changed', 'app:navigate',
-  'share:pick', 'share:sources', 'share:started', 'share:ended', 'tab:adopt', 'tab:drag-over', 'hide:picked', 'hide:done', 'hide:undo', 'price:open', 'win:promote', 'media:list',
+  'share:pick', 'share:sources', 'share:started', 'share:ended', 'tab:adopt', 'tab:drag-over', 'tab:drag-cancel', 'hide:picked', 'hide:done', 'hide:undo', 'price:open', 'win:promote', 'media:list',
   'session:restore-tabs', 'tab:crashed', 'tab:responsive',
   'af:suggest', 'af:suggest-hide', 'af:offer-save', 'af:changed', 'tab:select', 'safe:blocked', 'safe:download-blocked',
   'win:identity', 'dns:changed'];

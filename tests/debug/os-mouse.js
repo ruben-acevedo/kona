@@ -26,6 +26,7 @@ while ($true) {
     'down' { [M]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) }
     'up'   { [M]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
     'ctrl' { [M]::keybd_event(0x11, 0, $(if ($p[1] -eq 'up') { 2 } else { 0 }), [UIntPtr]::Zero) }
+    'key'  { [M]::keybd_event([byte][int]$p[1], 0, $(if ($p[2] -eq 'up') { 2 } else { 0 }), [UIntPtr]::Zero) }
   }
   [Console]::Out.WriteLine('ok')
 }`;
@@ -49,8 +50,12 @@ function osMouse() {
     move,
     down: () => send('down'),
     up: () => send('up'),
+    /** Holds (true) or releases (false) a real key by its virtual-key code (18 = Alt). */
+    key: (vk, on) => send(`key ${vk} ${on ? 'down' : 'up'}`),
     /** Holds (true) or releases (false) the real Ctrl key. */
     ctrl: (on) => send(`ctrl ${on ? 'down' : 'up'}`),
+    /** Presses and releases a real key by its Windows virtual-key code (9 = Tab, 32 = Space). */
+    async tap(vk) { await send(`key ${vk} down`); await sleep(40); await send(`key ${vk} up`); },
     /** Press at a, glide to b in steps (a person's speed), release. Points in screen DIP. */
     async drag(a, b, { steps = 30, every = 16, hold = 120 } = {}) {
       await move(a.x, a.y); await sleep(60); await send('down'); await sleep(hold);

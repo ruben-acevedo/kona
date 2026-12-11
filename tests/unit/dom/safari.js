@@ -186,6 +186,24 @@ module.exports = [
     t.url = 'kona://settings'; await detectPrice(t); const internal = b();
     return [off, p, internal];
   }, [true, true, true]],
+  ['A press on an inactive tab keeps the current one, the click opens it, and a Kona tab link never replaces a tab', () => {
+    const a = newTab('https://a.drag.test/', false), b = newTab('https://b.drag.test/', false);
+    activate(a.id);
+    tabEl(b).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    const pressed = activeId === a.id;
+    tabEl(b).dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    const clicked = activeId === b.id;
+    const n = tabs.length;
+    const drop = (own) => {
+      const dataTransfer = new DataTransfer(); dataTransfer.setData('text/uri-list', 'https://dropped.test/');
+      if (own) dataTransfer.setData('application/x-kona-tab', '1');
+      const r = tabEl(b).getBoundingClientRect();
+      for (const type of ['dragover', 'drop']) $('#toolbar').dispatchEvent(new DragEvent(type, { dataTransfer, clientX: r.left + r.width / 2, bubbles: true, cancelable: true }));
+    };
+    drop(true);
+    const own = [tabs.length - n, b.url];
+    return [pressed, clicked, ...own];
+  }, [true, true, 1, 'https://b.drag.test/']],
   ['Ctrl and Shift+click pick tabs, Escape clears them and Ctrl+W closes the group', async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const ts = ['a', 'b', 'c', 'd'].map(x => newTab(`https://${x}.pick.test/`, false));
