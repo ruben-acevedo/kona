@@ -1,0 +1,22 @@
+name: Bug report
+description: Something in Kona doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Tip: in Kona, **Settings → About Kona → Report a problem** fills in your versions for you."
+  - type: input
+    id: version
+    attributes: { label: Kona version, placeholder: "0.6.2 (Settings → About Kona)" }
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes: { label: Windows version, placeholder: "Windows 11 24H2" }
+  - type: textarea
+    id: steps
+    attributes: { label: What you did, description: Steps to make it happen. The website address if it's about a site. }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected and what happened, description: A screenshot or a short video helps a lot. }
+    validations: { required: true }
