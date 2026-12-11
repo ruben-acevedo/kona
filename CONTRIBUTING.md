@@ -1,6 +1,6 @@
 # Contributing to Kona
 
-Thanks for wanting to help. Kona is a small project with a strong opinion about how it feels, so please read this before you start.
+Thanks for wanting to help. Kona is a small project with a strong opinion about how it feels, so please read this before you start. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Ask before you take an issue
 
