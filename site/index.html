@@ -499,6 +499,11 @@
   .feat { text-align: left; }
   .price-sec { padding-top: clamp(200px, 22vw, 320px); } /* room after the bar tiles, whose stack reaches down past its box */
   h2.duo { max-width: 980px; }
+  .ab-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+  .powered { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); color: var(--muted); font-size: 14px; text-decoration: none; transition: color .2s, border-color .2s; }
+  .powered:hover { color: var(--text); border-color: var(--text); }
+  .powered svg { width: 18px; height: 18px; fill: currentColor; }
+  .powered b { color: var(--text); font-weight: 600; margin-left: -2px; }
   .lede { max-width: 640px; margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: var(--muted); }
   .framed { margin-top: 48px; padding: clamp(16px, 4%, 56px) clamp(12px, 5%, 72px); border-radius: 24px; background: var(--halftone); overflow: hidden; }
   .framed > .shot, .framed > .frame { border-radius: 14px; border: 1px solid rgba(0,0,0,.25); box-shadow: 0 30px 80px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06); }
@@ -736,7 +741,10 @@
   </section>
 
   <section class="feat" id="adblock">
-    <h2 class="duo reveal" data-i18n="ab.h">No ads. <span>Built right in.</span></h2>
+    <div class="ab-head">
+      <h2 class="duo reveal" data-i18n="ab.h">No ads. <span>Built right in.</span></h2>
+      <a class="powered reveal" href="https://github.com/ghostery/adblocker" target="_blank" rel="noopener"><span data-i18n="ab.by">Powered by</span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.058 19.93c-1.01-2.29-1.185-4.228-1.212-4.99V8.67C20.846 3.882 16.886 0 12 0S3.15 3.882 3.15 8.671v6.36c-.037.82-.236 2.7-1.207 4.899-1.306 2.955-.226 2.603.742 2.36.968-.242 3.13-1.192 3.805-.022.675 1.17 1.238 2.184 2.814 1.523 1.576-.663 2.318-.883 2.543-.883h.306c.225 0 .968.22 2.543.882 1.576.662 2.14-.353 2.814-1.522.676-1.17 2.837-.22 3.805.022.968.243 2.048.595.743-2.36M9.268 4.728c.953 0 1.725 1.198 1.725 2.676 0 1.478-.772 2.677-1.725 2.677-.953 0-1.726-1.198-1.726-2.677 0-1.478.773-2.676 1.726-2.676m2.73 10.697c-2.1 0-3.867-2.025-4.4-4.279 1.029 1.387 2.617 2.277 4.4 2.277 1.784 0 3.372-.89 4.401-2.277-.533 2.254-2.3 4.28-4.4 4.28m2.73-5.345c-.953 0-1.725-1.198-1.725-2.677 0-1.478.772-2.676 1.726-2.676.953 0 1.725 1.198 1.725 2.676 0 1.478-.772 2.677-1.725 2.677Z"/></svg><b>Ghostery</b></a>
+    </div>
     <p class="lede reveal" data-i18n="ab.p">Kona blocks ads, trackers and pop-ups on its own, with no extension to install. Drag the line to see the same page in Kona and in another browser.</p>
     <div class="cmp-tabs" role="tablist" data-i18n-label="ab.tabs" aria-label="Compare with">
       <button type="button" role="tab" aria-selected="true" data-vs="chrome"><img src="img/icon.svg" alt="" width="18" height="18" />Kona <span>vs</span> <img src="img/adblock/chrome.svg" alt="" width="18" height="18" />Chrome</button>
@@ -1064,7 +1072,7 @@ const I18N = {
     'l7': 'Ferramentas',
     'h7x': 'Veja mais em cada imagem.',
     'l9': 'Privacidade',
-    'ab.h': 'Sem anúncios. <span>De fábrica.</span>',
+    'ab.h': 'Sem anúncios. <span>De fábrica.</span>', 'ab.by': 'Com tecnologia da',
     'ab.p': 'O Kona bloqueia anúncios, rastreadores e pop-ups sozinho, sem extensão para instalar. Arraste a linha para ver a mesma página no Kona e em outro navegador.',
     'ab.tabs': 'Comparar com', 'ab.alt': 'A mesma página do Allrecipes: limpa no Kona, cheia de anúncios no outro navegador', 'ab.range': 'Mover a linha entre o Kona e o outro navegador',
     'ab.note': 'allrecipes.com, a mesma receita aberta em cada navegador com um perfil novo, dezembro de 2026.',
@@ -1129,7 +1137,7 @@ const I18N = {
     'l7': 'Herramientas',
     'h7x': 'Ve más en cada imagen.',
     'l9': 'Privacidad',
-    'ab.h': 'Sin anuncios. <span>De serie.</span>',
+    'ab.h': 'Sin anuncios. <span>De serie.</span>', 'ab.by': 'Con tecnología de',
     'ab.p': 'Kona bloquea anuncios, rastreadores y ventanas emergentes por sí solo, sin extensiones que instalar. Arrastra la línea para ver la misma página en Kona y en otro navegador.',
     'ab.tabs': 'Comparar con', 'ab.alt': 'La misma página de Allrecipes: limpia en Kona, llena de anuncios en el otro navegador', 'ab.range': 'Mover la línea entre Kona y el otro navegador',
     'ab.note': 'allrecipes.com, la misma receta abierta en cada navegador con un perfil nuevo, diciembre de 2026.',
