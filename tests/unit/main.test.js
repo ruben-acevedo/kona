@@ -6,7 +6,7 @@ const { load, mockIpc, memoryFiles } = require('./helpers');
 const noop = () => {};
 
 async function browser(opts = {}) {
-  const ipc = mockIpc(), fs = memoryFiles(), windows = [], sessions = new Map(), resolvers = [];
+  const ipc = mockIpc(), fs = opts.fs || memoryFiles(), windows = [], sessions = new Map(), resolvers = [];
   const guests = new Map(), reg = {};
   const session = { fromPartition(part) {
     if (!sessions.has(part)) sessions.set(part, Object.assign(new EventEmitter(), {
@@ -579,6 +579,22 @@ test('Environment overrides and a second profile shape the window query and task
   assert.deepEqual(w.sent.filter(([c]) => c === 'win:identity').at(-1),['win:identity',{profile:'Work'}]);
   assert.equal(w.overlay[1],'Work');
   assert.equal(w.overlay[0].url,'data:image/png;base64,AAAA');
+});
+
+test('A test profile in the temp folder sweeps the stale kona-* profiles beside it, and nothing else', async () => {
+  const fs = memoryFiles(), removed = [];
+  fs.promises = {
+    readdir: async () => ['kona-old', 'kona-new', 'kona-me', 'other-old', 'kona-locked'],
+    stat: async (p) => ({mtimeMs: p.endsWith('new') ? Date.now() : 0}),
+    rm: async (p) => { if (p.endsWith('locked')) throw new Error('EBUSY'); removed.push(p.split(/[\\/]/).pop()); },
+  };
+  await browser({fs, process:{env:{KONA_USER_DATA:'temp/kona-me'}}});
+  await new Promise(setImmediate);
+  assert.deepEqual(removed, ['kona-old']);
+  removed.length = 0;
+  await browser({fs, process:{env:{KONA_USER_DATA:'elsewhere/kona-me'}}});
+  await new Promise(setImmediate);
+  assert.deepEqual(removed, []);
 });
 
 test('Closing the primary window hands the session to the next window of the same profile', async () => {

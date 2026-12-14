@@ -39,7 +39,25 @@ const APP_ICON = paths.asset(process.platform === 'win32' ? 'icon.ico' : 'icon-5
 if (process.platform === 'win32') app.setAppUserModelId('com.ruben-acevedo.kona');
 
 // Alternative data folder (useful for tests that shouldn't touch the real profile)
-if (process.env.KONA_USER_DATA) app.setPath('userData', process.env.KONA_USER_DATA);
+if (process.env.KONA_USER_DATA) {
+  app.setPath('userData', process.env.KONA_USER_DATA);
+  sweepTestProfiles(process.env.KONA_USER_DATA);
+}
+
+// Test profiles in the temp folder are never removed by the scripts that make them (~250 MB each),
+// and Chromium still holds their files at quit on Windows, so each test start sweeps the stale ones.
+function sweepTestProfiles(current) {
+  const tmp = app.getPath('temp');
+  if (path.dirname(path.resolve(current)) !== path.resolve(tmp)) return; // only throwaway profiles
+  const cutoff = Date.now() - 24 * 3600e3;
+  fs.promises.readdir(tmp).then((names) => Promise.all(names
+    .filter((n) => n.startsWith('kona-') && path.resolve(tmp, n) !== path.resolve(current))
+    .map(async (n) => {
+      const p = path.join(tmp, n);
+      if ((await fs.promises.stat(p)).mtimeMs < cutoff) await fs.promises.rm(p, { recursive: true, force: true });
+    }).map((job) => job.catch(() => {})))) // locked or vanished: next run tries again
+    .catch(() => {});
+}
 
 // Language (N5): the UI language also applies to Chromium's pages (error, PDF, date) and to the
 // language sites receive. Must be set before the app is ready.
