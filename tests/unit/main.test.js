@@ -33,6 +33,7 @@ async function browser(opts = {}) {
     focus() { this.emit('focus'); }
     close() { this.closed = true; this.emit('closed'); }
     setAppDetails(d) { this.details = d; }
+    hookWindowMessage() {}
     setOverlayIcon(icon, text) { this.overlay = [icon, text]; }
     minimize() { this.minimized = true; }
     unmaximize() { this.maximized = false; }

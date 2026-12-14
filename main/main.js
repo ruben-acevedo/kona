@@ -200,6 +200,16 @@ function createWindow(opts = {}) {
       nodeIntegration: false,
     },
   });
+  if (process.platform === 'win32') {
+    // the bar is a drag region: Windows keeps its presses, the page never gets the mousedown. WM_PARENTNOTIFY still
+    // reports every left/right press with its point (client pixels); the UI keeps the ones that fell on a drag region
+    win.hookWindowMessage(0x0210, (wp, lp) => {
+      const m = wp.readUInt16LE(0);
+      if (m === 0x0201 || m === 0x0204) win.webContents.send('bar:ncdown', { x: lp.readInt16LE(0), y: lp.readInt16LE(2) });
+    });
+    // right click there: Kona's menu instead of the system one
+    win.on('system-context-menu', (e, p) => { e.preventDefault(); win.webContents.send('bar:menu', p); }); // p: client pixels (measured), not screen as documented
+  }
   if (appRec) {
     appWins.set(win, appRec.id);
     winPart.set(win, appRec.partition);
