@@ -755,9 +755,11 @@ function closeTab(id, { moved = false, force = false } = {}) {
     if (APP_MODE) { api?.close(); return; } // closing the app's page closes the window
     makeTab();
   }
-  if (activeId === id) activeId = (tabs[i] || tabs[i - 1]).id;
+  const wasActive = activeId === id;
+  if (wasActive) activeId = (tabs[i] || tabs[i - 1]).id;
   ensureWebview(active());
   render();
+  if (wasActive) focusIfBlank(); // the tab left behind takes the keyboard, as on a tab switch (AD5)
   if ($('#overview').classList.contains('show')) buildOverview();
 }
 
@@ -794,7 +796,8 @@ function focusAddress() {
 function focusPage(t) {
   if (document.activeElement?.tagName === 'WEBVIEW') document.activeElement.blur();
   setTimeout(() => {
-    if (t?.id !== activeId || !t.wv || ![document.body, t.wv].includes(document.activeElement)) return; // switched again, or the user is somewhere else by now
+    const a = document.activeElement; // a closed tab's button (its X) still holds focus while the tab slides out
+    if (t?.id !== activeId || !t.wv || !(a === document.body || a === t.wv || a?.closest('.leaving'))) return; // switched again, or the user is somewhere else by now
     t.wv.blur(); t.wv.focus();
   }, 150);
 }
