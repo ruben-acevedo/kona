@@ -45,8 +45,10 @@ if (version !== pkg.version) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000);
     }
   }
-  sh('gh', ['pr', 'merge', rel, '--merge', '--delete-branch'], { stdio: 'inherit' });
+  // GitHub deletes the merged branch itself; gh's --delete-branch then fails with 404 and stops the release
+  sh('gh', ['pr', 'merge', rel, '--merge'], { stdio: 'inherit' });
   sh('git', ['checkout', '-q', 'main']);
+  sh('git', ['branch', '-D', rel]);
   sh('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { stdio: 'inherit' });
   if (JSON.parse(fs.readFileSync(PKG, 'utf8')).version !== version) fail(`main doesn't have ${version} after the merge.`);
 }
