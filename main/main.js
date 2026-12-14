@@ -114,6 +114,10 @@ app.on('second-instance', (_e, argv) => {
 // Smooth scrolling on pages, as on macOS
 app.commandLine.appendSwitch('enable-smooth-scrolling');
 
+// Windows: after Alt+Tab away from a fullscreen video, the occluded window sometimes never repaints its
+// <webview> again (audio plays, picture frozen until a resize). Not tracking occlusion keeps it painting.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
 // Dark mode by default; the UI adjusts later to the saved preference.
 // KONA_THEME=light|dark|system forces a theme (useful for screenshots).
 nativeTheme.themeSource = process.env.KONA_THEME || 'dark';
