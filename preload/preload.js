@@ -7,7 +7,7 @@ const CHANNELS = ['win:state', 'win:shown', 'tab:open', 'shortcut', 'ext:confirm
   'share:pick', 'share:sources', 'share:started', 'share:ended', 'tab:adopt', 'tab:drag-over', 'tab:drag-cancel', 'hide:picked', 'hide:done', 'hide:undo', 'price:open', 'win:promote', 'media:list',
   'session:restore-tabs', 'tab:crashed', 'tab:responsive',
   'af:suggest', 'af:suggest-hide', 'af:offer-save', 'af:changed', 'tab:select', 'safe:blocked', 'safe:download-blocked',
-  'win:identity', 'dns:changed'];
+  'win:identity', 'dns:changed', 'bar:ncdown', 'bar:menu'];
 
 contextBridge.exposeInMainWorld('kona', {
   platform: process.platform,

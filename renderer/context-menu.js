@@ -3,7 +3,7 @@
 // ("ctx:page" notice from the main process, with what's under the mouse) and the UI itself:
 // address bar, tabs, new tab favorites and text fields. Keyboard: ↑/↓, Enter, Esc.
 
-const ctx = { items: [], sel: -1, open: false, restore: null };
+const ctx = { items: [], sel: -1, open: false, restore: null, select: null };
 const menuEl = $('#ctx-menu');
 
 /* ───────────── Dictionary card (like Kindle's) ─────────────
@@ -78,11 +78,13 @@ dictEl.addEventListener('contextmenu', (e) => e.preventDefault());
 /** Where the menu starts on one axis: at the click, else on the other side of it, else sliding just enough to fit. */
 const fitMenu = (at, size, room) => (at + size + 8 <= room ? at : at - size >= 8 ? at - size : Math.max(8, room - size - 8));
 
-function showMenu(items, x, y, restore = null) {
+function showMenu(items, x, y, restore = null, minWidth = 0) {
   // separators only between groups (no doubles, none at the ends)
   const list = items.filter((it, i, a) => it !== '-' || (i > 0 && a[i - 1] !== '-' && i < a.length - 1));
   if (!list.length) return;
   ctx.items = list;
+  ctx.select = null;
+  menuEl.style.minWidth = minWidth ? `${minWidth}px` : '';
   ctx.sel = -1;
   ctx.restore = restore;
   menuEl.innerHTML = list.map((it, i) => (it === '-'
@@ -159,8 +161,33 @@ menuEl.addEventListener('keydown', (e) => {
   e.preventDefault();
   e.stopPropagation();
 });
+/* <select>: its list opens as this glass menu, not the system's opaque one */
+function openSelect(sel) {
+  const r = sel.getBoundingClientRect();
+  showMenu([...sel.options].map((o) => ({ label: o.text, checked: o.selected, disabled: o.disabled, run: () => {
+    sel.focus();
+    if (o.selected) return;
+    sel.value = o.value;
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  } })), r.left, r.bottom + 4, () => sel.focus(), r.width);
+  ctx.select = sel;
+}
+// registered before the close-on-click-outside below: a second press on the same select closes its list
+document.addEventListener('mousedown', (e) => {
+  const sel = e.button === 0 && e.target.closest('select');
+  if (!sel || sel.disabled) return;
+  e.preventDefault();
+  if (ctx.open && ctx.select === sel) closeMenu(); else { closeMenu(); openSelect(sel); }
+}, true);
+document.addEventListener('keydown', (e) => {
+  const sel = e.target.closest?.('select');
+  if (!sel || !(e.key === 'Enter' || e.key === ' ' || e.key === 'F4' || (e.altKey && /^Arrow(Up|Down)$/.test(e.key)))) return;
+  e.preventDefault();
+  openSelect(sel);
+}, true);
 // Closes on a click outside (in the UI or a page), on scroll, resize or when the window loses focus
-document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict')) closeMenu(); }, true);
+document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict') && !(ctx.select && e.target.closest('select') === ctx.select)) closeMenu(); }, true);
 document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict')) closeMenu(); }, { capture: true, passive: true });
 addEventListener('resize', () => closeMenu());
 api?.on('page:mousedown', () => closeMenu());

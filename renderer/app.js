@@ -1661,6 +1661,35 @@ function overviewKey(e) {
 api?.on('page:mousedown', () => {
   if (document.body.classList.contains('sidebar-open')) toggleSidebar(false);
 });
+// A press on the empty bar (a window drag region: the DOM never sees it, the main process reports every press):
+// like any click outside, it closes menus and pop-ups, then the address leaves editing (after the menu, which gives the focus back)
+function inDragRegion(el) {
+  for (; el; el = el.parentElement) {
+    const r = getComputedStyle(el).getPropertyValue('app-region');
+    if (r === 'drag' || r === 'no-drag') return r === 'drag';
+  }
+  return false;
+}
+api?.on('bar:ncdown', ({ x, y }) => {
+  const el = document.elementFromPoint(x / devicePixelRatio, y / devicePixelRatio);
+  if (!inDragRegion(el)) return; // the DOM got this one itself
+  el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  if (document.activeElement?.closest('#toolbar')) document.activeElement.blur();
+});
+// right click there: the window's own menu, as Kona glass instead of the system's
+api?.on('bar:menu', ({ x, y }) => {
+  const max = wasMaximized === true;
+  showMenu([
+    { label: tl('New tab'), key: 'Ctrl+T', run: () => newTab() },
+    { label: tl('New window'), key: 'Ctrl+N', run: () => api?.newWindow() },
+    { label: tl('Reopen closed tab'), key: 'Ctrl+Shift+T', run: () => reopenClosedTab(), disabled: !closedTabs.length },
+    '-',
+    { label: tl('Minimize'), run: () => api?.minimize() },
+    { label: max ? tl('Restore') : tl('Maximize'), run: () => api?.maximize() },
+    '-',
+    { label: tl('Close'), key: 'Alt+F4', run: () => api?.close() },
+  ], x / devicePixelRatio, y / devicePixelRatio);
+});
 
 // app window (N11): no address bar, tabs, sidebar, favorites or groups
 const APP_BLOCKED = new Set(['l', 'd', 'h', 'j', '\\', '|', 'tab', 'pageup', 'pagedown']);

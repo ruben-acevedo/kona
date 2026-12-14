@@ -565,7 +565,6 @@ body.ready.booting #start { animation: fade .8s var(--ease) both; }
 }
 .sheet.show { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
 .sheet.small { width: 380px; }
-:root[data-theme="dark"] .sheet { background: rgba(44, 44, 48, 0.9); }
 
 .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 20px 18px 12px 22px; }
 .sheet-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
