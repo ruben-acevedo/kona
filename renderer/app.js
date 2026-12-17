@@ -708,7 +708,10 @@ function activate(id) {
     active()?.wv?.executeJavaScript('document.fullscreenElement && document.exitFullscreen()').catch(() => {});
     refocusAfterFullscreen = true; // the window leaves fullscreen a moment later and hands focus back to the old page
   }
+  const leaving = id !== activeId;
   activeId = id;
+  // the highlight bar and card belong to the page they were opened on (after activeId: the card hands focus to the new page)
+  if (leaving && typeof closeNoteBar !== 'undefined') { closeNoteBar(); closeNoteCard(); }
   mru = [id, ...mru.filter((x) => x !== id)].slice(0, 12);
   ensureWebview(active());
   render();
@@ -756,7 +759,10 @@ function closeTab(id, { moved = false, force = false } = {}) {
     makeTab();
   }
   const wasActive = activeId === id;
-  if (wasActive) activeId = (tabs[i] || tabs[i - 1]).id;
+  if (wasActive) {
+    activeId = (tabs[i] || tabs[i - 1]).id;
+    if (typeof closeNoteBar !== 'undefined') { closeNoteBar(); closeNoteCard(); } // as in activate()
+  }
   ensureWebview(active());
   render();
   if (wasActive) focusIfBlank(); // the tab left behind takes the keyboard, as on a tab switch (AD5)
