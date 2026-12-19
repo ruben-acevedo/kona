@@ -30,6 +30,7 @@
   --top-h: calc(var(--toolbar-h) + var(--info-h));
   --sidebar-w: 260px;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --bar-fade: .26s cubic-bezier(.22, .61, .36, 1); /* the toolbar's color, its icons and its text: one fade for all */
 }
 :root[data-theme="dark"], #start.tone-dark, #toolbar.tone-dark {
   --acrylic: rgba(28, 28, 31, 0.5);
@@ -84,7 +85,7 @@ webview:focus-visible, .tab .addr input:focus-visible, #fb-input:focus-visible {
   position: fixed; inset: 0 0 auto 0; height: var(--toolbar-h); color: var(--text);
   display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px;
   z-index: 30; -webkit-app-region: drag;
-  transition: color .35s var(--ease); /* the icons and text fade with the bar's color */
+  transition: color var(--bar-fade); /* the icons and text fade with the bar's color */
 }
 /* Acrylic: ONE blur layer for the whole bar (tone + subtle grain).
    On site tabs there's nothing behind the bar to blur: it turns solid and the blur goes off. */
@@ -102,7 +103,7 @@ body.on-web #toolbar::before, body.ov-open #toolbar::before { background-color: 
 body.on-web:not(.ov-open) #toolbar.site-tint::before { background-color: transparent; background-image: none; box-shadow: none; }
 #bar-skin { position: fixed; inset: 0 0 auto 0; height: var(--toolbar-h); z-index: 29; pointer-events: none; }
 body:is(.win-fullscreen, .page-fullscreen, .ov-open) #bar-skin { display: none; }
-#bar-skin { opacity: 0; transition: background-color .45s cubic-bezier(.25, .1, .25, 1), opacity .35s var(--ease); }
+#bar-skin { opacity: 0; transition: background-color var(--bar-fade), opacity var(--bar-fade); }
 #bar-skin.in { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #bar-skin { transition: none; } }
 /* New tab: no bar at all, its buttons and tabs float over the wallpaper as glass of their own */
@@ -110,6 +111,7 @@ body.on-start:not(.ov-open):not(.private) #toolbar::before { background-color: t
 body.on-start:not(.ov-open):not(.private) #toolbar .glass, body.on-start:not(.ov-open):not(.private) #toolbar .tab.active { background: var(--glass); backdrop-filter: blur(24px) saturate(180%); }
 /* Inside the bar the glass already comes from the acrylic: no double blur on the buttons and the active tab */
 #toolbar .glass, #toolbar .tab.active { backdrop-filter: none; }
+#toolbar .tb { transition: color var(--bar-fade), background .15s, opacity .15s, transform .15s var(--ease); }
 #toolbar button, #toolbar input, #tabs .tab { -webkit-app-region: no-drag; }
 
 .group { display: flex; align-items: center; height: 36px; padding: 0 3px; border-radius: 999px; flex: none; }

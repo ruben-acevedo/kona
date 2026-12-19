@@ -644,14 +644,14 @@ function ensureWebview(t) {
     t.blockedPopups = null; // and so do blocked pop-ups
     t.siteRulesLoaded = null; // the new page already comes with the site settings chosen now
     t.appState = null; // "Install app": checked again when the page loads
-    t.tint = null; // the new page reports its own color (preload/page-tint.js)
+    t.tintSeen = null; t.tint = null; // the new page reports its own color (preload/page-tint.js)
     t.url = viewSource(e.url); t.favicon = null; sync(); render();
     if (!t.url.startsWith('view-source:')) browseHistory.addVisit(e.url, t.title);
     if (t.pinned) library.pinnedNavigated(t);
   });
   // pinned tab: the main process opens links to other sites in a new tab
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
-  on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); } });
+  on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); resampleBar(t); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
   on('page-favicon-updated', (e) => { t.favicon = e.favicons?.[0] || null; rememberPageIcon(t.url, t.favicon); render(); });
   performance.mark('kona:webview-create');
@@ -1141,14 +1141,29 @@ function paintBar(color) {
 
 /** Site tabs: the bar disappears into the page, the way Safari does it. The page tells what is under the bar
  *  (preload/page-tint.js): content scrolling by comes with its background color, from the DOM, at no cost; a pinned
- *  header or the page's top holds still, so one capture of a few rows gives its color, whatever paints it. */
+ *  header or the page's top holds still, so one capture of a few rows gives its color, whatever paints it. The bar
+ *  doesn't wait for that capture: it goes at once to the color those pixels had last time, or to the one the page's CSS
+ *  adds up to (`look`), and the capture only confirms it. */
 function onPageTint(t, r) {
   if (!r || typeof r.color !== 'string' || !CSS.supports('color', r.color)) return;
-  t.tint = { kind: r.kind === 'sample' ? 'sample' : 'color', color: r.color };
+  t.tint = { kind: r.kind === 'sample' ? 'sample' : 'color', color: r.color, key: `${r.key}|${r.color}|${r.look}` };
   clearTimeout(t.tintTimer);
+  if (t.tint.kind === 'color') { setBarColor(t, r.color); return; }
+  const now = t.tintSeen?.get(t.tint.key) || (typeof r.look === 'string' && CSS.supports('color', r.look) ? r.look : null);
   // a header that just slid in, or the page settling at its top: one capture once it holds still
-  if (t.tint.kind === 'sample') t.tintTimer = setTimeout(() => sampleBar(t), 180);
-  else setBarColor(t, r.color);
+  const settle = () => { t.tintTimer = setTimeout(() => sampleBar(t, true), 180); };
+  // a page still coming up may be white for an instant before its styles arrive: a color the site
+  // chose only has to last a little, but white waits for the pixels, or a dark site would flash white in the bar
+  if (t.loading || !t.tintSeen) {
+    if (now && luminance(cssToHex(now)) < 0.9) t.tintTimer = setTimeout(() => { setBarColor(t, now); settle(); }, 60);
+    else settle();
+  } else if (now) { setBarColor(t, now); settle(); }
+  else t.tintTimer = setTimeout(() => { sampleBar(t, true); settle(); }, 34); // only pixels can tell: as soon as this frame is on screen
+}
+/** Another page within the same document (a site that swaps its content): its top may look different under the same CSS. */
+function resampleBar(t) {
+  t.tintSeen?.clear();
+  for (const ms of [300, 1000]) setTimeout(() => { if (t.wv && t.tint?.kind === 'sample') sampleBar(t); }, ms);
 }
 function setBarColor(t, color) {
   const hex = cssToHex(color);
@@ -1184,10 +1199,11 @@ function dominantColor(px) {
   return `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`;
 }
 /** One capture of the page's top rows, turned into the color covering most of them (also tells whether the page
- *  has painted, for revealPage). */
-async function sampleBar(t) {
-  if (t.sampling) return false;
+ *  has painted, for revealPage). `must`: if a capture is already under way, another follows it. */
+async function sampleBar(t, must = false) {
+  if (t.sampling) { t.resample ||= must; return false; }
   t.sampling = true;
+  const asked = t.tint;
   try {
     // capturePage can stay unanswered (no frame comes while the window is minimized or hidden): give up after 600 ms
     const shot = await Promise.race([t.wv.capturePage({ x: 0, y: 0, width: t.wv.clientWidth, height: 4 }), new Promise((r) => setTimeout(r, 600))]);
@@ -1195,14 +1211,20 @@ async function sampleBar(t) {
     // the color only follows the page's word: nothing yet (not painted, or a page without it: PDF, view-source:)
     // means the plain bar; content scrolled under it meanwhile means its DOM color
     if (!t.tint) return true;
+    if (asked && t.tint !== asked) return true; // the top changed meanwhile: these pixels are of what was there before
     if (t.tint.kind !== 'sample') { setBarColor(t, t.tint.color); return true; }
     // NativeImage bitmaps need Buffer, which this context doesn't have: the pixels come through a canvas
     const pic = new Image(); pic.src = shot.toDataURL(); await pic.decode();
     const cv = document.createElement('canvas'); cv.width = pic.naturalWidth; cv.height = pic.naturalHeight;
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(pic, 0, 0);
-    setBarColor(t, dominantColor(cx.getImageData(0, 0, cv.width, cv.height).data));
+    if (!t.tint || (asked && t.tint !== asked)) return true;
+    const color = dominantColor(cx.getImageData(0, 0, cv.width, cv.height).data);
+    if (t.tint.kind === 'sample') { (t.tintSeen ||= new Map()).set(t.tint.key, color); setBarColor(t, color); }
     return true;
-  } catch { return false; /* page not ready */ } finally { t.sampling = false; }
+  } catch { return false; /* page not ready */ } finally {
+    t.sampling = false;
+    if (t.resample) { t.resample = false; sampleBar(t); }
+  }
 }
 // While a page loads at its top, its first paints change the edge: sample a few times a second until it stops
 // loading. Pages without the preload's report (pdf, view-source:) are sampled the same way.
