@@ -1,6 +1,6 @@
 // The dictionary card (like Kindle's) on a right click on selected words, against the real Wiktionary and Wikipedia.
 // Then its font page ("Identify font"), against local pages only.
-// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone.
+// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
 require('../../main/main.js');
@@ -93,6 +93,16 @@ public static class Ears {
   for (let i = 0; i < 150 && !/READY/.test(out); i++) await sleep(100);
   return { get said() { return out.split(/\r?\n/).filter((l) => l.startsWith('LIVE')); }, stop() { ps.kill(); fs.rmSync(file, { force: true }); } };
 }
+/** A one-page PDF with real text in Times. */
+function pdf() {
+  const text = `BT /F1 28 Tf 72 780 Td 36 TL ${Array.from({ length: 20 }, (_, i) => `(Serendipity words on line ${i}) Tj T*`).join(' ')} ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>'];
+  let out = '%PDF-1.4\n'; const at = objs.map((o, i) => { const start = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return start; });
+  const end = out.length;
+  return `${out}xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${end}\n%%EOF`;
+}
 let hits = 0;
 const server = http.createServer((req, res) => {
   hits++;
@@ -100,6 +110,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store'); // anything the reading asked for again would reach the server
   if (req.url === '/sheet.css') { res.writeHead(200, { 'Content-Type': 'text/css' }); res.end('#sys { color: #222; }'); return; }
   if (req.url.startsWith('/font-') && face) { res.writeHead(200, { 'Content-Type': 'font/ttf' }); res.end(typeof face === 'function' ? face() : face); return; }
+  if (req.url === '/a.pdf') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); res.end(pdf()); return; }
   res.writeHead(200, { 'Content-Type': 'text/html' }); 
   const port = server.address().port, sites = [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`];
   res.end(req.url === '/fonts' ? FONTS : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : PAGE);
@@ -376,6 +387,83 @@ app.whenReady().then(async () => {
       mouse(guest, 600, 30); await sleep(250); await pickWord(); await sleep(700); check('a new selection shows the bar again', await bar()); mouse(guest, 600, 30); await sleep(300);
     }
 
+    /* ───────────── The failure and “See why” ───────────── */
+    async function whyPart() {
+      const WHY = /^https:\/\/github\.com\/ruben-acevedo\/kona\/blob\/main\/docs\/FONTS\.md#why-it-can-fail$/; // that the section exists: tests/unit/dom/panels.js
+      /** Text that goes away with the menu open. */
+      const fail = async (sel = '#sys') => { await rightClick(sel); await guest.executeJavaScript(`document.querySelector('${sel}').remove(); 0`); return choose(); };
+      /** Clicks the card's button with the mouse: what was heard, and what is different in the tabs. */
+      const press = async () => {
+        const here = await js('active().id'), p = await js(`(() => { const r = dictEl.querySelector('.cd-page.on .cd-more').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+        await js('window.__before = tabs.map((t) => t.id); window.__sfxLog = []; settings.sounds = true; 0');
+        wc.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x), y: Math.round(p.y) }); await sleep(80); mouse(wc, p.x, p.y); await sleep(600);
+        const got = await js(`(() => { settings.sounds = false; const fresh = tabs.filter((t) => !__before.includes(t.id)); return { heard: __sfxLog, fresh: fresh.map((t) => t.url), next: tabs.indexOf(fresh[0]) - tabs.indexOf(active()), stays: active().id === ${JSON.stringify(here)}, menu: ctx.open, card: dictEl.classList.contains('show') }; })()`);
+        await js(`tabs.filter((t) => !__before.includes(t.id)).forEach((t) => closeTab(t.id)); 0`); await sleep(500);
+        return got;
+      };
+      await open(base); await lookUp('#w2');
+      const article = await press();
+      await open(`${base}fonts`); is('text that is gone shows the failure', await fail(), [FAIL]);
+      check('with “See why”, also told to a screen reader', (await js(`dictEl.querySelector('.cd-page.on .cd-more')?.textContent`)) === 'See why' && /identify this font\s+See why/.test(await js('dictSay.textContent')), await js('dictSay.textContent'));
+      await shot('why'); const why = await press();
+      check('“See why” opens the failures section in a background tab', why.fresh.length === 1 && WHY.test(why.fresh[0]) && why.stays && why.next === 1, why);
+      check('and closes the menu and the card', !why.menu && !why.card, why);
+      const same = ({ fresh, ...rest }) => JSON.stringify(rest);
+      check('just like “Open article”, sounds included', /wikipedia/.test(article.fresh[0]) && same(why) === same(article) && `${why.heard}` === 'tick,select,tabOpen', [why, article]);
+
+      // a part of the page closed to scripts (the layer of “Select text in image” is one)
+      await open(`${base}fonts`);
+      const shut = await guest.executeJavaScript(`(() => { const h = document.createElement('div'); document.body.prepend(h); const r = h.attachShadow({ mode: 'closed' }); r.innerHTML = '<span style="font:20px Georgia">Closed words here</span>'; const b = r.firstChild.getBoundingClientRect(); return { x: b.x + 30, y: b.y + b.height / 2 }; })()`);
+      for (const clickCount of [1, 2]) for (const type of ['mouseDown', 'mouseUp']) guest.sendInputEvent({ type, x: Math.round(shut.x), y: Math.round(shut.y), button: 'left', clickCount });
+      await sleep(400); mouse(guest, shut.x, shut.y, 'right'); await sleep(450);
+      is('text in a closed shadow tree shows the failure', await choose(), [FAIL]); await esc();
+
+      // a PDF: alone in the tab, and inside a page. Only the protocol's mouse selects in the viewer
+      for (const inside of [false, true]) {
+        await open(inside ? `${base}fonts` : `${base}a.pdf`);
+        if (inside) await guest.executeJavaScript(`document.body.innerHTML = '<p>Words around</p><iframe src="/a.pdf" width="900" height="500"></iframe>'; scrollTo(0, 0); 0`);
+        await sleep(4000);
+        const [x, y] = inside ? [600, 410] : [Math.round(await js('active().wv.getBoundingClientRect().width / 2')), 250];
+        const send = async (type, dx, dy, button = 'left', buttons = 0) => { await spy.real('Input.dispatchMouseEvent', { type, x: x + dx, y: y + dy, button, buttons, clickCount: type === 'mouseMoved' ? 0 : 1 }); };
+        let text = ''; const told = (_e, p) => { text = p.selectionText; }; guest.on('context-menu', told);
+        guest.debugger.attach('1.3');
+        await send('mousePressed', -130, -60); for (let k = 0; k <= 10; k++) { await send('mouseMoved', -130 + k * 26, -60 + k * 12, 'left', 1); await sleep(20); } await send('mouseReleased', 130, 60);
+        await sleep(400); await send('mousePressed', 0, 0, 'right'); await send('mouseReleased', 0, 0, 'right'); guest.debugger.detach(); await sleep(700);
+        guest.off('context-menu', told);
+        const got = await choose();
+        check(`selected text in a PDF${inside ? ' inside a page' : ''} shows the failure`, /words on line/.test(text) && `${got}` === FAIL && tidy(), { text, got }); await shot(`why-pdf${inside ? '-inside' : ''}`);
+        check('with “See why”', WHY.test((await press()).fresh[0]));
+      }
+
+      // looks: themes, languages, little room
+      const theme = await js('settings.theme');
+      for (const t of ['light', 'dark']) { await js(`settings.theme = '${t}'; applyTheme(true); 0`); await open(`${base}fonts`); await fail(); check(`${t}: nothing painted over the glass`, await clear()); await shot(`why-${t}`); await esc(); }
+      await js(`settings.theme = ${JSON.stringify(theme)}; applyTheme(true); 0`);
+      for (const [lang, want] of [['pt-BR', ['Não foi possível identificar esta fonte', 'Ver por quê']], ['es', ['No se pudo identificar esta fuente', 'Ver por qué']]]) {
+        await js(`setLanguage('${lang}'); 0`); await sleep(400); await open(`${base}fonts`); const [said] = await fail();
+        is(`the failure in ${lang}`, [said, await js(`dictEl.querySelector('.cd-page.on .cd-more').textContent`)], want); await shot(`why-${lang}`); await esc();
+      }
+      await js(`setLanguage('en'); 0`); await sleep(300);
+      const narrow = async (w, h) => { win.unmaximize(); win.setMinimumSize(300, 200); win.setContentSize(w, h); await sleep(700); };
+      await open(`${base}fonts`); await narrow(760, 285);
+      is('in a low window too', await fail('#web'), [FAIL]); const c = await cardBox(), [w, h] = await js('[innerWidth, innerHeight]');
+      check('whole, with the button', c[0] >= 0 && c[1] >= 0 && c[2] <= w && c[3] <= h && await js(`(() => { const b = dictEl.querySelector('.cd-page.on .cd-more').getBoundingClientRect(), v = viewEl.getBoundingClientRect(); return b.width > 0 && b.right <= v.right && b.bottom <= v.bottom + 1; })()`), [c, w, h]); await shot('why-low'); await esc();
+      win.maximize(); await sleep(900);
+      await js(`window.__errors = window.__errors.replaceAll('ResizeObserver loop completed with undelivered notifications. | ', ''); 0`);
+
+      // no internet: every request of the tab and of the interface is refused
+      await open(`${base}fonts`); const nets = [...new Set([guest.session, session.defaultSession])];
+      await Promise.all(nets.map(async (n) => { await n.setProxy({ proxyRules: 'http://127.0.0.1:1', proxyBypassRules: '<-loopback>' }); await n.closeAllConnections(); })); // a proxy that isn't there: the network emulation lets pages through
+      const cut = await guest.executeJavaScript(`fetch('/text', { cache: 'no-store' }).then(() => false, () => true)`);
+      is('without internet, a font is still read', [cut, ...(await fontOf('#sys'))], [true, 'Georgia', 'Semibold 600', '20 px']);
+      is('and the failure and the button still show', [...(await fail()), await js(`dictEl.querySelector('.cd-page.on .cd-more').checkVisibility()`)], [FAIL, true]);
+      const off = await press(); check('“See why” still opens its tab', off.fresh.length === 1 && WHY.test(off.fresh[0]) && off.stays, off);
+      await Promise.all(nets.map((n) => n.setProxy({ mode: 'system' }))); await sleep(300);
+      await open(base); // where the next part starts
+    }
+
+    if (ONLY === 'why') await whyPart();
+    else {
     if (ONLY !== 'tabs') {
     await open(`${base}fonts`);
     // the item
@@ -600,6 +688,7 @@ app.whenReady().then(async () => {
     }
 
     await tabsPart();
+    if (!ONLY) await whyPart();
     if (ONLY !== 'tabs') {
     // little room
     const calm = await js('window.__errors'); check('no page errors up to here', !calm, calm);
@@ -655,6 +744,7 @@ app.whenReady().then(async () => {
     await open(`${base}fonts`); await sleep(1000); count(guest.session); hits = 0; sent = [];
     is('works in a private window', [await js('library.isPrivate()'), ...(await fontOf('#web'))], [true, 'Inter', '650', '18.3 px']);
     check('without any request', !hits && !sent.length, sent);
+    }
     }
     const err = await js("window.__errors || ''");
     check('no page errors', !err, err);

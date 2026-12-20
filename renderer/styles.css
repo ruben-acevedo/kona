@@ -1221,6 +1221,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .cf-cols div:first-child { padding-left: 0; border: 0; }
 .cf-cols dt { font-size: 11px; color: var(--text-2); }
 .cf-cols dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.cf-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
 
 /* ───────────── Find in page ───────────── */
 #find-bar {

@@ -959,4 +959,5 @@
   "Definition": "Definición",
   "{tab} tab": "Pestaña {tab}",
   "Couldn’t identify this font": "No se pudo identificar esta fuente",
+  "See why": "Ver por qué",
 });

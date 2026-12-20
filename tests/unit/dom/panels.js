@@ -1,4 +1,7 @@
 'use strict';
+// the section on failures of the page "See why" opens, by the anchor GitHub gives its heading
+const [, FAILURES] = require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').match(/^## (.*\bfail\b.*)$/m);
+const SEE_WHY = `https://github.com/ruben-acevedo/kona/blob/main/docs/FONTS.md#${FAILURES.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')}`;
 module.exports = [
   ['Page menus show actions appropriate to the clicked content and dispatch spelling replacements', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId();
@@ -22,13 +25,15 @@ module.exports = [
     const kept=await choose({name:'Other',weight:400,size:10}); // read once per menu
     await open({}); const plain=await choose({name:'Inter',weight:650,size:13.333});
     await open({}); const failed=await choose(null);
+    const here=active(), count=tabs.length; dictEl.querySelector('.on .cd-more').click(); // "See why"
+    const why=[dictEl.querySelector('.on .cd-more').textContent,tabs[tabs.indexOf(here)+1].url,tabs.length-count,active()===here,ctx.open]; closeTab(tabs[tabs.indexOf(here)+1].id);
     closeMenu(); const closed=text();
     await open({}); let late; defaults.ctxDo=new Promise(r=>{late=r;});
     runItem(ctx.items.findIndex(x=>x.label==='Identify font')); await tick(); closeMenu(); await open({});
     late({name:'Late',weight:400,size:16}); await tick(); const dropped=text();
     closeMenu(); delete defaults.ctxDo;
-    return [field,none,below,asked,named,stays,kept[0],plain,failed,closed,dropped];
-  },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,'<b>Inter</b>',['Inter','650','13.3 px'],['Couldn’t identify this font'],null,null]],
+    return [field,none,below,asked,named,stays,kept[0],plain,failed,why,closed,dropped];
+  },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,'<b>Inter</b>',['Inter','650','13.3 px'],['Couldn’t identify this font'],['See why',SEE_WHY,1,true,false],null,null]],
   ['The card has tabs when there is a definition, ends on the last one chosen, and the highlight bar stays away', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};

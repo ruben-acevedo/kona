@@ -112,7 +112,7 @@ function placeCard(stay) {
    The weight names are the fonts' own, in English in every language. */
 const WEIGHTS = { 100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black' };
 function fontHtml(f) {
-  if (!f) return `<div class="cf-fail">${escapeHtml(tl('Couldn’t identify this font'))}</div>`;
+  if (!f) return `<div class="cf-none"><span class="cf-fail">${escapeHtml(tl('Couldn’t identify this font'))}</span><button class="cd-more" data-url="${REPO_URL}/blob/main/docs/FONTS.md#why-it-can-fail">${escapeHtml(tl('See why'))}</button></div>`;
   const cols = [[tl('Font'), f.name], [tl('Weight'), `${WEIGHTS[f.weight] || ''} ${f.weight}`.trim()], [tl('Size'), `${+f.size.toFixed(1)} px`]];
   return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
 }
