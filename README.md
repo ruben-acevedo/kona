@@ -44,6 +44,11 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
 - **Pages load with far less data:** opening 10 popular sites took 22 MB in Kona, against 61 MB in Chrome and 37 MB in Edge.
 - **On from the start.** If a site breaks, allow ads on it from the padlock.
 
+<p align="center">
+  <img src="assets/screenshots/adblock-vs-chrome.png" alt="The same Allrecipes page, split down the middle: clean in Kona on the left, full of ads in Chrome on the right" /><br />
+  <sub>allrecipes.com, the same recipe opened in each browser with a new profile, December 2026.</sub>
+</p>
+
 ## Meet the smartest search bar
 
 - **Faster results, right in the bar:** Wikipedia summaries with a picture, the weather, conversions and flights show up as you type, before you press Enter.
