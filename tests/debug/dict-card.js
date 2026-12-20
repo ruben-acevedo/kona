@@ -46,9 +46,27 @@ body{margin:150px 60px 1500px;font:16px Arial} p{margin:0 0 26px} #cover{positio
 <p id="cover" style="font:900 16px Tahoma"><span id="covered">Text under a transparent layer</span></p>
 <p><span id="lines" style="font:500 16px Georgia;line-height:70px">First line of two<br>second line of two</span></p>
 <p><input id="field" value="Text inside a field" style="width:260px"></p>
-<p><iframe id="frame" srcdoc="<p style='font:20px Courier New'>Text in a frame of the page</p>" style="width:400px;height:80px"></iframe></p>
 <script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p>Other words <span id="sh" style="font:700 19px Tahoma">text in a shadow tree</span></p>';</script>
 </body></html>`;
+/* Text in iframes: every line of /text has its own font, so a point read a few pixels away tells another one. */
+const LINES = { l1: ['600 20px Georgia', 'Georgia', 'Semibold 600', '20 px'], l2: ['700 17px Verdana', 'Verdana', 'Bold 700', '17 px'], l3: ['900 16px Tahoma', 'Tahoma', 'Black 900', '16 px'],
+  l4: ['15px Courier New', 'Courier New', 'Regular 400', '15 px'], l5: ["650 18.25px 'Site brand'", 'Inter', '650', '18.3 px'], l6: ['500 14px Arial', 'Arial', 'Medium 500', '14 px'] };
+const TEXT = `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Site brand";src:url(/font-brand);font-weight:100 900} body{margin:6px 0 400px 10px} p{margin:0;line-height:24px;white-space:nowrap}</style></head><body>
+${Object.entries(LINES).map(([id, [font]]) => `<p><span id="${id}" style="font:${font};line-height:24px">Words of line ${id} in here</span></p>`).join('')}</body></html>`;
+const NEST = (src) => `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:8px 12px 300px;font:700 13px Impact} iframe{border:4px solid #888;padding:3px 9px;width:420px;height:130px}</style></head><body>
+<p id="own" style="margin:0 0 10px">Own words of the frame around</p><iframe name="in" src="${src}"></iframe></body></html>`;
+const FRAMES = (here, other) => `<!doctype html><html><head><meta charset="utf-8"><title>Frames</title><style>
+body{margin:300px 40px 900px;font:italic 400 16px 'Times New Roman'} iframe{display:block;width:520px;height:170px;border:7px solid #555;padding:13px 5px 3px 21px;margin:0 0 30px;box-sizing:content-box}</style></head><body>
+<p id="own">Words of the page itself</p>
+<iframe name="cross" src="${other}text"></iframe><iframe name="same" src="${here}text"></iframe>
+<iframe name="blank"></iframe><iframe name="bare" sandbox src="${other}text"></iframe>
+<div id="host"></div>
+<iframe name="turned" src="${other}text" style="transform:rotate(180deg) scale(.8)"></iframe>
+<iframe name="zoomed" src="${other}text" style="zoom:1.25"></iframe>
+<iframe name="sameInCross" src="${other}nest?${other}text"></iframe><iframe name="crossInSame" src="${here}nest?${other}text"></iframe>
+<iframe name="backInCross" src="${other}nest?${here}text"></iframe>
+<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<iframe name="shadow" src="${other}text" style="border:9px solid;padding:11px;width:500px;height:160px"></iframe><p>';
+const d = document.querySelector('[name=blank]').contentDocument; d.open(); d.write(${JSON.stringify(TEXT).replace(/<\//g, '<\\/')}); d.close();</script></body></html>`;
 /** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
 async function listen() {
   const file = path.join(os.tmpdir(), `kona-dict-${process.pid}.ps1`);
@@ -82,7 +100,9 @@ const server = http.createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store'); // anything the reading asked for again would reach the server
   if (req.url === '/sheet.css') { res.writeHead(200, { 'Content-Type': 'text/css' }); res.end('#sys { color: #222; }'); return; }
   if (req.url.startsWith('/font-') && face) { res.writeHead(200, { 'Content-Type': 'font/ttf' }); res.end(typeof face === 'function' ? face() : face); return; }
-  res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(req.url === '/fonts' ? FONTS : PAGE);
+  res.writeHead(200, { 'Content-Type': 'text/html' }); 
+  const port = server.address().port, sites = [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`];
+  res.end(req.url === '/fonts' ? FONTS : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : PAGE);
 });
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${JSON.stringify(detail)}`); };
@@ -155,7 +175,7 @@ app.whenReady().then(async () => {
       // every connection to the page, and every command, seen from outside
       const d = guest.debugger, real = { attach: d.attach, detach: d.detach, sendCommand: d.sendCommand };
       spy = { attach: 0, detach: 0, commands: 0, delay: 0 };
-      const mine = spy;
+      const mine = spy; spy.real = (m, p) => real.sendCommand.call(d, m, p);
       d.attach = (...x) => { mine.attach++; return real.attach.apply(d, x); };
       d.detach = (...x) => { mine.detach++; return real.detach.apply(d, x); };
       d.sendCommand = async (...x) => { mine.commands++; if (mine.delay) await sleep(mine.delay); return real.sendCommand.apply(d, x); };
@@ -252,11 +272,6 @@ app.whenReady().then(async () => {
     await guest.executeJavaScript('document.activeElement.blur(); getSelection().removeAllRanges(); 0');
     mouse(guest, 500, 60, 'right'); await sleep(450);
     check('no item without a selection', (await labels()).includes('Reload') && !(await labels()).includes('Identify font')); await esc();
-    const inFrame = await guest.executeJavaScript(`(() => { const f = document.querySelector('#frame'); const p = f.contentDocument.querySelector('p'); document.querySelector('#frame').scrollIntoView({ block: 'center' }); getSelection().selectAllChildren(document.querySelector('#sys')); f.contentWindow.getSelection().selectAllChildren(p); const b = f.getBoundingClientRect(); const q = p.getBoundingClientRect(); return { x: b.x + 2 + q.x + 60, y: b.y + 2 + q.y + q.height / 2 }; })()`);
-    await sleep(200); mouse(guest, inFrame.x, inFrame.y, 'right'); await sleep(450);
-    check('the click reached the iframe', (await labels()).includes('Identify font'));
-    is('text in an iframe (ticket 02) shows the failure, never another text’s font', await choose(), [FAIL]);
-    check('and disconnects', tidy(), spy); await shot('font-fail'); await esc();
 
     // zoom, scroll, a page that replaces DOM functions
     guest.setZoomFactor(1.5); await sleep(400);
@@ -269,6 +284,119 @@ app.whenReady().then(async () => {
     const sysAt = await guest.executeJavaScript(`(() => { const b = document.querySelector('#sys').getBoundingClientRect(); return { x: b.x + 60, y: b.y + b.height / 2 }; })()`);
     mouse(guest, sysAt.x, sysAt.y, 'right'); await sleep(450);
     is('a page that replaces DOM functions changes nothing', await choose(), ['Georgia', 'Semibold 600', '20 px']); await esc();
+    await open(`${base}fonts`);
+
+    // iframes. Simulated input doesn't reach one in another process: the protocol's does.
+    const PLACE = `const el = document.querySelector('[name=' + name + ']') || document.querySelector('#host').shadowRoot.querySelector('[name=' + name + ']');`;
+    const frameOf = (names) => names.reduce((f, name) => f.frames.find((c) => c.name === name), guest.mainFrame);
+    /** A point of an iframe's document in its parent's pixels, worked out apart from the app's way. */
+    const outOf = (names, p) => frameOf(names.slice(0, -1)).executeJavaScript(`((name, p) => { ${PLACE} const b = el.getBoundingClientRect(), s = getComputedStyle(el), k = b.width / el.offsetWidth;
+      const x = (el.clientLeft + parseFloat(s.paddingLeft) + p.x) * k, y = (el.clientTop + parseFloat(s.paddingTop) + p.y) * k; return name === 'turned' ? { x: b.right - x, y: b.bottom - y } : { x: b.left + x, y: b.top + y }; })(${JSON.stringify(names.at(-1))}, ${JSON.stringify(p)})`);
+    const press = async (p, button, clickCount = 1) => { // at a point in the page's pixels, as the protocol wants it
+      const lone = !guest.debugger.isAttached();
+      if (lone) guest.debugger.attach('1.3');
+      for (const type of ['mousePressed', 'mouseReleased']) await Promise.race([spy.real('Input.dispatchMouseEvent', { type, x: Math.round(p.x), y: Math.round(p.y), button, clickCount }), sleep(1500)]);
+      if (lone) guest.debugger.detach();
+      await sleep(button === 'right' ? 450 : 80);
+    };
+    const reveal = (name) => guest.executeJavaScript(`(() => { const name = ${JSON.stringify(name)}; ${PLACE} el.scrollIntoView({ block: 'center' }); })()`);
+    /** Selects everything in the iframe (and, as a trap, in the frames around it), then right clicks on a line. Returns the point in the page. */
+    const clickIn = async (names, line) => {
+      await reveal(names[0]);
+      for (let i = 0; i <= names.length; i++) await frameOf(names.slice(0, i)).executeJavaScript('getSelection().selectAllChildren(document.body); 0');
+      await sleep(250);
+      let p = await frameOf(names).executeJavaScript(`(() => { const b = document.querySelector(${JSON.stringify(line)}).getBoundingClientRect(); return { x: b.x + 50, y: b.y + b.height / 2 }; })()`);
+      for (let i = names.length; i > 0; i--) p = await outOf(names.slice(0, i), p);
+      await press(p, 'right');
+      return p;
+    };
+    const inFrame = async (name, names, line, want = LINES[line.slice(1)].slice(1)) => {
+      await clickIn(names, line); const reached = (await labels()).includes('Identify font'), got = await choose(); await esc();
+      check(name, reached && JSON.stringify(got) === JSON.stringify(want) && tidy(), got);
+    };
+    const openFrames = async () => { await open(`${base}frames`); await sleep(1500); };
+    await openFrames();
+    const pid = (...names) => frameOf(names).processId, home = pid();
+    check('the frames run where the test needs them', pid('cross') !== home && pid('same') === home && pid('sameInCross', 'in') === pid('sameInCross') && pid('sameInCross') !== home && pid('crossInSame') === home && pid('crossInSame', 'in') !== home && pid('backInCross', 'in') === home);
+    for (const line of Object.keys(LINES)) await inFrame(`iframe of another site, ${line}`, ['cross'], `#${line}`);
+    await inFrame('iframe of the same site', ['same'], '#l2');
+    await inFrame('iframe written by the page', ['blank'], '#l3');
+    await inFrame('iframe inside shadow DOM', ['shadow'], '#l3');
+    await inFrame('iframe upside down at 80%', ['turned'], '#l2');
+    await inFrame('iframe with CSS zoom', ['zoomed'], '#l4');
+    await inFrame('same site inside another site', ['sameInCross', 'in'], '#l2');
+    await inFrame('another site inside the same site', ['crossInSame', 'in'], '#l3');
+    await inFrame('the page’s site inside another site', ['backInCross', 'in'], '#l4');
+    await inFrame('the text around an inner iframe', ['sameInCross'], '#own', ['Impact', 'Bold 700', '13 px']);
+    // a sandbox without scripts: the line is selected by a triple click, at the place it has in the same document elsewhere
+    const line3 = await frameOf(['cross']).executeJavaScript(`(() => { const b = document.querySelector('#l3').getBoundingClientRect(); return { x: b.x + 50, y: b.y + b.height / 2 }; })()`);
+    await reveal('bare'); await sleep(250);
+    const barePoint = await outOf(['bare'], line3);
+    for (const n of [1, 2, 3]) await press(barePoint, 'left', n);
+    await press(barePoint, 'right');
+    is('sandboxed iframe, without scripts', await choose(), LINES.l3.slice(1)); await esc();
+    // the menu's own place
+    const spot = await clickIn(['cross'], '#l2'), corner = await js(`(() => { const r = active().wv.getBoundingClientRect(); return [r.left, r.top]; })()`), drawn = await menuBox();
+    check('the menu opens at a click inside an iframe', Math.abs(drawn[0] - corner[0] - spot.x) <= 2 && Math.min(Math.abs(drawn[1] - corner[1] - spot.y), Math.abs(drawn[3] - corner[1] - spot.y)) <= 2, { spot, corner, drawn });
+    await choose(); await shot('font-iframe'); await esc();
+    // scrolled inside and outside, then 150%
+    await frameOf(['cross']).executeJavaScript('scrollTo(6, 60); 0');
+    await frameOf(['sameInCross']).executeJavaScript('scrollTo(0, 25); 0'); await frameOf(['sameInCross', 'in']).executeJavaScript('scrollTo(0, 40); 0');
+    await reveal('sameInCross'); await sleep(200);
+    const rolled = [await guest.executeJavaScript('scrollY'), await frameOf(['cross']).executeJavaScript('scrollY'), await frameOf(['sameInCross', 'in']).executeJavaScript('scrollY')];
+    check('page and iframes are scrolled', rolled.every((v) => v > 0), rolled);
+    for (const zoom of [1, 1.5]) {
+      guest.setZoomFactor(zoom); await sleep(600);
+      await inFrame(`scrolled, at ${zoom * 100}%`, ['cross'], '#l5');
+      await inFrame(`nested and scrolled, at ${zoom * 100}%`, ['sameInCross', 'in'], '#l4');
+      await inFrame(`nested the other way, at ${zoom * 100}%`, ['crossInSame', 'in'], '#l2');
+      await inFrame(`same site, at ${zoom * 100}%`, ['same'], '#l3');
+      await inFrame(`turned, at ${zoom * 100}%`, ['turned'], '#l3');
+      await inFrame(`CSS zoom, at ${zoom * 100}%`, ['zoomed'], '#l2');
+    }
+    guest.setZoomFactor(1); await openFrames();
+    // DevTools
+    guest.openDevTools({ mode: 'detach', activate: false }); await sleep(2500);
+    await inFrame('iframe of another site with the DevTools open', ['cross'], '#l5');
+    await inFrame('nested iframe with the DevTools open', ['backInCross', 'in'], '#l3');
+    check('which stay open', guest.isDevToolsOpened() && tidy());
+    guest.closeDevTools(); await sleep(500);
+    // a connection that was already there stays, without ours to the iframe
+    guest.debugger.attach('1.3'); const left = []; guest.debugger.on('message', (_e, m, p) => { if (/^Target\./.test(m)) left.push(m); });
+    const attached = spy.attach; await clickIn(['cross'], '#l2');
+    is('works through a connection already there', await choose(), LINES.l2.slice(1)); await sleep(200);
+    check('which stays, without the iframe’s', guest.debugger.isAttached() && spy.attach === attached && left.filter((m) => m === 'Target.attachedToTarget').length === left.filter((m) => m === 'Target.detachedFromTarget').length, left);
+    guest.debugger.detach(); await esc();
+    // never another text: something over the iframe, another iframe in its place, the iframe gone
+    await clickIn(['cross'], '#l1');
+    await guest.executeJavaScript(`(() => { const i = document.createElement('i'); i.id = 'over'; i.style = 'position:fixed;inset:0'; document.body.append(i); })()`);
+    is('a layer of the page over the iframe: no font, not the page’s', await choose(), [FAIL]); await esc();
+    await guest.executeJavaScript(`document.querySelector('#over').remove(); 0`);
+    await clickIn(['cross'], '#l1');
+    await guest.executeJavaScript(`(() => { const [a, b] = ['cross', 'crossInSame'].map((n) => document.querySelector('[name=' + n + ']')), r = a.getBoundingClientRect(); b.style = 'position:fixed;margin:0;left:' + r.left + 'px;top:' + r.top + 'px'; })()`);
+    is('another iframe in its place: no font', await choose(), [FAIL]); await esc();
+    await openFrames(); await clickIn(['cross'], '#l1');
+    await guest.executeJavaScript(`document.querySelector('[name=cross]').remove(); 0`);
+    is('an iframe removed with the menu open shows the failure', await choose(), [FAIL]); check('and disconnects', tidy()); await esc();
+    // its border belongs to the page, whose selected text is the one asked about
+    await openFrames(); await guest.executeJavaScript(`getSelection().selectAllChildren(document.body); 0`);
+    const border = await guest.executeJavaScript(`(() => { const b = document.querySelector('[name=cross]').getBoundingClientRect(); return { x: b.x + 60, y: b.y + 3 }; })()`);
+    await press(border, 'right'); is('a click on the border of an iframe answers for the page’s text', await choose(), ['Times New Roman', 'Regular 400', '16 px']); await esc();
+    // a reading takes some 17 steps, 100 ms each here: without the removal it answers in time
+    await clickIn(['backInCross', 'in'], '#l1'); spy.delay = 100;
+    is('a slow reading still answers', await choose(), LINES.l1.slice(1)); spy.delay = 0; await esc();
+    for (const [wait, names] of [[250, ['cross']], [600, ['cross']], [1000, ['cross']], [500, ['same']], [1400, ['backInCross', 'in']]]) {
+      await openFrames(); await clickIn(names, '#l1'); spy.delay = 100;
+      const got = choose(6000); while (!guest.debugger.isAttached()) await sleep(10); await sleep(wait); const busyThen = guest.debugger.isAttached() && !(await shown()).length, done = spy.commands;
+      await guest.executeJavaScript(`document.querySelector('[name=${names[0]}]').remove(); 0`);
+      is(`an iframe removed halfway (${names.join(' > ')}, after ${done} commands) shows the failure`, [busyThen, ...(await got)], [true, FAIL]);
+      spy.delay = 0; await sleep(300); check('and disconnects', tidy(), { ...spy, real: 0 }); if (wait === 250) await shot('font-fail'); await esc();
+    }
+    // an iframe that never answers
+    await openFrames(); await clickIn(['cross'], '#l1');
+    frameOf(['cross']).executeJavaScript('setTimeout(() => { const t = Date.now(); while (Date.now() - t < 6000); }, 50); 0'); await sleep(200);
+    is('a frozen iframe shows the failure', await choose(5500), [FAIL]); check('and disconnects', tidy()); await esc(); await sleep(4500);
+    await openFrames(); await sleep(500); hits = 0; await inFrame('iframe, counting requests', ['cross'], '#l5'); check('without any request', !hits, hits);
     await open(`${base}fonts`);
 
     // DevTools

@@ -356,7 +356,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
 /* ── "Identify font": the reading, through the page's debugger ── */
 const FONTS = [{familyName:'Arial',glyphCount:14},{familyName:'YaHei',glyphCount:3}];
 /** A page whose debugger answers like Chromium's; `answers` replaces an answer (a function may throw or never end). */
-function fontPage(answers = {}, attached = false) {
+function fontPage(answers = {}, attached = false, frame = {parent:null,url:'https://a.com/'}) {
   const log = [];
   const all = {'Page.getFrameTree':{frameTree:{frame:{id:'F'}}},'Page.createIsolatedWorld':{executionContextId:7},
     'Runtime.evaluate':{result:{objectId:'T'}},'DOM.requestNode':{nodeId:3},
@@ -364,10 +364,12 @@ function fontPage(answers = {}, attached = false) {
   const dbg = {isAttached:()=>attached,
     attach:()=>{ if (attached) throw new Error('already attached'); attached = true; log.push('attach'); },
     detach:()=>{ if (!attached) throw new Error('not attached'); attached = false; log.push('detach'); },
-    sendCommand:async (m,p)=>{ if (!attached) throw new Error('detached'); log.push([m,p]); return typeof all[m]==='function' ? all[m]() : all[m] || {}; }};
-  const ipc = mockIpc(), wc = {getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg};
-  load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':load('main/features/font-info.js')}).registerContextMenu({});
+    sendCommand:async (m,p,s)=>{ if (!attached) throw new Error('detached'); log.push(s ? [m,p,s] : [m,p]); return typeof all[m]==='function' ? all[m](p,s) : all[m] || {}; }};
+  const ipc = mockIpc(), wc = new EventEmitter();
+  Object.assign(wc,{getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
+    './extensions':{contextItems:()=>[]},'./font-info':load('main/features/font-info.js')});
+  menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame});
   return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:()=>ipc.call('ctx:do',{},4,'font',{x:10,y:20})};
 }
 
@@ -375,7 +377,7 @@ test('Identify font answers the family that draws the most letters, its weight a
   const page = fontPage();
   assert.deepEqual(await page.read(),{name:'Arial',weight:600,size:17.5});
   assert.equal(page.connections(),'attach detach');
-  assert.ok(page.log.find(l=>l[0]==='Runtime.evaluate')[1].expression.endsWith('(5, 10)')); // without the zoom
+  assert.ok(page.log.find(l=>l[0]==='Runtime.evaluate')[1].expression.endsWith('(5, 10, "")')); // without the zoom
   // the files of one family count together
   const split = fontPage({'CSS.getPlatformFontsForNode':{fonts:[{familyName:'Arial',glyphCount:5},{familyName:'Noto',glyphCount:3},{familyName:'Noto',glyphCount:4}]}});
   assert.equal((await split.read()).name,'Noto');
@@ -418,4 +420,48 @@ test('Identify font leaves a debugger someone else attached, and two readings ta
   const page = fontPage();
   assert.deepEqual((await Promise.all([page.read(),page.read()])).map(f=>f?.name),['Arial','Arial']);
   assert.equal(page.connections(),'attach detach attach detach');
+});
+
+/** The same page with an iframe at the point, drawn turned upside down at half its size in (2,4)-(102,54). */
+function iframePage(answers = {}, attached = false, frame = {parent:{parent:null},url:'https://b.com/'}) {
+  const inner = (s,p) => s==='S' || p.contextId===8;
+  return fontPage({'Page.createIsolatedWorld':p=>({executionContextId:p.frameId==='F' ? 7 : 8}),
+    'Runtime.evaluate':(p,s)=>p.returnByValue ? {result:{value:[200,100]}} : {result:{objectId:inner(s,p) ? 'T' : 'I'}},
+    'DOM.describeNode':{node:{frameId:'K'}},
+    'DOM.getBoxModel':{model:{content:[102,54,2,54,2,4,102,4]}},'Target.getTargets':{targetInfos:[{targetId:'K'}]},'Target.attachToTarget':{sessionId:'S'},...answers},attached,frame);
+}
+
+test('Identify font goes into the clicked iframe, in its own process or not, with the point in its pixels', async () => {
+  const last = page => page.log.filter(l=>l[0]==='Runtime.evaluate').at(-1);
+  const cross = iframePage();
+  assert.equal((await cross.read()).name,'Arial');
+  assert.ok(last(cross)[1].expression.endsWith('(194, 88, "https://b.com/")'));
+  assert.equal(last(cross)[2],'S');
+  assert.equal(cross.log.find(l=>l[0]==='CSS.getPlatformFontsForNode')[2],'S');
+  assert.equal(cross.connections(),'attach detach');
+  const same = iframePage({'Target.getTargets':{targetInfos:[{targetId:'F'}]}});
+  assert.equal((await same.read()).name,'Arial');
+  assert.equal(last(same)[2],undefined);
+  // written by the page: it has the page's address, Chromium's says about:blank
+  const blank = iframePage({},false,{parent:{parent:null},url:'about:blank'});
+  await blank.read();
+  assert.ok(last(blank)[1].expression.endsWith('(194, 88, "")'));
+});
+
+test('Identify font never answers for another frame than the clicked one, and leaves a connection it found as it was', async () => {
+  const top = {parent:null,url:'https://a.com/'};
+  const over = iframePage({},false,top); // an iframe came over the clicked text
+  await over.read();
+  assert.ok(over.log.findLast(l=>l[0]==='Runtime.evaluate')[1].expression.endsWith('(5, 10, "")')); // still the page's
+  const left = iframePage({'Runtime.evaluate':{result:{subtype:'null'}}}); // the clicked iframe left the point
+  assert.equal(await left.read(),null);
+  assert.ok(left.log.findLast(l=>l[0]==='Runtime.evaluate')[1].expression.endsWith('(5, 10, null)'));
+  assert.equal(await iframePage({'DOM.describeNode':{node:{}},'Page.createIsolatedWorld':p=>{ if (!p.frameId) throw new Error('Invalid parameters'); return {executionContextId:7}; }}).read(),null); // an image in <object>
+  const gone = iframePage({},false,{get parent() { throw new Error('Render frame was disposed'); }});
+  assert.equal(await gone.read(),null);
+  assert.equal(gone.connections(),'attach detach');
+  const taken = iframePage({},true);
+  assert.equal((await taken.read()).name,'Arial');
+  assert.equal(taken.connections(),'');
+  assert.deepEqual(taken.log.at(-1),['Target.detachFromTarget',{sessionId:'S'}]);
 });

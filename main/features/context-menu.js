@@ -9,6 +9,7 @@ const { contextItems } = require('./extensions');
 const { fontAt } = require('./font-info');
 
 let askNext = () => {};
+const clicked = new WeakMap(); // page → the frame (page or iframe) of its last right click
 
 /** Chromium params fields the UI uses to build the menu. */
 function pick(p) {
@@ -36,6 +37,7 @@ function watchPage(contents) {
   contents.on('context-menu', async (_e, raw) => {
     const host = contents.hostWebContents;
     if (!host) return;
+    clicked.set(contents, raw.frame); // before any wait: Chromium only tells it during the event
     // Chromium gives a webview's point in the window's coordinates: bring it into the page's (else the menu
     // opens a toolbar's height below the pointer and every "at this point" action misses)
     const [ox, oy] = await host.executeJavaScript(`(() => { const r = tabOfWebContents(${contents.id})?.wv?.getBoundingClientRect(); return r ? [r.left, r.top] : [0, 0]; })()`).catch(() => [0, 0]);
@@ -105,7 +107,7 @@ function registerContextMenu(opts) {
       }
       case 'font': {
         const zoom = wc.getZoomFactor() || 1;
-        return fontAt(wc, x / zoom, y / zoom);
+        return fontAt(wc, clicked.get(wc), x / zoom, y / zoom);
       }
       default: return false;
     }
