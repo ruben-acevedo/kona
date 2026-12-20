@@ -956,5 +956,7 @@
   "Font": "Fuente",
   "Weight": "Peso",
   "Size": "Tamaño",
+  "Definition": "Definición",
+  "{tab} tab": "Pestaña {tab}",
   "Couldn’t identify this font": "No se pudo identificar esta fuente",
 });

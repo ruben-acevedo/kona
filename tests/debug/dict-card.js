@@ -1,6 +1,6 @@
 // The dictionary card (like Kindle's) on a right click on selected words, against the real Wiktionary and Wikipedia.
 // Then its font page ("Identify font"), against local pages only.
-// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part.
+// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
 require('../../main/main.js');
@@ -129,7 +129,8 @@ app.whenReady().then(async () => {
       await sleep(wait);
       return { top, after: await menuTop(), text: await card() };
     };
-    if (process.env.KONA_ONLY !== 'font') {
+    const ONLY = process.env.KONA_ONLY;
+    if (!ONLY) {
     const a = await lookUp('#w1');
     check('a word shows its meaning', /serendipity/i.test(a.text) && /Wiktionary/.test(a.text), a.text.slice(0, 120));
     check('the menu does not move when the card arrives', a.top === a.after, [a.top, a.after]);
@@ -194,7 +195,7 @@ app.whenReady().then(async () => {
     const labels = () => js(`ctx.open ? ctx.items.map((i) => i.label || '|') : []`);
     const menuBox = () => js(`(() => { const r = menuEl.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })()`);
     const cardBox = () => js(`(() => { const r = dictEl.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })()`);
-    const shown = () => js(`dictEl.classList.contains('show') ? [...dictEl.querySelectorAll('dd, .cf-fail')].map((x) => x.textContent) : []`);
+    const shown = () => js(`dictEl.classList.contains('show') ? [...dictEl.querySelectorAll('.cd-page.on :is(dd, .cf-fail)')].map((x) => x.textContent) : []`);
     const FAIL = 'Couldn’t identify this font';
     /** Chooses the item with the mouse, and what the font page then shows. */
     const choose = async (wait = 4500) => {
@@ -210,6 +211,172 @@ app.whenReady().then(async () => {
     const tidy = () => !guest.debugger.isAttached() && spy.attach === spy.detach;
     const shot = async (name) => { await sleep(350); fs.writeFileSync(path.join(OUT, `${name}.png`), (await wc.capturePage()).toPNG()); };
 
+    /* ───────────── Tabs ───────────── */
+    /** What the card shows: its tabs, the active one, the page in view. */
+    const state = () => js(`(() => { const on = dictEl.classList.contains('show'), tabs = [...dictEl.querySelectorAll('[role=tab]')].filter((b) => b.checkVisibility());
+      return { on, tabs: on ? tabs.map((b) => b.textContent) : [], active: on ? tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.textContent || '' : '', page: on ? (dictEl.querySelector('.cd-page.on') || dictEl).innerText.replace(/\\s+/g, ' ') : '', say: dictSay.textContent.replace(/\\s+/g, ' ') }; })()`);
+    const at = (name) => js(`(() => { const b = [...dictEl.querySelectorAll('[role=tab]')].find((x) => x.textContent === ${JSON.stringify(name)}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    const tab = async (name, wait = 600) => { const p = await at(name); if (!p) return; wc.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x), y: Math.round(p.y) }); await sleep(40); mouse(wc, p.x, p.y); await sleep(wait); };
+    /** Nothing in the card paints over its glass, but the active tab's see-through pill. */
+    const clear = () => js(`[...dictEl.querySelectorAll('*')].every((el) => { const c = getComputedStyle(el).backgroundColor; return c === 'rgba(0, 0, 0, 0)' || (el.matches('[aria-selected=true]') && +c.match(/, ([\\d.]+)\\)$/)?.[1] < .2); })`);
+    const until = async (f, ms = 5000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(40)) if (await f()) return true; return false; };
+    const ARIAL = ['Arial', 'Regular 400', '18 px'];
+    const isDef = (s) => s.active === 'Definition' && /serendipity.*Wiktionary/i.test(s.page);
+    const isFont = (s) => s.active === 'Font' && /Arial.*18 px/.test(s.page);
+    async function tabsPart() {
+      await open(base);
+      await js(`window.__define = dictLookup; window.__late = 0; dictLookup = async (...a) => { const c = await __define(...a); await new Promise((r) => setTimeout(r, __late)); return c; }; 0`);
+      await highlightBar();
+      await js('getSelection().removeAllRanges(); 0');
+
+      spy.commands = spy.attach = spy.detach = 0;
+      await lookUp('#w1'); let s = await state();
+      check('a definition opens on its tab, with both tabs', isDef(s) && `${s.tabs}` === 'Definition,Font', s);
+      check('and reads no font', spy.attach === 0 && spy.commands === 0, spy);
+      const menu = await menuBox(), card0 = await cardBox();
+      await js('window.__sfxLog = []; settings.sounds = true; 0');
+      await tab('Font'); s = await state();
+      const heard = await js('settings.sounds = false; window.__sfxLog'); const card1 = await cardBox();
+      check('a click on “Font” shows the font', isFont(s), s); is('with its three values', await shown(), ARIAL);
+      is('tick on hover, select on the switch', heard, ['tick', 'select']);
+      check('the menu doesn’t move, and the card keeps its sides and its bottom', `${await menuBox()}` === `${menu}` && card0[3] < menu[1] && [0, 2, 3].every((i) => card0[i] === card1[i]) && card1[1] > card0[1], [menu, card0, card1]);
+      check('the menu keeps the keyboard', await js('document.activeElement === menuEl && ctx.open'));
+      const read = spy.commands;
+      await js('window.__sfxLog = []; settings.sounds = true; 0');
+      await key('Left'); await sleep(500); const left = await state(); await key('Left'); await key('Right'); await sleep(500); const right = await state(); await key('Right'); await sleep(100);
+      check('← and → switch tabs', isDef(left) && isFont(right), [left, right]);
+      is('with the sound, only when the tab changes', await js('settings.sounds = false; window.__sfxLog'), ['select', 'select']);
+      check('the font is read once per menu', read > 0 && spy.commands === read && spy.attach === 1 && tidy(), spy);
+      check('back at the same place', `${await cardBox()}` === `${card1}`, await cardBox());
+      await key('Left'); await sleep(400); await key('Down'); const one = await js('ctx.sel'); await key('Down'); const two = await js('ctx.sel'); await key('Up');
+      check('↑ and ↓ still move in the menu, not between tabs', one >= 0 && two !== one && (await js('ctx.sel')) === one && isDef(await state()));
+      for (let i = 0; i < 12 && (await js('ctx.items[ctx.sel]?.label')) !== 'Identify font'; i++) await key('Down');
+      await key('Return'); await sleep(500);
+      check('Enter on “Identify font” goes to “Font”', isFont(await state()) && (await js('ctx.open')) && spy.commands === read);
+      const b = await at('Definition'); await esc(); check('Esc closes it all', !(await js('ctx.open')) && !(await state()).on && !!b);
+      await lookUp('#w1'); is('the item chosen with the mouse goes to “Font” too', await choose(), ARIAL); await sleep(400); check('with the tabs', isFont(await state())); await tab('Definition'); check('and back', isDef(await state())); await esc();
+      await lookUp('#w2'); s = await state(); check('a Wikipedia summary has the tabs too', s.active === 'Definition' && /Wikipedia/.test(s.page) && s.tabs.length === 2, s); await esc();
+
+      // no definition: no tabs
+      await lookUp('#long', 600); await choose(); await key('Left'); await key('Right'); await sleep(200); s = await state();
+      check('without a definition, the font page alone', s.tabs.length === 0 && /Arial/.test(s.page) && !/Definition/.test(s.say), s); await shot('tabs-none'); await esc();
+
+      // who arrives first
+      await js('__late = 1800; 0'); await lookUp('#w1', 0); const early = await choose(); await sleep(300); const alone = await state(), solo = await cardBox();
+      await until(async () => (await state()).tabs.length); s = await state(); const grown = await cardBox();
+      check('a definition that arrives later adds the tabs and “Font” stays', early.length === 3 && !alone.tabs.length && isFont(s) && grown[3] === solo[3], [alone, s, solo, grown]);
+      await tab('Definition'); check('and it is there', isDef(await state())); await esc();
+      const watch = () => js(`window.__seen = []; window.__look = setInterval(() => { const p = dictEl.classList.contains('show') && (dictEl.querySelector('.cd-page.on') || dictEl).innerText.slice(0, 12); if (p && p !== __seen.at(-1)) __seen.push(p); }, 10); 0`);
+      const seen = () => js('clearInterval(__look); __seen');
+      await js('__late = 700; 0'); spy.delay = 150; await lookUp('#w1', 0); await watch(); await choose(6000); await sleep(400); let saw = await seen(); s = await state();
+      check('one that arrives while the font is being read doesn’t show up', isFont(s) && saw.length === 1 && s.tabs.length === 2, [saw, s]); await esc();
+      await js('__late = 0; 0');
+      for (const [keys, end] of [[['Right', 'Left'], isDef], [['Right', 'Left', 'Right'], isFont], [['Right', 'Left', 'Right', 'Left'], isDef]]) {
+        await lookUp('#w1', 500); const from = spy.attach; spy.delay = 80; await watch(); for (const k of keys) await key(k);
+        const marked = (await state()).active, busy = guest.debugger.isAttached(); await until(() => !guest.debugger.isAttached()); await sleep(600); saw = await seen(); s = await state();
+        check(`${keys.join(', ')} with the font pending ends on the last one`, busy && end(s) && marked === s.active && saw.length === (end === isFont ? 2 : 1) && spy.attach === from + 1, [marked, s, saw]); await esc();
+      }
+      spy.delay = 0;
+      await lookUp('#w1', 500); spy.delay = 100; await key('Right'); await esc(); await sleep(2500);
+      check('a font that arrives after the menu closed is dropped', !(await state()).on && tidy()); spy.delay = 0;
+
+      // the transition, frame by frame
+      /** Switches with the key and follows the card for half a second. */
+      const film = async (k) => { await js(`window.__film = []; (() => { const t0 = performance.now(), [d, f] = dictEl.querySelectorAll('.cd-page'); const step = () => { const r = dictEl.getBoundingClientRect(), s = getComputedStyle(dictEl); __film.push({ top: r.top, bottom: r.bottom, left: r.left, h: dictEl.querySelector('.cd-view').offsetHeight, d: d.getBoundingClientRect().left - r.left, f: f.getBoundingClientRect().left - r.left, glass: [s.backgroundColor, s.backdropFilter, s.opacity, s.transform].join(' ') }); if (performance.now() - t0 < 600) requestAnimationFrame(step); }; step(); })(); 0`); await key(k); await sleep(800); return js('__film'); };
+      const spread = (v) => Math.max(...v) - Math.min(...v);
+      const between = (film, key) => { const a = film[0][key], z = film.at(-1)[key]; return film.filter((x) => Math.abs(x[key] - a) > 1 && Math.abs(x[key] - z) > 1).length; };
+      await lookUp('#w1', 500); await key('Right'); await sleep(600); await key('Left'); await sleep(600);
+      const go = await film('Right'), come = await film('Left');
+      check('the pages slide toward the chosen tab and back', go[0].f > 250 && go.at(-1).f === 0 && go.at(-1).d < -250 && come.at(-1).d === 0 && between(go, 'f') > 3 && between(come, 'd') > 3, [go.length, between(go, 'f'), between(come, 'd')]);
+      check('the height follows, growing up from a still bottom', between(go, 'h') > 3 && between(come, 'h') > 3 && go[0].h > go.at(-1).h && spread([...go, ...come].map((x) => x.bottom)) < 1 && spread([...go, ...come].map((x) => x.left)) < 1, [go[0], go.at(-1), spread(go.map((x) => x.bottom))]);
+      check('the glass is the same in every frame', new Set([...go, ...come].map((x) => x.glass)).size === 1, go[0].glass);
+      for (let i = 0; i < 9; i++) { await js(`dictEl.querySelectorAll('[role=tab]')[${(i + 1) % 2}].click(); 0`); await sleep(45); }
+      await sleep(700); s = await state();
+      const rest = await js(`(() => { const p = [...dictEl.querySelectorAll('.cd-page')], on = dictEl.querySelector('.cd-page.on'); return { visible: p.filter((x) => getComputedStyle(x).visibility === 'visible').length, x: on.getBoundingClientRect().left - dictEl.getBoundingClientRect().left, gap: dictEl.querySelector('.cd-view').offsetHeight - on.offsetHeight, running: dictEl.getAnimations({ subtree: true }).length }; })()`);
+      check('fast switching leaves nothing behind', isFont(s) && rest.visible === 1 && rest.x === 0 && Math.abs(rest.gap) <= 1 && !rest.running, [s, rest]); await esc();
+      const media = async (name, value) => { if (!wc.debugger.isAttached()) wc.debugger.attach('1.3'); await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: value ? [{ name, value }] : [] }); await sleep(200); };
+      await media('prefers-reduced-motion', 'reduce'); await lookUp('#w1', 500); await key('Right'); await sleep(400); await key('Left'); await sleep(400); const still = await film('Right');
+      check('with less motion asked for, no slide', (await js(`matchMedia('(prefers-reduced-motion: reduce)').matches`)) && isFont(await state()) && between(still, 'f') <= 1 && between(still, 'h') <= 1 && between(still, 'd') <= 1 && /^Font tab\. Font Arial/.test((await state()).say), [['f', 'h', 'd'].map((k) => between(still, k)), await state(), still[0], still.at(-1)]); await esc();
+      await media('forced-colors', 'active'); await lookUp('#w1', 500); await key('Right'); await sleep(600);
+      const looks = await js(`[...dictEl.querySelectorAll('[role=tab]')].map((x) => { const c = getComputedStyle(x); return c.backgroundColor + ' ' + c.color; })`);
+      check('high contrast tells the active tab', (await js(`matchMedia('(forced-colors: active)').matches`)) && looks[0] !== looks[1], looks); await shot('tabs-contrast'); await esc();
+      await media(); wc.debugger.detach();
+
+      // under the menu: the top stays
+      await guest.executeJavaScript(`document.body.style.marginBottom = '2000px'; scrollTo(0, document.querySelector('#w1').getBoundingClientRect().top + scrollY - 30); 0`); await sleep(200);
+      await lookUp('#w1', 900); const low = [await cardBox(), await menuBox()]; await tab('Font'); const low2 = await cardBox();
+      check('under the menu, its top stays', low[0][1] > low[1][3] && low2[1] === low[0][1] && low2[0] === low[0][0] && low2[3] < low[0][3] && isFont(await state()), [...low, low2]); await esc();
+      await guest.executeJavaScript('scrollTo(0, 0); 0'); await sleep(200);
+
+      // a font page taller than the definition
+      await guest.executeJavaScript(`document.querySelector('#w1').style.cssText = "font-family:'Site long'"; const f = document.createElement('style'); f.textContent = '@font-face{font-family:"Site long";src:url(/font-long)}'; document.head.append(f); document.fonts.load("18px 'Site long'").then(() => 0)`); await sleep(300);
+      await lookUp('#w1', 900); const was = await cardBox(); await tab('Font', 900); const tall = await cardBox(), edge = await menuBox(); s = await state();
+      check('a long font name stays in the window, off the menu and the word', /Extraordinarily/.test(s.page) && tall[1] >= 0 && tall[3] === was[3] && tall[3] < edge[1], [was, tall, edge]); await shot('tabs-long'); await esc();
+      await guest.executeJavaScript(`document.querySelector('#w1').style.cssText = ''; 0`);
+
+      // what a screen reader is told
+      app.setAccessibilitySupportEnabled(true); await sleep(1500); const ears = await listen();
+      await lookUp('#w1', 900); await key('Right'); await sleep(900); await key('Left'); await sleep(900); await esc();
+      ears.stop(); const said = ears.said;
+      check('a screen reader is told the active tab and its page', said.some((x) => /Definition tab.*serendipity/i.test(x)) && said.some((x) => /Font tab.*Arial/.test(x)) && !said.some((x) => /Definition Font/.test(x)), said);
+      await lookUp('#w1', 900); await key('Right'); await sleep(600);
+      const tree = await (async () => { wc.debugger.attach('1.3'); await wc.debugger.sendCommand('Accessibility.enable'); const { nodes } = await wc.debugger.sendCommand('Accessibility.getFullAXTree'); wc.debugger.detach();
+        return nodes.filter((n) => ['tab', 'tablist', 'tabpanel'].includes(n.role?.value)).map((n) => [n.role.value, n.name?.value, n.properties?.find((p) => p.name === 'selected')?.value.value].filter((v) => v !== undefined && v !== '').join(' ')); })();
+      is('and finds a tab list, with one page', tree.sort(), ['tab Definition false', 'tab Font true', 'tablist', 'tabpanel Font']); await esc();
+      app.setAccessibilitySupportEnabled(false); await sleep(300);
+
+      // languages
+      for (const [lang, want] of [['pt-BR', ['Definição', 'Fonte']], ['es', ['Definición', 'Fuente']]]) {
+        await js(`setLanguage('${lang}'); 0`); await sleep(400); await lookUp('#w1', 2500); await key('Right'); await sleep(500); s = await state();
+        check(`tabs in ${lang}`, `${s.tabs}` === `${want}` && s.active === want[1] && s.say.includes(want[1]) && !/tab\b/.test(s.say), s); await esc();
+      }
+      await js(`setLanguage('en'); 0`); await sleep(300);
+
+      // the glass, both tabs and halfway, over something to see through
+      await guest.executeJavaScript(`document.body.style.background = 'repeating-linear-gradient(45deg, #e33 0 40px, #fff 40px 80px, #26c 80px 120px)'; 0`);
+      const theme0 = await js('settings.theme');
+      for (const theme of ['light', 'dark']) {
+        await js(`settings.theme = '${theme}'; applyTheme(true); 0`); await sleep(700);
+        await lookUp('#w1', 900); const look = async () => [...await js(`[menuEl, dictEl].map((el) => { const c = getComputedStyle(el); return [c.backgroundColor, c.backgroundImage, c.backdropFilter, c.boxShadow, c.opacity].join(' '); })`), await clear()];
+        const a = await look(); await shot(`tabs-${theme}-definition`); await key('Right'); await sleep(500); const z = await look(); await shot(`tabs-${theme}-font`);
+        await key('Left'); await js(`dictEl.getAnimations({ subtree: true }).forEach((x) => { x.pause(); x.currentTime = 90; }); 0`); const mid = await look(); const moving = await js('dictEl.getAnimations({ subtree: true }).length');
+        await shot(`tabs-${theme}-halfway`); await js(`dictEl.getAnimations({ subtree: true }).forEach((x) => x.finish()); 0`);
+        check(`${theme}: the menu’s glass on both tabs and halfway`, [a, z, mid].every(([m, c, ok]) => m === c && ok && /blur/.test(c)) && moving > 1, [a, mid, moving]); await esc();
+      }
+      await js(`settings.theme = ${JSON.stringify(theme0)}; applyTheme(true); dictLookup = __define; 0`);
+      const calm = await js('window.__errors'); check('no page errors with the tabs', !calm, calm);
+    }
+    async function highlightBar() {
+      const bar = () => js(`noteBar.classList.contains('show')`);
+      await js(`window.__bar = 0; new MutationObserver(() => { if (ctx.open && noteBar.classList.contains('show')) __bar++; }).observe(noteBar, { attributes: true, attributeFilter: ['class'] }); 0`);
+      const p = await guest.executeJavaScript(`(() => { getSelection().removeAllRanges(); const b = document.querySelector('#w1').getBoundingClientRect(); return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) }; })()`);
+      const pickWord = async () => { for (const clickCount of [1, 2]) for (const type of ['mouseDown', 'mouseUp']) guest.sendInputEvent({ type, ...p, button: 'left', clickCount }); };
+      const menuHere = () => mouse(guest, p.x, p.y, 'right');
+      await pickWord(); await sleep(700); check('selecting a word shows the highlight bar', await bar());
+      menuHere(); await until(async () => (await state()).on); await sleep(400);
+      check('a right click hides it', (await js('ctx.open')) && !(await bar()));
+      const c = await cardBox(); mouse(wc, c[0] + 20, c[1] + 20); await sleep(400); const afterCard = await bar();
+      await tab('Font'); const afterTab = await bar(); await choose(); await sleep(400);
+      check('and it stays hidden after clicks on the card, a tab and “Identify font”', !afterCard && !afterTab && !(await bar()) && (await js('ctx.open')), [afterCard, afterTab]);
+      // through the protocol, Chromium itself decides whether the press goes to the interface or to the page under it
+      const spot = (await at('Definition')) || { x: 0, y: 0 }; let ups = 0; const count = (_e, m) => { if (m.type !== 'mouseMove') ups++; }; guest.on('before-mouse-event', count);
+      wc.debugger.attach('1.3'); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await wc.debugger.sendCommand('Input.dispatchMouseEvent', { type, ...spot, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); wc.debugger.detach(); await sleep(600);
+      const ended = await state(); check('a click on a tab isn’t a click on the page', isDef(ended) && !(await bar()) && !ups && (await js('ctx.open')), { ended, ups }); guest.off('before-mouse-event', count);
+      wc.send('notes:page', { id: guest.id, sel: { x: p.x - 40, y: p.y - 10, w: 80, h: 20 } }); await sleep(250);
+      check('a late notice of the selection doesn’t bring it back', !(await bar()) && (await js('ctx.open'))); await esc();
+      const came = []; await js('__bar = 0; 0');
+      for (const gap of [0, 10, 20, 30, 40, 50, 60, 70, 80, 100, 130]) { mouse(guest, 600, 30); await sleep(250); await pickWord(); await sleep(gap); menuHere(); await sleep(500); if (!(await js('ctx.open'))) came.push(`${gap}: no menu`); if (await bar()) came.push(gap); await esc(); }
+      check('nor does a right click right after the selection, at any pace', !came.length, { came, whileOpen: await js('__bar') });
+      // the menu's own items
+      const pick = async (label) => { mouse(guest, 600, 30); await sleep(250); await pickWord(); await sleep(400); menuHere(); await sleep(700); await js(`runItem(ctx.items.findIndex((i) => i.label === ${JSON.stringify(label)})); 0`); await sleep(900); };
+      await pick('Highlight'); check('“Highlight” in the menu still works', (await js('notes.items.length')) === 1 && !(await bar()) && !(await js('ctx.open')), await js('notes.items.map((n) => n.text)'));
+      await js(`notes.items.slice().forEach((n) => notes.remove(n.id)); 0`); await sleep(400);
+      await pick('Add comment…'); check('“Add comment…” too', (await js('notes.items.length')) === 1 && (await js(`noteCard.classList.contains('show') && noteCard.contains(document.activeElement)`)) && !(await bar()));
+      await js(`closeNoteCard(false); notes.items.slice().forEach((n) => notes.remove(n.id)); 0`); await sleep(400);
+      mouse(guest, 600, 30); await sleep(250); await pickWord(); await sleep(700); check('a new selection shows the bar again', await bar()); mouse(guest, 600, 30); await sleep(300);
+    }
+
+    if (ONLY !== 'tabs') {
     await open(`${base}fonts`);
     // the item
     await rightClick('#sys');
@@ -430,11 +597,10 @@ app.whenReady().then(async () => {
     check('scrolling the page closes both', !(await js('ctx.open')) && !(await shown()).length, await guest.executeJavaScript('scrollY')); await esc();
     await guest.executeJavaScript('scrollTo(0, 0); 0');
 
-    // with a definition already open (tabs: ticket 03)
-    await open(base);
-    await lookUp('#w1'); const def = await card(); const swap = await choose();
-    check('with the definition open, the font page takes its place', /Wiktionary/.test(def) && swap.length === 3 && !/Wiktionary/.test(await card()), [def.slice(0, 40), swap]); await esc();
+    }
 
+    await tabsPart();
+    if (ONLY !== 'tabs') {
     // little room
     const calm = await js('window.__errors'); check('no page errors up to here', !calm, calm);
     win.unmaximize(); win.setMinimumSize(300, 200); await sleep(300);
@@ -444,7 +610,9 @@ app.whenReady().then(async () => {
     const tight = await lookUp('#w1');
     check('without room, the automatic definition stays away', !tight.text && (await js(`dict.cache.size`)) > 0, tight);
     const beside = await choose(); let at = await inside();
-    check('but the font page opens beside the menu, in the window', beside.length === 3 && at.ok, at); await shot('font-beside'); await esc();
+    check('but the font page opens beside the menu, in the window', beside.length === 3 && at.ok, at); await shot('font-beside');
+    const tabsBeside = await state(); await key('Left'); await sleep(500); const back = await inside();
+    check('with the tabs, and the definition opens there too', tabsBeside.tabs.length === 2 && (await state()).active === 'Definition' && back.ok && back.c[0] === at.c[0], { tabsBeside, back }); await shot('tabs-beside'); await esc();
     await open(`${base}fonts`); win.setContentSize(760, 480); await sleep(700);
     await guest.executeJavaScript(`scrollTo(0, document.querySelector('#link').getBoundingClientRect().top + scrollY - 20); 0`); await sleep(200);
     await rightClick('#link'); await choose(); at = await inside();
@@ -463,7 +631,7 @@ app.whenReady().then(async () => {
       await js(`settings.theme = '${theme}'; applyTheme(true); 0`); await sleep(700);
       await rightClick('#sys'); await choose();
       const [menuGlass, cardGlass] = await js(`[menuEl, dictEl].map((el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.backgroundImage, s.backdropFilter, s.boxShadow].join(' '); })`);
-      check(`${theme}: the same glass as the menu`, menuGlass === cardGlass && /blur/.test(cardGlass) && (await js(`[...dictEl.querySelectorAll('*')].every((el) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')`)), cardGlass.slice(0, 110));
+      check(`${theme}: the same glass as the menu`, menuGlass === cardGlass && /blur/.test(cardGlass) && (await clear()), cardGlass.slice(0, 110));
       await shot(`font-${theme}`); await esc();
     }
     // languages: labels translated, weight names in English
@@ -487,6 +655,7 @@ app.whenReady().then(async () => {
     await open(`${base}fonts`); await sleep(1000); count(guest.session); hits = 0; sent = [];
     is('works in a private window', [await js('library.isPrivate()'), ...(await fontOf('#web'))], [true, 'Inter', '650', '18.3 px']);
     check('without any request', !hits && !sent.length, sent);
+    }
     const err = await js("window.__errors || ''");
     check('no page errors', !err, err);
   } catch (e) { check('script', false, e.stack); }

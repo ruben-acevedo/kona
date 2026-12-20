@@ -13,21 +13,40 @@ module.exports = [
   ['Identify font shows the font page with the menu still open, and drops an answer that comes late', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const open=async(params)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url,...params}});await tick();return ctx.items.map(x=>x.label);};
-    const text=()=>dictEl.classList.contains('show')?[...dictEl.querySelectorAll('dd, .cf-fail')].map(x=>x.textContent):null;
+    const text=()=>dictEl.classList.contains('show')?[...dictEl.querySelectorAll('.on :is(dd, .cf-fail)')].map(x=>x.textContent):null;
     const choose=async(font)=>{defaults.ctxDo=font;runItem(ctx.items.findIndex(x=>x.label==='Identify font'));await tick();return text();};
     const field=(await open({isEditable:true})).includes('Identify font'), none=(await open({selectionText:' '})).includes('Identify font');
     const items=await open({linkURL:'https://x.test'}), below=items.indexOf('Identify font')-items.findIndex(x=>x?.startsWith('Search'));
     const asked=fixture.calls.some(c=>c[0]==='ctxDo'&&c[2]==='font');
     const named=await choose({name:'<b>Inter</b>',weight:600,size:18}), stays=ctx.open;
-    const plain=await choose({name:'Inter',weight:650,size:13.333});
-    const failed=await choose(null);
+    const kept=await choose({name:'Other',weight:400,size:10}); // read once per menu
+    await open({}); const plain=await choose({name:'Inter',weight:650,size:13.333});
+    await open({}); const failed=await choose(null);
     closeMenu(); const closed=text();
     await open({}); let late; defaults.ctxDo=new Promise(r=>{late=r;});
     runItem(ctx.items.findIndex(x=>x.label==='Identify font')); await tick(); closeMenu(); await open({});
     late({name:'Late',weight:400,size:16}); await tick(); const dropped=text();
     closeMenu(); delete defaults.ctxDo;
-    return [field,none,below,asked,named,stays,plain,failed,closed,dropped];
-  },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,['Inter','650','13.3 px'],['Couldn’t identify this font'],null,null]],
+    return [field,none,below,asked,named,stays,kept[0],plain,failed,closed,dropped];
+  },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,'<b>Inter</b>',['Inter','650','13.3 px'],['Couldn’t identify this font'],null,null]],
+  ['The card has tabs when there is a definition, ends on the last one chosen, and the highlight bar stays away', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};
+    const key=k=>menuEl.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+    const now=()=>[dictEl.classList.contains('show')&&!tabsEl.hidden, dictEl.querySelector('[aria-selected=true]').textContent, dictEl.querySelector('.on').id];
+    const bar=()=>{fixture.emit('notes:page',{id,sel:{x:10,y:200,w:40,h:20}});return noteBar.classList.contains('show');};
+    let define, font; innerHeight=900; settings.smartAnswers=true; // the view has no window, hence no height
+    t.url='https://page.test';
+    defaults.smartDefine=new Promise(r=>{define=r;}); defaults.ctxDo=new Promise(r=>{font=r;});
+    const before=bar(); await word(); const hidden=!noteBar.classList.contains('show'), late=bar();
+    runItem(ctx.items.findIndex(x=>x.label==='Identify font')); await tick();
+    define({word:'lava',pos:'Noun',defs:['Molten rock'],url:'https://en.wiktionary.org/wiki/lava'}); await tick(); const waiting=dictEl.classList.contains('show');
+    font({name:'Inter',weight:400,size:16}); await tick(); const arrived=now();
+    key('ArrowLeft'); const left=now(); await word(); const again=now();
+    defaults.ctxDo=new Promise(r=>{font=r;}); key('ArrowRight'); const pending=now(); key('ArrowLeft'); font(null); await tick(); const last=now();
+    closeMenu(); delete defaults.ctxDo; delete defaults.smartDefine;
+    return [before,hidden,late,waiting,arrived,left,again,pending,last];
+  },[true,true,false,false,[true,'Font','cd-font'],[true,'Definition','cd-def'],[true,'Definition','cd-def'],[true,'Font','cd-def'],[true,'Definition','cd-def']]],
   ['Overview keyboard navigation activates the selected tab and returns focus to the page', async () => {
     const first=active();
     newTab('https://example.test',false);
