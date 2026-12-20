@@ -10,6 +10,24 @@ module.exports = [
     runItem(suggestions.indexOf('the')); await Promise.resolve();
     return [blank,image,video,fixture.calls.find(c=>c[0]==='ctxDo').slice(2)];
   },[true,true,true,['replace',{x:10,y:20,word:'the'}]]],
+  ['Identify font shows the font page with the menu still open, and drops an answer that comes late', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const open=async(params)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url,...params}});await tick();return ctx.items.map(x=>x.label);};
+    const text=()=>dictEl.classList.contains('show')?[...dictEl.querySelectorAll('dd, .cf-fail')].map(x=>x.textContent):null;
+    const choose=async(font)=>{defaults.ctxDo=font;runItem(ctx.items.findIndex(x=>x.label==='Identify font'));await tick();return text();};
+    const field=(await open({isEditable:true})).includes('Identify font'), none=(await open({selectionText:' '})).includes('Identify font');
+    const items=await open({linkURL:'https://x.test'}), below=items.indexOf('Identify font')-items.findIndex(x=>x?.startsWith('Search'));
+    const asked=fixture.calls.some(c=>c[0]==='ctxDo'&&c[2]==='font');
+    const named=await choose({name:'<b>Inter</b>',weight:600,size:18}), stays=ctx.open;
+    const plain=await choose({name:'Inter',weight:650,size:13.333});
+    const failed=await choose(null);
+    closeMenu(); const closed=text();
+    await open({}); let late; defaults.ctxDo=new Promise(r=>{late=r;});
+    runItem(ctx.items.findIndex(x=>x.label==='Identify font')); await tick(); closeMenu(); await open({});
+    late({name:'Late',weight:400,size:16}); await tick(); const dropped=text();
+    closeMenu(); delete defaults.ctxDo;
+    return [field,none,below,asked,named,stays,plain,failed,closed,dropped];
+  },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,['Inter','650','13.3 px'],['Couldn’t identify this font'],null,null]],
   ['Overview keyboard navigation activates the selected tab and returns focus to the page', async () => {
     const first=active();
     newTab('https://example.test',false);

@@ -11,8 +11,11 @@ const menuEl = $('#ctx-menu');
    card above the menu. Only on that click, never on a plain selection; the menu never moves for it, and
    nothing shows when nothing is found. Off with the address bar's answers (and in private windows). */
 const dictEl = document.createElement('div');
-dictEl.id = 'ctx-dict'; dictEl.setAttribute('aria-live', 'polite');
-document.body.append(dictEl);
+dictEl.id = 'ctx-dict';
+// what screen readers hear of the card: they say nothing of a region that was hidden until it had its text, as the card is
+const dictSay = document.createElement('div');
+dictSay.className = 'sr-only'; dictSay.setAttribute('aria-live', 'polite');
+document.body.append(dictEl, dictSay);
 const dict = { cache: new Map(), turn: 0 };
 const lookable = (q) => q.length >= 2 && q.length <= 40 && q.split(' ').length <= 3 && /^\p{L}[\p{L}\p{M}'’\- ]*$/u.test(q);
 /** The meaning; a name ("Mauna Kea": capitalised or a phrase) shows its Wikipedia summary when there is one. */
@@ -46,20 +49,45 @@ async function showDict(q, clickY, pageLang = '') {
   const turn = ++dict.turn;
   const c = await dictLookup(q, pageLang);
   if (turn !== dict.turn || !ctx.open || !c) return;
-  dictEl.innerHTML = dictHtml(c);
-  // above the clicked line (never over the word) and the menu, else below the menu; where it fits nowhere it stays away
+  showCard(dictHtml(c), clickY);
+}
+/** Above the clicked line (never over the word) and the menu, else below the menu. Where it fits in neither, it stays
+    away, or opens beside the menu when the person asked for it. */
+function showCard(html, clickY, asked = false) {
+  dictEl.innerHTML = html;
   const m = menuEl.getBoundingClientRect();
   const w = Math.max(m.width, 300);
   dictEl.style.width = `${w}px`;
-  dictEl.style.left = `${Math.max(8, Math.min(m.left, innerWidth - w - 8))}px`;
+  let left = Math.max(8, Math.min(m.left, innerWidth - w - 8));
   const h = dictEl.offsetHeight;
   const above = Math.min(m.top, clickY - 18) - h - 6;
-  const top = above >= 8 ? above : m.bottom + 6 + h <= innerHeight - 8 ? m.bottom + 6 : null;
-  if (top === null) return;
-  dictEl.style.top = `${top}px`;
+  let top = above >= 8 ? above : m.bottom + 6 + h <= innerHeight - 8 ? m.bottom + 6 : null;
+  if (top === null) {
+    if (!asked) return;
+    // the roomier side, narrower if it must: over the menu it would hide the items
+    const right = innerWidth - m.right - 14, room = Math.max(right, m.left - 14), bw = Math.min(w, Math.max(room, 190));
+    dictEl.style.width = `${bw}px`;
+    left = Math.max(8, Math.min(right >= Math.min(w, room) ? m.right + 6 : m.left - bw - 6, innerWidth - bw - 8));
+    top = Math.max(8, Math.min(m.top, innerHeight - dictEl.offsetHeight - 8));
+  }
+  dictEl.style.left = `${left}px`; dictEl.style.top = `${top}px`;
   dictEl.classList.add('show');
+  dictSay.textContent = dictEl.innerText;
 }
-function hideDict() { dict.turn++; dictEl.classList.remove('show'); }
+/* The font page: the font drawn at the click, read only when "Identify font" is chosen (main/features/font-info.js).
+   The weight names are the fonts' own, in English in every language. */
+const WEIGHTS = { 100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black' };
+function fontHtml(f) {
+  if (!f) return `<div class="cf-fail">${escapeHtml(tl('Couldn’t identify this font'))}</div>`;
+  const cols = [[tl('Font'), f.name], [tl('Weight'), `${WEIGHTS[f.weight] || ''} ${f.weight}`.trim()], [tl('Size'), `${+f.size.toFixed(1)} px`]];
+  return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
+}
+async function showFont(read, clickY) {
+  const turn = ++dict.turn;
+  const f = await read().catch(() => null);
+  if (turn === dict.turn && ctx.open) showCard(fontHtml(f), clickY, true);
+}
+function hideDict() { dict.turn++; dictEl.classList.remove('show'); dictSay.textContent = ''; }
 dictEl.addEventListener('mouseover', (e) => { if (e.target.closest('.cd-more') && !e.target.closest('.cd-more').contains(e.relatedTarget)) sfx.play('tick'); });
 dictEl.addEventListener('click', (e) => {
   const b = e.target.closest('.cd-more');
@@ -69,10 +97,11 @@ dictEl.addEventListener('click', (e) => {
   openInBackground(b.dataset.url);
 });
 dictEl.addEventListener('contextmenu', (e) => e.preventDefault());
+dictEl.addEventListener('mousedown', (e) => e.preventDefault()); // the menu keeps the keyboard
 
 /* ───────────── The menu ───────────── */
 /**
- * items: [{ label, run, key?, disabled?, checked?, bold? } | '-' (separador)].
+ * items: [{ label, run, key?, disabled?, checked?, bold?, keep? (the menu stays open) } | '-' (separador)].
  * restore: function called when closing without choosing (gives focus back to the page).
  */
 /** Where the menu starts on one axis: at the click, else on the other side of it, else sliding just enough to fit. */
@@ -122,7 +151,7 @@ function closeMenu(chosen = false) {
 function runItem(i) {
   const it = ctx.items[i];
   if (!it || it === '-' || it.disabled) return;
-  closeMenu(true);
+  if (!it.keep) closeMenu(true);
   sfx.play('select');
   Promise.resolve().then(() => it.run());
 }
@@ -191,6 +220,7 @@ document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closes
 document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict')) closeMenu(); }, { capture: true, passive: true });
 addEventListener('resize', () => closeMenu());
 api?.on('page:mousedown', () => closeMenu());
+api?.on('ctx:scroll', () => closeMenu());
 api?.on('win:state', ({ focused }) => { if (!focused) closeMenu(); });
 
 /* ───────────── Helpers ───────────── */
@@ -302,6 +332,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
     sections.push([
       { label: tl('Copy'), key: 'Ctrl+C', run: doPage('copy') },
       { label: tl('Search {engine} for “{q}”', { engine: engine().name, q: short(q) }), run: () => openInBackground(searchUrl(q.slice(0, 500))) },
+      { label: tl('Identify font'), keep: true, run: () => showFont(doPage('font'), r.top + p.y) },
     ]);
     if (canNote) sections.push([
       { label: tl('Highlight'), key: 'Ctrl+Shift+H', run: () => highlightSelection(t) },

@@ -1185,7 +1185,7 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .ctx-sep { height: 1px; margin: 4px 8px; background: var(--stroke); }
 /* the dictionary card above the menu (context-menu.js) */
 #ctx-dict {
-  position: fixed; z-index: 200; padding: 12px 14px 10px; border-radius: 12px; font-size: 12.5px; color: var(--text);
+  position: fixed; z-index: 200; max-height: calc(100vh - 16px); overflow-y: auto; padding: 12px 14px 10px; border-radius: 12px; font-size: 12.5px; color: var(--text);
   background: var(--panel); backdrop-filter: var(--panel-blur);
   box-shadow: inset 0 0.5px 0 var(--rim), 0 0 0 0.5px var(--stroke), var(--shadow-lg);
   opacity: 0; transform: translateY(4px); pointer-events: none; visibility: hidden;
@@ -1203,6 +1203,12 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .cd-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--text-2); }
 .cd-more { border: 0; background: none; padding: 2px 4px; border-radius: 5px; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
 .cd-more:hover { background: var(--accent-fill); color: #fff; }
+/* its font page: font, weight and size */
+.cf-cols { display: grid; grid-template-columns: 1.5fr 1.2fr .8fr; margin: 0; }
+.cf-cols div { min-width: 0; padding: 0 10px; border-left: 1px solid var(--stroke); }
+.cf-cols div:first-child { padding-left: 0; border: 0; }
+.cf-cols dt { font-size: 11px; color: var(--text-2); }
+.cf-cols dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 
 /* ───────────── Find in page ───────────── */
 #find-bar {

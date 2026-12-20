@@ -45,7 +45,7 @@ After changing the code, run `npm run windows` again to copy the new version.
   - `ipc.js` (messages accepted only from the interface), `i18n.js`, `session.js` (crash recovery), `updater.js`, `paths.js` (where `preload/`, `renderer/` and `assets/` are)
   - `security/`: `session-policy.js` (permissions, HTTPS first, cookies, site settings), `safe-browsing.js`
   - `data/`: `passwords.js`, `autofill.js` (addresses and cards), `importer.js` (from Chrome, Edge, Brave)
-  - `features/`: `apps.js` (PWAs), `context-menu.js`, `downloads.js`, `extensions.js`, `media.js`, `print.js`, `reader.js`, `screen-share.js`
+  - `features/`: `apps.js` (PWAs), `context-menu.js`, `downloads.js`, `extensions.js`, `font-info.js` (the font drawn at a click), `media.js`, `print.js`, `reader.js`, `screen-share.js`
 - `preload/`: scripts that run inside the interface and the web pages, not in Node
   - `preload.js`: safe bridge between the interface and the main process
   - `page-*.js`: preloads of every tab (Chrome compatibility, passwords, autofill, screen sharing, media), `extension-shims.js`, `reader-page.js` (injected by Reader)

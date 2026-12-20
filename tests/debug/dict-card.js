@@ -1,9 +1,10 @@
 // The dictionary card (like Kindle's) on a right click on selected words, against the real Wiktionary and Wikipedia.
-// Needs internet. Screenshots: tests/output-windows/dict-card/.
-const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
+// Then its font page ("Identify font"), against local pages only.
+// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part.
+const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
 require('../../main/main.js');
-const { app, BrowserWindow, webContents } = require('electron');
+const { app, BrowserWindow, session, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'dict-card'); fs.mkdirSync(OUT, { recursive: true });
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Dictionary test</title>
@@ -11,7 +12,78 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Dictionary
 <p>The <span id="w1">serendipity</span> of finding <span id="w2">Mauna Kea</span> on a <span id="w3">qwzxkv</span> map.
 This is <span id="long">a whole sentence that is too long</span> to look up. <a id="lk" href="/x">link</a></p>
 <p>Uma <span id="pt">cadeira</span> e uma <span id="es">ventana</span>.</p></body></html>`;
-const server = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); });
+/* ── Font page ── */
+const INTER = fs.readFileSync(path.join(__dirname, '../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'));
+/** Windows' Verdana with another family name inside the file ('' = empty names, null = no names at all). */
+function renamed(name) {
+  const src = fs.readFileSync(path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'verdana.ttf'));
+  const text = Buffer.from(name || '', 'utf16le').swap16();
+  const ids = name === null ? [] : [1, 4, 6];
+  const table = Buffer.alloc(6 + ids.length * 12);
+  table.writeUInt16BE(ids.length, 2); table.writeUInt16BE(table.length, 4);
+  ids.forEach((id, i) => [3, 1, 0x409, id, text.length, 0].forEach((v, k) => table.writeUInt16BE(v, 6 + i * 12 + k * 2)));
+  const out = Buffer.concat([src, Buffer.alloc((4 - (src.length % 4)) % 4), table, text, Buffer.alloc(4)]);
+  for (let i = 0, at = 12; i < src.readUInt16BE(4); i++, at += 16) {
+    if (src.toString('latin1', at, at + 4) !== 'name') continue;
+    out.writeUInt32BE(out.length - 4 - text.length - table.length, at + 8); out.writeUInt32BE(table.length + text.length, at + 12);
+  }
+  return out;
+}
+const LONG = `<img src=x onerror="window.__errors+='xss'">\u202e Extraordinarily Condensed Devanagari ${'Very Long '.repeat(30)}`;
+const FACES = { brand: INTER, empty: () => renamed(''), none: () => renamed(null), long: () => renamed(LONG) };
+const FONTS = `<!doctype html><html><head><meta charset="utf-8"><title>Fonts</title><link rel="stylesheet" href="/sheet.css"><style>
+${Object.keys(FACES).map((f) => `@font-face{font-family:"Site ${f}";src:url(/font-${f});font-weight:100 900}`).join('')}
+body{margin:150px 60px 1500px;font:16px Arial} p{margin:0 0 26px} #cover{position:relative;width:max-content} #cover i{position:absolute;inset:0}
+</style></head><body>
+<p><span id="sys" style="font:600 20px NotAFont,Georgia">Missing family falls back here</span></p>
+<p><span id="web" style="font:650 18.25px 'Site brand',serif">Web font text with another name</span></p>
+<p id="mix" style="font:17px Arial"><span>Hello hello 日本 🙂 </span><b id="bold" style="font:700 17px Verdana">bold words</b> tail</p>
+<p id="host"></p>
+<p><a id="link" href="/other" style="font:300 15px 'Segoe UI'">A link with several words inside</a></p>
+<p><span id="empty" style="font:16px Missing,'Site empty'">Font file with empty names</span></p>
+<p><span id="none" style="font:16px Missing,'Site none'">Font file without any name</span></p>
+<p><span id="long" style="font:16px 'Site long'">Font file with an endless name</span></p>
+<p id="cover" style="font:900 16px Tahoma"><span id="covered">Text under a transparent layer</span></p>
+<p><span id="lines" style="font:500 16px Georgia;line-height:70px">First line of two<br>second line of two</span></p>
+<p><input id="field" value="Text inside a field" style="width:260px"></p>
+<p><iframe id="frame" srcdoc="<p style='font:20px Courier New'>Text in a frame of the page</p>" style="width:400px;height:80px"></iframe></p>
+<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p>Other words <span id="sh" style="font:700 19px Tahoma">text in a shadow tree</span></p>';</script>
+</body></html>`;
+/** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
+async function listen() {
+  const file = path.join(os.tmpdir(), `kona-dict-${process.pid}.ps1`);
+  fs.writeFileSync(file, `Add-Type -ReferencedAssemblies System.Windows.Forms,Accessibility -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Windows.Forms; using Accessibility;
+public static class Ears {
+  delegate void Hook(IntPtr h, uint e, IntPtr w, int o, int c, uint t, uint ms); static Hook keep;
+  [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint a, uint b, IntPtr m, Hook p, uint pid, uint tid, uint f);
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromEvent(IntPtr w, int o, int c, out IAccessible a, [MarshalAs(UnmanagedType.Struct)] out object child);
+  static string Text(IAccessible a, int deep) {
+    string s = ""; try { s = a.get_accName(0) + " "; } catch {}
+    try { for (int i = 1; deep < 5 && i <= a.accChildCount; i++) { var k = a.get_accChild(i) as IAccessible; if (k != null) s += Text(k, deep + 1); } } catch {}
+    return s;
+  }
+  public static void Run(uint pid) {
+    keep = (h, e, w, o, c, t, ms) => { IAccessible a; object ch; if (AccessibleObjectFromEvent(w, o, c, out a, out ch) == 0 && a != null) Console.WriteLine("LIVE " + Text(a, 0).Replace("\\n", " ")); };
+    SetWinEventHook(0x8019, 0x8019, IntPtr.Zero, keep, pid, 0, 0); Console.WriteLine("READY"); Application.Run();
+  }
+}
+'@
+[Ears]::Run(${process.pid})`);
+  const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file]);
+  let out = ''; ps.stdout.on('data', (b) => { out += b; });
+  for (let i = 0; i < 150 && !/READY/.test(out); i++) await sleep(100);
+  return { get said() { return out.split(/\r?\n/).filter((l) => l.startsWith('LIVE')); }, stop() { ps.kill(); fs.rmSync(file, { force: true }); } };
+}
+let hits = 0;
+const server = http.createServer((req, res) => {
+  hits++;
+  const face = FACES[req.url.slice(6)];
+  res.setHeader('Cache-Control', 'no-store'); // anything the reading asked for again would reach the server
+  if (req.url === '/sheet.css') { res.writeHead(200, { 'Content-Type': 'text/css' }); res.end('#sys { color: #222; }'); return; }
+  if (req.url.startsWith('/font-') && face) { res.writeHead(200, { 'Content-Type': 'font/ttf' }); res.end(typeof face === 'function' ? face() : face); return; }
+  res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(req.url === '/fonts' ? FONTS : PAGE);
+});
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${JSON.stringify(detail)}`); };
 
@@ -37,6 +109,7 @@ app.whenReady().then(async () => {
       await sleep(wait);
       return { top, after: await menuTop(), text: await card() };
     };
+    if (process.env.KONA_ONLY !== 'font') {
     const a = await lookUp('#w1');
     check('a word shows its meaning', /serendipity/i.test(a.text) && /Wiktionary/.test(a.text), a.text.slice(0, 120));
     check('the menu does not move when the card arrives', a.top === a.after, [a.top, a.after]);
@@ -70,6 +143,222 @@ app.whenReady().then(async () => {
     const e = await lookUp('#w1', 1500);
     check('no card with the answers turned off', !e.text, e.text);
     await esc();
+    }
+    await js('settings.smartAnswers = true; 0');
+
+    /* ───────────── Font page ───────────── */
+    const win = BrowserWindow.getAllWindows()[0];
+    const open = async (url) => {
+      await js(`navigate(active(), ${JSON.stringify(url)}); 0`); await sleep(1500);
+      guest = webContents.fromId(await js('active().wv.getWebContentsId()'));
+      await guest.executeJavaScript('document.fonts.ready.then(() => 0)');
+      // every connection to the page, and every command, seen from outside
+      const d = guest.debugger, real = { attach: d.attach, detach: d.detach, sendCommand: d.sendCommand };
+      spy = { attach: 0, detach: 0, commands: 0, delay: 0 };
+      const mine = spy;
+      d.attach = (...x) => { mine.attach++; return real.attach.apply(d, x); };
+      d.detach = (...x) => { mine.detach++; return real.detach.apply(d, x); };
+      d.sendCommand = async (...x) => { mine.commands++; if (mine.delay) await sleep(mine.delay); return real.sendCommand.apply(d, x); };
+    };
+    let spy;
+    const mouse = (w, x, y, button = 'left') => { for (const type of ['mouseDown', 'mouseUp']) w.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button, clickCount: 1 }); };
+    const key = async (keyCode) => { wc.sendInputEvent({ type: 'keyDown', keyCode }); wc.sendInputEvent({ type: 'keyUp', keyCode }); await sleep(60); };
+    /** Where the element's first text is, in the page's CSS pixels; `pick` selects an element's contents first. */
+    const FIND = `const find = (s) => document.querySelector(s) || document.querySelector('#host').shadowRoot.querySelector(s);
+      const textAt = (el) => { const t = document.createTreeWalker(el, 4).nextNode(); const r = document.createRange(); r.selectNodeContents(t); const b = r.getClientRects()[0]; return { x: b.x + Math.min(b.width / 2, 60), y: b.y + b.height / 2 }; };`;
+    const rightClick = async (sel, { pick = sel, dx = 0, dy = 0 } = {}) => {
+      const p = await guest.executeJavaScript(`(() => { ${FIND} if (${JSON.stringify(pick)}) { const r = getSelection(); r.removeAllRanges(); const t = find(${JSON.stringify(pick)}); r.setBaseAndExtent(t, 0, t, t.childNodes.length); } return textAt(find(${JSON.stringify(sel)})); })()`);
+      const zoom = guest.getZoomFactor();
+      mouse(guest, (p.x + dx) * zoom, (p.y + dy) * zoom, 'right'); await sleep(450);
+    };
+    const labels = () => js(`ctx.open ? ctx.items.map((i) => i.label || '|') : []`);
+    const menuBox = () => js(`(() => { const r = menuEl.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })()`);
+    const cardBox = () => js(`(() => { const r = dictEl.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })()`);
+    const shown = () => js(`dictEl.classList.contains('show') ? [...dictEl.querySelectorAll('dd, .cf-fail')].map((x) => x.textContent) : []`);
+    const FAIL = 'Couldn’t identify this font';
+    /** Chooses the item with the mouse, and what the font page then shows. */
+    const choose = async (wait = 4500) => {
+      const p = await js(`(() => { const el = [...menuEl.querySelectorAll('.ctx-item')].find((x) => x.textContent.trim() === tl('Identify font')); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + 40, y: r.y + r.height / 2 }; })()`);
+      if (!p) return ['no item', ...(await labels())];
+      wc.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x), y: Math.round(p.y) }); await sleep(60);
+      mouse(wc, p.x, p.y);
+      let got = []; for (let t = 0; t < wait && !got.length; t += 50) { await sleep(50); got = await shown(); }
+      return got;
+    };
+    const fontOf = async (sel, opts) => { await rightClick(sel, opts); const got = await choose(); await esc(); return got; };
+    const is = (name, got, want) => check(name, JSON.stringify(got) === JSON.stringify(want), got);
+    const tidy = () => !guest.debugger.isAttached() && spy.attach === spy.detach;
+    const shot = async (name) => { await sleep(350); fs.writeFileSync(path.join(OUT, `${name}.png`), (await wc.capturePage()).toPNG()); };
+
+    await open(`${base}fonts`);
+    // the item
+    await rightClick('#sys');
+    const items = await labels();
+    check('“Identify font” comes right below the search item', /^Search .* for/.test(items[items.indexOf('Identify font') - 1]), items);
+    check('opening the menu reads nothing', spy.attach === 0 && spy.commands === 0, spy);
+    const before = await menuBox();
+    await js('window.__sfxLog = []; settings.sounds = true; 0');
+    is('a missing family shows its substitute', await choose(), ['Georgia', 'Semibold 600', '20 px']);
+    await sleep(200);
+    const heard = await js('settings.sounds = false; window.__sfxLog');
+    check('the item ticks on hover and plays select when chosen', heard.includes('tick') && heard.includes('select') && !heard.includes('close'), heard);
+    check('the menu stays open, in the same place', (await js('ctx.open')) && `${await menuBox()}` === `${before}`, [before, await menuBox()]);
+    check('and keeps the keyboard, also after a click on the card', await (async () => { const b = await cardBox(); mouse(wc, b[0] + 20, b[1] + 20); await sleep(150); return js('document.activeElement === menuEl && ctx.open'); })());
+    check('the page is disconnected after the reading', spy.attach === 1 && tidy(), spy);
+    await esc(); check('Esc closes the menu and the font page', !(await js('ctx.open')) && !(await shown()).length);
+
+    // the event Windows gives screen readers when there is something to say
+    app.setAccessibilitySupportEnabled(true); await sleep(1500);
+    const ears = await listen();
+    await rightClick('#sys'); await choose(); await sleep(900); await esc(); await sleep(500);
+    await rightClick('#sys'); await choose(); await sleep(900); await esc();
+    ears.stop(); app.setAccessibilitySupportEnabled(false); await sleep(300);
+    const told = ears.said.filter((x) => /Georgia.*Semibold 600.*20 px/.test(x));
+    check('a screen reader is told the result, each time', told.length >= 2, ears.said);
+
+    // keyboard, then the other items still close
+    await rightClick('#web');
+    for (let i = 0; i < 10 && (await js('ctx.items[ctx.sel]?.label')) !== 'Identify font'; i++) await key('Down');
+    await key('Return'); await sleep(900);
+    is('Enter, on a renamed web font with weight 650', await shown(), ['Inter', '650', '18.3 px']);
+    check('Enter keeps the menu open', await js('ctx.open'));
+    await js(`runItem(ctx.items.findIndex((i) => i.label === 'Copy')); 0`); await sleep(200);
+    check('the other items still close it, card included', !(await js('ctx.open')) && !(await shown()).length);
+
+    // which text
+    is('a stretch with three fonts shows the one that draws the most', await fontOf('#mix'), ['Arial', 'Regular 400', '17 px']);
+    is('in a selection with several stretches, the clicked one', await fontOf('#bold', { pick: '#mix' }), ['Verdana', 'Bold 700', '17 px']);
+    is('text in shadow DOM', await fontOf('#sh'), ['Tahoma', 'Bold 700', '19 px']);
+    is('shadow DOM inside a selection of the whole page', await fontOf('#sh', { pick: 'body' }), ['Tahoma', 'Bold 700', '19 px']);
+    is('a selected link', await fontOf('#link'), ['Segoe UI Light', 'Light 300', '15 px']);
+    await rightClick('#covered'); // the layer arrives with the menu open: over one already there, Chromium drops the selection
+    await guest.executeJavaScript(`document.querySelector('#cover').append(document.createElement('i')); 0`);
+    const covered = await choose(); await esc();
+    is('text under a transparent layer', covered, ['Tahoma', 'Black 900', '16 px']);
+    is('a click in the gap between two lines', await fontOf('#lines', { dy: 33 }), ['Georgia', 'Medium 500', '16 px']);
+    // names
+    is('a font file with empty names shows the site’s name', (await fontOf('#empty'))[0], 'Site empty');
+    is('a font file with no names shows the site’s name', (await fontOf('#none'))[0], 'Site none');
+    await rightClick('#long'); const long = (await choose())[0] || '';
+    const fit = await js(`(() => { const d = dictEl.querySelector('dd'); return d && { lines: Math.round(d.offsetHeight / parseFloat(getComputedStyle(d).lineHeight) || d.offsetHeight / 17), cut: d.scrollWidth > d.clientWidth || dictEl.scrollHeight > dictEl.clientHeight, img: !!dictEl.querySelector('img') }; })()`);
+    check('a long name shows whole, in lines, escaped and with a limit', long.startsWith('<img src=x') && [...long].length <= 100 && !/\u202e/.test(long) && fit.lines > 1 && !fit.cut && !fit.img, { long, fit });
+    await shot('font-long'); await esc();
+
+    // where there is no font to tell
+    await rightClick('#field', { pick: null }).catch(() => {});
+    const box = await guest.executeJavaScript(`(() => { getSelection().removeAllRanges(); const f = document.querySelector('#field'); f.focus(); f.select(); const b = f.getBoundingClientRect(); return { x: b.x + 40, y: b.y + 8 }; })()`);
+    await esc(); mouse(guest, box.x, box.y, 'right'); await sleep(450);
+    check('no item in an editable field', (await labels()).includes('Paste') && !(await labels()).includes('Identify font')); await esc();
+    await guest.executeJavaScript('document.activeElement.blur(); getSelection().removeAllRanges(); 0');
+    mouse(guest, 500, 60, 'right'); await sleep(450);
+    check('no item without a selection', (await labels()).includes('Reload') && !(await labels()).includes('Identify font')); await esc();
+    const inFrame = await guest.executeJavaScript(`(() => { const f = document.querySelector('#frame'); const p = f.contentDocument.querySelector('p'); document.querySelector('#frame').scrollIntoView({ block: 'center' }); getSelection().selectAllChildren(document.querySelector('#sys')); f.contentWindow.getSelection().selectAllChildren(p); const b = f.getBoundingClientRect(); const q = p.getBoundingClientRect(); return { x: b.x + 2 + q.x + 60, y: b.y + 2 + q.y + q.height / 2 }; })()`);
+    await sleep(200); mouse(guest, inFrame.x, inFrame.y, 'right'); await sleep(450);
+    check('the click reached the iframe', (await labels()).includes('Identify font'));
+    is('text in an iframe (ticket 02) shows the failure, never another text’s font', await choose(), [FAIL]);
+    check('and disconnects', tidy(), spy); await shot('font-fail'); await esc();
+
+    // zoom, scroll, a page that replaces DOM functions
+    guest.setZoomFactor(1.5); await sleep(400);
+    await guest.executeJavaScript('scrollTo(0, 140); 0'); await sleep(200);
+    is('150% zoom on a scrolled page keeps the site’s size', await fontOf('#web'), ['Inter', '650', '18.3 px']);
+    is('and the clicked stretch', await fontOf('#bold', { pick: 'body' }), ['Verdana', 'Bold 700', '17 px']);
+    guest.setZoomFactor(1); await sleep(300);
+    await guest.executeJavaScript(`scrollTo(0, 0); document.elementFromPoint = () => null; Document.prototype.elementFromPoint = Document.prototype.createTreeWalker = () => { throw new Error('no'); }; 0`);
+    await guest.executeJavaScript(`(() => { getSelection().selectAllChildren(document.querySelector('#sys')); })()`);
+    const sysAt = await guest.executeJavaScript(`(() => { const b = document.querySelector('#sys').getBoundingClientRect(); return { x: b.x + 60, y: b.y + b.height / 2 }; })()`);
+    mouse(guest, sysAt.x, sysAt.y, 'right'); await sleep(450);
+    is('a page that replaces DOM functions changes nothing', await choose(), ['Georgia', 'Semibold 600', '20 px']); await esc();
+    await open(`${base}fonts`);
+
+    // DevTools
+    guest.openDevTools({ mode: 'detach', activate: false }); await sleep(2500);
+    is('works with the DevTools open', await fontOf('#web'), ['Inter', '650', '18.3 px']);
+    check('which stay open', guest.isDevToolsOpened() && tidy(), spy);
+    guest.closeDevTools(); await sleep(500);
+
+    // late answers
+    await rightClick('#sys'); spy.delay = 150; let asked = spy.commands; const soon = choose(300); await soon; await esc(); await sleep(2000);
+    check('an answer after the menu closed is dropped', spy.commands > asked && !(await shown()).length && !(await js('ctx.open')) && tidy(), spy);
+    await rightClick('#sys'); asked = spy.commands; await choose(300);
+    await rightClick('#web'); await sleep(2200);
+    check('an answer after another right click is dropped', spy.commands > asked && (await js('ctx.open')) && !(await shown()).length && tidy(), await shown());
+    spy.delay = 0; is('and the new menu still answers for its own text', await choose(), ['Inter', '650', '18.3 px']); await esc();
+    // errors halfway
+    await rightClick('#sys'); spy.delay = 250; const away = choose(6000); await sleep(700); await guest.executeJavaScript(`location.href = '/fonts?again'; 0`).catch(() => {});
+    is('a page that navigates halfway shows the failure', await away, [FAIL]); spy.delay = 0;
+    check('and disconnects', tidy(), spy); await esc();
+    await open(`${base}fonts`); await rightClick('#sys');
+    guest.executeJavaScript('setTimeout(() => { const t = Date.now(); while (Date.now() - t < 6000); }, 50); 0'); await sleep(200);
+    const t0 = Date.now(); const busy = await choose(5500);
+    check('a frozen page shows the failure in about 3 s', busy[0] === FAIL && Date.now() - t0 < 4500, [busy, Date.now() - t0]);
+    check('and disconnects', tidy(), spy); await esc(); await sleep(4000);
+
+    // closing
+    await rightClick('#sys'); await choose(); mouse(guest, 600, 40); await sleep(300);
+    check('a click on the page closes both', !(await js('ctx.open')) && !(await shown()).length);
+    await rightClick('#sys'); await choose();
+    guest.sendInputEvent({ type: 'mouseWheel', x: 600, y: 300, deltaX: 0, deltaY: -120, canScroll: true }); await sleep(500);
+    check('scrolling the page closes both', !(await js('ctx.open')) && !(await shown()).length, await guest.executeJavaScript('scrollY')); await esc();
+    await guest.executeJavaScript('scrollTo(0, 0); 0');
+
+    // with a definition already open (tabs: ticket 03)
+    await open(base);
+    await lookUp('#w1'); const def = await card(); const swap = await choose();
+    check('with the definition open, the font page takes its place', /Wiktionary/.test(def) && swap.length === 3 && !/Wiktionary/.test(await card()), [def.slice(0, 40), swap]); await esc();
+
+    // little room
+    const calm = await js('window.__errors'); check('no page errors up to here', !calm, calm);
+    win.unmaximize(); win.setMinimumSize(300, 200); await sleep(300);
+    const inside = async () => { const c = await cardBox(), m = await menuBox(), [w, h] = await js('[innerWidth, innerHeight]'); return { ok: c[0] >= 0 && c[1] >= 0 && c[2] <= w && c[3] <= h && (c[0] >= m[2] || c[2] <= m[0]), c, m, window: [w, h] }; };
+    win.setContentSize(760, 285); await sleep(700);
+    await guest.executeJavaScript(`scrollTo(0, document.querySelector('#w1').getBoundingClientRect().top + scrollY - 50); 0`); await sleep(200);
+    const tight = await lookUp('#w1');
+    check('without room, the automatic definition stays away', !tight.text && (await js(`dict.cache.size`)) > 0, tight);
+    const beside = await choose(); let at = await inside();
+    check('but the font page opens beside the menu, in the window', beside.length === 3 && at.ok, at); await shot('font-beside'); await esc();
+    await open(`${base}fonts`); win.setContentSize(760, 480); await sleep(700);
+    await guest.executeJavaScript(`scrollTo(0, document.querySelector('#link').getBoundingClientRect().top + scrollY - 20); 0`); await sleep(200);
+    await rightClick('#link'); await choose(); at = await inside();
+    check('the same in the smallest window, on a link', at.ok, at); await esc();
+    win.setContentSize(320, 220); await sleep(700);
+    await guest.executeJavaScript(`scrollTo(0, document.querySelector('#long').getBoundingClientRect().top + scrollY - 20); 0`); await sleep(200);
+    await rightClick('#long'); await choose(); at = await inside();
+    check('and a card bigger than the room never leaves the window', (await shown()).length === 3 && at.c[0] >= 0 && at.c[1] >= 0 && at.c[2] <= at.window[0] && at.c[3] <= at.window[1], at); await esc();
+    win.maximize(); await sleep(900);
+    // Chromium's notice, not a failure: a window this small makes the bar's observers run again
+    await js(`window.__errors = window.__errors.replaceAll('ResizeObserver loop completed with undelivered notifications. | ', ''); 0`);
+
+    // glass, in both themes, over a page with something to see through
+    await guest.executeJavaScript(`scrollTo(0, 0); document.body.style.background = 'repeating-linear-gradient(45deg, #e33 0 40px, #fff 40px 80px, #26c 80px 120px)'; 0`);
+    for (const theme of ['light', 'dark']) {
+      await js(`settings.theme = '${theme}'; applyTheme(true); 0`); await sleep(700);
+      await rightClick('#sys'); await choose();
+      const [menuGlass, cardGlass] = await js(`[menuEl, dictEl].map((el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.backgroundImage, s.backdropFilter, s.boxShadow].join(' '); })`);
+      check(`${theme}: the same glass as the menu`, menuGlass === cardGlass && /blur/.test(cardGlass) && (await js(`[...dictEl.querySelectorAll('*')].every((el) => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')`)), cardGlass.slice(0, 110));
+      await shot(`font-${theme}`); await esc();
+    }
+    // languages: labels translated, weight names in English
+    for (const [lang, want] of [['pt-BR', 'Fonte Georgia Peso Semibold 600 Tamanho 20 px'], ['es', 'Fuente Georgia Peso Semibold 600 Tamaño 20 px']]) {
+      await js(`setLanguage('${lang}'); 0`); await sleep(400);
+      await rightClick('#sys'); await choose();
+      const said = await js(`[...dictEl.querySelectorAll('dt, dd')].map((x) => x.textContent).join(' ')`);
+      check(`in ${lang}`, said === want, said); await shot(`font-${lang}`); await esc();
+    }
+    await js(`setLanguage('en'); 0`); await sleep(300);
+
+    // private window, answers off: no request at all
+    let sent = []; const count = (ses) => ses.webRequest.onSendHeaders((d) => sent.push(d.url));
+    await js('settings.smartAnswers = false; 0');
+    await open(`${base}fonts`); await sleep(1000);
+    count(guest.session); count(session.defaultSession); hits = 0; sent = [];
+    is('works with the address bar’s answers off', await fontOf('#sys'), ['Georgia', 'Semibold 600', '20 px']);
+    check('without any request', !hits && !sent.length, sent);
+    await js('settings.smartAnswers = true; 0');
+    await js(`Promise.resolve(library.switchTo('private')).then(() => 0)`); await sleep(1500);
+    await open(`${base}fonts`); await sleep(1000); count(guest.session); hits = 0; sent = [];
+    is('works in a private window', [await js('library.isPrivate()'), ...(await fontOf('#web'))], [true, 'Inter', '650', '18.3 px']);
+    check('without any request', !hits && !sent.length, sent);
     const err = await js("window.__errors || ''");
     check('no page errors', !err, err);
   } catch (e) { check('script', false, e.stack); }

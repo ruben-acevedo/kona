@@ -6,6 +6,7 @@ const { clipboard, dialog, webContents } = require('electron');
 const { onUi, handleUi } = require('../ipc');
 const { tl } = require('../i18n');
 const { contextItems } = require('./extensions');
+const { fontAt } = require('./font-info');
 
 let askNext = () => {};
 
@@ -26,6 +27,12 @@ function pick(p) {
 
 /** Wires the right-click notice on a page (called for each webview). */
 function watchPage(contents) {
+  // scrolling the page closes the menu (before-mouse-event never tells of the wheel); listened to only from a menu to the next scroll
+  const onInput = (_e, m) => {
+    if (m.type !== 'mouseWheel') return;
+    contents.off('input-event', onInput);
+    contents.hostWebContents?.send('ctx:scroll');
+  };
   contents.on('context-menu', async (_e, raw) => {
     const host = contents.hostWebContents;
     if (!host) return;
@@ -39,6 +46,7 @@ function watchPage(contents) {
       const zoom = contents.getZoomFactor() || 1;
       await contents.executeJavaScript(`window[Symbol.for('kona.ctxMedia')] = (${FIND_MEDIA})(${Math.round(params.x / zoom)}, ${Math.round(params.y / zoom)}); 0`).catch(() => {});
     }
+    contents.off('input-event', onInput); contents.on('input-event', onInput);
     host.send('ctx:page', { id: contents.id, params: { ...pick(params), extItems: contextItems(contents, raw) } });
   });
 }
@@ -94,6 +102,10 @@ function registerContextMenu(opts) {
         const zoom = wc.getZoomFactor() || 1;
         await wc.executeJavaScript(MEDIA_JS(Math.round(x / zoom), Math.round(y / zoom), data.what), true).catch(() => {});
         break;
+      }
+      case 'font': {
+        const zoom = wc.getZoomFactor() || 1;
+        return fontAt(wc, x / zoom, y / zoom);
       }
       default: return false;
     }
