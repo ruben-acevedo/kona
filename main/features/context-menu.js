@@ -6,8 +6,10 @@ const { clipboard, dialog, webContents } = require('electron');
 const { onUi, handleUi } = require('../ipc');
 const { tl } = require('../i18n');
 const { contextItems } = require('./extensions');
+const { fontAt } = require('./font-info');
 
 let askNext = () => {};
+const clicked = new WeakMap(); // page → the frame (page or iframe) of its last right click
 
 /** Chromium params fields the UI uses to build the menu. */
 function pick(p) {
@@ -26,9 +28,16 @@ function pick(p) {
 
 /** Wires the right-click notice on a page (called for each webview). */
 function watchPage(contents) {
+  // scrolling the page closes the menu (before-mouse-event never tells of the wheel); listened to only from a menu to the next scroll
+  const onInput = (_e, m) => {
+    if (m.type !== 'mouseWheel') return;
+    contents.off('input-event', onInput);
+    contents.hostWebContents?.send('ctx:scroll');
+  };
   contents.on('context-menu', async (_e, raw) => {
     const host = contents.hostWebContents;
     if (!host) return;
+    clicked.set(contents, raw.frame); // before any wait: Chromium only tells it during the event
     // Chromium gives a webview's point in the window's coordinates: bring it into the page's (else the menu
     // opens a toolbar's height below the pointer and every "at this point" action misses)
     const [ox, oy] = await host.executeJavaScript(`(() => { const r = tabOfWebContents(${contents.id})?.wv?.getBoundingClientRect(); return r ? [r.left, r.top] : [0, 0]; })()`).catch(() => [0, 0]);
@@ -39,6 +48,7 @@ function watchPage(contents) {
       const zoom = contents.getZoomFactor() || 1;
       await contents.executeJavaScript(`window[Symbol.for('kona.ctxMedia')] = (${FIND_MEDIA})(${Math.round(params.x / zoom)}, ${Math.round(params.y / zoom)}); 0`).catch(() => {});
     }
+    contents.off('input-event', onInput); contents.on('input-event', onInput);
     host.send('ctx:page', { id: contents.id, params: { ...pick(params), extItems: contextItems(contents, raw) } });
   });
 }
@@ -94,6 +104,10 @@ function registerContextMenu(opts) {
         const zoom = wc.getZoomFactor() || 1;
         await wc.executeJavaScript(MEDIA_JS(Math.round(x / zoom), Math.round(y / zoom), data.what), true).catch(() => {});
         break;
+      }
+      case 'font': {
+        const zoom = wc.getZoomFactor() || 1;
+        return fontAt(wc, clicked.get(wc), x / zoom, y / zoom);
       }
       default: return false;
     }

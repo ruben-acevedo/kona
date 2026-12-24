@@ -139,7 +139,7 @@ addEventListener('resize', () => { closeNoteCard(); closeNoteBar(); });
 api?.on('page:mousedown', () => { closeNoteCard(); closeNoteBar(); });
 api?.on('notes:page', ({ id, sel, hit, on }) => {
   const t = active();
-  if (!t || noteTabId(t) !== id || library.isPrivate()) return;
+  if (!t || noteTabId(t) !== id || library.isPrivate() || ctx.open) return; // told late, with the right-click menu already open: nothing over it
   if (sel) showNoteBar(t, sel, notes.items.some((n) => n.id === on) ? on : null); else closeNoteBar();
   if (hit) openNoteCard(t, hit); else if (!sel) closeNoteCard();
 });
