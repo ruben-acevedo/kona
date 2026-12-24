@@ -621,9 +621,11 @@ test('A private window has its own session, never takes over the saved one, and 
   assert.equal(first.query.private,undefined);
   first.close();
   assert.equal(priv.sent.some(([c]) => c === 'win:promote'),false);
+  await call('win:new-private'); // with no normal window left, another private one isn't the primary either
+  assert.equal(windows[2].query.role,'secondary');
   await call('win:new');
-  assert.equal(windows[2].query.role,undefined);
-  assert.equal(windows[2].query.private,undefined);
+  assert.equal(windows[3].query.role,undefined);
+  assert.equal(windows[3].query.private,undefined);
   assert.ok(!session.fromPartition(part).cleared);
   priv.close();
   await new Promise(setImmediate);
