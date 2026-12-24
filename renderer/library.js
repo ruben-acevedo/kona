@@ -441,6 +441,8 @@ const library = {
     this.loadProfileData();
     document.body.classList.toggle('secondary', !this.primary);
     if (APP_MODE) { document.body.classList.add('app-mode'); this.openSnapshot({ tabs: [{ url: APP_MODE.url, title: APP_MODE.name }] }); return; }
+    this.private = params.get('private'); // window opened as private: its session was created with it
+    document.body.classList.toggle('private', this.isPrivate());
     this.openStartup();
     // an empty tab at startup takes the cursor right away, so typing goes to the address bar (as in Chrome).
     // On "load", not before: omnibox.js loads after this script, and the focus opens the suggestion list.

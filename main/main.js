@@ -246,7 +246,7 @@ function createWindow(opts = {}) {
   } else {
     windows.push(win);
     winPart.set(win, opts.partition && isPartition(opts.partition) ? opts.partition : lastPartition);
-    claimPrimary(win);
+    if (opts.private) { privateWins.add(win); openPrivateSession(win); } else claimPrimary(win); // a private window never keeps the session
     lastFocused = win;
     frontSeq.set(win, ++frontCount);
     win.on('focus', () => { lastFocused = win; frontSeq.set(win, ++frontCount); });
@@ -262,11 +262,12 @@ function createWindow(opts = {}) {
     if (lastFocused === win) lastFocused = null;
     // the profile's primary closed: the oldest of its other windows starts keeping the session
     const part = partOfWin(win);
+    if (privatePartOf.has(win)) wipePrivateSession(privatePartOf.get(win)).catch(() => {});
     winPart.delete(win);
     winInfo.delete(win);
     if (primaryOf.get(part) === win) {
       primaryOf.delete(part);
-      const next = windows.find((w) => alive(w) && partOfWin(w) === part);
+      const next = windows.find((w) => alive(w) && partOfWin(w) === part && !privateWins.has(w));
       if (next) { primaryOf.set(part, next); next.webContents.send('win:promote'); }
     }
     updateIdentities();
@@ -282,6 +283,7 @@ function createWindow(opts = {}) {
   if (!appRec) {
     if (primaryOf.get(partOfWin(win)) !== win) query.role = 'secondary';
     if (opts.partition) query.partition = partOfWin(win); // the window's profile (without it, the last one used)
+    if (opts.private) query.private = privatePartOf.get(win);
   }
   if (appRec) Object.assign(query, { app: appRec.id, partition: appRec.partition, url: opts.appUrl || appRec.startUrl, scope: appRec.scope, name: appRec.name, apptheme: appRec.themeColor || '' });
   if (process.env.KONA_THEME) query.theme = process.env.KONA_THEME;
@@ -331,10 +333,10 @@ function createWindow(opts = {}) {
   return win;
 }
 
-/** Ctrl+N: new window the size of the current one, slightly offset (or maximized, if the current one is). */
-function newWindowFrom(src, adopt) {
+/** Ctrl+N (or Ctrl+Shift+N, private): new window the size of the current one, slightly offset (or maximized, if the current one is). */
+function newWindowFrom(src, adopt, priv = false) {
   const b = alive(src) ? src.getNormalBounds() : null;
-  return createWindow({ adopt, partition: alive(src) ? partOfWin(src) : undefined, maximize: !!src?.isMaximized(), bounds: b && { x: b.x + 30, y: b.y + 30, width: b.width, height: b.height } });
+  return createWindow({ adopt, private: priv, partition: alive(src) ? partOfWin(src) : undefined, maximize: !!src?.isMaximized(), bounds: b && { x: b.x + 30, y: b.y + 30, width: b.width, height: b.height } });
 }
 
 /* ───────────── Installed apps (N11) ───────────── */
@@ -696,19 +698,22 @@ handleUi('data:clear', async (_e, partition, { cookies = false, cache = false } 
 
 /* ───────────── Private mode ───────────── */
 const privatePartOf = new WeakMap(); // window in private mode → its private session
-handleUi('private:open', (e) => {
+function openPrivateSession(w) {
   const partition = `kona-private-${require('crypto').randomBytes(6).toString('hex')}`;
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (w) privatePartOf.set(w, partition);
-  privateParent.set(partition, partitionFor(e.sender) || lastPartition);
+  privatePartOf.set(w, partition);
+  privateParent.set(partition, partOfWin(w));
   installSession(session.fromPartition(partition), partition); // no extensions, like Chrome's incognito mode
   return partition;
-});
-handleUi('private:close', async (_e, partition) => {
-  if (!isPrivatePartition(partition)) return false;
+}
+async function wipePrivateSession(partition) {
   const ses = session.fromPartition(partition);
   await ses.clearStorageData();
   await ses.clearCache();
+}
+handleUi('private:open', (e) => openPrivateSession(BrowserWindow.fromWebContents(e.sender)));
+handleUi('private:close', async (_e, partition) => {
+  if (!isPrivatePartition(partition)) return false;
+  await wipePrivateSession(partition);
   return true;
 });
 
@@ -773,6 +778,7 @@ handleUi('win:new', (e, url) => {
   newWindowFrom(BrowserWindow.fromWebContents(e.sender), adopt);
   return true;
 });
+handleUi('win:new-private', (e) => { newWindowFrom(BrowserWindow.fromWebContents(e.sender), null, true); return true; });
 handleUi('win:count', () => windows.filter(alive).length);
 onUi('lang:set', (_e, lang) => i18nMain.setLanguage(lang));
 // windows in private mode don't receive tabs from other windows (nor show up in "Move to…")

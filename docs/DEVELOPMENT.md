@@ -65,7 +65,7 @@ Kona always opens maximized. Restoring goes back to 1360×860. With a single tab
 ## Sidebar (Alt+Z)
 
 - **Tabs:** lists the tabs in the current set (click to switch, “×” to close).
-- **Private** (Ctrl+Shift+N): uses an in-memory session. Saves no history or searches, and deletes cookies and data when you leave.
+- **Private** (Ctrl+Shift+N): opens a separate window with an in-memory session; the current window keeps its tabs. Saves no history or searches, and deletes cookies and data when you close it.
 - **Tab groups:** each group keeps its own tabs. You can create, switch, rename and delete them.
 - **Favorites** (Ctrl+D or the star in the bar): also shown on the new tab.
 - **Reading List** (Ctrl+Shift+D).

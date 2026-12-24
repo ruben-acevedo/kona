@@ -640,7 +640,7 @@ function konaCommands() {
   const fromTab = tabItems(t).filter((x) => x !== '-').map((x) => ({ en: x.label, label: x.label, icon: tabIcons[x.label] || (/avorit/.test(x.label) ? 'star' : /ute|udo|lenc/i.test(x.label) ? 'volume' : /in|ix|ijar/i.test(x.label) ? 'thumbtack' : 'tabs'), run: x.run, key: x.key || '', disabled: x.disabled }));
   return [
     ...fromTab,
-    ...(library.isPrivate() ? [] : [c('Private browsing', 'eyeOff', () => library.switchTo('private'), 'Ctrl+Shift+N')]),
+    ...(library.isPrivate() ? [] : [c('Private browsing', 'eyeOff', () => api?.newPrivateWindow(), 'Ctrl+Shift+N')]),
     c('Find in page', 'search', () => findBar.open(), 'Ctrl+F', !t?.wv),
     c('Copy link', 'copy', () => copyText(t.url), '', !web),
     c('Save to Reading List', 'glasses', () => addToReadingList(t), '', !web),

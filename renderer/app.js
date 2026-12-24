@@ -1769,7 +1769,7 @@ function shortcut(key, shift) {
     else if (key === 'p') openPrint(a); // print preview (N13)
     else openInBackground(`view-source:${a.url}`);
   }
-  else if (key === 'n' && shift) library.switchTo(library.isPrivate() ? (library.primary ? tabSets.data.current : 'default') : 'private');
+  else if (key === 'n' && shift) api?.newPrivateWindow();
   else if (key === 'n') api?.newWindow();
   else if (key === ',') openSettings();
   else if (key === '\\' || key === '|') toggleOverview();

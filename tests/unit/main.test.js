@@ -607,3 +607,23 @@ test('Closing the primary window hands the session to the next window of the sam
   second.close();
   assert.equal(second.closed,true);
 });
+
+test('A private window has its own session, never takes over the saved one, and wipes its data on closing', async () => {
+  const {windows,call,session} = await browser();
+  assert.equal(await call('win:new-private'),true);
+  const [first,priv] = windows;
+  const part = priv.query.private;
+  assert.match(part,/^kona-private-[a-f0-9]{12}$/);
+  assert.equal(priv.query.role,'secondary');
+  assert.equal(first.query.private,undefined);
+  first.close();
+  assert.equal(priv.sent.some(([c]) => c === 'win:promote'),false);
+  await call('win:new');
+  assert.equal(windows[2].query.role,undefined);
+  assert.equal(windows[2].query.private,undefined);
+  assert.ok(!session.fromPartition(part).cleared);
+  priv.close();
+  await new Promise(setImmediate);
+  assert.ok(session.fromPartition(part).cleared && session.fromPartition(part).evicted);
+  assert.ok(!session.fromPartition('persist:kona').cleared);
+});

@@ -56,6 +56,15 @@ module.exports = [
     await library.switchTo(group.id);
     return [snap.tabs.length, active().url, library.isPrivate(), JSON.stringify(tabSets.data).includes('private.test')];
   }, [0, 'https://work.test', false, false]],
+  ['Private browsing opens its own window from every entry point and leaves the tabs alone', () => {
+    newTab('https://keep.test', false);
+    const before = tabs.map(t => t.id).join();
+    shortcut('n', true);
+    konaCommands().find(c => c.en === 'Private browsing').run();
+    renderMain();
+    $('#sb-sets [data-set="private"]').click();
+    return [fixture.calls.filter(c => c[0] === 'newPrivateWindow').length, tabs.map(t => t.id).join() === before, library.isPrivate()];
+  }, [3, true, false]],
   ['Pinned tabs stay in front and are excluded from the session snapshot', () => {
     const one = newTab('https://one.test', false);
     library.pin(one);
