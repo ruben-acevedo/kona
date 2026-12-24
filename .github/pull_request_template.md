@@ -1,5 +1,3 @@
-<!-- Read CONTRIBUTING.md first. Pull requests for issues the maintainer didn't confirm may be closed. -->
-
 Closes #
 
 ## What changed and why
