@@ -832,10 +832,16 @@ async function suiteLibrary() {
   key('Escape'); await sleep(400);
   record(S, 'Esc goes back from the subview and then closes the menu', escBack && !(await js(`document.body.classList.contains('sidebar-open')`)) ? 'PASS' : 'FAIL');
 
-  // private mode
+  // private mode: its own window (the helpers act on `wc`, which points to it meanwhile)
   await js('toggleSidebar(true); 0'); await sleep(400);
-  await perf(S, 'enter private mode', () => click('#sb-sets [data-set="private"]'), { ms: 900 });
-  await sleep(400);
+  const normalWc = wc; const tabsBefore = await js('tabs.map((t) => t.url).join()');
+  const { BrowserWindow } = require('electron');
+  const open = new Set(BrowserWindow.getAllWindows());
+  await perf(S, 'open a private window', () => click('#sb-sets [data-set="private"]'), { ms: 900 });
+  let privWin; await until(() => (privWin = BrowserWindow.getAllWindows().find((x) => !open.has(x))), 5000);
+  wc = privWin.webContents;
+  await until(() => js(`document.body.classList.contains('ready')`), 10000);
+  await injectHelpers(); await sleep(400);
   const pv = await js(`({ priv: document.body.classList.contains('private'), part: active().partition, ph: document.querySelector('#tabs .tab.active input').placeholder })`);
   record(S, 'private mode: in-memory session and a bar showing it', pv.priv && /^kona-private-/.test(pv.part) && pv.ph.startsWith('Private browsing') ? 'PASS' : 'FAIL', JSON.stringify(pv));
   await js('toggleSidebar(false); 0'); await sleep(300);
@@ -844,11 +850,12 @@ async function suiteLibrary() {
   await click('#tabs .tab.active'); await sleep(150); await typeEnter('secret search'); await sleep(400);
   const noHist = await js(`!browseHistory.data.visits.length && !browseHistory.data.searches.length`);
   record(S, 'private mode doesn’t record history or searches', noHist ? 'PASS' : 'FAIL');
-  await js('toggleSidebar(true); 0'); await sleep(400);
-  await click('#sb-sets [data-set="default"]'); await sleep(900);
-  const left = await js(`({ priv: document.body.classList.contains('private'), tabs: tabs.map((t) => t.url.split('/').pop()) })`);
+  privWin.close(); wc = normalWc;
+  await until(async () => privWin.isDestroyed() && !(await session.fromPartition(pv.part).cookies.get({})).length, 3000);
   const leftover = await session.fromPartition(pv.part).cookies.get({});
-  record(S, 'leaving private mode deletes the session data', !left.priv && leftover.length === 0 ? 'PASS' : 'FAIL', `${leftover.length} cookie(s) · tabs: ${left.tabs.join(', ')}`);
+  record(S, 'closing the private window deletes the session data', privWin.isDestroyed() && leftover.length === 0 ? 'PASS' : 'FAIL', `${leftover.length} cookie(s)`);
+  const kept = await js(`({ priv: document.body.classList.contains('private'), tabs: tabs.map((t) => t.url).join() })`);
+  record(S, 'the window it was opened from keeps its tabs', !kept.priv && kept.tabs === tabsBefore ? 'PASS' : 'FAIL', kept.tabs);
   await js('toggleSidebar(false); 0'); await sleep(300);
 
   // session: restore tabs on reopening

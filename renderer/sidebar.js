@@ -67,7 +67,7 @@ function renderMainNow() {
   const own = library.primary ? d.default.tabs.length : library.ownTabs?.tabs.length;
   const nDefault = library.currentKey() === 'default' ? tabs.length : own || 1;
   $('#sb-sets').innerHTML =
-    setRow({ key: 'default', ic: 'tabs', label: tln(nDefault, '{n} Tab', '{n} Tabs') }) +
+    (library.isPrivate() ? '' : setRow({ key: 'default', ic: 'tabs', label: tln(nDefault, '{n} Tab', '{n} Tabs') })) +
     setRow({ key: 'private', ic: 'hand', label: tl('Private'), count: library.isPrivate() ? tabs.length : null });
 
   const groupActions = `<span class="sb-acts">
@@ -293,6 +293,7 @@ $('#sidebar').addEventListener('click', async (e) => {
   if (act === 'clear-history') { openClearSheet({ historyOnly: true }); return; }
 
   if (tabEl2) { activate(+tabEl2.dataset.tab); return; }
+  if (setEl?.dataset.set === 'private') { if (!library.isPrivate()) api?.newPrivateWindow(); return; }
   if (setEl) { library.switchTo(setEl.dataset.set); return; }
   if (row?.dataset.url) {
     if (row.dataset.rl) readingList.setRead(row.dataset.rl, true);

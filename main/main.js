@@ -90,25 +90,30 @@ function targetsFrom(argv) {
   return out;
 }
 const pendingTargets = targetsFrom(process.argv);
+const uiReady = new WeakSet(); // windows whose UI scripts have run: what is sent before that is lost
 function openTargets(list) {
-  const w = focusedWin();
-  if (!w) { pendingTargets.push(...list); return; }
+  const w = normalWins()[0]; // never a private window: what other programs open belongs to the normal session
+  if (!w || !uiReady.has(w)) { pendingTargets.push(...list); return; }
   for (const url of list) w.webContents.send('tab:external', url);
+}
+/** Brings a normal window to the front with these addresses; with only app or private windows open, opens one. */
+function showBrowser(targets = []) {
+  const w = normalWins()[0];
+  if (w) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  } else if (app.isReady()) createWindow({ maximize: true });
+  openTargets(targets);
 }
 const NEW_WINDOW_ARG = '--new-window';
 app.on('second-instance', (_e, argv) => {
   // shortcut of an installed app (N11): opens its window (or brings it to the front)
   const appId = apps.appIdFrom(argv);
   if (appId) { launchApp(appId); return; }
-  const w = focusedWin();
   // "New window" from the taskbar jump list
-  if (argv.includes(NEW_WINDOW_ARG)) { if (app.isReady()) newWindowFrom(w); return; }
-  // only app windows are open: opening Kona opens a browser window
-  if (!w) { pendingTargets.push(...targetsFrom(argv)); if (app.isReady()) createWindow(); return; }
-  if (w.isMinimized()) w.restore();
-  w.show();
-  w.focus();
-  openTargets(targetsFrom(argv));
+  if (argv.includes(NEW_WINDOW_ARG)) { if (app.isReady()) newWindowFrom(focusedWin()); return; }
+  showBrowser(targetsFrom(argv));
 });
 
 // Smooth scrolling on pages, as on macOS
@@ -160,9 +165,10 @@ function partitionFor(wc) {
   const w = BrowserWindow.fromWebContents(host);
   return w ? partOfWin(w) : null;
 }
-/** A browser window of that profile (the one in use, if it belongs to it). */
-const winOfPartition = (p) => (alive(lastFocused) && windows.includes(lastFocused) && partOfWin(lastFocused) === p
-  ? lastFocused : windows.find((w) => alive(w) && partOfWin(w) === p)) || null;
+/** The normal (not private) browser windows, the last used first. */
+const normalWins = () => windows.filter((w) => alive(w) && !privateWins.has(w)).sort((a, b) => frontSeq.get(b) - frontSeq.get(a));
+/** A normal browser window of that profile (the last used). */
+const winOfPartition = (p) => normalWins().find((w) => partOfWin(w) === p) || null;
 /** Makes `win` its profile's primary, if the profile doesn't have a live one yet. */
 function claimPrimary(win) {
   const p = partOfWin(win);
@@ -246,7 +252,7 @@ function createWindow(opts = {}) {
   } else {
     windows.push(win);
     winPart.set(win, opts.partition && isPartition(opts.partition) ? opts.partition : lastPartition);
-    claimPrimary(win);
+    if (opts.private) { privateWins.add(win); openPrivateSession(win); } else claimPrimary(win); // a private window never keeps the session
     lastFocused = win;
     frontSeq.set(win, ++frontCount);
     win.on('focus', () => { lastFocused = win; frontSeq.set(win, ++frontCount); });
@@ -262,11 +268,12 @@ function createWindow(opts = {}) {
     if (lastFocused === win) lastFocused = null;
     // the profile's primary closed: the oldest of its other windows starts keeping the session
     const part = partOfWin(win);
+    if (privatePartOf.has(win)) wipePrivateSession(privatePartOf.get(win)).catch(() => {});
     winPart.delete(win);
     winInfo.delete(win);
     if (primaryOf.get(part) === win) {
       primaryOf.delete(part);
-      const next = windows.find((w) => alive(w) && partOfWin(w) === part);
+      const next = windows.find((w) => alive(w) && partOfWin(w) === part && !privateWins.has(w));
       if (next) { primaryOf.set(part, next); next.webContents.send('win:promote'); }
     }
     updateIdentities();
@@ -282,6 +289,7 @@ function createWindow(opts = {}) {
   if (!appRec) {
     if (primaryOf.get(partOfWin(win)) !== win) query.role = 'secondary';
     if (opts.partition) query.partition = partOfWin(win); // the window's profile (without it, the last one used)
+    if (opts.private) query.private = privatePartOf.get(win);
   }
   if (appRec) Object.assign(query, { app: appRec.id, partition: appRec.partition, url: opts.appUrl || appRec.startUrl, scope: appRec.scope, name: appRec.name, apptheme: appRec.themeColor || '' });
   if (process.env.KONA_THEME) query.theme = process.env.KONA_THEME;
@@ -289,18 +297,30 @@ function createWindow(opts = {}) {
   // automated tests (own data folder) don't get the first-run offers, unless they ask for them
   if (process.env.KONA_USER_DATA && !process.env.KONA_WELCOME) query.nowelcome = '1';
   win.loadFile(paths.renderer('index.html'), { query });
+  // The window is often on screen before its UI listens: told too early, the UI would keep the bar hidden until its
+  // 2.5 s safety net. Once per load: each notice runs the warm-up
+  let untold = false;
+  const tellShown = () => { if (untold && win.isVisible()) { untold = false; win.webContents.send('win:shown'); } };
+  win.webContents.on('dom-ready', () => {
+    uiReady.add(win);
+    untold = true;
+    tellShown();
+    // the addresses waiting for a normal window. Not on "load", which waits for the background photos to download
+    if (!appRec && !opts.private) setTimeout(() => openTargets(pendingTargets.splice(0)), 400);
+  });
   win.once('ready-to-show', () => {
     // the startup window is always maximized (restoring goes back to 1360×860); other windows follow
     // the one they came from (Ctrl+N) or open where the tab was dropped
     if ((first || opts.maximize) && !appRec) win.maximize();
     win.show();
-    win.webContents.send('win:shown');
+    tellShown();
   });
   // window reopened after a crash: its tabs come back
   if (opts.restoreTabs) win.webContents.once('did-finish-load', () => win.webContents.send('session:restore-tabs', opts.restoreTabs));
   // the window's UI crashed: reload it and give back the tabs it had
   win.webContents.on('render-process-gone', (_e, d) => {
     if (d.reason === 'clean-exit' || win.isDestroyed()) return;
+    uiReady.delete(win);
     const snap = recovery.snapshotOf(win.id);
     if (snap) win.webContents.once('did-finish-load', () => win.webContents.send('session:restore-tabs', snap));
     win.webContents.reload();
@@ -312,10 +332,7 @@ function createWindow(opts = {}) {
     win.webContents.send('win:state', { maximized: win.isMaximized(), focused: win.isFocused(), fullscreen: win.isFullScreen() });
   ['maximize', 'unmaximize', 'focus', 'blur', 'enter-full-screen', 'leave-full-screen'].forEach((ev) => win.on(ev, sendState));
   win.webContents.on('did-finish-load', sendState);
-  if (first) {
-    win.webContents.once('did-finish-load', () => captureUaHints(win.webContents));
-    win.webContents.once('did-finish-load', () => setTimeout(() => openTargets(pendingTargets.splice(0)), 400));
-  }
+  if (first) win.webContents.once('did-finish-load', () => captureUaHints(win.webContents));
 
   // KONA_SCREENSHOT=file.png saves a screenshot of the window and quits (useful to review the design)
   const shot = first && process.env.KONA_SCREENSHOT;
@@ -331,10 +348,10 @@ function createWindow(opts = {}) {
   return win;
 }
 
-/** Ctrl+N: new window the size of the current one, slightly offset (or maximized, if the current one is). */
-function newWindowFrom(src, adopt) {
+/** Ctrl+N (or Ctrl+Shift+N, private): new window the size of the current one, slightly offset (or maximized, if the current one is). */
+function newWindowFrom(src, adopt, priv = false) {
   const b = alive(src) ? src.getNormalBounds() : null;
-  return createWindow({ adopt, partition: alive(src) ? partOfWin(src) : undefined, maximize: !!src?.isMaximized(), bounds: b && { x: b.x + 30, y: b.y + 30, width: b.width, height: b.height } });
+  return createWindow({ adopt, private: priv, partition: alive(src) ? partOfWin(src) : undefined, maximize: !!src?.isMaximized(), bounds: b && { x: b.x + 30, y: b.y + 30, width: b.width, height: b.height } });
 }
 
 /* ───────────── Installed apps (N11) ───────────── */
@@ -353,21 +370,12 @@ async function openAppWindow(rec, url) {
 function launchApp(id) {
   const rec = apps.get(id);
   if (rec) openAppWindow(rec);
-  else if (!focusedWin()) createWindow(); // app uninstalled: the old shortcut opens Kona
-  else focusedWin().focus();
+  else showBrowser(); // app uninstalled: the old shortcut opens Kona
 }
 /** An address leaving the app (link in a new window, "Open in Kona"): goes to a browser window. */
 function openInBrowser(url) {
   const ok = /^https?:\/\//i.test(url) || url === 'kona://settings';
-  const w = focusedWin();
-  if (w) {
-    if (w.isMinimized()) w.restore();
-    w.show(); w.focus();
-    if (ok) w.webContents.send('tab:external', url);
-    return;
-  }
-  if (ok) pendingTargets.push(url);
-  createWindow();
+  showBrowser(ok ? [url] : []);
 }
 printing.register();
 apps.register({
@@ -696,19 +704,22 @@ handleUi('data:clear', async (_e, partition, { cookies = false, cache = false } 
 
 /* ───────────── Private mode ───────────── */
 const privatePartOf = new WeakMap(); // window in private mode → its private session
-handleUi('private:open', (e) => {
+function openPrivateSession(w) {
   const partition = `kona-private-${require('crypto').randomBytes(6).toString('hex')}`;
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (w) privatePartOf.set(w, partition);
-  privateParent.set(partition, partitionFor(e.sender) || lastPartition);
+  privatePartOf.set(w, partition);
+  privateParent.set(partition, partOfWin(w));
   installSession(session.fromPartition(partition), partition); // no extensions, like Chrome's incognito mode
   return partition;
-});
-handleUi('private:close', async (_e, partition) => {
-  if (!isPrivatePartition(partition)) return false;
+}
+async function wipePrivateSession(partition) {
   const ses = session.fromPartition(partition);
   await ses.clearStorageData();
   await ses.clearCache();
+}
+handleUi('private:open', (e) => openPrivateSession(BrowserWindow.fromWebContents(e.sender)));
+handleUi('private:close', async (_e, partition) => {
+  if (!isPrivatePartition(partition)) return false;
+  await wipePrivateSession(partition);
   return true;
 });
 
@@ -773,6 +784,7 @@ handleUi('win:new', (e, url) => {
   newWindowFrom(BrowserWindow.fromWebContents(e.sender), adopt);
   return true;
 });
+handleUi('win:new-private', (e) => { newWindowFrom(BrowserWindow.fromWebContents(e.sender), null, true); return true; });
 handleUi('win:count', () => windows.filter(alive).length);
 onUi('lang:set', (_e, lang) => i18nMain.setLanguage(lang));
 // windows in private mode don't receive tabs from other windows (nor show up in "Move to…")

@@ -62,6 +62,34 @@ module.exports = [
     shortcut('1');
     return [selected,first===active(),ovOpen(),$('#ov-count').textContent];
   },['https://example.test',true,false,'3 Tabs']],
+  ['The startup warm-up leaves the focus, the text and the suggestions of the address bar alone', async () => {
+    newTab(); const input=$('#tabs .tab.active input');
+    omnibox.open(input,active()); input.value='k'; omnibox.update();
+    const raf=window.requestAnimationFrame; let kept=true;
+    // no frames in a headless window; at each one, the keys must still be going to the bar
+    window.requestAnimationFrame=(fn)=>setTimeout(()=>{ kept&&=document.activeElement===input; fn(performance.now()); },10);
+    await warmUp();
+    window.requestAnimationFrame=raf;
+    return [kept,input.value,omnibox.isOpen()];
+  },[true,'k',true]],
+  ['A dialog that opens during the warm-up still takes the focus', async () => {
+    const raf=window.requestAnimationFrame, sheet=$('#profile-sheet'); let n=0;
+    window.requestAnimationFrame=(fn)=>setTimeout(()=>{ if(++n===3) sheet.classList.add('show'); fn(performance.now()); },10);
+    await warmUp(); await new Promise(r=>setTimeout(r,40));
+    window.requestAnimationFrame=raf;
+    const inside=sheet.contains(document.activeElement);
+    sheet.classList.remove('show');
+    return inside;
+  },true],
+  ['A private window does not offer to delete the profile it belongs to', async () => {
+    const second=PROFILES.create({name:'Extra',avatar:{type:'preset',id:'pine'}});
+    const hidden=(id)=>{ openProfileSheet('edit',id); const h=$('#pf-delete').hidden; closeSheet('#profile-sheet'); return h; };
+    const normal=hidden(PROFILES.current);
+    library.private='kona-private-'+'0'.repeat(12);
+    const own=hidden(PROFILES.current), other=hidden(second.id);
+    library.private=null; PROFILES.remove(second.id);
+    return [normal,own,other];
+  },[false,true,false]],
   ['Profile editor bounds names and protects the last profile from deletion', async () => {
     openProfileSheet('edit',PROFILES.current);
     const protectedLast=$('#pf-delete').hidden;

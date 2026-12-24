@@ -217,9 +217,7 @@ app.whenReady().then(async () => {
 
   // New windows: measured inside the window that opened
   scene = 'windows';
-  await perf('private mode (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
-  await perf('leave private mode (Ctrl+Shift+N)', () => key('N', ['control', 'shift']), 1000);
-  for (const [name, mods] of [['new window (Ctrl+N)', ['control']]]) {
+  for (const [name, mods] of [['private window (Ctrl+Shift+N)', ['control', 'shift']], ['new window (Ctrl+N)', ['control']]]) {
     if (ONLY && !ONLY.test(name)) continue;
     const before = new Set(BrowserWindow.getAllWindows());
     key('N', mods);

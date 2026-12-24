@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('kona', {
   toggleFullscreen: () => ipcRenderer.send('win:fullscreen'),
   // several windows
   newWindow: (url) => ipcRenderer.invoke('win:new', url),
+  newPrivateWindow: () => ipcRenderer.invoke('win:new-private'),
   windowCount: () => ipcRenderer.invoke('win:count'),
   windowRole: () => ipcRenderer.invoke('win:role'),
   otherWindows: () => ipcRenderer.invoke('win:others'),

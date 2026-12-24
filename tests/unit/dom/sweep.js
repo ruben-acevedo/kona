@@ -96,6 +96,7 @@ module.exports = [
       try { await open(); opened++; } catch (e) { __errors.push(String(open).slice(0, 40) + ' ' + e.message); }
       swept += sweep(document.body, 1);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      library.openSnapshot(null); // each sweep opens tabs: left to pile up, the next ones take ever longer
     }
     return [__errors, opened === openers.length, swept > 50];
   }, [[], true, true]],

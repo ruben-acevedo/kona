@@ -39,7 +39,7 @@ async function browser(opts = {}) {
     unmaximize() { this.maximized = false; }
     restore() { this.restored = true; }
     setBackgroundColor(c) { this.bg = c; }
-    show() {}
+    show() { this.visible = true; } isVisible() { return !!this.visible; }
     setAlwaysOnTop(on) { (this.onTop ||= []).push(on); } setIgnoreMouseEvents(on) { this.ignoresMouse = on; } loadURL(u) { this.url = u; } setBounds(b) { this.bounds = b; }
     showInactive() { this.visible = true; } hide() { this.visible = false; } destroy() { this.destroyed = true; }
     getBounds() { return this.getNormalBounds(); }
@@ -62,16 +62,16 @@ async function browser(opts = {}) {
     fs, electron, child_process:{execFile:(_c,args,_o,done) => { const out = opts.reg?.(args[1]); done(out == null ? new Error('missing') : null, out || ''); }}, './ipc':ipc, './paths':require('../../main/paths'),
     './security/session-policy':{createPolicy:ctx => { reg.policy = ctx; return policy; }, siteKeyOf:url=>new URL(url).hostname, siteOf:host=>host.split('.').slice(-2).join('.')}, './i18n':{startupLanguage:() => 'en', tl:s => s},
     './security/adblock':{STUB:{scheme:'kona-stub'}}, './security/crx-verify':{wrapFetch() {}},
-    './session':{startSession:noop, registerSession:o => { reg.session = o; }, windowClosed:noop},
+    './session':{startSession:noop, registerSession:o => { reg.session = o; }, windowClosed:noop, snapshotOf:noop},
     './updater':{startUpdater:noop}, './data/importer':{registerImporter:(_h,o) => { reg.importer = o; }},
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},
     'electron-chrome-web-store':{installChromeWebStore:async () => {}},
-    './features/apps':{register:o => { reg.apps = o; },iconPaths:() => ({png:'a.png',ico:'a.ico'}),appUserModelId:id => id,launchArgs:id => id,get:() => null,appIdFrom:() => null, forgetProfile:noop},
+    './features/apps':{register:o => { reg.apps = o; },iconPaths:() => ({png:'a.png',ico:'a.ico'}),appUserModelId:id => id,launchArgs:id => id,get:() => null,appIdFrom:(argv) => argv.includes('--gone-app') ? 'gone' : null, forgetProfile:noop},
     './features/reader':{registerReader:noop, watchReader:noop}, './features/translate':{registerTranslate:noop, watchTranslate:noop}, './features/live-text':{registerLiveText:noop}, './features/smart-answers':{registerSmartAnswers:noop}, './features/distractions':{registerDistractions:noop}, './features/pip-snap':{registerPipSnap:noop}, './features/price-watch':{registerPriceWatch:noop}, './features/site-icons':{SCHEME:{scheme:'kona-icon'}, registerSiteIcons:noop}, './features/notes':{registerNotes:noop, watchNotes:noop}, './features/print':{register:noop},
     './features/downloads':{registerDownloads:o => { reg.downloads = o; }}, './features/context-menu':{registerContextMenu:o => { reg.ctxMenu = o; }, watchPage:noop},
     './features/screen-share':{registerShare:o => { reg.share = o; },installShare:noop}, './features/media':{registerMedia:o => { reg.media = o; }, watchMedia:noop},
     './features/extensions':{attach:noop,trackTab:noop,registerExtensions:o => { reg.extensions = o; },ElectronChromeExtensions:{handleCRXProtocol:noop}},
-  }, {setTimeout:noop,process:{env:{},argv:['kona'],platform:'linux',versions:{},getSystemMemoryInfo:() => ({total:8,free:2}),...opts.process}});
+  }, {setTimeout:opts.setTimeout || noop,process:{env:{},argv:['kona'],platform:'linux',versions:{},getSystemMemoryInfo:() => ({total:8,free:2}),...opts.process}});
   await ready();
   const call = (name, ...args) => ipc.call(name, {sender:windows[0].webContents}, ...args);
   function guest() {
@@ -90,7 +90,9 @@ test('Startup maximizes the primary window and opens external links in it', asyn
   const {windows,app,reg} = await browser();
   const [w] = windows;
   assert.deepEqual(reg.schemes,['crx','kona-stub','kona-icon']); // Electron keeps only the last registration: the extensions' scheme goes along
-  w.emit('ready-to-show');
+  w.emit('ready-to-show'); // often before the UI's scripts run: the notice waits until they listen
+  assert.ok(!w.sent.some(([c]) => c === 'win:shown'));
+  w.webContents.emit('dom-ready');
   app.emit('second-instance',{},['kona','--','https://one.test','unknown.txt']);
   assert.equal(w.opts.webPreferences.nodeIntegration,false);
   assert.equal(w.maximized,true);
@@ -540,6 +542,7 @@ test('Installed apps open in their own window, reuse it and send outside links t
   await reg.apps.openAppWindow(rec, 'https://app.test/');
   assert.equal(appWin.restored, true);
   const browserWin = windows[0];
+  browserWin.webContents.emit('dom-ready');
   reg.apps.openInBrowser('https://out.test/');
   assert.deepEqual(browserWin.sent.at(-1), ['tab:external', 'https://out.test/']);
   reg.apps.openInBrowser('ftp://nope');
@@ -606,4 +609,72 @@ test('Closing the primary window hands the session to the next window of the sam
   assert.equal(first.sent.some(([c]) => c === 'win:promote'),false);
   second.close();
   assert.equal(second.closed,true);
+});
+
+test('A private window has its own session, never takes over the saved one, and wipes its data on closing', async () => {
+  const {windows,call,session} = await browser();
+  assert.equal(await call('win:new-private'),true);
+  const [first,priv] = windows;
+  const part = priv.query.private;
+  assert.match(part,/^kona-private-[a-f0-9]{12}$/);
+  assert.equal(priv.query.role,'secondary');
+  assert.equal(first.query.private,undefined);
+  first.close();
+  assert.equal(priv.sent.some(([c]) => c === 'win:promote'),false);
+  await call('win:new-private'); // with no normal window left, another private one isn't the primary either
+  assert.equal(windows[2].query.role,'secondary');
+  await call('win:new');
+  assert.equal(windows[3].query.role,undefined);
+  assert.equal(windows[3].query.private,undefined);
+  assert.ok(!session.fromPartition(part).cleared);
+  priv.close();
+  await new Promise(setImmediate);
+  assert.ok(session.fromPartition(part).cleared && session.fromPartition(part).evicted);
+  assert.ok(!session.fromPartition('persist:kona').cleared);
+});
+
+test('Links from outside and picking a profile go to a normal window, never to a private one', async () => {
+  const {windows,call,app} = await browser({setTimeout:(fn,ms) => { if (ms === 400) fn(); }});
+  const external = (w) => w.sent.filter(([c]) => c === 'tab:external').map(([,u]) => u);
+  await call('win:new-private');
+  const [first,priv] = windows;
+  first.webContents.emit('dom-ready');
+  app.emit('second-instance',{},['kona','--','https://one.test']);
+  assert.deepEqual([external(first),external(priv)],[['https://one.test'],[]]);
+  priv.focus();
+  let raised = 0;
+  first.on('focus',() => { raised++; });
+  assert.equal(await call('profile:open-window','persist:kona'),'focused');
+  priv.focus();
+  app.emit('second-instance',{},['kona','--gone-app']); // shortcut of an app already uninstalled
+  assert.equal(raised,2);
+  assert.equal(windows.length,2);
+  // only the private one is left: a normal window opens and gets the link
+  first.close(); priv.focus();
+  app.emit('second-instance',{},['kona','--','https://two.test']);
+  app.emit('second-instance',{},['kona','--','https://three.test']); // while that window is still loading: it waits too
+  assert.equal(windows.length,3);
+  assert.deepEqual(external(windows[2]),[]);
+  priv.webContents.emit('dom-ready');
+  windows[2].webContents.emit('dom-ready');
+  assert.deepEqual([external(windows[2]),external(priv)],[['https://two.test','https://three.test'],[]]);
+  // its UI crashed: a link that arrives meanwhile waits for the reload
+  windows[2].webContents.reload = noop;
+  windows[2].webContents.emit('render-process-gone',{},{reason:'crashed'});
+  app.emit('second-instance',{},['kona','--','https://four.test']);
+  assert.equal(external(windows[2]).length,2);
+  windows[2].webContents.emit('dom-ready');
+  assert.equal(external(windows[2]).at(-1),'https://four.test');
+  assert.equal(windows[2].query.private,undefined);
+});
+
+test('A window shown before it was ready tells its UI only once per load', async () => {
+  const {windows:[w]} = await browser();
+  const told = () => w.sent.filter(([c]) => c === 'win:shown').length;
+  w.show(); // a link brought it to the front while it was loading
+  w.webContents.emit('dom-ready');
+  w.emit('ready-to-show');
+  assert.equal(told(),1);
+  w.webContents.emit('dom-ready'); // reloaded
+  assert.equal(told(),2);
 });
