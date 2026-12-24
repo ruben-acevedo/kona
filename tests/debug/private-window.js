@@ -97,8 +97,11 @@ app.whenReady().then(async () => {
     const before = new Set(wins());
     await js(w4, `shortcut('n', ${shift}); 0`);
     let w; await until(() => (w = wins().find((x) => !before.has(x))));
-    await until(() => w.isFocused() && now(w, 'document.readyState !== "loading" && !!active()')); await sleep(500);
+    await until(() => w.isFocused() && now(w, 'document.readyState !== "loading" && !!active()')); await sleep(60); // right away: the window is still warming up
     w.webContents.sendInputEvent({ type: 'char', keyCode: 'k' }); await sleep(200);
+    await sleep(700);
+    const look = await now(w, `({ ready: document.body.classList.contains('ready'), list: document.querySelector('#omnibox').classList.contains('show'), ms: Math.round(performance.now()) })`);
+    check(`the bar and its suggestions are on screen, without waiting for the 2.5 s safety net (${name})`, look.ready && look.list && look.ms < 2400, look);
     const st = await now(w, `({ photoPending: document.readyState === 'interactive', typed: document.querySelector('#tabs .tab.active input').value, focus: document.activeElement.tagName })`);
     check(`typing right after opening goes to the address bar (${name})`, st.photoPending && st.typed === 'k', st);
     held.splice(0).forEach((cb) => cb({ cancel: true }));

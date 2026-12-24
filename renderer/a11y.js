@@ -68,6 +68,7 @@
       const now = el.classList.contains('show');
       if (now === was) return;
       was = now;
+      if (document.body.classList.contains('warming')) return; // startup warm-up (app.js): nothing really opened, focus stays in the bar
       (now ? opened : closed)(el);
     }).observe(el, { attributes: true, attributeFilter: ['class'] });
   }

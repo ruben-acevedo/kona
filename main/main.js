@@ -92,8 +92,19 @@ function targetsFrom(argv) {
 const pendingTargets = targetsFrom(process.argv);
 function openTargets(list) {
   const w = normalWins()[0]; // never a private window: what other programs open belongs to the normal session
-  if (!w) { pendingTargets.push(...list); return; }
+  // no window yet, or one whose UI isn't listening yet: they wait for its load (see createWindow)
+  if (!w || w.webContents.isLoadingMainFrame()) { pendingTargets.push(...list); return; }
   for (const url of list) w.webContents.send('tab:external', url);
+}
+/** Brings a normal window to the front with these addresses; with only app or private windows open, opens one. */
+function showBrowser(targets = []) {
+  const w = normalWins()[0];
+  if (w) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  } else if (app.isReady()) createWindow({ maximize: true });
+  openTargets(targets);
 }
 const NEW_WINDOW_ARG = '--new-window';
 app.on('second-instance', (_e, argv) => {
@@ -102,13 +113,7 @@ app.on('second-instance', (_e, argv) => {
   if (appId) { launchApp(appId); return; }
   // "New window" from the taskbar jump list
   if (argv.includes(NEW_WINDOW_ARG)) { if (app.isReady()) newWindowFrom(focusedWin()); return; }
-  const w = normalWins()[0];
-  // only app or private windows are open: opening Kona opens a normal window
-  if (!w) { pendingTargets.push(...targetsFrom(argv)); if (app.isReady()) createWindow({ maximize: true }); return; }
-  if (w.isMinimized()) w.restore();
-  w.show();
-  w.focus();
-  openTargets(targetsFrom(argv));
+  showBrowser(targetsFrom(argv));
 });
 
 // Smooth scrolling on pages, as on macOS
@@ -292,12 +297,17 @@ function createWindow(opts = {}) {
   // automated tests (own data folder) don't get the first-run offers, unless they ask for them
   if (process.env.KONA_USER_DATA && !process.env.KONA_WELCOME) query.nowelcome = '1';
   win.loadFile(paths.renderer('index.html'), { query });
+  // The UI only hears "shown" once its scripts have run, and the window is often on screen before that: told too
+  // early, it would keep the bar hidden until its 2.5 s safety net
+  let listening = false;
+  const tellShown = () => { if (listening && win.isVisible()) win.webContents.send('win:shown'); };
+  win.webContents.on('dom-ready', () => { listening = true; tellShown(); });
   win.once('ready-to-show', () => {
     // the startup window is always maximized (restoring goes back to 1360×860); other windows follow
     // the one they came from (Ctrl+N) or open where the tab was dropped
     if ((first || opts.maximize) && !appRec) win.maximize();
     win.show();
-    win.webContents.send('win:shown');
+    tellShown();
   });
   // window reopened after a crash: its tabs come back
   if (opts.restoreTabs) win.webContents.once('did-finish-load', () => win.webContents.send('session:restore-tabs', opts.restoreTabs));
@@ -317,7 +327,7 @@ function createWindow(opts = {}) {
   win.webContents.on('did-finish-load', sendState);
   if (first) win.webContents.once('did-finish-load', () => captureUaHints(win.webContents));
   // the addresses waiting for a normal window (at startup, or with only app or private windows open)
-  if (!appRec && !opts.private) win.webContents.once('did-finish-load', () => setTimeout(() => openTargets(pendingTargets.splice(0)), 400));
+  if (!appRec && !opts.private) win.webContents.on('did-finish-load', () => setTimeout(() => openTargets(pendingTargets.splice(0)), 400));
 
   // KONA_SCREENSHOT=file.png saves a screenshot of the window and quits (useful to review the design)
   const shot = first && process.env.KONA_SCREENSHOT;
@@ -355,21 +365,12 @@ async function openAppWindow(rec, url) {
 function launchApp(id) {
   const rec = apps.get(id);
   if (rec) openAppWindow(rec);
-  else if (!focusedWin()) createWindow(); // app uninstalled: the old shortcut opens Kona
-  else focusedWin().focus();
+  else showBrowser(); // app uninstalled: the old shortcut opens Kona
 }
 /** An address leaving the app (link in a new window, "Open in Kona"): goes to a browser window. */
 function openInBrowser(url) {
   const ok = /^https?:\/\//i.test(url) || url === 'kona://settings';
-  const w = normalWins()[0];
-  if (w) {
-    if (w.isMinimized()) w.restore();
-    w.show(); w.focus();
-    if (ok) w.webContents.send('tab:external', url);
-    return;
-  }
-  if (ok) pendingTargets.push(url);
-  createWindow({ maximize: true });
+  showBrowser(ok ? [url] : []);
 }
 printing.register();
 apps.register({

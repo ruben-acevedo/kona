@@ -62,6 +62,16 @@ module.exports = [
     shortcut('1');
     return [selected,first===active(),ovOpen(),$('#ov-count').textContent];
   },['https://example.test',true,false,'3 Tabs']],
+  ['The startup warm-up leaves the focus, the text and the suggestions of the address bar alone', async () => {
+    newTab(); const input=$('#tabs .tab.active input');
+    omnibox.open(input,active()); input.value='k'; omnibox.update();
+    const raf=window.requestAnimationFrame; let kept=true;
+    // no frames in a headless window; at each one, the keys must still be going to the bar
+    window.requestAnimationFrame=(fn)=>setTimeout(()=>{ kept&&=document.activeElement===input; fn(performance.now()); },10);
+    await warmUp();
+    window.requestAnimationFrame=raf;
+    return [kept,input.value,omnibox.isOpen()];
+  },[true,'k',true]],
   ['A private window does not offer to delete the profile it belongs to', async () => {
     const second=PROFILES.create({name:'Extra',avatar:{type:'preset',id:'pine'}});
     const hidden=(id)=>{ openProfileSheet('edit',id); const h=$('#pf-delete').hidden; closeSheet('#profile-sheet'); return h; };

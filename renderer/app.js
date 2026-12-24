@@ -2102,6 +2102,7 @@ function warmUp() {
     document.body.classList.add('ov-open'); syncToolbarTone(); // the bar as it is under the overview: solid, its controls no longer glass
     await frames(4);
     opened.forEach((el) => el.classList.remove('show'));
+    if (omnibox.input?.value) omnibox.update(); // typed meanwhile: its suggestions stay
     document.body.classList.remove('sidebar-open', 'ov-open'); syncToolbarTone();
     await frames(1);
     document.body.classList.remove('warming');
