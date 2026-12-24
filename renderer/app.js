@@ -2075,6 +2075,7 @@ function revealWhenPresenting() {
 }
 api?.on('win:shown', revealWhenPresenting);
 
+const WARMED = '#custom-pop, #overview, #ext-sheet, #scrim, #omnibox, #profile-pop';
 /** Warms up the GPU: draws the panels and a "ghost" tab (with the same transitions)
  *  nearly invisible for a few frames, so the first real opening doesn't stutter. */
 function warmUp() {
@@ -2092,7 +2093,7 @@ function warmUp() {
     document.body.appendChild(box);
     performance.mark('kona:warm-start');
     document.body.classList.add('warming', 'sidebar-open');
-    const opened = ['#custom-pop', '#overview', '#ext-sheet', '#scrim', '#omnibox', '#profile-pop'].map((s) => $(s));
+    const opened = $$(WARMED);
     opened.forEach((el) => el.classList.add('show'));
     await frames(3);
     ghost.classList.remove('entering');
@@ -2102,7 +2103,7 @@ function warmUp() {
     document.body.classList.add('ov-open'); syncToolbarTone(); // the bar as it is under the overview: solid, its controls no longer glass
     await frames(4);
     opened.forEach((el) => el.classList.remove('show'));
-    if (omnibox.input?.value) omnibox.update(); // typed meanwhile: its suggestions stay
+    if (omnibox.items.length) omnibox.el.classList.add('show'); // typed meanwhile: its suggestions stay
     document.body.classList.remove('sidebar-open', 'ov-open'); syncToolbarTone();
     await frames(1);
     document.body.classList.remove('warming');

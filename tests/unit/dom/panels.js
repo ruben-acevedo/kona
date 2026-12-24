@@ -72,6 +72,15 @@ module.exports = [
     window.requestAnimationFrame=raf;
     return [kept,input.value,omnibox.isOpen()];
   },[true,'k',true]],
+  ['A dialog that opens during the warm-up still takes the focus', async () => {
+    const raf=window.requestAnimationFrame, sheet=$('#profile-sheet'); let n=0;
+    window.requestAnimationFrame=(fn)=>setTimeout(()=>{ if(++n===3) sheet.classList.add('show'); fn(performance.now()); },10);
+    await warmUp(); await new Promise(r=>setTimeout(r,40));
+    window.requestAnimationFrame=raf;
+    const inside=sheet.contains(document.activeElement);
+    sheet.classList.remove('show');
+    return inside;
+  },true],
   ['A private window does not offer to delete the profile it belongs to', async () => {
     const second=PROFILES.create({name:'Extra',avatar:{type:'preset',id:'pine'}});
     const hidden=(id)=>{ openProfileSheet('edit',id); const h=$('#pf-delete').hidden; closeSheet('#profile-sheet'); return h; };

@@ -6,7 +6,6 @@ const { load, mockIpc, memoryFiles } = require('./helpers');
 const noop = () => {};
 
 async function browser(opts = {}) {
-  const { slowUi } = opts; // with it, each window's UI counts as loading until its did-finish-load
   const ipc = mockIpc(), fs = opts.fs || memoryFiles(), windows = [], sessions = new Map(), resolvers = [];
   const guests = new Map(), reg = {};
   const session = { fromPartition(part) {
@@ -20,8 +19,7 @@ async function browser(opts = {}) {
     constructor(opts) {
       super(); this.id = windows.length + 1; this.opts = opts; this.sent = [];
       this.webContents = Object.assign(new EventEmitter(), { send: (...args) => this.sent.push(args),
-        setWindowOpenHandler: noop, executeJavaScript: async () => 'Tab title', isLoadingMainFrame: () => !!loading });
-      let loading = slowUi; this.webContents.on('did-finish-load', () => { loading = false; });
+        setWindowOpenHandler: noop, executeJavaScript: async () => 'Tab title' });
       windows.push(this);
     }
     loadFile(_file, {query}) { this.query = query; }
@@ -64,7 +62,7 @@ async function browser(opts = {}) {
     fs, electron, child_process:{execFile:(_c,args,_o,done) => { const out = opts.reg?.(args[1]); done(out == null ? new Error('missing') : null, out || ''); }}, './ipc':ipc, './paths':require('../../main/paths'),
     './security/session-policy':{createPolicy:ctx => { reg.policy = ctx; return policy; }, siteKeyOf:url=>new URL(url).hostname, siteOf:host=>host.split('.').slice(-2).join('.')}, './i18n':{startupLanguage:() => 'en', tl:s => s},
     './security/adblock':{STUB:{scheme:'kona-stub'}}, './security/crx-verify':{wrapFetch() {}},
-    './session':{startSession:noop, registerSession:o => { reg.session = o; }, windowClosed:noop},
+    './session':{startSession:noop, registerSession:o => { reg.session = o; }, windowClosed:noop, snapshotOf:noop},
     './updater':{startUpdater:noop}, './data/importer':{registerImporter:(_h,o) => { reg.importer = o; }},
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},
     'electron-chrome-web-store':{installChromeWebStore:async () => {}},
@@ -544,6 +542,7 @@ test('Installed apps open in their own window, reuse it and send outside links t
   await reg.apps.openAppWindow(rec, 'https://app.test/');
   assert.equal(appWin.restored, true);
   const browserWin = windows[0];
+  browserWin.webContents.emit('dom-ready');
   reg.apps.openInBrowser('https://out.test/');
   assert.deepEqual(browserWin.sent.at(-1), ['tab:external', 'https://out.test/']);
   reg.apps.openInBrowser('ftp://nope');
@@ -633,12 +632,11 @@ test('A private window has its own session, never takes over the saved one, and 
 });
 
 test('Links from outside and picking a profile go to a normal window, never to a private one', async () => {
-  const {windows,call,app} = await browser({slowUi:true, setTimeout:(fn,ms) => { if (ms === 400) fn(); }});
+  const {windows,call,app} = await browser({setTimeout:(fn,ms) => { if (ms === 400) fn(); }});
   const external = (w) => w.sent.filter(([c]) => c === 'tab:external').map(([,u]) => u);
   await call('win:new-private');
   const [first,priv] = windows;
-  first.webContents.executeJavaScript = async () => ({brands:[]});
-  first.webContents.emit('did-finish-load');
+  first.webContents.emit('dom-ready');
   app.emit('second-instance',{},['kona','--','https://one.test']);
   assert.deepEqual([external(first),external(priv)],[['https://one.test'],[]]);
   priv.focus();
@@ -655,7 +653,26 @@ test('Links from outside and picking a profile go to a normal window, never to a
   app.emit('second-instance',{},['kona','--','https://three.test']); // while that window is still loading: it waits too
   assert.equal(windows.length,3);
   assert.deepEqual(external(windows[2]),[]);
-  windows[2].webContents.emit('did-finish-load');
+  priv.webContents.emit('dom-ready');
+  windows[2].webContents.emit('dom-ready');
   assert.deepEqual([external(windows[2]),external(priv)],[['https://two.test','https://three.test'],[]]);
+  // its UI crashed: a link that arrives meanwhile waits for the reload
+  windows[2].webContents.reload = noop;
+  windows[2].webContents.emit('render-process-gone',{},{reason:'crashed'});
+  app.emit('second-instance',{},['kona','--','https://four.test']);
+  assert.equal(external(windows[2]).length,2);
+  windows[2].webContents.emit('dom-ready');
+  assert.equal(external(windows[2]).at(-1),'https://four.test');
   assert.equal(windows[2].query.private,undefined);
+});
+
+test('A window shown before it was ready tells its UI only once per load', async () => {
+  const {windows:[w]} = await browser();
+  const told = () => w.sent.filter(([c]) => c === 'win:shown').length;
+  w.show(); // a link brought it to the front while it was loading
+  w.webContents.emit('dom-ready');
+  w.emit('ready-to-show');
+  assert.equal(told(),1);
+  w.webContents.emit('dom-ready'); // reloaded
+  assert.equal(told(),2);
 });

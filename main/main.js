@@ -90,10 +90,10 @@ function targetsFrom(argv) {
   return out;
 }
 const pendingTargets = targetsFrom(process.argv);
+const uiReady = new WeakSet(); // windows whose UI scripts have run: what is sent before that is lost
 function openTargets(list) {
   const w = normalWins()[0]; // never a private window: what other programs open belongs to the normal session
-  // no window yet, or one whose UI isn't listening yet: they wait for its load (see createWindow)
-  if (!w || w.webContents.isLoadingMainFrame()) { pendingTargets.push(...list); return; }
+  if (!w || !uiReady.has(w)) { pendingTargets.push(...list); return; }
   for (const url of list) w.webContents.send('tab:external', url);
 }
 /** Brings a normal window to the front with these addresses; with only app or private windows open, opens one. */
@@ -297,11 +297,17 @@ function createWindow(opts = {}) {
   // automated tests (own data folder) don't get the first-run offers, unless they ask for them
   if (process.env.KONA_USER_DATA && !process.env.KONA_WELCOME) query.nowelcome = '1';
   win.loadFile(paths.renderer('index.html'), { query });
-  // The UI only hears "shown" once its scripts have run, and the window is often on screen before that: told too
-  // early, it would keep the bar hidden until its 2.5 s safety net
-  let listening = false;
-  const tellShown = () => { if (listening && win.isVisible()) win.webContents.send('win:shown'); };
-  win.webContents.on('dom-ready', () => { listening = true; tellShown(); });
+  // The window is often on screen before its UI listens: told too early, the UI would keep the bar hidden until its
+  // 2.5 s safety net. Once per load: each notice runs the warm-up
+  let untold = false;
+  const tellShown = () => { if (untold && win.isVisible()) { untold = false; win.webContents.send('win:shown'); } };
+  win.webContents.on('dom-ready', () => {
+    uiReady.add(win);
+    untold = true;
+    tellShown();
+    // the addresses waiting for a normal window. Not on "load", which waits for the background photos to download
+    if (!appRec && !opts.private) setTimeout(() => openTargets(pendingTargets.splice(0)), 400);
+  });
   win.once('ready-to-show', () => {
     // the startup window is always maximized (restoring goes back to 1360×860); other windows follow
     // the one they came from (Ctrl+N) or open where the tab was dropped
@@ -314,6 +320,7 @@ function createWindow(opts = {}) {
   // the window's UI crashed: reload it and give back the tabs it had
   win.webContents.on('render-process-gone', (_e, d) => {
     if (d.reason === 'clean-exit' || win.isDestroyed()) return;
+    uiReady.delete(win);
     const snap = recovery.snapshotOf(win.id);
     if (snap) win.webContents.once('did-finish-load', () => win.webContents.send('session:restore-tabs', snap));
     win.webContents.reload();
@@ -326,8 +333,6 @@ function createWindow(opts = {}) {
   ['maximize', 'unmaximize', 'focus', 'blur', 'enter-full-screen', 'leave-full-screen'].forEach((ev) => win.on(ev, sendState));
   win.webContents.on('did-finish-load', sendState);
   if (first) win.webContents.once('did-finish-load', () => captureUaHints(win.webContents));
-  // the addresses waiting for a normal window (at startup, or with only app or private windows open)
-  if (!appRec && !opts.private) win.webContents.on('did-finish-load', () => setTimeout(() => openTargets(pendingTargets.splice(0)), 400));
 
   // KONA_SCREENSHOT=file.png saves a screenshot of the window and quits (useful to review the design)
   const shot = first && process.env.KONA_SCREENSHOT;
