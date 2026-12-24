@@ -71,7 +71,7 @@ async function browser(opts = {}) {
     './features/downloads':{registerDownloads:o => { reg.downloads = o; }}, './features/context-menu':{registerContextMenu:o => { reg.ctxMenu = o; }, watchPage:noop},
     './features/screen-share':{registerShare:o => { reg.share = o; },installShare:noop}, './features/media':{registerMedia:o => { reg.media = o; }, watchMedia:noop},
     './features/extensions':{attach:noop,trackTab:noop,registerExtensions:o => { reg.extensions = o; },ElectronChromeExtensions:{handleCRXProtocol:noop}},
-  }, {setTimeout:noop,process:{env:{},argv:['kona'],platform:'linux',versions:{},getSystemMemoryInfo:() => ({total:8,free:2}),...opts.process}});
+  }, {setTimeout:opts.setTimeout || noop,process:{env:{},argv:['kona'],platform:'linux',versions:{},getSystemMemoryInfo:() => ({total:8,free:2}),...opts.process}});
   await ready();
   const call = (name, ...args) => ipc.call(name, {sender:windows[0].webContents}, ...args);
   function guest() {
@@ -626,4 +626,23 @@ test('A private window has its own session, never takes over the saved one, and 
   await new Promise(setImmediate);
   assert.ok(session.fromPartition(part).cleared && session.fromPartition(part).evicted);
   assert.ok(!session.fromPartition('persist:kona').cleared);
+});
+
+test('Links from outside and picking a profile go to a normal window, never to a private one', async () => {
+  const {windows,call,app} = await browser({setTimeout:(fn) => { fn(); }});
+  const external = (w) => w.sent.filter(([c]) => c === 'tab:external').map(([,u]) => u);
+  await call('win:new-private');
+  const [first,priv] = windows;
+  app.emit('second-instance',{},['kona','--','https://one.test']);
+  assert.deepEqual([external(first),external(priv)],[['https://one.test'],[]]);
+  priv.focus();
+  assert.equal(await call('profile:open-window','persist:kona'),'focused');
+  assert.equal(windows.length,2);
+  // only the private one is left: a normal window opens and gets the link
+  first.close(); priv.focus();
+  app.emit('second-instance',{},['kona','--','https://two.test']);
+  assert.equal(windows.length,3);
+  windows[2].webContents.emit('did-finish-load');
+  assert.deepEqual([external(windows[2]),external(priv)],[['https://two.test'],[]]);
+  assert.equal(windows[2].query.private,undefined);
 });

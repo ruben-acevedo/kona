@@ -159,7 +159,8 @@ function openProfileSheet(mode, id) {
   };
   $('#pf-title').textContent = welcome ? tl('Create your profile') : mode === 'edit' ? tl('Edit profile') : tl('New profile');
   $('#pf-save').textContent = welcome ? tl('Get started') : mode === 'edit' ? tl('Save') : tl('Create profile');
-  $('#pf-delete').hidden = mode !== 'edit' || PROFILES.list.length < 2;
+  // not from a private window: deleting its own profile would switch it, in place, to another profile's saved tabs
+  $('#pf-delete').hidden = mode !== 'edit' || PROFILES.list.length < 2 || (library.isPrivate() && p.id === PROFILES.current);
   // first launch: can't be skipped (only "Get started"); the name starts empty, with a hint
   $('#pf-cancel').hidden = $('#pf-close').hidden = welcome;
   $('#pf-name').placeholder = welcome ? tl('Your name') : '';

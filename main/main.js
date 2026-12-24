@@ -91,7 +91,7 @@ function targetsFrom(argv) {
 }
 const pendingTargets = targetsFrom(process.argv);
 function openTargets(list) {
-  const w = focusedWin();
+  const w = normalWins()[0]; // never a private window: what other programs open belongs to the normal session
   if (!w) { pendingTargets.push(...list); return; }
   for (const url of list) w.webContents.send('tab:external', url);
 }
@@ -100,11 +100,11 @@ app.on('second-instance', (_e, argv) => {
   // shortcut of an installed app (N11): opens its window (or brings it to the front)
   const appId = apps.appIdFrom(argv);
   if (appId) { launchApp(appId); return; }
-  const w = focusedWin();
   // "New window" from the taskbar jump list
-  if (argv.includes(NEW_WINDOW_ARG)) { if (app.isReady()) newWindowFrom(w); return; }
-  // only app windows are open: opening Kona opens a browser window
-  if (!w) { pendingTargets.push(...targetsFrom(argv)); if (app.isReady()) createWindow(); return; }
+  if (argv.includes(NEW_WINDOW_ARG)) { if (app.isReady()) newWindowFrom(focusedWin()); return; }
+  const w = normalWins()[0];
+  // only app or private windows are open: opening Kona opens a normal window
+  if (!w) { pendingTargets.push(...targetsFrom(argv)); if (app.isReady()) createWindow({ maximize: true }); return; }
   if (w.isMinimized()) w.restore();
   w.show();
   w.focus();
@@ -160,9 +160,10 @@ function partitionFor(wc) {
   const w = BrowserWindow.fromWebContents(host);
   return w ? partOfWin(w) : null;
 }
-/** A browser window of that profile (the one in use, if it belongs to it). */
-const winOfPartition = (p) => (alive(lastFocused) && windows.includes(lastFocused) && partOfWin(lastFocused) === p
-  ? lastFocused : windows.find((w) => alive(w) && partOfWin(w) === p)) || null;
+/** The normal (not private) browser windows, the last used first. */
+const normalWins = () => windows.filter((w) => alive(w) && !privateWins.has(w)).sort((a, b) => frontSeq.get(b) - frontSeq.get(a));
+/** A normal browser window of that profile (the last used). */
+const winOfPartition = (p) => normalWins().find((w) => partOfWin(w) === p) || null;
 /** Makes `win` its profile's primary, if the profile doesn't have a live one yet. */
 function claimPrimary(win) {
   const p = partOfWin(win);
@@ -314,10 +315,9 @@ function createWindow(opts = {}) {
     win.webContents.send('win:state', { maximized: win.isMaximized(), focused: win.isFocused(), fullscreen: win.isFullScreen() });
   ['maximize', 'unmaximize', 'focus', 'blur', 'enter-full-screen', 'leave-full-screen'].forEach((ev) => win.on(ev, sendState));
   win.webContents.on('did-finish-load', sendState);
-  if (first) {
-    win.webContents.once('did-finish-load', () => captureUaHints(win.webContents));
-    win.webContents.once('did-finish-load', () => setTimeout(() => openTargets(pendingTargets.splice(0)), 400));
-  }
+  if (first) win.webContents.once('did-finish-load', () => captureUaHints(win.webContents));
+  // the addresses waiting for a normal window (at startup, or with only app or private windows open)
+  if (!appRec && !opts.private) win.webContents.once('did-finish-load', () => setTimeout(() => openTargets(pendingTargets.splice(0)), 400));
 
   // KONA_SCREENSHOT=file.png saves a screenshot of the window and quits (useful to review the design)
   const shot = first && process.env.KONA_SCREENSHOT;
@@ -361,7 +361,7 @@ function launchApp(id) {
 /** An address leaving the app (link in a new window, "Open in Kona"): goes to a browser window. */
 function openInBrowser(url) {
   const ok = /^https?:\/\//i.test(url) || url === 'kona://settings';
-  const w = focusedWin();
+  const w = normalWins()[0];
   if (w) {
     if (w.isMinimized()) w.restore();
     w.show(); w.focus();
@@ -369,7 +369,7 @@ function openInBrowser(url) {
     return;
   }
   if (ok) pendingTargets.push(url);
-  createWindow();
+  createWindow({ maximize: true });
 }
 printing.register();
 apps.register({

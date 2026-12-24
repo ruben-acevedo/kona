@@ -62,6 +62,15 @@ module.exports = [
     shortcut('1');
     return [selected,first===active(),ovOpen(),$('#ov-count').textContent];
   },['https://example.test',true,false,'3 Tabs']],
+  ['A private window does not offer to delete the profile it belongs to', async () => {
+    const second=PROFILES.create({name:'Extra',avatar:{type:'preset',id:'pine'}});
+    const hidden=(id)=>{ openProfileSheet('edit',id); const h=$('#pf-delete').hidden; closeSheet('#profile-sheet'); return h; };
+    const normal=hidden(PROFILES.current);
+    library.private='kona-private-'+'0'.repeat(12);
+    const own=hidden(PROFILES.current), other=hidden(second.id);
+    library.private=null; PROFILES.remove(second.id);
+    return [normal,own,other];
+  },[false,true,false]],
   ['Profile editor bounds names and protects the last profile from deletion', async () => {
     openProfileSheet('edit',PROFILES.current);
     const protectedLast=$('#pf-delete').hidden;

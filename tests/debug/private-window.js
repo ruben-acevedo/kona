@@ -74,7 +74,18 @@ app.whenReady().then(async () => {
   await js(w4, "shortcut('n'); 0"); await waitWins(2);
   const w5 = wins().find((w) => w !== w4);
   check('Ctrl+N from it opens a normal primary window', !!w5 && await js(w5, '!library.isPrivate() && library.primary'), wins().length);
-  w5?.close(); await waitWins(1);
+
+  // a link clicked in another program goes to the normal window, even with the private one used last
+  const external = (url) => app.emit('second-instance', {}, ['Kona.exe', '--', url]);
+  w4.focus(); await sleep(300);
+  external(`${base}/ext1`); await until(async () => (await urls(w5)).includes('/ext1'));
+  check('an outside link goes to the normal window, not to the private one used last', (await urls(w5)).includes('/ext1') && !(await urls(w4)).includes('/ext1'), [await urls(w5), await urls(w4)]);
+  w5.close(); await waitWins(1);
+  external(`${base}/ext2`); await waitWins(2);
+  const w6 = wins().find((w) => w !== w4);
+  await until(async () => (await urls(w6)).includes('/ext2'));
+  check('with only the private window open, it opens a normal one', (await urls(w6)).includes('/ext2') && !(await urls(w4)).includes('/ext2'), [await urls(w6), await urls(w4)]);
+  w6.close(); await waitWins(1);
 
   // The cursor is in the address bar of a new window, private or not, while the background photo is still
   // downloading (it holds the UI's "load" event for as long as it takes)
