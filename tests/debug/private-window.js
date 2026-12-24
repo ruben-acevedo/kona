@@ -38,6 +38,7 @@ app.whenReady().then(async () => {
   const w2 = wins().find((w) => w !== w1);
   check('private browsing opened in a second window', !!w2 && await js(w2, "library.isPrivate() && document.body.classList.contains('private')"), wins().length);
   if (!w2) return;
+  await until(() => js(w2, "document.body.classList.contains('ready')")); await sleep(1200); // the opening animation ends
   for (const [name, w] of [['normal', w1], ['private', w2]]) {
     const file = path.join(os.tmpdir(), `kona-private-window-${name}.png`);
     fs.writeFileSync(file, (await w.webContents.capturePage()).toPNG());
@@ -73,4 +74,23 @@ app.whenReady().then(async () => {
   await js(w4, "shortcut('n'); 0"); await waitWins(2);
   const w5 = wins().find((w) => w !== w4);
   check('Ctrl+N from it opens a normal primary window', !!w5 && await js(w5, '!library.isPrivate() && library.primary'), wins().length);
+  w5?.close(); await waitWins(1);
+
+  // The cursor is in the address bar of a new window, private or not, while the background photo is still
+  // downloading (it holds the UI's "load" event for as long as it takes)
+  await js(w4, `settings.wallpaper = 'curation'; settings.curation = [{ file: 'slow.webp', tone: 'dark', author: '', link: '' }]; saveSettings(); 0`);
+  const held = [];
+  const now = (w, c) => w.webContents.mainFrame.executeJavaScript(c); // webContents.executeJavaScript waits for the load that is being held
+  w4.webContents.session.webRequest.onBeforeRequest({ urls: ['https://ruben-acevedo.github.io/*'] }, (_d, cb) => held.push(cb));
+  for (const [name, shift] of [['private window', true], ['new window', false]]) {
+    const before = new Set(wins());
+    await js(w4, `shortcut('n', ${shift}); 0`);
+    let w; await until(() => (w = wins().find((x) => !before.has(x))));
+    await until(() => w.isFocused() && now(w, 'document.readyState !== "loading" && !!active()')); await sleep(500);
+    w.webContents.sendInputEvent({ type: 'char', keyCode: 'k' }); await sleep(200);
+    const st = await now(w, `({ photoPending: document.readyState === 'interactive', typed: document.querySelector('#tabs .tab.active input').value, focus: document.activeElement.tagName })`);
+    check(`typing right after opening goes to the address bar (${name})`, st.photoPending && st.typed === 'k', st);
+    held.splice(0).forEach((cb) => cb({ cancel: true }));
+    w.close(); await until(() => w.isDestroyed()); await sleep(300);
+  }
 }).catch((e) => { failed += 1; console.log('R FAIL', e); }).finally(() => { console.log('R', failed ? `${failed} FAILED` : 'ALL PASSED'); server.close(); app.exit(failed ? 1 : 0); });

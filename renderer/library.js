@@ -445,9 +445,10 @@ const library = {
     document.body.classList.toggle('private', this.isPrivate());
     this.openStartup();
     // an empty tab at startup takes the cursor right away, so typing goes to the address bar (as in Chrome).
-    // On "load", not before: omnibox.js loads after this script, and the focus opens the suggestion list.
+    // Not before the other scripts: omnibox.js loads after this one, and the focus opens the suggestion list.
+    // Not on "load" either: it waits for the background photos to download, and what is typed until then is lost.
     // A single focus, only if nothing else has it (no retries, unlike focusAddress).
-    addEventListener('load', () => {
+    addEventListener('DOMContentLoaded', () => {
       const input = document.querySelector('#tabs .tab.active input');
       if (active()?.url === START && input && document.activeElement === document.body) input.focus();
     });
