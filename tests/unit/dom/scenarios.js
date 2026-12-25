@@ -194,7 +194,7 @@ module.exports = [
     await saver.tick();
     return [tabs.includes(glanced), tabs.includes(pinned)];
   }, [true, true]],
-  ['Opening a group starts counting its tabs again', async () => {
+  ['Opening a group or switching profile starts counting its tabs again', async () => {
     settings.autoCloseTabs = 'day';
     const old = (n) => ({ url: 'https://' + n + '.test', title: n, lastSeen: 1 });
     const g = tabSets.createGroup('Work');
@@ -202,8 +202,14 @@ module.exports = [
     library.switchTo(g.id);
     for (const t of tabs) t.loading = false;
     await saver.tick();
-    return tabs.map(t => t.title).join();
-  }, 'a,b,c'],
+    const group = tabs.map(t => t.title).join();
+    tabSets.data = { current: 'default', default: { tabs: [old('d'), old('e')], active: 0 }, groups: [] };
+    tabSets.save();
+    library.afterProfileSwitch();
+    for (const t of tabs) t.loading = false;
+    await saver.tick();
+    return [group, tabs.map(t => t.title).join()];
+  }, ['a,b,c', 'd,e']],
   ['The site panel offers to keep a site open when only "Close tabs" is on', async () => {
     settings.memorySaver = false;
     navigate(active(), 'https://keep.test');

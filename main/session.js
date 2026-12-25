@@ -1,7 +1,8 @@
 // Session recovery after a crash (N6).
 //
 // Each window reports its tabs all the time; they are kept in session-recovery.json. A
-// marker (session.lock) exists while Kona is open and goes away on a proper close: if it's still
+// marker (session.lock) exists while Kona is open and goes away on a proper close (unless "Restore tabs" was due and only an
+// installed app was open, so nobody got the offer): if it's still
 // there at startup, Kona closed the wrong way (crash, power loss, Windows
 // shutting down) and the UI offers "Restore tabs" (or restores directly, with "Restore tabs" on).
 // Also: a tab whose page crashed or stopped responding, and the UI of a window that crashed

@@ -488,6 +488,7 @@ const library = {
     this.loadProfileData();
     const snap = tabSets.snapshotOf(tabSets.data.current);
     this.openSnapshot(snap);
+    for (const t of tabs) t.lastSeen = Date.now(); // as in switchTo
     this.changed('profile');
   },
 };
