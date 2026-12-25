@@ -95,6 +95,28 @@ module.exports = [
     library.flush();
     return [active().url, group, localStorage.getItem(profileKey('tabsets')) === saved, fixture.calls.some(c => c[0] === 'sessionRecovery')];
   }, ['https://app.test/', true, true, false], undefined, { app: 'a1', url: 'https://app.test/', partition: 'persist:kona', name: 'App' }],
+  ['An app window does not offer to pin its page, and never replaces the pinned tabs', () => {
+    const saved = JSON.stringify([{ id: 'p1', url: 'https://mail.test', title: 'Mail' }]);
+    localStorage.setItem(profileKey('pinned'), saved);
+    pinnedTabs.load();
+    const offered = tabItems(active()).some(i => i.label === 'Pin tab');
+    library.pin(active());
+    return [offered, !!active().pinned, localStorage.getItem(profileKey('pinned')) === saved];
+  }, [false, false, true], undefined, { app: 'a1', url: 'https://app.test/', partition: 'persist:kona', name: 'App' }],
+  ['Repainting Settings does not stop the scroll on its way to a section', () => {
+    openSettings();
+    const el = $('#st-scroll'), set = [];
+    let now = 0;
+    Object.defineProperty(el, 'scrollTop', { get: () => now, set: v => set.push(v) });
+    settingsPage.refresh();
+    const still = set.length;
+    // the new content moved the page: it goes back to where it was
+    const main = $('#st-main'), html = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    now = 300;
+    Object.defineProperty(main, 'innerHTML', { set(v) { html.set.call(this, v); now = 0; } });
+    settingsPage.refresh();
+    return [still, set];
+  }, [0, [300]]],
   ['The window that takes over reports its tabs for recovery right away', () => {
     library.primary = false;
     library.openSnapshot({ tabs: [{ url: 'https://second.test' }] });

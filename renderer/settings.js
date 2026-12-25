@@ -93,7 +93,8 @@ const settingsPage = {
       this.general(), this.appearance(), this.performance(), this.passwords(), typeof afSettingsSection === 'function' ? afSettingsSection() : '', this.privacy(), this.permissions(),
       this.downloads(), this.profiles(), this.extensions(), typeof appsSettingsSection === 'function' ? appsSettingsSection() : '', this.about(),
     ].join('');
-    $('#st-scroll').scrollTop = scroll;
+    // only if it moved: setting it, even to the same place, stops a smooth scroll on its way to a section
+    if ($('#st-scroll').scrollTop !== scroll) $('#st-scroll').scrollTop = scroll;
   },
 
   section(id, title, body, intro = '') {

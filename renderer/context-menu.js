@@ -442,7 +442,7 @@ function tabItems(t) {
     { label: tl('Duplicate'), run: () => (web ? openInBackground(t.url) : newTab(t.url, false)) },
     { label: fav ? tl('Remove from Favorites') : tl('Add to Favorites'), key: 'Ctrl+D', run: () => toggleBookmark(t), disabled: !web },
     { label: t.muted ? tl('Unmute tab') : tl('Mute tab'), run: () => toggleMute(t), disabled: !t.wv },
-    ...(library.isPrivate() ? [] : [{ label: t.pinned ? tl('Unpin tab') : tl('Pin tab'), run: () => { if (t.pinned) library.unpin(t); else library.pin(t); render(); library.onTabsChanged(); } }]),
+    ...(library.isPrivate() || APP_MODE ? [] : [{ label: t.pinned ? tl('Unpin tab') : tl('Pin tab'), run: () => { if (t.pinned) library.unpin(t); else library.pin(t); render(); library.onTabsChanged(); } }]),
     '-',
     { label: tl('Close tab'), key: t.pinned ? '' : 'Ctrl+W', run: () => closeTab(t.id, { force: true }) },
     { label: tl('Reopen closed tab'), key: 'Ctrl+Shift+T', run: () => reopenClosedTab(), disabled: !closedTabs.length },
