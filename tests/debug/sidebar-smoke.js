@@ -5,13 +5,15 @@ process.env.KONA_USER_DATA = path.join(OUT, 'sb-profile');
 fs.rmSync(process.env.KONA_USER_DATA, { recursive: true, force: true });
 require('../../main/main.js');
 const { app, BrowserWindow } = require('electron');
+const openPrivate = require('../fixtures/private-window');
 const startServer = require('../fixtures/server');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {
   const { base } = await startServer();
   let wc; while (!(wc = BrowserWindow.getAllWindows()[0]?.webContents)) await sleep(50);
   const errors = [];
-  wc.on('console-message', (e, l, m) => { const lv = e?.level ?? l; const msg = e?.message ?? m; if ((lv === 'error' || lv === 3) && !/Failed to load resource/.test(msg)) errors.push(msg); });
+  const onMessage = (e, l, m) => { const lv = e?.level ?? l; const msg = e?.message ?? m; if ((lv === 'error' || lv === 3) && !/Failed to load resource/.test(msg)) errors.push(msg); };
+  wc.on('console-message', onMessage);
   await sleep(3500);
   const js = (c) => wc.executeJavaScript(c, true);
   const shot = async (n) => fs.writeFileSync(path.join(OUT, `sb-${n}.png`), (await wc.capturePage()).toPNG());
@@ -27,7 +29,8 @@ app.whenReady().then(async () => {
   console.log('R current group:', await js(`library.currentKey() + ' · tabs ' + tabs.length + ' · groups ' + tabSets.data.groups.map(g => g.name)`));
   await js(`library.switchTo('default'); 0`); await sleep(1200);
   console.log('R back:', await js(`library.currentKey() + ' · ' + tabs.map(t => t.url.split('/').pop() || t.url).join(', ')`));
-  await js(`library.switchTo('private'); 0`); await sleep(1200); await shot('private');
+  wc = (await openPrivate(BrowserWindow.fromWebContents(wc))).webContents; wc.on('console-message', onMessage);
+  await js(`toggleSidebar(true); 0`); await sleep(700); await shot('private');
   console.log('R private:', await js(`library.currentKey() + ' · ' + active().partition`));
   console.log('R errors:', errors.length ? errors.join(' | ') : 'none');
   app.exit(0);

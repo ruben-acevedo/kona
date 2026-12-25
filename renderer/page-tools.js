@@ -147,7 +147,7 @@ function closedTabsMenu(x, y) {
   btn.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   btn.addEventListener('contextmenu', (e) => { e.preventDefault(); closedTabsMenu(...at()); });
 })();
-// switching groups, profiles or entering private mode: the list belongs to that set of tabs
+// switching groups or profiles: the list belongs to that set of tabs
 library.onChange((what) => { if (what === 'sets' || what === 'profile') closedTabs.length = 0; });
 
 /* ───────────── Sound on tabs ───────────── */

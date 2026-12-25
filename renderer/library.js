@@ -1,5 +1,5 @@
 'use strict';
-// Library (per profile): favorites, reading list, tab groups/session and private mode.
+// Library (per profile): favorites, reading list, tab groups/session and the private window's state.
 // Loads before app.js: only data and functions here; nothing runs that depends on app.js.
 
 // The sites that show up most on other browsers' favorites bars (international versions)
@@ -151,7 +151,7 @@ const bookmarks = {
 /* ───────────── Downloads (list per profile) ─────────────
    Each item: { key, id (from the main process, only in this session), url, name, path, received, total,
    state: 'progressing' | 'completed' | 'cancelled' | 'interrupted', paused, t, priv }.
-   Private-mode ones are kept only in memory. Keeps the 100 most recent. */
+   Those of a private window are kept only in memory. Keeps the 100 most recent. */
 const downloadsList = {
   items: [],
   MAX: 100,
@@ -188,7 +188,6 @@ const downloadsList = {
   remove(key) { this.drop((x) => x.key === key); },
   /** Clears the list (finished files stay). The ones in progress continue. */
   clear() { this.drop((x) => x.state !== 'progressing'); },
-  dropPrivate() { this.items = this.items.filter((x) => !x.priv); library.changed('downloads'); },
   /** The list changed in another window: reread it, keeping the live state of the ones downloading here. */
   reloadShared() {
     const d = readJSON(profileKey('downloads'));
@@ -240,7 +239,7 @@ const notes = {
 };
 
 /* ───────────── Pinned tabs ─────────────
-   The same in every window and every group (as in Safari), outside private mode.
+   The same in every window and every group (as in Safari), except private windows.
    Each one: { id, url, title }. The address follows the tab's navigation. */
 const pinnedTabs = {
   list: [],
@@ -286,17 +285,17 @@ const APP_MODE = (() => {
 
 /* ───────────── Orchestration (uses app.js, called after everything has loaded) ───────────── */
 const library = {
-  private: null, // partition of the active private session (or null)
+  private: null, // a private window's session partition, from opening to closing (null in the others)
   listeners: new Set(),
   // Several windows: only the primary keeps the session and shows the groups. The others have their own
   // tabs (in memory only), until the primary closes and one of them takes over (promote).
   primary: new URLSearchParams(location.search).get('role') !== 'secondary',
-  ownTabs: null, // this secondary window's tabs, kept while it is in private mode
 
   isPrivate() { return !!this.private; },
-  /** Session where new tabs open: the private one (if active) or the profile's. */
+  /** Session where new tabs open: the private window's or the profile's. */
   partition() { return APP_MODE?.partition || this.private || PROFILES.currentProfile().partition; },
-  currentKey() { return this.private ? 'private' : tabSets.data.current; },
+  /** The set of tabs this window shows: the groups live in the primary window. */
+  currentKey() { return this.private ? 'private' : this.primary ? tabSets.data.current : 'default'; },
   onChange(fn) { this.listeners.add(fn); },
   changed(what) { for (const fn of this.listeners) fn(what); },
 
@@ -322,7 +321,7 @@ const library = {
   pinnedCount() { let n = 0; while (tabs[n]?.pinned) n++; return n; },
   /**
    * Makes this window's pinned tabs match the saved list: creates the missing ones (without loading),
-   * closes the ones that left, in the list's order. In private mode there are no pinned tabs.
+   * closes the ones that left, in the list's order. A private window has no pinned tabs.
    */
   syncPinned(fix = true) {
     const want = this.private || APP_MODE ? [] : pinnedTabs.list;
@@ -372,10 +371,9 @@ const library = {
     clearTimeout(this.pinTimer);
     this.pinTimer = setTimeout(() => pinnedTabs.save(), 800);
   },
-  /** Saves the current set's tabs (never the private-mode ones). */
+  /** Saves the current set's tabs (only the primary window keeps the session; never a private one). */
   saveCurrent() {
-    if (this.private || !tabs.length) return;
-    if (!this.primary) { this.ownTabs = this.snapshot(); return; }
+    if (this.private || !this.primary || !tabs.length) return;
     const snap = this.snapshot();
     const cur = tabSets.data.current;
     if (cur === 'default') tabSets.data.default = snap;
@@ -387,20 +385,16 @@ const library = {
     this.saveTimer = setTimeout(() => { this.saveCurrent(); this.reportSession(); }, 400);
     this.changed('tabs');
   },
-  /** For recovery after a crash: this window's tabs (nothing from private mode). */
+  /** For recovery after a crash: this window's tabs (nothing from a private one). */
   reportSession() {
     if (APP_MODE) return; // the app window isn't part of session recovery
     const own = this.private ? [] : tabs.filter((t) => !t.pinned && t.url && t.url !== START && !/^(data|about|view-source):/i.test(t.url));
     api?.sessionUpdate?.({ set: this.currentKey(), tabs: own.map((t) => ({ url: t.url, title: t.title })), active: Math.max(0, own.indexOf(active())) });
   },
 
-  /** Closes the set's tabs (pinned ones stay, except in private mode). */
-  closeAllLive() {
-    const keep = this.private ? [] : tabs.filter((t) => t.pinned);
-    replaceTabs(keep);
-  },
+  /** Closes the set's tabs (pinned ones stay) and opens the saved ones. */
   openSnapshot(snap) {
-    this.closeAllLive();
+    replaceTabs(tabs.filter((t) => t.pinned));
     this.syncPinned(false);
     const np = this.pinnedCount();
     const list = snap?.tabs?.length ? snap.tabs : [{ url: START }];
@@ -409,37 +403,14 @@ const library = {
     prewarmTabs();
   },
 
-  /** Switches the set of tabs: 'default', a group id or 'private'. */
-  async switchTo(target) {
-    if (APP_MODE || target === this.currentKey()) return;
-    if (!this.private) this.saveCurrent();
-    if (target === 'private') {
-      this.private = (await api?.privateOpen()) || `kona-private-${'0'.repeat(12)}`;
-      document.body.classList.add('private');
-      api?.windowPrivate?.(true);
-      this.openSnapshot(null);
-    } else if (!this.primary) {
-      // secondary window: only its own tabs (the groups live in the primary window)
-      if (target !== 'default') return;
-      if (this.private) await this.leavePrivate();
-      this.openSnapshot(this.ownTabs);
-    } else {
-      if (this.private) await this.leavePrivate();
-      tabSets.data.current = target;
-      tabSets.save();
-      this.openSnapshot(tabSets.snapshotOf(target));
-    }
+  /** Switches the set of tabs: 'default' or a group id. Only in the primary window: the others have a single set. */
+  switchTo(target) {
+    if (APP_MODE || !this.primary || target === this.currentKey()) return;
+    this.saveCurrent();
+    tabSets.data.current = target;
+    tabSets.save();
+    this.openSnapshot(tabSets.snapshotOf(target));
     this.changed('sets');
-  },
-  /** Leaves private mode deleting that session's data. */
-  async leavePrivate() {
-    const p = this.private;
-    this.private = null;
-    document.body.classList.remove('private');
-    api?.windowPrivate?.(false);
-    this.closeAllLive();
-    downloadsList.dropPrivate();
-    await api?.privateClose(p);
   },
 
   /** App startup: resumes the current group; tabs without a group depend on the “On startup” setting. */
@@ -479,23 +450,17 @@ const library = {
     tabSets.load();
     const stashed = tabSets.data.current !== 'default' ? tabSets.data.default.tabs : [];
     tabSets.data.current = 'default';
-    if (this.private) {
-      tabSets.data.default = { tabs: [...stashed, ...(this.ownTabs?.tabs || [])], active: 0 };
-      tabSets.save();
-    } else {
-      for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title });
-      if (stashed.length) { render(); prewarmTabs(); }
-      tabSets.save();
-      this.saveCurrent();
-    }
-    this.ownTabs = null;
+    for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title });
+    if (stashed.length) { render(); prewarmTabs(); }
+    tabSets.save();
+    this.saveCurrent();
     this.changed('sets');
   },
 
   /** When the window closes: save right away whatever was still pending. */
   flush() {
     clearTimeout(this.saveTimer);
-    if (this.primary) this.saveCurrent();
+    this.saveCurrent();
     this.reportSession();
   },
 
@@ -515,11 +480,7 @@ const library = {
     else if (key === profileKey('settings')) this.changed('settings');
   },
 
-  /** Profile switch: saves the previous profile's tabs and opens the new one's. */
-  async beforeProfileSwitch() {
-    if (this.private) await this.leavePrivate();
-    else this.saveCurrent();
-  },
+  /** Profile switch: opens the new profile's tabs (the previous one's were saved before it). */
   afterProfileSwitch() {
     this.loadProfileData();
     const snap = tabSets.snapshotOf(tabSets.data.current);

@@ -101,7 +101,7 @@ async function switchProfile(id, { inPlace = false } = {}) {
   const ok = await (api?.profileUse(p.partition, { name: p.name }) ?? Promise.resolve(true));
   if (ok === false) { toast(tl('Couldn’t open that profile')); return; }
   // The previous profile's tabs stay saved in it; the new profile reopens its own
-  await library.beforeProfileSwitch();
+  library.saveCurrent();
   PROFILES.setCurrent(id);
   reloadSettings();
   browseHistory.load();
@@ -312,7 +312,7 @@ function predecodeAvatars() {
 predecodeAvatars();
 
 /* First launch: "Create your profile" (name and avatar) before anything else; the import offer
-   (import.js) waits for this. Secondary windows, tests and private mode don't ask. */
+   (import.js) waits for this. Secondary and private windows and tests don't ask. */
 let profileSetupDone = () => {};
 const profileSetup = new Promise((resolve) => {
   if (!PROFILES.needsSetup || params.get('nowelcome') || library.isPrivate?.()) { resolve(); return; }

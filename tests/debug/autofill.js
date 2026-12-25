@@ -1,7 +1,7 @@
 // N9: addresses and cards — offer saving on submit, fill from the list, Windows Hello before the
 // card (replaced by a fake one here, so the real one doesn't open), CVV never saved, number
 // encrypted on disk, form without markup (labels in Portuguese), card only over https,
-// nothing saved in private mode. Screenshots of the bubble, the list and the Settings section.
+// nothing saved in a private window. Screenshots of the bubble, the list and the Settings section.
 // Needs the test certificate: openssl req -x509 -newkey rsa:2048 -nodes -keyout tests/fixtures/tls/key.pem
 //   -out tests/fixtures/tls/cert.pem -days 3650 -subj "/CN=localhost" -addext "subjectAltName=IP:127.0.0.1"
 const os = require('os'); const path = require('path'); const https = require('https'); const http = require('http'); const fs = require('fs');
@@ -12,6 +12,7 @@ const passwords = require('../../main/data/passwords');
 let helloCalls = 0;
 passwords.verifyUser = async () => { helloCalls++; return true; }; // fake Windows Hello (this test only)
 const { app, BrowserWindow, webContents } = require('electron');
+const openPrivate = require('../fixtures/private-window');
 app.on('certificate-error', (e, _wc, url, _err, _cert, cb) => { if (url.startsWith('https://127.0.0.1')) { e.preventDefault(); cb(true); } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);
@@ -121,13 +122,13 @@ app.whenReady().then(async () => {
   await pickFirst(); await sleep(600);
   log('   preenchido:', await values(g, ['n', 'c', 'r', 'nu', 'b', 'ci', 'e']));
 
-  // 7) private mode: nothing is saved
-  await js("library.switchTo('private'); 0"); await sleep(1200);
+  // 7) private window: nothing is saved
+  const normal = w; w = await openPrivate(normal);
   g = await guest(`${base}/checkout`);
   await type(g, { fullname: 'Outra Pessoa', rua: 'Rua Nova', num: '9', city: 'Rio', cep: '20000-000' });
   await g.executeJavaScript("document.getElementById('addr').requestSubmit(); 0");
-  log('private mode: bubble appeared?', !!(await bubble()));
-  await js("library.switchTo('default'); 0"); await sleep(1200);
+  log('private window: bubble appeared?', !!(await bubble()));
+  w.close(); w = normal;
 
   // 8) Settings
   await js("openSettings('enderecos'); 0"); await sleep(1200);

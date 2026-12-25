@@ -181,7 +181,7 @@ module.exports.push(['Library lists, groups, pinned tabs and cross-window sync k
   downloadsList.update({ id: 1, state: 'completed' }); out.noUpdate = String(downloadsList.update({ id: 99 }));
   downloadsList.reloadShared(); downloadsList.clear();
   out.afterClear = downloadsList.items.length;
-  downloadsList.dropPrivate(); downloadsList.remove('none');
+  downloadsList.remove('none');
   readingList.add('https://r.test', 'R'); readingList.add('https://r.test', 'R again');
   const rid = readingList.items[0].id;
   readingList.setRead(rid, true); readingList.setRead('none', true);
@@ -198,14 +198,12 @@ module.exports.push(['Library lists, groups, pinned tabs and cross-window sync k
   library.syncPinned(); library.unpin(t);
   library.saveCurrent(); library.onTabsChanged();
   library.primary = false; library.saveCurrent(); library.reportSession();
-  out.own = !!library.ownTabs;
   library.promote(); out.primary = library.primary; library.promote();
   library.flush();
   for (const key of [PROFILES.KEY, profileKey('bookmarks'), profileKey('reading'), profileKey('downloads'), profileKey('tabsets'), profileKey('history'), profileKey('pinned'), profileKey('settings'), 'other']) library.syncFromStorage(key);
-  await library.beforeProfileSwitch(); library.afterProfileSwitch();
-  await library.switchTo('private'); await library.beforeProfileSwitch(); await library.switchTo('default');
+  library.afterProfileSwitch();
   return [out, __errors];
-}, [{ title: 'Renamed', noUpdate: 'undefined', afterClear: 0, unread: 0, group: 'Renamed', fallback: 'Untitled group', pinned: 1, pinUrl: 'https://pin.test/next', own: true, primary: true }, []]]);
+}, [{ title: 'Renamed', noUpdate: 'undefined', afterClear: 0, unread: 0, group: 'Renamed', fallback: 'Untitled group', pinned: 1, pinUrl: 'https://pin.test/next', primary: true }, []]]);
 
 module.exports.push(['Sidebar edits groups and folders inline, confirms deletions, reorders favorites and clears history by period', async () => {
   const tick = () => new Promise(r => setTimeout(r, 0));
@@ -217,7 +215,7 @@ module.exports.push(['Sidebar edits groups and folders inline, confirms deletion
   out.group = tabSets.data.groups.map(g => g.name);
   q('#sidebar [data-act="new-group"]').click(); await edit('', 'Escape');
   q('#sidebar [data-act="new-group"]').click(); $('.sb-edit').value = 'Blur'; $('.sb-edit').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); await tick();
-  await library.switchTo('default');
+  library.switchTo('default');
   const gid = tabSets.data.groups[0].id;
   q('#sidebar [data-act="rename-group"]').click(); await edit('Crew');
   out.renamed = tabSets.group(gid).name;

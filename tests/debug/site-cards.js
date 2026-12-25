@@ -62,7 +62,7 @@ app.whenReady().then(async () => {
   // ── Tab groups: three named groups, the sidebar open on one of them ──
   const groups = [['Trip to Hawaiʻi', [SITE.aloha, SITE.photo]], ['Dinner ideas', [SITE.food, `${SITE.food}es`]], ['Studio clients', [SITE.studio]]];
   for (const [name, urls] of groups) {
-    await js(`(async () => { const g = tabSets.createGroup(${JSON.stringify(name)}); await library.switchTo(g.id); })(); 0`);
+    await js(`(async () => { const g = tabSets.createGroup(${JSON.stringify(name)}); library.switchTo(g.id); })(); 0`);
     await sleep(1500);
     await js(`navigate(active(), ${JSON.stringify(urls[0])}); ${urls.slice(1).map((u) => `newTab(${JSON.stringify(u)}, false);`).join(' ')} 0`);
     await sleep(2500);

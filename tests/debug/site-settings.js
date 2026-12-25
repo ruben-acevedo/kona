@@ -6,6 +6,7 @@ const os = require('os'); const path = require('path'); const http = require('ht
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-sites-${process.pid}`);
 require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
+const openPrivate = require('../fixtures/private-window');
 // third-party cookies need https (SameSite=None; Secure): test certificate in tests/fixtures/tls/
 app.on('certificate-error', (e, _wc, url, _err, _cert, cb) => { if (/^https:\/\/(127\.0\.0\.1|localhost):/.test(url)) { e.preventDefault(); cb(true); } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -120,7 +121,7 @@ app.whenReady().then(async () => {
   log('Migration →', JSON.stringify(await js("({ a: settings.siteRules['antigo.com.br'], b: settings.siteRules['bar.org'], list: settings.popupsAllowed })")));
 
   // ── Private window: what is changed there only applies to it ──
-  await js("library.switchTo('private'); 0"); await sleep(1500);
+  const normal = w; w = await openPrivate(normal);
   await go(`${A}/js`);
   log('Private, default → title:', await title(), '· private:', await js('library.isPrivate()'));
   await openPanel();
@@ -128,9 +129,9 @@ app.whenReady().then(async () => {
   await panelSet('js', 'block'); await sleep(200);
   await js("document.querySelector('#site-pop [data-si=reload]').click(); 0"); await sleep(1500);
   log('   block → title:', await title(), '· profile rules (without 127.0.0.1):', JSON.stringify(await js("settings.siteRules['127.0.0.1'] || null")));
-  await js("library.switchTo('default'); 0"); await sleep(1500);
+  w.close(); w = normal;
   await go(`${A}/js`);
-  log('   back to the profile → title:', await title(), '(expected: JS-RAN)');
+  log('   the window it came from → title:', await title(), '(expected: JS-RAN)');
 
   log('screenshots in:', OUT);
   server.close(); sserver.close(); app.exit(0);

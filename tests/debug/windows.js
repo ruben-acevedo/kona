@@ -100,7 +100,15 @@ app.whenReady().then(async () => {
   ws = await waitWins(2);
   log('closing the last tab closes the window → windows:', ws.length);
 
-  // 8) the primary closes: window 2 takes over and keeps the session
+  // 8) the primary goes into a tab group: window 2 still lists its own tabs, and picking them reloads nothing
+  await js(w1, "library.switchTo(tabSets.createGroup('G').id); 0"); await sleep(800);
+  await js(w2, 'toggleSidebar(true); renderMain(); 0');
+  const ids = await js(w2, 'tabs.map((t) => t.id).join()');
+  await js(w2, `document.querySelector('#sb-sets [data-set="default"]').click(); 0`); await sleep(300);
+  log('primary in a group → window 2 lists', await js(w2, "document.querySelectorAll('#sb-sets .sb-tab[data-tab]').length"), 'of its', await js(w2, 'tabs.length'), 'tabs · kept after the click:', ids === await js(w2, 'tabs.map((t) => t.id).join()'));
+  await js(w1, "library.switchTo('default'); 0"); await sleep(800);
+
+  // 9) the primary closes: window 2 takes over and keeps the session
   w1.close(); await sleep(1500);
   log('primary closed → window 2 primary:', await js(w2, 'library.primary'), '· groups visible:', await js(w2, "getComputedStyle(document.querySelector('#sb-groups')).display !== 'none'"));
   await js(w2, `newTab('${base}/after', false); 0`); await sleep(1200);

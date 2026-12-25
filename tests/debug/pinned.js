@@ -1,10 +1,11 @@
 // N7: pinned tabs — pin, icon-only width, Ctrl+W does not close, cross-site link opens a new tab (same
-// site stays in the pinned tab), appears in another window and another group, hidden in private mode, unpin
+// site stays in the pinned tab), appears in another window and another group, absent from a private window, unpin
 // syncs across windows, persists in storage. Saves a tab bar screenshot.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-pinned-${process.pid}`);
 require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
+const openPrivate = require('../fixtures/private-window');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const page = (host, p) => `<title>${host}${p}</title><body style="font:20px sans-serif">${host}${p}
 <p><a id="same" href="http://${host}/other">same site</a> <a id="cross" href="http://otherhost.test:${server.address().port}/x">other site</a></p>`;
@@ -56,11 +57,10 @@ app.whenReady().then(async () => {
   const w2 = wins().find((w) => w !== w1);
   log('new window:', await strip(w2));
 
-  // private mode
-  await js(w2, "library.switchTo('private'); 0"); await sleep(1200);
-  log('window 2 in private mode:', await strip(w2));
-  await js(w2, "library.switchTo('default'); 0"); await sleep(1200);
-  log('window 2 left private mode:', await strip(w2));
+  // private window
+  const w3 = await openPrivate(w2);
+  log('private window:', await strip(w3), '· window 2:', await strip(w2));
+  w3.close();
 
   // pinning in window 2 appears in window 1; unpinning in window 1 disappears from window 2
   await js(w2, `navigate(active(), '${base}/chat'); 0`); await sleep(1200);

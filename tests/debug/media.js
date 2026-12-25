@@ -5,6 +5,7 @@ const os = require('os'); const path = require('path'); const http = require('ht
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-media-${process.pid}`);
 require('../../main/main.js');
 const { app, BrowserWindow, webContents } = require('electron');
+const openPrivate = require('../fixtures/private-window');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // page with generated audio (low looping tone) and media buttons registered
 const PLAYER = `<!doctype html><title>Player page</title><body style="font:16px sans-serif">player <span id="st"></span><script>
@@ -64,9 +65,10 @@ app.whenReady().then(async () => {
   await sleep(2500);
   const w2 = wins().find((w) => w !== w1);
   log('window 2 sees window 1 media:', await js(w2, "!document.querySelector('#btn-media').hidden"));
-  // private: media from private window 2 does not appear in window 1
-  await js(w2, `settings.sounds = false; library.switchTo('private').then(() => navigate(active(), '${base}/player?p')); 0`); await sleep(3500);
-  log('private window 2 playing → window 2 panel:', await js(w2, 'visibleMedia().length'), '· window 1:', await js(w1, 'visibleMedia().length'));
+  // private: its media does not appear in window 1
+  const w3 = await openPrivate(w1);
+  await js(w3, `settings.sounds = false; navigate(active(), '${base}/player?p'); 0`); await sleep(3500);
+  log('private window playing → its panel:', await js(w3, 'visibleMedia().length'), '· window 1:', await js(w1, 'visibleMedia().length'));
   // leave page
   await js(w1, `navigate(tabs.find((t) => t.url.endsWith('/player')), '${base}/other2'); 0`); await sleep(1500);
   log('window 1 left page → items in window 1:', await js(w1, 'visibleMedia().length'), '· button visible:', await js(w1, "!document.querySelector('#btn-media').hidden"));

@@ -45,17 +45,30 @@ module.exports = [
     omnibox.close();
     return [seen, target, omnibox.isOpen()];
   }, [true, 'https://en.wikipedia.org/w/index.php?search=two+words', false]],
-  ['Private sessions discard their tabs and restore the previous group', async () => {
+  ['Each group brings its own tabs back, and a private window reports and saves none of its own', () => {
     const group = tabSets.createGroup('Work');
-    await library.switchTo(group.id);
+    library.switchTo(group.id);
     navigate(active(), 'https://work.test');
-    await library.switchTo('private');
+    library.switchTo('default');
+    const ungrouped = active().url;
+    library.switchTo(group.id);
+    const back = active().url;
+    library.private = 'kona-private-' + '0'.repeat(12);
     navigate(active(), 'https://private.test');
-    library.reportSession();
+    library.flush();
     const snap = fixture.calls.filter(c => c[0] === 'sessionUpdate').at(-1)[1];
-    await library.switchTo(group.id);
-    return [snap.tabs.length, active().url, library.isPrivate(), JSON.stringify(tabSets.data).includes('private.test')];
-  }, [0, 'https://work.test', false, false]],
+    return [ungrouped, back, snap.tabs.length, localStorage.getItem(profileKey('tabsets')).includes('private.test')];
+  }, ['kona://start', 'https://work.test', 0, false]],
+  ['A second window lists its own tabs while the main one is in a group, and picking them reloads nothing', () => {
+    library.switchTo(tabSets.createGroup('Work').id);
+    library.primary = false; // as the window opened with Ctrl+N finds it
+    newTab('https://second.test', false);
+    const before = tabs.map(t => t.id).join();
+    renderMain();
+    const row = $('#sb-sets [data-set="default"]');
+    row.click();
+    return [row.classList.contains('active'), row.textContent.includes('2 Tabs'), $$('#sb-sets .sb-tab[data-tab]').length, tabs.map(t => t.id).join() === before];
+  }, [true, true, 2, true]],
   ['Private browsing opens its own window from every entry point and leaves the tabs alone', () => {
     newTab('https://keep.test', false);
     const before = tabs.map(t => t.id).join();
