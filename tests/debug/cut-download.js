@@ -13,8 +13,10 @@ const server = http.createServer((req, res) => {
   const from = Number(/bytes=(\d+)/.exec(req.headers.range || '')?.[1] || 0);
   asked.push(from);
   if (!healthy && req.url.startsWith('/error')) { res.writeHead(500, { 'Content-Type': 'application/octet-stream' }); res.end('no'); return; }
+  const empty = !healthy && req.url.startsWith('/empty'); // answers, but the connection drops before the first byte
   res.writeHead(from ? 206 : 200, { 'Content-Type': 'application/octet-stream', 'Accept-Ranges': 'bytes', ETag: '"a"', 'Content-Length': body.length - from,
     ...(from ? { 'Content-Range': `bytes ${from}-${body.length - 1}/${body.length}` } : {}) });
+  if (empty) { res.flushHeaders(); setTimeout(() => res.destroy(), 100); return; }
   if (healthy) { res.end(body.subarray(from)); return; }
   res.write(body.subarray(from, from + 15000)); setTimeout(() => res.destroy(), 100);
 });
@@ -68,12 +70,14 @@ app.whenReady().then(async () => {
   check('so does removing', intact('remove-taken.bin') && await js(`downloadsList.items.every((x) => x.state === 'completed')`), fs.readdirSync(FILES));
   await taken('quit-taken.bin'); // checked at the end
 
-  await start('gone.bin'); await until(cut);
-  const partial = fs.existsSync(file('gone.bin'));
-  await js('downloadsList.load(); refreshDownloadsView(); 0');
-  await press('remove');
-  const end = Date.now() + 3000; while (fs.existsSync(file('gone.bin')) && Date.now() < end) await sleep(50);
-  check('removing a failed one deletes its unfinished file', partial && !fs.existsSync(file('gone.bin')), fs.readdirSync(FILES));
+  for (const n of ['gone.bin', 'empty.bin']) {
+    await start(n); await until(cut);
+    const partial = fs.existsSync(file(n));
+    await js('downloadsList.load(); refreshDownloadsView(); 0');
+    await press('remove');
+    const end = Date.now() + 3000; while (fs.existsSync(file(n)) && Date.now() < end) await sleep(50);
+    check(`${n}: removing it deletes its unfinished file`, partial && !fs.existsSync(file(n)), fs.readdirSync(FILES));
+  }
   await start('quit.bin'); await until(cut);
   const left = fs.existsSync(file('quit.bin'));
   await new Promise((done) => { app.once('will-quit', (e) => { e.preventDefault(); done(); }); app.quit(); }); // after Kona's own listener

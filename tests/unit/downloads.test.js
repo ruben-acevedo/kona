@@ -204,16 +204,16 @@ test('A download the browser gave up on is reported as failed, continues when re
 test('A failed download only continues, or deletes its file, while the file there is still the one it left', () => {
   const t=tracker(), removed=[];
   t.fs.rmSync=(f)=>removed.push(f);
-  const received={'cut.bin':5,'replaced.bin':5,'refused.bin':0,'running.bin':5};
+  const received={'cut.bin':5,'replaced.bin':5,'refused.bin':0,'empty.bin':0,'running.bin':5};
   for (const name of Object.keys(received)) t.mod.track(t.item({getSavePath:()=>name,getStartTime:()=>0.01,getReceivedBytes:()=>received[name],
     getState:()=>name==='running.bin'?'progressing':'interrupted',cancel(){t.calls.push(['cancel',name]);},resume(){t.calls.push(['resume',name]);}}),{partition:name==='running.bin'?'p':'private'});
-  t.fs.files.set('cut.bin','12345'); t.fs.files.set('replaced.bin','a complete file'); t.fs.files.set('refused.bin',''); t.fs.files.set('running.bin','12345');
+  t.fs.files.set('cut.bin','12345'); t.fs.files.set('replaced.bin','a complete file'); t.fs.files.set('refused.bin','another file'); t.fs.files.set('empty.bin',''); t.fs.files.set('running.bin','12345');
   t.gate['will-quit']();
-  assert.deepEqual(removed,['cut.bin']);
+  assert.deepEqual(removed,['cut.bin','empty.bin']);
   // Retry starts the others again instead, with a free name; taken off the list, their name's file stays
-  assert.deepEqual([1,2,3].map(id=>t.call('download:resume',id)),[true,false,false]);
-  for (const id of [1,2,3]) t.call('download:cancel',`dl-${id}-10`);
-  assert.deepEqual(t.calls,[['resume','cut.bin'],['cancel','cut.bin']]);
+  assert.deepEqual([1,2,3,4].map(id=>t.call('download:resume',id)),[true,false,false,true]);
+  for (const id of [1,2,3,4]) t.call('download:cancel',`dl-${id}-10`);
+  assert.deepEqual(t.calls,[['resume','cut.bin'],['resume','empty.bin'],['cancel','cut.bin'],['cancel','empty.bin']]);
 });
 
 test('Closing a private window leaves alone a file that took the name of a failed download', () => {

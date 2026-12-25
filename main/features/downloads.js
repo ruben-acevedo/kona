@@ -132,11 +132,12 @@ function track(item, { partition, priv = false, danger = null, finalDir = null, 
   });
 }
 
-/** A failed download whose file isn't the one it left: it received nothing, or the person deleted the file and another
- *  took its name. Continuing it would write over that file, and cancelling it would delete it. */
+/** A failed download whose file isn't the one it left: the server refused it and there was none, or the person deleted
+ *  the file and another took its name. Continuing it would write over that file, and cancelling it would delete it.
+ *  shortcut: the file is told apart by its size only, compare its content if two of the same size ever get mixed up. */
 function lostItsFile(item) {
   if (item.getState() !== 'interrupted') return false;
-  try { return !item.getReceivedBytes() || fs.statSync(item.getSavePath()).size !== item.getReceivedBytes(); } catch { return true; }
+  try { return fs.statSync(item.getSavePath()).size !== item.getReceivedBytes(); } catch { return true; }
 }
 
 const closed = new Set(); // sessions of private windows that closed: a request still waiting for its answer may start late
