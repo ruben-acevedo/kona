@@ -16,6 +16,7 @@ const READER_FONTS = [
 const READER_THEMES = [['white', /*i18n*/'White', '#ffffff', '#1d1d1f'], ['sepia', /*i18n*/'Sepia', '#f8f1e3', '#4f321c'], ['gray', /*i18n*/'Gray', '#4a4a4d', '#e4e4e6'], ['night', /*i18n*/'Night', '#121214', '#c9c9cc']];
 const readerWcId = (t) => { try { return t?.wv?.getWebContentsId() ?? -1; } catch { return -1; } };
 const readerHost = (t) => { try { return new URL(t.url).hostname; } catch { return ''; } };
+const readsAuto = (host) => !!siteChoice('reader', host, settings.readerAuto?.[host]);
 /** Reader settings; with no background chosen, follows Kona's theme (light → White, dark → Night). */
 function readerSettings() {
   const r = settings.reader || {};
@@ -51,7 +52,7 @@ api?.on('reader:state', ({ id, available, active: isActive, host }) => {
   t.reader = { available, active: isActive, host };
   if (!isActive && t === active()) closeReaderPop();
   // "Use Reader automatically" neste site
-  if (available && !isActive && host && settings.readerAuto?.[host]) openReader(t);
+  if (available && !isActive && host && readsAuto(host)) openReader(t);
   render();
 });
 
@@ -78,9 +79,9 @@ async function renderReaderPop() {
       <span class="rp-ic">${icon(sp.speaking && !sp.paused ? 'pause' : 'play')}</span>${sp.speaking ? (sp.paused ? tl('Resume Listening') : tl('Pause Listening')) : tl('Listen to Page')}
     </button>
     ${sp.speaking ? `<button class="rp-row" data-speech="stop"><span class="rp-ic">${icon('x')}</span>${tl('Stop Listening')}</button>` : ''}
-    <button class="rp-row rp-auto" data-auto="1" role="switch" aria-checked="${!!settings.readerAuto?.[host]}"${host ? '' : ' disabled'}>
+    <button class="rp-row rp-auto" data-auto="1" role="switch" aria-checked="${readsAuto(host)}"${host ? '' : ' disabled'}>
       <span class="rp-ic">${icon('reader')}</span><span class="rp-auto-text">${tl('Use Reader automatically on {host}', { host: escapeHtml(host.replace(/^www\./, '')) })}</span>
-      <span class="sw${settings.readerAuto?.[host] ? ' on' : ''}"><span></span></span>
+      <span class="sw${readsAuto(host) ? ' on' : ''}"><span></span></span>
     </button>`;
 }
 async function openReaderPop(anchor) {
@@ -118,9 +119,11 @@ $('#reader-pop').addEventListener('click', async (e) => {
   else if (b.dataset.speech) { await api?.reader.speech(readerWcId(active()), b.dataset.speech); sfx.play('select'); setTimeout(renderReaderPop, 150); }
   else if (b.dataset.auto) {
     const host = readerHost(active());
-    settings.readerAuto ||= {};
-    if (settings.readerAuto[host]) delete settings.readerAuto[host]; else settings.readerAuto[host] = true;
-    saveSettings();
+    if (!keepPrivateChoice('reader', host, !readsAuto(host))) {
+      settings.readerAuto ||= {};
+      if (settings.readerAuto[host]) delete settings.readerAuto[host]; else settings.readerAuto[host] = true;
+      saveSettings();
+    }
     sfx.play('tick');
     renderReaderPop();
   }

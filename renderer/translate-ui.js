@@ -7,6 +7,7 @@
 const TRANSLATE_TARGETS = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'sv', 'th', 'tr', 'uk', 'vi', 'zh-CN'];
 const trWcId = (t) => { try { return t?.wv?.getWebContentsId() ?? -1; } catch { return -1; } };
 const trHost = (t) => { try { return new URL(t.url).hostname; } catch { return ''; } };
+const neverTranslated = (host) => !!siteChoice('translate', host, settings.translate?.never?.[host]);
 const trBase = (code) => String(code || '').toLowerCase().split('-')[0];
 /** The language's name in the UI's language ("inglês", "English"…); cap = with a capital letter. */
 function langName(code, cap = false) {
@@ -48,7 +49,7 @@ api?.on('translate:state', ({ id, lang, web, active: on }) => {
   t.tr = { lang, web, active: on };
   // "Always translate <language>" (not on sites marked "Never translate")
   const tr = settings.translate || {};
-  if (web && trForeign(t) && tr.always?.[trBase(lang)] && !tr.never?.[trHost(t)]) translateTab(t);
+  if (web && trForeign(t) && tr.always?.[trBase(lang)] && !neverTranslated(trHost(t))) translateTab(t);
   render();
 });
 
@@ -72,7 +73,7 @@ function renderTranslatePop() {
   const from = tr.lang ? langName(trBase(tr.lang), true) : tl('Detect language');
   const host = trHost(t).replace(/^www\./, '');
   const always = !!settings.translate?.always?.[trBase(tr.lang)];
-  const never = !!settings.translate?.never?.[trHost(t)];
+  const never = neverTranslated(trHost(t));
   const options = TRANSLATE_TARGETS.map((c) => [c, langName(c, true)]).sort((a, b) => a[1].localeCompare(b[1], i18n.locale))
     .map(([c, n]) => `<option value="${c}"${c === to ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
   pop.innerHTML = `
@@ -132,8 +133,11 @@ $('#translate-pop').addEventListener('click', (e) => {
     }
     case 'never': {
       const never = { ...(tr.never || {}) }, k = trHost(t);
-      if (never[k]) delete never[k]; else never[k] = true;
-      setTranslate({ never }); sfx.play('tick'); renderTranslatePop();
+      if (!keepPrivateChoice('translate', k, !neverTranslated(k))) {
+        if (never[k]) delete never[k]; else never[k] = true;
+        setTranslate({ never });
+      }
+      sfx.play('tick'); renderTranslatePop();
       break;
     }
   }

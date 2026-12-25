@@ -196,7 +196,7 @@ $('#sb-list').addEventListener('click', async (e) => {
   else if (act === 'resume') { await api?.downloadResume(x.id); x.paused = false; updateDlRow(x); }
   else if (act === 'cancel') api?.downloadCancel(x.id);
   else if (act === 'show') api?.showDownload(x.path);
-  else if (act === 'retry') { downloadsList.remove(x.key); api?.downloadRetry(x.url); }
+  else if (act === 'retry') { downloadsList.remove(x.key); api?.downloadRetry(x.url, x.priv); }
   else if (act === 'remove') { downloadsList.remove(x.key); sfx.play('tick'); }
   else if (act === 'keep') {
     if (await api?.downloadKeep(x.id)) sfx.play('select'); // the "downloaded · Show in folder" notice comes next

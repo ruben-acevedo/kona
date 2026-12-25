@@ -154,7 +154,7 @@ contextBridge.exposeInMainWorld('kona', {
   downloadCancel: (id) => ipcRenderer.invoke('download:cancel', id),
   downloadKeep: (id) => ipcRenderer.invoke('download:keep', id),
   downloadDiscard: (id) => ipcRenderer.invoke('download:discard', id),
-  downloadRetry: (url) => ipcRenderer.invoke('download:retry', url),
+  downloadRetry: (url, priv) => ipcRenderer.invoke('download:retry', url, priv),
   downloadOpen: (file) => ipcRenderer.invoke('download:open', file),
   downloadExists: (files) => ipcRenderer.invoke('download:exists', files),
   downloadIcon: (file) => ipcRenderer.invoke('download:icon', file),

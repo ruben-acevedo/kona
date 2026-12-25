@@ -9,7 +9,7 @@ const { onUi, handleUi } = require('./ipc');
 const { startUpdater } = require('./updater');
 const { registerImporter } = require('./data/importer');
 const { isProfilePartition: isPartition, partitionFileName, readJSON, writeJSON } = require('./data/store');
-const { registerDownloads } = require('./features/downloads');
+const { registerDownloads, dropDownloads } = require('./features/downloads');
 const { registerContextMenu, watchPage } = require('./features/context-menu');
 const extensionsApi = require('./features/extensions');
 const { registerPasswords, forgetProfile: forgetPasswords } = require('./data/passwords');
@@ -573,7 +573,11 @@ handleUi('default:set', async () => {
 // windows of a profile (including those in private mode, which also show its list) or
 // the window owning a private session
 const windowsFor = (p) => [...windows, ...appWins.keys()].filter((w) => alive(w) && (isPrivatePartition(p) ? privatePartOf.get(w) === p : partOfWin(w) === p));
-registerDownloads({ windowsFor, sessionFor: (wc) => browserSession(partitionFor(wc) || lastPartition) });
+registerDownloads({ windowsFor, sessionFor: (wc, priv) => {
+  if (!priv) return browserSession(partitionFor(wc) || lastPartition);
+  const p = privatePartOf.get(BrowserWindow.fromWebContents(wc));
+  return p ? session.fromPartition(p) : null; // never the profile's: it would carry its cookies
+} });
 
 // Password manager (save, fill, generate, import/export), per profile
 registerPasswords({ win: focusedWin, broadcast, partitionFor });
@@ -712,9 +716,11 @@ function openPrivateSession(w) {
   return partition;
 }
 async function wipePrivateSession(partition) {
+  dropDownloads(partition);
   const ses = session.fromPartition(partition);
   await ses.clearStorageData();
   await ses.clearCache();
+  await siteIcons.forgetPrivateIcons(partition);
 }
 handleUi('private:open', (e) => openPrivateSession(BrowserWindow.fromWebContents(e.sender)));
 handleUi('private:close', async (_e, partition) => {
@@ -868,7 +874,7 @@ onUi('tab:stash-drop', (_e, token) => { if (typeof token === 'string') pendingRe
 /** Windows memory (KB): the saver suspends earlier when little is left. */
 handleUi('sys:memory', () => { const m = process.getSystemMemoryInfo(); return { total: m.total, free: m.free }; });
 
-/** The window whose tab strip is under a screen point (same profile, not private, not the source). */
+/** The window whose tab strip is under a screen point (same profile, not the source; private tabs don't leave their window). */
 const STRIP_ZONE = 64; // px from the top of the window: the bar with the tabs
 const winHas = (w, pt, height) => { const b = w.getBounds(); return pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + (height ?? b.height); };
 /** The Kona window drawn in front at a screen point: the last one used or raised (a drag raises the others, raise below). */
@@ -876,7 +882,7 @@ const frontAt = (pt) => windows.filter((w) => alive(w) && !w.isMinimized() && wi
 function dropTargetAt(pt, src, zone = STRIP_ZONE) {
   // the window in front at that point decides (AD4): a bar covered by another Kona window doesn't take the tab
   const top = frontAt(pt);
-  if (!top || top === src || privateWins.has(top) || partOfWin(top) !== partOfWin(src) || !winHas(top, pt, zone)) return null;
+  if (!top || top === src || privateWins.has(top) || privateWins.has(src) || partOfWin(top) !== partOfWin(src) || !winHas(top, pt, zone)) return null;
   return top;
 }
 /* The dragged tab's label between windows (AD4): once the cursor leaves the source window its UI can't draw the label,
@@ -884,7 +890,7 @@ function dropTargetAt(pt, src, zone = STRIP_ZONE) {
    the tab, that window's own label shows instead. */
 function dragLabel({ title, count, icon, dark }) {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:">
+  const html = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http: kona-icon:">
 <style>html,body{margin:0;background:transparent;overflow:hidden;font:13px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 div{position:absolute;left:0;top:0;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;max-width:240px;height:36px;padding:0 14px;border-radius:999px;
 background:${dark ? 'rgba(44,44,48,.94)' : 'rgba(250,250,252,.96)'};color:${dark ? '#f5f5f7' : '#1d1d1f'};border:.5px solid ${dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.14)'}}
@@ -923,7 +929,7 @@ onUi('tab:drag-watch', (e, info) => {
   const src = BrowserWindow.fromWebContents(e.sender);
   if (!src || !info || typeof info !== 'object') return;
   const tab = { title: typeof info.title === 'string' ? info.title.slice(0, 300) : '', url: typeof info.url === 'string' ? info.url.slice(0, 2000) : '', count: Math.min(50, Math.max(1, Number(info.count) || 1)) };
-  const icon = typeof info.icon === 'string' && /^(https?:\/\/|data:image\/)/.test(info.icon) && info.icon.length < 200000 ? info.icon : '';
+  const icon = typeof info.icon === 'string' && /^(https?:\/\/|data:image\/|kona-icon:)/.test(info.icon) && info.icon.length < 200000 ? info.icon : '';
   // pressing the tab brought its window to the front, over the others: they come up again (without the keyboard),
   // so the tab can be dropped on any of them (AD4)
   const raised = windows.filter((x) => alive(x) && x !== src && !x.isMinimized() && !privateWins.has(x) && partOfWin(x) === partOfWin(src));
@@ -1176,7 +1182,8 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   // extension icons on the bar (crx://extension-icon/...) served to the UI
   extensionsApi.ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
-  siteIcons.registerSiteIcons(); // favorites' icons fetched once, without cookies, then from disk (kona-icon:)
+  // favorites' icons fetched once, without cookies, then from disk (kona-icon:); an open private window's, through its session
+  siteIcons.registerSiteIcons((p) => isPrivatePartition(p) && windowsFor(p).length > 0);
   // Widevine (castLabs' Electron): protected video from Netflix, Spotify, Prime Video, Disney+.
   // Doesn't hold up startup: the 1st time the component is downloaded from Google in the background.
   components?.whenReady?.().catch((err) => console.error('Widevine unavailable:', err?.message || err));

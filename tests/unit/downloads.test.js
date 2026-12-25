@@ -134,3 +134,29 @@ test('Held downloads can be discarded and kept with a chosen path, a copy across
   assert.match(t.mod.holdingPath('../evil.exe'),/evil\.exe$/);
   assert.match(t.mod.holdingPath(),/download$/);
 });
+
+test('Closing a private window stops its downloads and discards its undecided files, and only those', () => {
+  const t=tracker(), removed=[];
+  t.fs.rm=(f)=>removed.push(f);
+  const running=(partition)=>{ const stopped=[]; const item=t.item({cancel(){stopped.push(partition); item.emit('done',{},'cancelled');}}); t.mod.track(item,{partition}); return stopped; };
+  const undecided=(partition)=>{ const item=t.item({getSavePath:()=>path.join('held',partition,'a.exe')}); t.mod.track(item,{partition,danger:'file'}); item.emit('done',{},'completed'); };
+  const mine=running('private'), other=running('p');
+  undecided('private'); undecided('p');
+  t.mod.dropDownloads('private');
+  assert.deepEqual([mine,other],[['private'],[]]);
+  assert.deepEqual(removed,[path.join('held','private')]);
+  const late=running('private'); // the server only answered after the window closed
+  assert.deepEqual([mine,late],[['private'],['private']]);
+  assert.equal(t.call('download:discard',3),false);
+  assert.equal(t.call('download:discard',4),true);
+});
+
+test('A download tried again says whether it was private, and nothing starts without its session', () => {
+  const asked=[], {mockIpc}=require('./helpers'), ipc=mockIpc(), fs=memoryFiles();
+  fs.rm=()=>{};
+  const {registerDownloads}=load('main/features/downloads.js',{electron:{app:{getPath:k=>k},BrowserWindow:{}},fs,'../ipc':ipc});
+  registerDownloads({windowsFor:()=>[],sessionFor:(_wc,priv)=>{asked.push(priv); return priv?null:{downloadURL(){}};}});
+  assert.equal(ipc.call('download:retry',{},'https://a.test/f',true),false);
+  assert.equal(ipc.call('download:retry',{},'https://a.test/f'),true);
+  assert.deepEqual(asked,[true,false]);
+});

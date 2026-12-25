@@ -188,4 +188,26 @@ module.exports = [
     shortcut('0');
     return [count,enlarged,zoomFor(t.url),findBar.isOpen()];
   },['2 of 3',true,1,false]],
+  ['Choices made for a site in a private window override the profile and are never saved', async () => {
+    const t=newTab('https://secret.test',false); t.tr={web:true,lang:'fr'};
+    settings.siteZoom={'secret.test':2}; settings.translate={never:{'secret.test':true}}; saveSettings();
+    const before=localStorage.getItem(profileKey('settings'));
+    const choose=async () => {
+      setSiteZoom(t,1.5);
+      await renderReaderPop(); $('#reader-pop [data-auto]').click();
+      $('#translate-pop').classList.add('show'); renderTranslatePop(); $('#translate-pop [data-act="never"]').click();
+      sp.open=true; sp.t=t; sp.site='secret.test'; sp.url=t.url; renderSitePop(); $('#site-pop [data-si="keep"]').click();
+    };
+    const state=() => [zoomFor(t.url),readsAuto('secret.test'),neverTranslated('secret.test'),keepActiveList().includes('secret.test')];
+    library.private='kona-private-'+'0'.repeat(12);
+    await choose();
+    const inside=state(); settings.keepActive=['added.test']; const later=keepActiveList(); settings.keepActive=[]; // the profile's later changes still count
+    const untouched=localStorage.getItem(profileKey('settings'))===before;
+    const images=[pageImage('https://secret.test/i.png'),pageImage('data:image/png;base64,AA')];
+    library.private=null;
+    const outside=state();
+    await choose(); // in a normal window the same buttons save in the profile
+    const saved=JSON.parse(localStorage.getItem(profileKey('settings')));
+    return [inside,later,untouched,images,outside,pageImage('https://secret.test/i.png'),[saved.siteZoom['secret.test'],saved.readerAuto['secret.test'],saved.translate.never['secret.test']||false,saved.keepActive]];
+  },[[1.5,true,false,true],['added.test','secret.test'],true,['kona-icon://site/?p=kona-private-000000000000&u=https%3A%2F%2Fsecret.test%2Fi.png','data:image/png;base64,AA'],[2,false,true,false],'https://secret.test/i.png',[1.5,true,false,['secret.test']]]],
 ];

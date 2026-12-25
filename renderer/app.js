@@ -166,12 +166,17 @@ function rememberPageIcon(url, icon) {
   try { localStorage.setItem(PAGE_ICONS_KEY, JSON.stringify(pageIcons)); } catch { /* no space: the letter shows */ }
 }
 
+/** An image from a page, for the UI to show. In a private window it goes through that window's session, in memory:
+ *  loaded directly, it would stay in the disk cache of the UI's own session. */
+const pageImage = (url) => (library.isPrivate() && /^https?:/i.test(url || '')
+  ? `kona-icon://site/?p=${library.partition()}&u=${encodeURIComponent(url)}` : url);
+
 /** Site icon: the bundled icon, or the one Kona keeps for the site (main/features/site-icons.js: the site's large icon,
  *  the icon the page declared or the favicon, fetched once without cookies), finally the letter. */
 function siteIcon(url, letterClass = '') {
   const origin = (() => { try { return new URL(url).origin; } catch { return ''; } })();
   const letter = brandOf(url)[0]?.toUpperCase() || '?';
-  const kept = `kona-icon://site/?o=${encodeURIComponent(origin)}${pageIcons[hostOf(url)] ? `&f=${encodeURIComponent(pageIcons[hostOf(url)])}` : ''}`;
+  const kept = `kona-icon://site/?o=${encodeURIComponent(origin)}${pageIcons[hostOf(url)] ? `&f=${encodeURIComponent(pageIcons[hostOf(url)])}` : ''}${library.isPrivate() ? `&p=${library.partition()}` : ''}`;
   const local = LOCAL_ICONS[hostOf(url)];
   if (local) return `<img src="sites/${local}" data-fallback="${escapeHtml(kept)}" data-letter="${letter}" class="${letterClass}" alt="" />`;
   return `<img src="${escapeHtml(kept)}" data-letter="${letter}" class="${letterClass}" alt="" />`;
@@ -653,7 +658,7 @@ function ensureWebview(t) {
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
   on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); resampleBar(t); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
-  on('page-favicon-updated', (e) => { t.favicon = e.favicons?.[0] || null; rememberPageIcon(t.url, t.favicon); render(); });
+  on('page-favicon-updated', (e) => { t.favicon = pageImage(e.favicons?.[0]) || null; rememberPageIcon(t.url, t.favicon); render(); });
   performance.mark('kona:webview-create');
   $('#views').appendChild(wv);
   performance.measure('kona:webview-append', 'kona:webview-create');

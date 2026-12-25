@@ -67,8 +67,8 @@ async function browser(opts = {}) {
     './data/passwords':{registerPasswords:o => { reg.passwords = o; },forgetProfile:noop}, './data/autofill':{registerAutofill:o => { reg.autofill = o; },forgetProfile:noop},
     'electron-chrome-web-store':{installChromeWebStore:async () => {}},
     './features/apps':{register:o => { reg.apps = o; },iconPaths:() => ({png:'a.png',ico:'a.ico'}),appUserModelId:id => id,launchArgs:id => id,get:() => null,appIdFrom:(argv) => argv.includes('--gone-app') ? 'gone' : null, forgetProfile:noop},
-    './features/reader':{registerReader:noop, watchReader:noop}, './features/translate':{registerTranslate:noop, watchTranslate:noop}, './features/live-text':{registerLiveText:noop}, './features/smart-answers':{registerSmartAnswers:noop}, './features/distractions':{registerDistractions:noop}, './features/pip-snap':{registerPipSnap:noop}, './features/price-watch':{registerPriceWatch:noop}, './features/site-icons':{SCHEME:{scheme:'kona-icon'}, registerSiteIcons:noop}, './features/notes':{registerNotes:noop, watchNotes:noop}, './features/print':{register:noop},
-    './features/downloads':{registerDownloads:o => { reg.downloads = o; }}, './features/context-menu':{registerContextMenu:o => { reg.ctxMenu = o; }, watchPage:noop},
+    './features/reader':{registerReader:noop, watchReader:noop}, './features/translate':{registerTranslate:noop, watchTranslate:noop}, './features/live-text':{registerLiveText:noop}, './features/smart-answers':{registerSmartAnswers:noop}, './features/distractions':{registerDistractions:noop}, './features/pip-snap':{registerPipSnap:noop}, './features/price-watch':{registerPriceWatch:noop}, './features/site-icons':{SCHEME:{scheme:'kona-icon'}, registerSiteIcons:fn => { reg.privateIcons = fn; }, forgetPrivateIcons:p => { reg.iconsGone = p; }}, './features/notes':{registerNotes:noop, watchNotes:noop}, './features/print':{register:noop},
+    './features/downloads':{registerDownloads:o => { reg.downloads = o; }, dropDownloads:p => { reg.dropped = p; }}, './features/context-menu':{registerContextMenu:o => { reg.ctxMenu = o; }, watchPage:noop},
     './features/screen-share':{registerShare:o => { reg.share = o; },installShare:noop}, './features/media':{registerMedia:o => { reg.media = o; }, watchMedia:noop},
     './features/extensions':{attach:noop,trackTab:noop,registerExtensions:o => { reg.extensions = o; },ElectronChromeExtensions:{handleCRXProtocol:noop}},
   }, {setTimeout:opts.setTimeout || noop,process:{env:{},argv:['kona'],platform:'linux',versions:{},getSystemMemoryInfo:() => ({total:8,free:2}),...opts.process}});
@@ -83,7 +83,7 @@ async function browser(opts = {}) {
     app.emit('web-contents-created',{},wc);
     return wc;
   }
-  return {call, windows, session, resolvers, fs, app, guest, policy, opened, reg, asked, ipcMain:electron.ipcMain};
+  return {call, ipc, windows, session, resolvers, fs, app, guest, policy, opened, reg, asked, ipcMain:electron.ipcMain};
 }
 
 test('Startup maximizes the primary window and opens external links in it', async () => {
@@ -369,6 +369,17 @@ test('Among overlapping windows the one in front takes the dragged tab, and a la
   assert.equal(label.destroyed,true);
 });
 
+test('A private tab dragged over a normal window is not announced there: it would save the icon of the site', async () => {
+  const {call, ipc, windows} = await browser();
+  await call('win:new-private');
+  const [normal, priv] = windows;
+  normal.focus(); // in front, under the cursor
+  await ipc.call('tab:drag-watch',{sender:priv.webContents},{title:'T',url:'https://secret.test'});
+  await new Promise((r) => setTimeout(r, 90));
+  await call('tab:drag-watch',null);
+  assert.equal(normal.sent.some(([c,d]) => c === 'tab:drag-over' && d),false);
+});
+
 test('A drag raises the other windows over the source, so the one in front at the cursor takes the tab', async () => {
   const {call, windows} = await browser();
   await call('win:new');
@@ -612,10 +623,15 @@ test('Closing the primary window hands the session to the next window of the sam
 });
 
 test('A private window has its own session, never takes over the saved one, and wipes its data on closing', async () => {
-  const {windows,call,session} = await browser();
+  const {windows,call,session,reg} = await browser();
   assert.equal(await call('win:new-private'),true);
   const [first,priv] = windows;
   const part = priv.query.private;
+  // a private download tried again uses the window's own session; a window that isn't private has none to give
+  assert.equal(reg.downloads.sessionFor(priv.webContents,true),session.fromPartition(part));
+  assert.equal(reg.downloads.sessionFor(priv.webContents),session.fromPartition('persist:kona'));
+  assert.equal(reg.downloads.sessionFor(first.webContents,true),null);
+  assert.deepEqual([reg.privateIcons(part),reg.privateIcons('persist:kona')],[true,false]);
   assert.match(part,/^kona-private-[a-f0-9]{12}$/);
   assert.equal(priv.query.role,'secondary');
   assert.equal(first.query.private,undefined);
@@ -630,6 +646,8 @@ test('A private window has its own session, never takes over the saved one, and 
   priv.close();
   await new Promise(setImmediate);
   assert.ok(session.fromPartition(part).cleared && session.fromPartition(part).evicted);
+  assert.equal(reg.privateIcons(part),false);
+  assert.deepEqual([reg.dropped,reg.iconsGone],[part,part]); // its downloads stop and its icons are forgotten
   assert.ok(!session.fromPartition('persist:kona').cleared);
 });
 
