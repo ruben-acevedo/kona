@@ -160,3 +160,42 @@ test('A download tried again says whether it was private, and nothing starts wit
   assert.equal(ipc.call('download:retry',{},'https://a.test/f'),true);
   assert.deepEqual(asked,[true,false]);
 });
+
+test('A private download can be opened but its path is never written, kept risky files included', async () => {
+  const t=tracker(), file=path.join('held','a.exe');
+  t.fs.writeFileSync('secret.txt','x'); t.fs.writeFileSync(file,'x');
+  const plain=t.item({getSavePath:()=>'secret.txt'}), risky=t.item({getSavePath:()=>file});
+  t.mod.track(plain,{partition:'private',priv:true}); plain.emit('done',{},'completed');
+  t.mod.track(risky,{partition:'private',priv:true,danger:'file',finalDir:'dl'}); risky.emit('done',{},'completed');
+  const dest=await t.call('download:keep',2);
+  assert.deepEqual(t.call('download:exists',['secret.txt',dest]),[true,true]);
+  assert.equal(t.fs.files.has(path.join('userData','downloads-known.json')),false);
+});
+
+test('A download the browser gave up on is reported as failed, continues when resumed and is dropped quietly', () => {
+  const t=tracker(), last=()=>[t.sent.at(-1)[0],t.sent.at(-1)[1].state];
+  const item=t.item();
+  t.mod.track(item,{partition:'p'});
+  item.emit('updated',{},'progressing');
+  item.emit('updated',{},'interrupted'); // right after a progress notice: not held back with them
+  assert.deepEqual(last(),['download:done','interrupted']);
+  assert.equal(t.call('download:resume',1),true);
+  assert.deepEqual(t.calls,[['resume']]);
+  item.emit('done',{},'completed');
+  assert.deepEqual(last(),['download:done','completed']);
+  assert.equal(t.call('download:resume',1),false); // finished: nothing to continue
+  const other=t.item({getState:()=>'interrupted',getStartTime:()=>0.01});
+  t.mod.track(other,{partition:'p'});
+  other.emit('updated',{},'interrupted');
+  const count=t.sent.length;
+  t.calls.length=0;
+  // a window opened later only knows the row's key, which also tells it from a download of another run of Kona
+  t.call('download:cancel','dl-2-99'); t.call('download:cancel','dl-2-10');
+  assert.deepEqual(t.calls,[['cancel']]);
+  assert.deepEqual([t.call('download:resume','dl-2-99'),t.call('download:resume','dl-2-10')],[false,true]);
+  other.getState=()=>'progressing'; // one still running or paused in another window isn't stopped from the list
+  t.call('download:cancel','dl-2-10');
+  assert.equal(t.calls.filter(c=>c[0]==='cancel').length,1);
+  other.emit('done',{},'cancelled'); // taken off the list
+  assert.equal(t.sent.length,count);
+});

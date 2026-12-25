@@ -1,13 +1,14 @@
 // What a private window leaves in the profile. A site is visited only there, with everything that used to be saved or
 // to go through the profile's session: the tab and padlock icons, a track's artwork, zoom, automatic reader, "Never
-// translate", "Always keep active", a failed download tried again and one still running when the window closes.
+// translate", "Always keep active", a failed download tried again, finished ones (a risky file too), one still running
+// when the window closes, a sign-up and a saved password filled in.
 // Every address of the private visit has "konaleak-" in it, so afterwards nothing in the data folder may contain that.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 const DATA = process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-private-leftovers-${process.pid}`);
 const FILES = `${DATA}-files`;
 fs.mkdirSync(FILES, { recursive: true });
 require('../../main/main.js');
-const { app, BrowserWindow, session } = require('electron');
+const { app, BrowserWindow, safeStorage, session, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const png = fs.readFileSync(path.join(__dirname, '../../assets/icon-256.png'));
 const wav = (() => { const n = 8000 * 30, b = Buffer.alloc(44 + n, 128); // 30 s of silence
@@ -23,6 +24,13 @@ const server = http.createServer((req, res) => {
     slow.open += 1; slow.cookies.push(req.headers.cookie || ''); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': 1e9 });
     const timer = setInterval(() => res.write(Buffer.alloc(20000)), 50); res.on('close', () => { clearInterval(timer); slow.open -= 1; }); return;
   }
+  if (/^\/konaleak-(done\.bin|setup\.exe)/.test(p)) { res.writeHead(200, { 'Content-Type': 'application/octet-stream' }); res.end('x'); return; }
+  if (/^\/(konaleak-signup|login)/.test(p) && req.method === 'GET') {
+    const kind = p.startsWith('/login') ? 'current' : 'new';
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(`<title>${p}</title><form method="post" action="${p}"><input id="u" name="email"><input id="p" type="password" autocomplete="${kind}-password"><button>Go</button></form>`); return;
+  }
+  if (req.method === 'POST') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>welcome</title>Welcome'); return; }
   const who = /^\/who-(\w+)/.exec(p)?.[1];
   if (/^\/(who|konaleak)-/.test(p)) {
     res.writeHead(200, { 'Content-Type': 'text/html', ...(who ? { 'Set-Cookie': `who=${who}` } : {}) });
@@ -70,6 +78,45 @@ app.whenReady().then(async () => {
   check('and it stays off the profile’s list', (await js(w1, 'downloadsList.items.length')) === 0 && await js(w2, 'downloadsList.items.length === 1 && downloadsList.items[0].priv'), await js(w1, 'downloadsList.items.map((x) => x.name)'));
   await press('cancel'); await until(() => slow.open === 0);
 
+  // finished downloads: they still open from the list, but the profile doesn't learn their path
+  for (const f of ['done.bin', 'setup.exe']) {
+    await js(w2, `active().wv.downloadURL('${base}/konaleak-${f}'); 0`);
+    if (f.endsWith('exe')) await press('keep');
+    await until(() => js(w2, `downloadsList.items.some((x) => x.name === 'konaleak-${f}' && x.state === 'completed')`));
+  }
+  const opens = await js(w2, `api.downloadExists(downloadsList.items.filter((x) => x.state === 'completed').map((x) => x.path))`);
+  check('finished private downloads can be opened', opens.join() === 'true,true', opens);
+  for (const f of fs.readdirSync(FILES)) fs.rmSync(path.join(FILES, f));
+
+  // passwords: one saved in the profile is filled in private, with nothing offered or written there
+  const vault = path.join(DATA, 'passwords', 'persist_kona.json');
+  const inPage = (w, c) => js(w, `active().wv.executeJavaScript(${JSON.stringify(c)}, true)`);
+  const signIn = (w) => inPage(w, `document.querySelector('#u').value = 'alex'; document.querySelector('#p').value = 'S3cret-pass!'; document.querySelector('form').requestSubmit(); 0`);
+  const focusPassword = async (w) => { // the page counts as focused even with the window behind others
+    const d = webContents.fromId(await js(w, 'active().wv.getWebContentsId()')).debugger;
+    if (!d.isAttached()) d.attach();
+    await d.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await inPage(w, `document.querySelector('#p').blur(); document.querySelector('#p').focus(); 0`);
+  };
+  const showing = (sel) => js(w2, `!!document.querySelector('${sel}')`);
+  if (!safeStorage.isEncryptionAvailable()) console.log('R SKIP filling a saved password: no encryption here to save one');
+  else {
+    await visit(w1, `${base}/login`); await signIn(w1);
+    await until(() => js(w1, `!!document.querySelector('#pw-bubble.show')`));
+    await js(w1, `document.querySelector('#pw-bubble [data-pwb="save"]')?.click(); 0`);
+    check('a password is saved in the normal window', await until(() => fs.existsSync(vault), 2000), null);
+    const saved = fs.readFileSync(vault, 'utf8');
+    await visit(w2, `${base}/login`); await focusPassword(w2);
+    await until(() => showing('#pw-suggest.show [data-acc]'));
+    await js(w2, `document.querySelector('#pw-suggest [data-acc]')?.click(); 0`);
+    check('a saved password is filled in the private window', await until(() => inPage(w2, `document.querySelector('#p').value === 'S3cret-pass!'`), 3000), null);
+    check('without writing when it was used', fs.readFileSync(vault, 'utf8') === saved, null);
+  }
+  await visit(w2, `${site}/konaleak-signup`); await focusPassword(w2); await sleep(500);
+  check('a sign-up in private gets no suggested password', !await showing('#pw-suggest.show [data-gen]'), null);
+  await signIn(w2); await sleep(2600);
+  check('and no offer to save', !await showing('#pw-bubble.show'), await js(w2, `document.querySelector('#toast').textContent`));
+
   // the site only seen in private: icons, artwork and the choices made for it
   await visit(w2, `${site}/konaleak-page`);
   const shown = (sel) => until(() => js(w2, `document.querySelector('${sel}')?.naturalWidth > 0`), 4000);
@@ -89,7 +136,8 @@ app.whenReady().then(async () => {
   const chosen = await state(w2);
   check('zoom, keep active, reader and translation choices work in the private window', chosen.join() === '1.5,true,true,true', chosen);
 
-  // closing the window with a download running
+  // closing the window with a download running (from a page of the same address: the ad blocker refuses another site reaching 127.0.0.1)
+  await visit(w2, `${base}/who-private`);
   await js(w2, `active().wv.downloadURL('${base}/konaleak-slow.bin?last'); 0`);
   const running = await until(() => slow.open === 1 && fs.readdirSync(FILES).length > 0);
   check('a private download is running', running && slow.cookies.length === 3, [slow, fs.readdirSync(FILES)]);

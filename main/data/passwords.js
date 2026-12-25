@@ -7,6 +7,7 @@
 // - The page never asks for a password: the preload (page-passwords.js, in an isolated world) reports that a
 //   field was focused; the UI shows the accounts; when one is chosen, the main process checks that the
 //   frame's origin matches the password's and only then sends it to that frame.
+// - A private window only fills: it saves nothing, so it doesn't offer to save or suggest a password either.
 // - The origin is always that of the frame that sent the message (e.senderFrame), never a value from the page.
 // - Revealing, copying and exporting passwords in the management screen ask for Windows Hello (60 s grace).
 const { app, ipcMain, safeStorage, dialog, clipboard, webContents, BrowserWindow } = require('electron');
@@ -103,6 +104,7 @@ function parseCsv(text) {
 const csvCell = (v) => (/[",\n\r]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 /* ───────────── Pages (preload page-passwords.js) ───────────── */
+const isPrivate = (wc) => !wc?.session.isPersistent();
 const fromPage = (e) => e.sender.getType() === 'webview' && e.senderFrame && originOf(e.senderFrame.url);
 const pending = new Map(); // webContents.id → { origin, username, password, t, frame }
 let suggestSeq = 0;
@@ -152,7 +154,7 @@ function registerPageChannels() {
     if (!P) return;
     const s = store(P);
     const accounts = matches(origin, P).map((x) => publicEntry(x, origin));
-    const offerGenerate = !!info.newPassword && info.fieldType === 'password';
+    const offerGenerate = !!info.newPassword && info.fieldType === 'password' && !isPrivate(e.sender);
     if (!accounts.length && !offerGenerate) return;
     const id = ++suggestSeq;
     keepSuggestion(id, { wcId: e.sender.id, frame: e.senderFrame, origin, P });
@@ -166,7 +168,7 @@ function registerPageChannels() {
   ipcMain.on('pw:submit', (e, data) => {
     const origin = fromPage(e);
     if (!origin || !data || typeof data.password !== 'string' || !data.password || data.password.length > 512) return;
-    if (!settingsOffer(partitionFor(e.sender))) return;
+    if (isPrivate(e.sender) || !settingsOffer(partitionFor(e.sender))) return;
     const prev = pending.get(e.sender.id);
     const username = String(data.username || '').slice(0, 256) || (prev && prev.origin === origin ? prev.username : '');
     const generated = !!(prev?.generated && prev.password === data.password);
@@ -220,7 +222,7 @@ function registerPasswords(opts) {
     if (!entry) return false;
     const password = dec(entry.pass);
     if (password == null) return false;
-    entry.used = Date.now(); save(sg.P);
+    if (!isPrivate(webContents.fromId(sg.wcId))) { entry.used = Date.now(); save(sg.P); }
     sg.frame.send('pw:fill', { username: entry.username, password });
     return true;
   });

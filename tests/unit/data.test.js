@@ -310,6 +310,23 @@ test('Passwords never-save choices, offer preference and page-channel validation
   assert.notEqual(notices.at(-1)[0],'pw:suggest');
 });
 
+test('A private window fills saved passwords but keeps nothing: no save offer, no generated password, no last use', () => {
+  const {page,call,notices,fills,timers,tab,fs}=vault('passwords');
+  page('pw:submit',{username:'Alex',password:'fixture secret'});
+  timers.find(t=>t.ms===2000).fn();
+  call('pw:save-answer','one',notices.at(-1)[1].id,'save');
+  const file=path.join('fixture','passwords','one.json'), before=fs.readFileSync(file), count=notices.length, waiting=timers.length;
+  tab.session.isPersistent=()=>false;
+  page('pw:submit',{username:'New',password:'other'});
+  assert.deepEqual([notices.length,timers.length],[count,waiting]);
+  page('pw:focus',{fieldType:'password',newPassword:true});
+  const suggest=notices.at(-1)[1];
+  assert.equal(suggest.generate,null);
+  assert.equal(call('pw:fill','one',suggest.id,suggest.accounts[0].id),true);
+  assert.equal(fills.length,1);
+  assert.equal(fs.readFileSync(file),before);
+});
+
 test('Passwords matching accounts, update hints and tab lifecycle', async () => {
   const {call,page,timers,notices,frame,tab,appHandlers,fills} = vault('passwords',true,true);
   const submit = (data) => { page('pw:submit',data); timers.filter(t => t.ms === 2000).at(-1).fn(); return notices.at(-1)[1]; };

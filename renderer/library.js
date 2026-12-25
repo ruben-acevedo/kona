@@ -179,9 +179,15 @@ const downloadsList = {
     this.save();
   },
   update(d) { const x = this.byId(d.id); if (x) Object.assign(x, d); return x; },
-  remove(key) { this.items = this.items.filter((x) => x.key !== key); this.save(); },
-  /** Clears the list (the files stay). The ones in progress continue. */
-  clear() { this.items = this.items.filter((x) => x.state === 'progressing'); this.save(); },
+  /** Takes items off the list; one that stopped midway also loses its unfinished file. */
+  drop(gone) {
+    for (const x of this.items) if (gone(x) && x.state === 'interrupted') api?.downloadCancel(x.key);
+    this.items = this.items.filter((x) => !gone(x));
+    this.save();
+  },
+  remove(key) { this.drop((x) => x.key === key); },
+  /** Clears the list (finished files stay). The ones in progress continue. */
+  clear() { this.drop((x) => x.state !== 'progressing'); },
   dropPrivate() { this.items = this.items.filter((x) => !x.priv); library.changed('downloads'); },
   /** The list changed in another window: reread it, keeping the live state of the ones downloading here. */
   reloadShared() {

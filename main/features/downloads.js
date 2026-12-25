@@ -1,7 +1,7 @@
 // Downloads: follows each download (progress, pause, resume, cancel) and serves the sidebar
 // list (open the file, show in folder, file type icon, drag out).
 // The list itself lives in the UI, per profile. For safety, open/show/drag only work for
-// files Kona itself downloaded (remembered in downloads-known.json, in the data folder).
+// files Kona itself downloaded (remembered in downloads-known.json, in the data folder; in private, only in memory).
 const { app, shell, nativeImage, dialog, BrowserWindow } = require('electron');
 const { onUi, handleUi } = require('../ipc');
 const path = require('path');
@@ -28,12 +28,14 @@ function knownSet() {
   }
   return known;
 }
-function remember(file) {
+const privateFiles = new Set(); // downloaded in a private window: known until Kona closes, never written
+function remember(file, priv) {
+  if (priv) { privateFiles.add(file); return; }
   const list = [...knownSet()].filter((f) => f !== file).concat(file).slice(-500);
   known = new Set(list);
   try { writeJSON(knownFile(), list); } catch { /* no disk: remembered until closing */ }
 }
-const isKnown = (file) => typeof file === 'string' && knownSet().has(file) && fs.existsSync(file);
+const isKnown = (file) => typeof file === 'string' && (knownSet().has(file) || privateFiles.has(file)) && fs.existsSync(file);
 
 /* ───────────── Following a download ───────────── */
 function info(id, item) {
@@ -98,10 +100,14 @@ function track(item, { partition, priv = false, danger = null, finalDir = null, 
   live.set(id, item);
   owner.set(id, partition);
   const send = (channel, data) => sendTo(id, channel, data);
-  if (danger) held.set(id, { file: null, finalDir: finalDir || app.getPath('downloads'), ask, url: item.getURL(), danger });
+  if (danger) held.set(id, { file: null, finalDir: finalDir || app.getPath('downloads'), ask, url: item.getURL(), danger, priv });
   send('download:start', { ...info(id, item), priv, danger });
   let last = 0;
-  item.on('updated', () => {
+  let cut = false;
+  item.on('updated', (_e, state) => {
+    // Chromium gave up trying, without a "done" of its own: the UI shows it as failed and the item waits for Retry to continue it
+    cut = state === 'interrupted';
+    if (cut) { send('download:done', { ...info(id, item), state }); return; }
     const now = Date.now();
     if (now - last < 200 && !item.isPaused()) return; // at most 5 notices per second
     last = now;
@@ -120,8 +126,8 @@ function track(item, { partition, priv = false, danger = null, finalDir = null, 
       return;
     }
     held.delete(id);
-    if (state === 'completed' && file) remember(file);
-    send('download:done', { ...info(id, item), state });
+    if (state === 'completed' && file) remember(file, priv);
+    if (!(cut && state === 'cancelled')) send('download:done', { ...info(id, item), state }); // already reported as failed
     owner.delete(id);
   });
 }
@@ -174,7 +180,7 @@ function registerDownloads(opts) {
     }
     fs.rm(path.dirname(h.file), { recursive: true, force: true }, () => {});
     markOfTheWeb(dest, h.url);
-    remember(dest);
+    remember(dest, h.priv);
     held.delete(id);
     sendTo(id, 'download:done', { ...h.info, name: path.basename(dest), path: dest, state: 'completed', kept: true });
     owner.delete(id);
@@ -192,10 +198,19 @@ function registerDownloads(opts) {
     return true;
   });
   sessionFor = opts.sessionFor;
-  const byId = (e, id) => (ownedBy(e, Number(id)) ? live.get(Number(id)) : null);
+  // by its id, or by its key in the list (dl-<id>-<start>): a window opened after the download stopped only has the key
+  const byId = (e, id) => {
+    const [, n, start] = /^dl-(\d+)-(\d+)$/.exec(id) || [null, id];
+    const item = ownedBy(e, Number(n)) ? live.get(Number(n)) : null;
+    return item && start && info(n, item).start !== Number(start) ? null : item;
+  };
   handleUi('download:pause', (e, id) => { byId(e, id)?.pause(); return true; });
-  handleUi('download:resume', (e, id) => { const it = byId(e, id); if (it?.canResume()) it.resume(); return true; });
-  handleUi('download:cancel', (e, id) => { byId(e, id)?.cancel(); return true; });
+  handleUi('download:resume', (e, id) => { const it = byId(e, id); if (it?.canResume()) it.resume(); return !!it; }); // true: it's still here, so Retry doesn't start another
+  handleUi('download:cancel', (e, id) => {
+    const it = byId(e, id);
+    if (typeof id !== 'string' || it?.getState() === 'interrupted') it?.cancel(); // by key, it's leaving the list: only one that stopped
+    return true;
+  });
   handleUi('download:retry', (e, url, priv) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
     const ses = sessionFor(e.sender, priv === true);

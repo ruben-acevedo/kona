@@ -620,9 +620,13 @@ function ensureWebview(t) {
   };
   // A stored page (after going "back" to the new tab) no longer touches the tab's state
   const on = (ev, fn) => wv.addEventListener(ev, (e) => { if (t.wv === wv) fn(e); });
+  // Chromium announces a web page's icon right after loading, but only if it differs from the previous page's:
+  // without news by then, that one still applies
+  let lastIcon = null, iconDue = false;
   on('did-start-loading', () => { t.loading = true; render(); });
   on('did-stop-loading', () => {
     t.loading = false; sync(); render(); revealPage(t);
+    setTimeout(() => { if (iconDue && !t.loading && t.wv === wv) { iconDue = false; t.favicon = lastIcon; render(); } }, 100);
     // the settled top edge: pages keep painting after they load (fonts, images, animated heroes)
     for (const ms of [300, 1000, 2500]) setTimeout(() => { if (t.wv && (!t.tint || t.tint.kind === 'sample')) sampleBar(t); }, ms);
     setTimeout(() => { if (t.id === activeId) captureThumb(t); }, 700);
@@ -650,7 +654,7 @@ function ensureWebview(t) {
     t.siteRulesLoaded = null; // the new page already comes with the site settings chosen now
     t.appState = null; // "Install app": checked again when the page loads
     t.tintSeen = null; t.tint = null; // the new page reports its own color (preload/page-tint.js)
-    t.url = viewSource(e.url); t.favicon = null; sync(); render();
+    t.url = viewSource(e.url); t.favicon = null; iconDue = /^https?:/.test(e.url); sync(); render();
     if (!t.url.startsWith('view-source:')) browseHistory.addVisit(e.url, t.title);
     if (t.pinned) library.pinnedNavigated(t);
   });
@@ -658,7 +662,11 @@ function ensureWebview(t) {
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
   on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); resampleBar(t); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
-  on('page-favicon-updated', (e) => { t.favicon = pageImage(e.favicons?.[0]) || null; rememberPageIcon(t.url, t.favicon); render(); });
+  wv.addEventListener('page-favicon-updated', (e) => {
+    iconDue = false; lastIcon = pageImage(e.favicons?.[0]) || null;
+    if (t.wv === wv) { t.favicon = lastIcon; rememberPageIcon(t.url, t.favicon); render(); }
+    else if (t.parked?.wv === wv) t.parked.favicon = lastIcon; // not announced again when the page returns
+  });
   performance.mark('kona:webview-create');
   $('#views').appendChild(wv);
   performance.measure('kona:webview-append', 'kona:webview-create');

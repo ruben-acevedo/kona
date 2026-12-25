@@ -66,9 +66,11 @@ api?.on('download:start', (d) => {
 api?.on('download:progress', (d) => {
   const x = dlFor(d);
   if (!x) return;
+  const again = x.state !== 'progressing'; // a failed one, tried again
   x.state = 'progressing';
   trackSpeed(x, d);
   Object.assign(x, { name: d.name, path: d.path, received: d.received, total: d.total, paused: d.paused, canResume: d.canResume });
+  if (again) { refreshDownloadsView(); return; }
   updateDlButton();
   updateDlRow(x);
 });
@@ -196,7 +198,10 @@ $('#sb-list').addEventListener('click', async (e) => {
   else if (act === 'resume') { await api?.downloadResume(x.id); x.paused = false; updateDlRow(x); }
   else if (act === 'cancel') api?.downloadCancel(x.id);
   else if (act === 'show') api?.showDownload(x.path);
-  else if (act === 'retry') { downloadsList.remove(x.key); api?.downloadRetry(x.url, x.priv); }
+  else if (act === 'retry') {
+    if (await api?.downloadResume(x.key)) { x.state = 'progressing'; refreshDownloadsView(); } // continues from where it stopped
+    else { downloadsList.remove(x.key); api?.downloadRetry(x.url, x.priv); }
+  }
   else if (act === 'remove') { downloadsList.remove(x.key); sfx.play('tick'); }
   else if (act === 'keep') {
     if (await api?.downloadKeep(x.id)) sfx.play('select'); // the "downloaded · Show in folder" notice comes next
