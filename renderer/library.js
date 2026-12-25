@@ -340,7 +340,7 @@ const library = {
     if (gone.some((t) => t.id === activeId) || !active()) activate((tabs[keep.length] || tabs[0]).id);
   },
   pin(t) {
-    if (t.pinned || this.private || !t.url) return;
+    if (t.pinned || this.private || APP_MODE || !t.url) return; // these windows don't show the pinned tabs: saving from here would drop them
     t.pinned = true;
     t.pinId = uid();
     placeTab(t, Infinity); // the end of the pinned ones

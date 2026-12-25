@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   let w; while (!(w = browserWins()[0])) await sleep(50);
   await sleep(3000);
-  const js = (c, win = w) => win.webContents.executeJavaScript(c);
+  const js = (c, win = w) => win.webContents.executeJavaScript(c).catch((e) => { throw new Error(`${e.message} ← ${c}`); });
   await js("settings.sounds = false; setLanguage('pt-BR'); 0");
 
   // ── site with a manifest: "Install app" icon ──
@@ -69,6 +69,18 @@ app.whenReady().then(async () => {
   log('App window → open:', !!aw, '· tabs:', await js('tabs.length', aw), '· page:', (await js('active().url', aw)).replace(base, ''), '· app mode:', await js("document.body.classList.contains('app-mode')", aw));
   log('   address bar hidden:', await js("getComputedStyle(document.querySelector('#tabs .tab.active .addr')).display", aw), '· title on the strip:', await js("document.querySelector('#tabs .tab.active .title').textContent", aw), '· window title:', aw.getTitle());
   await aw.webContents.capturePage().then((i) => fs.writeFileSync(path.join(OUT, 'app-window.png'), i.toPNG()));
+
+  // ── the pinned tabs, which the app window doesn't show, stay saved ──
+  await js(`newTab('${base}/pinned', false); 0`); await sleep(1500);
+  await js('library.pin(active()); render(); library.onTabsChanged(); 0'); await sleep(500);
+  const pins = () => js("JSON.parse(localStorage.getItem(profileKey('pinned'))).map((p) => new URL(p.url).pathname).join(' ')");
+  const pinsBefore = await pins();
+  aw.focus();
+  await js("(() => { const el = document.querySelector('#tabs .tab.active'), r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 40, clientY: r.y + 10 })); })()", aw); await sleep(500);
+  log('App tab menu →', await js("[...document.querySelectorAll('#ctx-menu.show .ctx-label')].map((x) => x.textContent).join(', ')", aw));
+  await js('closeMenu(); library.pin(active()); 0', aw); await sleep(800);
+  log('   pinned tabs saved:', pinsBefore, '→', await pins(), '· app tab pinned:', await js('!!active().pinned', aw));
+  await js('closeTab(active().id, { force: true }); 0'); await sleep(300);
 
   // ── links leaving the app ──
   const before = await js('tabs.length');
@@ -118,4 +130,4 @@ app.whenReady().then(async () => {
   log('Uninstall everything → apps:', JSON.parse(fs.readFileSync(path.join(process.env.KONA_USER_DATA, 'apps.json'), 'utf8')).length, '· shortcuts:', lnks('Start Menu').length + lnks('Desktop').length, '· app windows:', appWins().length, '· Settings:', await js("document.querySelectorAll('.st-app').length"));
   log('capturas em:', OUT);
   server.close(); app.exit(0);
-});
+}).catch((e) => { log('FAILED', e.stack || e); app.exit(1); });
