@@ -578,7 +578,8 @@ function makeTab(url = START, { title, index, pinned = false, lastSeen } = {}) {
   const t = {
     id: ++seq, url, title: title || (url === START ? 'New Tab' : url === SETTINGS ? 'Settings' : hostOf(url)),
     favicon: null, loading: false, canBack: false, canFwd: false, fromStart: false, wv: null, thumb: null,
-    partition: library.partition(), pinned, lastSeen,
+    partition: library.partition(), pinned,
+    created: Date.now(), lastSeen: lastSeen <= Date.now() ? lastSeen : undefined, // a restored tab keeps its age (the clock may have been ahead)
   };
   placeTab(t, index ?? tabs.length);
   return t;
@@ -758,7 +759,7 @@ function closeTab(id, { moved = false, force = false, silent = false } = {}) {
     }
     return;
   }
-  if (tabs[i].pinned) { library.unpin(tabs[i]); return closeTab(id, { moved, force }); }
+  if (tabs[i].pinned) { library.unpin(tabs[i]); return closeTab(id, { moved, force, silent }); }
   const [t] = tabs.splice(i, 1);
   if (!moved && typeof rememberClosed === 'function') rememberClosed(t, i); // Ctrl+Shift+T
   if (!moved && !silent) sfx.play('tabClose');

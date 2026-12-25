@@ -56,9 +56,9 @@ $('#ib-close').addEventListener('click', () => {
   closeRestoreBar();
 });
 
-// Startup: only the 1st window asks (the others are reopened by the main process)
+// Startup: only the 1st window asks (the others are reopened by the main process), never an app's: it doesn't keep tabs
 (async () => {
-  if (!library.primary || params.get('role') === 'secondary') return;
+  if (APP_MODE || !library.primary || params.get('role') === 'secondary') return;
   const r = await api?.sessionRecovery?.();
   if (!r?.crashed || !r.windows?.length) return;
   restoreBar.data = r;

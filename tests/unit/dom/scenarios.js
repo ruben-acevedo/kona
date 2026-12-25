@@ -93,8 +93,8 @@ module.exports = [
     const group = localStorage.getItem(profileKey('tabsets')) === saved;
     tabSets.data.current = 'default';
     library.flush();
-    return [active().url, group, localStorage.getItem(profileKey('tabsets')) === saved];
-  }, ['https://app.test/', true, true], undefined, { app: 'a1', url: 'https://app.test/', partition: 'persist:kona', name: 'App' }],
+    return [active().url, group, localStorage.getItem(profileKey('tabsets')) === saved, fixture.calls.some(c => c[0] === 'sessionRecovery')];
+  }, ['https://app.test/', true, true, false], undefined, { app: 'a1', url: 'https://app.test/', partition: 'persist:kona', name: 'App' }],
   ['The window that takes over reports its tabs for recovery right away', () => {
     library.primary = false;
     library.openSnapshot({ tabs: [{ url: 'https://second.test' }] });
@@ -157,6 +157,20 @@ module.exports = [
     await saver.tick();
     return tabs.includes(t);
   }, true],
+  ['A tab restored with an old age is not suspended before it sits idle here, and a future date is dropped', async () => {
+    defaults.tabSuspendInfo = { kb: 1 };
+    defaults.tabStash = 'stored';
+    library.openSnapshot({ tabs: [{ url: 'https://front.test' }, { url: 'https://old.test', lastSeen: 1 }, { url: 'https://ahead.test', lastSeen: Date.now() + 1e9 }] });
+    const t = tabs[1], ahead = tabs[2].lastSeen;
+    ensureWebview(t);
+    t.loading = false;
+    t.wv.executeJavaScript = async () => false;
+    await saver.tick();
+    const fresh = !!t.wv;
+    t.created = 1;
+    await saver.tick();
+    return [ahead === undefined, fresh, !!t.wv];
+  }, [true, true, false]],
   ['A restored tab keeps its age, from the saved session and from recovery', () => {
     const t = newTab('https://old.test', false);
     newTab('https://now.test', false);
@@ -383,7 +397,7 @@ module.exports = [
     defaults.tabStash = 'stored';
     const t = newTab('https://idle.test', false);
     newTab();
-    t.lastSeen = 1;
+    t.lastSeen = t.created = 1;
     settings.memorySaver = true;
     await saver.tick();
     const note = suspendedNote(t);

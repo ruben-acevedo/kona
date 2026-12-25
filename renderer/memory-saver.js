@@ -24,6 +24,7 @@ const saver = (() => {
   // tests shorten the deadlines: minutes become this many milliseconds
   const unit = () => settings.memorySaverTestMs || 60000;
   const idleOf = (t) => Date.now() - (t.lastSeen || started);
+  const idleHere = (t) => Math.min(idleOf(t), Date.now() - t.created); // a restored tab brings its age, but its page has just loaded
   const hostIn = (t, list) => { const h = hostOf(t.url); return !!h && list.some((x) => h === x || h.endsWith(`.${x}`)); };
   const sharing = (t) => typeof share !== 'undefined' && [...share.active.values()].some((a) => a.wcId === t.wv?.getWebContentsId?.());
 
@@ -36,10 +37,12 @@ const saver = (() => {
   })()`;
   const dirty = (wv) => Promise.race([wv.executeJavaScript(DIRTY).catch(() => true), new Promise((r) => setTimeout(() => r(true), 1500))]);
 
+  /** The person may be using it now, or asked to keep it. */
+  const inUse = (t) => t === active() || t.loading || t.audible || sharing(t) || hostIn(t, keepActiveList());
+
   /** Can it suspend now (without asking the main process)? */
   function candidate(t) {
-    return t.wv && !t.suspended && t !== active() && !t.loading && !isInternal(t.url) && /^https?:/.test(t.url)
-      && !t.audible && !sharing(t) && !hostIn(t, keepActiveList());
+    return t.wv && !t.suspended && !inUse(t) && !isInternal(t.url) && /^https?:/.test(t.url);
   }
 
   async function suspend(t) {
@@ -60,15 +63,17 @@ const saver = (() => {
     return true;
   }
 
-  /** Old enough to close, and nothing in use? The active tab never closes, so the window always keeps one. */
-  const old = (t) => idleOf(t) / unit() >= (AUTO_CLOSE[settings.autoCloseTabs] ?? Infinity)
-    && t !== active() && !t.pinned && !t.loading && !t.audible && !sharing(t) && !hostIn(t, keepActiveList());
+  /** Can it close on its own? The active tab never closes, so the window always keeps one. */
+  const closable = (t) => idleOf(t) / unit() >= (AUTO_CLOSE[settings.autoCloseTabs] ?? Infinity) && !t.pinned && !inUse(t);
   async function closeOld() {
     if (library.isPrivate()) return;
-    for (const t of tabs.filter(old)) {
+    for (const t of tabs.filter(closable)) {
       const wv = t.wv || t.parked?.wv;
-      if (wv && ((await api?.tabSuspendInfo?.(wv.getWebContentsId(), t.partition))?.keep === 'media' || await dirty(wv))) continue; // 'media': camera or microphone
-      if (tabs.includes(t) && old(t)) closeTab(t.id, { silent: true }); // the person may have opened it meanwhile
+      if (wv) {
+        const info = await api?.tabSuspendInfo?.(wv.getWebContentsId(), t.partition);
+        if (info?.keep === 'media' || await dirty(wv)) continue; // 'media': camera or microphone
+      }
+      if (tabs.includes(t) && closable(t)) closeTab(t.id, { silent: true }); // the person may have opened it meanwhile
     }
   }
 
@@ -83,9 +88,9 @@ const saver = (() => {
       await closeOld();
       if (!settings.memorySaver) return;
       const limit = SAVER_MODES[settings.memorySaverMode] ?? SAVER_MODES.balanced;
-      const list = tabs.filter(candidate).sort((x, y) => idleOf(y) - idleOf(x)); // the longest-idle first
+      const list = tabs.filter(candidate).sort((x, y) => idleHere(y) - idleHere(x)); // the longest-idle first
       for (const t of list) {
-        const idle = idleOf(t) / unit();
+        const idle = idleHere(t) / unit();
         if (idle >= limit) await suspend(t);
         else if (lowMem && idle >= LOW_MEMORY_MIN) { await suspend(t); break; } // low memory: one at a time
       }
