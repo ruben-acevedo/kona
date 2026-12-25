@@ -156,6 +156,21 @@ test('Address submission proposes a save, fills the originating frame and ignore
   });
 });
 
+test('Filling an address or a card in a private window does not record when it was used', async () => {
+  const {page,call,notices,fills,tab,fs}=vault('autofill');
+  call('af:save-address','one',{street:'Lane',city:'Town'}); call('af:save-card','one',{number:'4111 1111 1111 1111',exp:'08/27'});
+  const file=path.join('fixture','autofill','one.json'), before=fs.readFileSync(file);
+  tab.session.isPersistent=()=>false;
+  const fill=async kind=>{ page('af:focus',{kind}); const {id,items}=notices.at(-1)[1]; return call('af:fill','one',id,items[0].id); };
+  // the fixture's vault gives the same text for every number, so only that a card was filled matters here
+  assert.deepEqual([await fill('address'),await fill('card')],[true,true]);
+  assert.equal(fills.length,2);
+  assert.equal(fs.readFileSync(file),before);
+  tab.session.isPersistent=()=>true;
+  await fill('address');
+  assert.notEqual(fs.readFileSync(file),before);
+});
+
 test('Autofill honors per-profile preferences and sorts suggestions by recent use', () => {
   const {call,page,notices,tab} = vault('autofill');
   call('af:save-address','one',{street:'Old Rd',city:'A'}); call('af:save-address','one',{street:'New Rd',city:'B'});
@@ -308,6 +323,23 @@ test('Passwords never-save choices, offer preference and page-channel validation
   tab.getType = () => 'window';
   page('pw:focus',{fieldType:'password',newPassword:true});
   assert.notEqual(notices.at(-1)[0],'pw:suggest');
+});
+
+test('A private window fills saved passwords but keeps nothing: no save offer, no generated password, no last use', () => {
+  const {page,call,notices,fills,timers,tab,fs}=vault('passwords');
+  page('pw:submit',{username:'Alex',password:'fixture secret'});
+  timers.find(t=>t.ms===2000).fn();
+  call('pw:save-answer','one',notices.at(-1)[1].id,'save');
+  const file=path.join('fixture','passwords','one.json'), before=fs.readFileSync(file), count=notices.length, waiting=timers.length;
+  tab.session.isPersistent=()=>false;
+  page('pw:submit',{username:'New',password:'other'});
+  assert.deepEqual([notices.length,timers.length],[count,waiting]);
+  page('pw:focus',{fieldType:'password',newPassword:true});
+  const suggest=notices.at(-1)[1];
+  assert.equal(suggest.generate,null);
+  assert.equal(call('pw:fill','one',suggest.id,suggest.accounts[0].id),true);
+  assert.equal(fills.length,1);
+  assert.equal(fs.readFileSync(file),before);
 });
 
 test('Passwords matching accounts, update hints and tab lifecycle', async () => {

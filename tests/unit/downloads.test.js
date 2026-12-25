@@ -34,7 +34,7 @@ test('A held download can only be kept by its owning profile and becomes a known
   const owner={webContents:{send:(...a)=>sent.push(a)}};
   fs.rm=(_file,_opts,callback)=>callback();
   fs.writeFile=(name,data,callback)=>{fs.writeFileSync(name,data); callback();};
-  const electron={app:{getPath:k=>k},BrowserWindow:{fromWebContents:w=>w}};
+  const electron={app:{getPath:k=>k,on(){}},BrowserWindow:{fromWebContents:w=>w}};
   const {registerDownloads,track}=load('main/features/downloads.js',{electron,fs,'../ipc':ipc},{process:{platform:'linux'}});
   registerDownloads({windowsFor:()=>[owner]});
   const file=path.join('held','setup.exe');
@@ -59,7 +59,7 @@ function tracker(platform = 'linux') {
   fs.rm=(_f,_o,cb)=>cb(); fs.writeFile=(n,d,cb)=>{fs.writeFileSync(n,d);cb();};
   fs.copyFileSync=(a,b)=>fs.writeFileSync(b,fs.readFileSync(a)); fs.mkdirSync=()=>{};
   const icon={isEmpty:()=>gate.emptyIcon,toDataURL:()=>'data:icon'};
-  const electron={app:{getPath:k=>k,getFileIcon:async()=>{if(gate.iconFails)throw new Error('x');return icon;}},BrowserWindow:{fromWebContents:w=>w},
+  const electron={app:{getPath:k=>k,on:(k,fn)=>{gate[k]=fn;},getFileIcon:async()=>{if(gate.iconFails)throw new Error('x');return icon;}},BrowserWindow:{fromWebContents:w=>w},
     shell:{openPath:async f=>{calls.push(['open',f]);return gate.openError||'';},showItemInFolder:f=>calls.push(['show',f])},
     dialog:{showSaveDialog:async()=>gate.save},nativeImage:{createFromPath:()=>({resize:()=>icon})}};
   const mod=load('main/features/downloads.js',{electron,fs,'../ipc':ipc,'../paths':{asset:n=>n}},{process:{platform}});
@@ -154,9 +154,72 @@ test('Closing a private window stops its downloads and discards its undecided fi
 test('A download tried again says whether it was private, and nothing starts without its session', () => {
   const asked=[], {mockIpc}=require('./helpers'), ipc=mockIpc(), fs=memoryFiles();
   fs.rm=()=>{};
-  const {registerDownloads}=load('main/features/downloads.js',{electron:{app:{getPath:k=>k},BrowserWindow:{}},fs,'../ipc':ipc});
+  const {registerDownloads}=load('main/features/downloads.js',{electron:{app:{getPath:k=>k,on(){}},BrowserWindow:{}},fs,'../ipc':ipc});
   registerDownloads({windowsFor:()=>[],sessionFor:(_wc,priv)=>{asked.push(priv); return priv?null:{downloadURL(){}};}});
   assert.equal(ipc.call('download:retry',{},'https://a.test/f',true),false);
   assert.equal(ipc.call('download:retry',{},'https://a.test/f'),true);
   assert.deepEqual(asked,[true,false]);
+});
+
+test('A private download can be opened but its path is never written, kept risky files included', async () => {
+  const t=tracker(), file=path.join('held','a.exe');
+  t.fs.writeFileSync('secret.txt','x'); t.fs.writeFileSync(file,'x');
+  const plain=t.item({getSavePath:()=>'secret.txt'}), risky=t.item({getSavePath:()=>file});
+  t.mod.track(plain,{partition:'private',priv:true}); plain.emit('done',{},'completed');
+  t.mod.track(risky,{partition:'private',priv:true,danger:'file',finalDir:'dl'}); risky.emit('done',{},'completed');
+  const dest=await t.call('download:keep',2);
+  assert.deepEqual(t.call('download:exists',['secret.txt',dest]),[true,true]);
+  assert.equal(t.fs.files.has(path.join('userData','downloads-known.json')),false);
+});
+
+test('A download the browser gave up on is reported as failed, continues when resumed and is dropped quietly', () => {
+  const t=tracker(), last=()=>[t.sent.at(-1)[0],t.sent.at(-1)[1].state];
+  const item=t.item();
+  t.mod.track(item,{partition:'p'});
+  item.emit('updated',{},'progressing');
+  item.emit('updated',{},'interrupted'); // right after a progress notice: not held back with them
+  assert.deepEqual(last(),['download:done','interrupted']);
+  assert.equal(t.call('download:resume',1),true);
+  assert.deepEqual(t.calls,[['resume']]);
+  item.emit('done',{},'completed');
+  assert.deepEqual(last(),['download:done','completed']);
+  assert.equal(t.call('download:resume',1),false); // finished: nothing to continue
+  t.fs.files.set('cut.bin','12345');
+  const other=t.item({getSavePath:()=>'cut.bin',getState:()=>'interrupted',getStartTime:()=>0.01});
+  t.mod.track(other,{partition:'p'});
+  other.emit('updated',{},'interrupted');
+  const count=t.sent.length;
+  t.calls.length=0;
+  // a window opened later only knows the row's key, which also tells it from a download of another run of Kona
+  t.call('download:cancel','dl-2-99'); t.call('download:cancel','dl-2-10');
+  assert.deepEqual(t.calls,[['cancel']]);
+  assert.deepEqual([t.call('download:resume','dl-2-99'),t.call('download:resume','dl-2-10')],[false,true]);
+  other.getState=()=>'progressing'; // one still running or paused in another window isn't stopped from the list
+  t.call('download:cancel','dl-2-10');
+  assert.equal(t.calls.filter(c=>c[0]==='cancel').length,1);
+  other.emit('done',{},'cancelled'); // taken off the list
+  assert.equal(t.sent.length,count);
+});
+
+test('A failed download only continues, or deletes its file, while the file there is still the one it left', () => {
+  const t=tracker(), removed=[];
+  t.fs.rmSync=(f)=>removed.push(f);
+  const received={'cut.bin':5,'replaced.bin':5,'refused.bin':0,'empty.bin':0,'running.bin':5};
+  for (const name of Object.keys(received)) t.mod.track(t.item({getSavePath:()=>name,getStartTime:()=>0.01,getReceivedBytes:()=>received[name],
+    getState:()=>name==='running.bin'?'progressing':'interrupted',cancel(){t.calls.push(['cancel',name]);},resume(){t.calls.push(['resume',name]);}}),{partition:name==='running.bin'?'p':'private'});
+  t.fs.files.set('cut.bin','12345'); t.fs.files.set('replaced.bin','a complete file'); t.fs.files.set('refused.bin','another file'); t.fs.files.set('empty.bin',''); t.fs.files.set('running.bin','12345');
+  t.gate['will-quit']();
+  assert.deepEqual(removed,['cut.bin','empty.bin']);
+  // Retry starts the others again instead, with a free name; taken off the list, their name's file stays
+  assert.deepEqual([1,2,3,4].map(id=>t.call('download:resume',id)),[true,false,false,true]);
+  for (const id of [1,2,3,4]) t.call('download:cancel',`dl-${id}-10`);
+  assert.deepEqual(t.calls,[['resume','cut.bin'],['resume','empty.bin'],['cancel','cut.bin'],['cancel','empty.bin']]);
+});
+
+test('Closing a private window leaves alone a file that took the name of a failed download', () => {
+  const t=tracker(), stopped=[];
+  for (const name of ['cut.bin','replaced.bin']) t.mod.track(t.item({getSavePath:()=>name,getState:()=>'interrupted',cancel(){stopped.push(name);}}),{partition:'private'});
+  t.fs.files.set('cut.bin','12345'); t.fs.files.set('replaced.bin','a complete file');
+  t.mod.dropDownloads('private');
+  assert.deepEqual(stopped,['cut.bin']);
 });

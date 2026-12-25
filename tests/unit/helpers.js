@@ -36,6 +36,7 @@ function memoryFiles() {
       if (!files.has(name)) throw Object.assign(new Error('Missing fixture ' + name), { code: 'ENOENT' });
       return files.get(name);
     },
+    statSync(name) { return { size: Buffer.byteLength(this.readFileSync(name)) }; },
     mkdirSync() {},
     writeFileSync: (name, data) => files.set(name, data),
     renameSync(from, to) {

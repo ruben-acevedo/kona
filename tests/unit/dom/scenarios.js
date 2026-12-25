@@ -108,6 +108,44 @@ module.exports = [
     event('leave-html-full-screen');
     return [t.url, t.title, t.favicon, t.loading, full, browseHistory.matchVisits('article', 1)[0].title];
   }, ['https://example.test/article','New article','data:,icon',false,true,'New article']],
+  ['The tab icon survives opening a page with the same icon, and not a page that fails to load', async () => {
+    // Chromium only announces the icon when it differs from the previous page's
+    const t = newTab('https://example.test', false);
+    const event = (name, detail = {}) => t.wv.dispatchEvent(Object.assign(new Event(name), detail));
+    const one = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', two = one + '#two';
+    const load = async (url, icon) => {
+      navigate(t, url);
+      event('did-start-loading');
+      if (icon !== 'error') event('did-navigate', {url});
+      event('did-stop-loading');
+      if (icon && icon !== 'error') event('page-favicon-updated', {favicons:[icon]});
+      await new Promise((r) => setTimeout(r, 150));
+      return t.favicon && name[t.favicon];
+    };
+    const url = 'https://example.test/a', name = {[one]:'one', [two]:'two'};
+    return [await load(url, one), await load(url), await load('https://example.test/b'), await load('https://other.test', two),
+      await load('https://dead.test', 'error'), await load('https://other.test'), await load('file:///notes.txt')]; // only web pages have one
+  }, ['one','one','one','two',null,'two',null]],
+  ['A page that fails to load after leaving a slow one does not get the previous icon', async () => {
+    const t = newTab('https://example.test', false), icon = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const event = (name, detail = {}) => t.wv.dispatchEvent(Object.assign(new Event(name), detail));
+    event('did-navigate', {url:'https://example.test'}); event('page-favicon-updated', {favicons:[icon]});
+    event('did-start-loading'); event('did-navigate', {url:'https://example.test/slow'});
+    navigate(t, 'https://dead.test');
+    event('did-fail-load', {isMainFrame:true, errorCode:-105}); event('did-stop-loading');
+    await new Promise((r) => setTimeout(r, 150));
+    return t.favicon;
+  }, null],
+  ['An icon that arrives after going back to the new tab is there when the page returns', () => {
+    const t = newTab(START, false), icon = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    navigate(t, 'https://example.test/a');
+    const wv = t.wv;
+    goBack();
+    wv.dispatchEvent(Object.assign(new Event('page-favicon-updated'), {favicons:[icon]}));
+    const start = t.favicon;
+    goForward();
+    return [start, t.favicon === icon];
+  }, [null,true]],
   ['A crashed tab is rebuilt at the previous address', () => {
     fixture.emit('session:restore-tabs', {tabs:[{url:'https://spring.test'}]});
     const t = active(), old = t.wv;
@@ -146,6 +184,30 @@ module.exports = [
     const records = JSON.parse(localStorage.getItem(profileKey('downloads')));
     return [paused, records.length, records[0].id, records[0].state, $('#btn-downloads').hidden];
   }, [true,1,null,'completed',false]],
+  ['A download cut midway shows Retry, continues from where it stopped and drops its file when removed', async () => {
+    const d = {id:7, start:10, name:'cut.zip', url:'https://example.test/cut.zip', path:'cut.zip', received:900, total:2048};
+    const row = (act) => $(`#sb-list [data-dl-act="${act}"]`);
+    const calls = (name) => fixture.calls.filter((c) => c[0] === name);
+    defaults.downloadResume = true;
+    fixture.emit('download:start', d);
+    openSidebarView('downloads');
+    fixture.emit('download:done', {...d, state:'interrupted'});
+    const failed = [$('#sb-list .dl-status').textContent, !!row('retry')];
+    downloadsList.load(); // as a window opened after the failure sees it: without the download's id
+    row('retry').click(); await new Promise((r) => setTimeout(r));
+    const again = [downloadsList.items.length, downloadsList.items[0].state, !!row('pause'), calls('downloadResume')[0][1], calls('downloadRetry').length];
+    fixture.emit('download:done', {...d, state:'interrupted'});
+    fixture.emit('download:progress', {...d, received:1000}); // tried again from another window
+    const followed = !!row('pause');
+    fixture.emit('download:done', {...d, state:'interrupted'});
+    row('remove').click();
+    const removed = [downloadsList.items.length, calls('downloadCancel').map((c) => c[1])];
+    defaults.downloadResume = false; // nothing left to continue: downloads again from the start
+    fixture.emit('download:start', {...d, id:8});
+    fixture.emit('download:done', {...d, id:8, state:'interrupted'});
+    row('retry').click(); await new Promise((r) => setTimeout(r));
+    return [failed, again, followed, removed, calls('downloadRetry').map((c) => c[1])];
+  }, [['Failed',true],[1,'progressing',true,'dl-7-10',0],true,[0,['dl-7-10']],['https://example.test/cut.zip']]],
   ['Media controls hide another private tab and target the selected player', () => {
     fixture.emit('media:list', [{wcId:1,title:'Public',url:'https://radio.test',playing:true,actions:['nexttrack']}, {wcId:2,priv:true,title:'Private'}]);
     $('#btn-media').click();
