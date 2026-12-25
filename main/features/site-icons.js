@@ -5,8 +5,8 @@
 // 30 days and served from there. A site with no icon is remembered for a day, so it isn't asked again on every view.
 //   kona-icon://site/?o=<origin>&f=<icon the page declared, optional>
 // A private window adds p=<its session>: the icon comes from the disk only if it was already there, otherwise from the
-// network through that session, and is never written. Its tabs' icons and artwork (u=<image>) go the same way: as an
-// <img> straight at the site they would stay in the UI session's disk cache.
+// network through an in-memory session of that window, and is never written. Its tabs' icons and artwork (u=<image>) go
+// the same way: as an <img> straight at the site they would stay in the UI session's disk cache.
 const { app, protocol, session } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -36,6 +36,8 @@ async function download(candidates, ses = session.fromPartition('kona-suggest'))
 }
 
 const pending = new Map(); // one download per origin at a time (the start page asks for the same icon in several places)
+// Not the tabs' own session: its ad blocker would judge these requests without knowing the page they are for
+const imagesOf = (priv) => session.fromPartition(`${priv}-images`);
 const privateIcons = new Map(); // private partition → its icons (origin → promise), until the window closes
 async function iconFor(origin, declared, priv = null) {
   const base = path.join(DIR(), crypto.createHash('sha1').update(origin).digest('hex'));
@@ -47,7 +49,7 @@ async function iconFor(origin, declared, priv = null) {
   if (priv) {
     if (!privateIcons.has(priv)) privateIcons.set(priv, new Map());
     const icons = privateIcons.get(priv);
-    if (!icons.has(origin)) icons.set(origin, download(candidates, session.fromPartition(priv)));
+    if (!icons.has(origin)) icons.set(origin, download(candidates, imagesOf(priv)));
     return icons.get(origin);
   }
   if (!pending.has(origin)) {
@@ -62,7 +64,10 @@ async function iconFor(origin, declared, priv = null) {
   return pending.get(origin);
 }
 
-const forgetPrivateIcons = (partition) => privateIcons.delete(partition);
+function forgetPrivateIcons(partition) {
+  privateIcons.delete(partition);
+  return imagesOf(partition).clearCache();
+}
 
 /** Serves kona-icon: on the UI's session. isPrivate(partition): an open private window's session. */
 function registerSiteIcons(isPrivate) {
@@ -73,7 +78,7 @@ function registerSiteIcons(isPrivate) {
     const image = q.get('u');
     if (image) {
       if (!priv || !httpOrigin(image)) return new Response(null, { status: 400 });
-      const res = await session.fromPartition(priv).fetch(image, { credentials: 'omit' }).catch(() => null);
+      const res = await imagesOf(priv).fetch(image, { credentials: 'omit' }).catch(() => null);
       return res?.ok ? new Response(res.body, { headers: { 'content-type': res.headers.get('content-type') || '', 'cache-control': 'no-store' } }) : new Response(null, { status: 404 });
     }
     const origin = httpOrigin(q.get('o') || '');

@@ -16,10 +16,10 @@ function setup(answers) {
     if (!a) return { ok: false, headers: new Map(), arrayBuffer: async () => new ArrayBuffer(0) };
     return { ok: true, body: a.body, headers: new Map([['content-type', a.type]]), arrayBuffer: async () => new TextEncoder().encode(a.body).buffer };
   };
-  const electron = { app: { getPath: () => '/data' }, protocol: {}, session: { fromPartition: (p) => ({ fetch: fetchFrom(p) }), defaultSession: { protocol: { handle: (_scheme, fn) => { served.get = (query) => fn({ url: `kona-icon://site/?${new URLSearchParams(query)}` }); } } } } };
+  const electron = { app: { getPath: () => '/data' }, protocol: {}, session: { fromPartition: (p) => ({ fetch: fetchFrom(p), clearCache: async () => { served.wiped = p; } }), defaultSession: { protocol: { handle: (_scheme, fn) => { served.get = (query) => fn({ url: `kona-icon://site/?${new URLSearchParams(query)}` }); } } } } };
   const mod = load('main/features/site-icons.js', { electron, fs }, { AbortSignal, Response, URL, Buffer, TextEncoder });
   mod.registerSiteIcons((p) => p === 'private-1');
-  return { ...mod, asked, files, get: served.get };
+  return { ...mod, asked, files, get: served.get, served };
 }
 
 test('A site icon is fetched once, without cookies, then served from disk', async () => {
@@ -53,9 +53,10 @@ test('In a private window, icons and page images come through its session and no
   assert.equal(t.asked.length, 2); // apple-touch-icon and favicon, once: kept in memory while the window is open
   assert.equal(await text({ u: `${site}/art.png`, p: 'private-1' }), 'ART');
   assert.equal(await text({ u: `${site}/gone.png`, p: 'private-1' }), 404);
-  assert.ok(t.asked.every((a) => a.from === 'private-1' && a.credentials === 'omit'));
+  assert.ok(t.asked.every((a) => a.from === 'private-1-images' && a.credentials === 'omit'));
   assert.equal(t.files.size, 0);
-  t.forgetPrivateIcons('private-1');
+  await t.forgetPrivateIcons('private-1');
+  assert.equal(t.served.wiped, 'private-1-images');
   await t.get({ o: site, p: 'private-1' });
   assert.equal(t.asked.length, 6);
   // only an open private window's session, and only web addresses

@@ -201,12 +201,13 @@ module.exports = [
     const state=() => [zoomFor(t.url),readsAuto('secret.test'),neverTranslated('secret.test'),keepActiveList().includes('secret.test')];
     library.private='kona-private-'+'0'.repeat(12);
     await choose();
-    const inside=state(), untouched=localStorage.getItem(profileKey('settings'))===before;
+    const inside=state(); settings.keepActive=['added.test']; const later=keepActiveList(); settings.keepActive=[]; // the profile's later changes still count
+    const untouched=localStorage.getItem(profileKey('settings'))===before;
     const images=[pageImage('https://secret.test/i.png'),pageImage('data:image/png;base64,AA')];
     library.private=null;
     const outside=state();
     await choose(); // in a normal window the same buttons save in the profile
     const saved=JSON.parse(localStorage.getItem(profileKey('settings')));
-    return [inside,untouched,images,outside,pageImage('https://secret.test/i.png'),[saved.siteZoom['secret.test'],saved.readerAuto['secret.test'],saved.translate.never['secret.test']||false,saved.keepActive]];
-  },[[1.5,true,false,true],true,['kona-icon://site/?p=kona-private-000000000000&u=https%3A%2F%2Fsecret.test%2Fi.png','data:image/png;base64,AA'],[2,false,true,false],'https://secret.test/i.png',[1.5,true,false,['secret.test']]]],
+    return [inside,later,untouched,images,outside,pageImage('https://secret.test/i.png'),[saved.siteZoom['secret.test'],saved.readerAuto['secret.test'],saved.translate.never['secret.test']||false,saved.keepActive]];
+  },[[1.5,true,false,true],['added.test','secret.test'],true,['kona-icon://site/?p=kona-private-000000000000&u=https%3A%2F%2Fsecret.test%2Fi.png','data:image/png;base64,AA'],[2,false,true,false],'https://secret.test/i.png',[1.5,true,false,['secret.test']]]],
 ];

@@ -83,7 +83,7 @@ async function browser(opts = {}) {
     app.emit('web-contents-created',{},wc);
     return wc;
   }
-  return {call, windows, session, resolvers, fs, app, guest, policy, opened, reg, asked, ipcMain:electron.ipcMain};
+  return {call, ipc, windows, session, resolvers, fs, app, guest, policy, opened, reg, asked, ipcMain:electron.ipcMain};
 }
 
 test('Startup maximizes the primary window and opens external links in it', async () => {
@@ -367,6 +367,17 @@ test('Among overlapping windows the one in front takes the dragged tab, and a la
   assert.equal(over(second),null);
   await call('tab:drag-watch',null);
   assert.equal(label.destroyed,true);
+});
+
+test('A private tab dragged over a normal window is not announced there: it would save the icon of the site', async () => {
+  const {call, ipc, windows} = await browser();
+  await call('win:new-private');
+  const [normal, priv] = windows;
+  normal.focus(); // in front, under the cursor
+  await ipc.call('tab:drag-watch',{sender:priv.webContents},{title:'T',url:'https://secret.test'});
+  await new Promise((r) => setTimeout(r, 90));
+  await call('tab:drag-watch',null);
+  assert.equal(normal.sent.some(([c,d]) => c === 'tab:drag-over' && d),false);
 });
 
 test('A drag raises the other windows over the source, so the one in front at the cursor takes the tab', async () => {

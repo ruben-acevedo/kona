@@ -717,10 +717,10 @@ function openPrivateSession(w) {
 }
 async function wipePrivateSession(partition) {
   dropDownloads(partition);
-  siteIcons.forgetPrivateIcons(partition);
   const ses = session.fromPartition(partition);
   await ses.clearStorageData();
   await ses.clearCache();
+  await siteIcons.forgetPrivateIcons(partition);
 }
 handleUi('private:open', (e) => openPrivateSession(BrowserWindow.fromWebContents(e.sender)));
 handleUi('private:close', async (_e, partition) => {
@@ -874,7 +874,7 @@ onUi('tab:stash-drop', (_e, token) => { if (typeof token === 'string') pendingRe
 /** Windows memory (KB): the saver suspends earlier when little is left. */
 handleUi('sys:memory', () => { const m = process.getSystemMemoryInfo(); return { total: m.total, free: m.free }; });
 
-/** The window whose tab strip is under a screen point (same profile, not private, not the source). */
+/** The window whose tab strip is under a screen point (same profile, not the source; private tabs don't leave their window). */
 const STRIP_ZONE = 64; // px from the top of the window: the bar with the tabs
 const winHas = (w, pt, height) => { const b = w.getBounds(); return pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + (height ?? b.height); };
 /** The Kona window drawn in front at a screen point: the last one used or raised (a drag raises the others, raise below). */
@@ -882,7 +882,7 @@ const frontAt = (pt) => windows.filter((w) => alive(w) && !w.isMinimized() && wi
 function dropTargetAt(pt, src, zone = STRIP_ZONE) {
   // the window in front at that point decides (AD4): a bar covered by another Kona window doesn't take the tab
   const top = frontAt(pt);
-  if (!top || top === src || privateWins.has(top) || partOfWin(top) !== partOfWin(src) || !winHas(top, pt, zone)) return null;
+  if (!top || top === src || privateWins.has(top) || privateWins.has(src) || partOfWin(top) !== partOfWin(src) || !winHas(top, pt, zone)) return null;
   return top;
 }
 /* The dragged tab's label between windows (AD4): once the cursor leaves the source window its UI can't draw the label,

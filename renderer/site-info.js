@@ -43,7 +43,11 @@ function keepPrivateChoice(kind, host, value) {
   if (library.isPrivate()) privateChoices.set(choiceKey(kind, host), value);
   return library.isPrivate();
 }
-const keepActiveList = () => siteChoice('active', 'list', settings.keepActive || []);
+const keepActiveChanges = () => siteChoice('active', 'sites', {}); // this private window's: { host: on }
+function keepActiveList() {
+  const changes = keepActiveChanges();
+  return [...new Set([...(settings.keepActive || []), ...Object.keys(changes)])].filter((h) => changes[h] ?? true);
+}
 
 // The old "always allow pop-ups" sites (saved per origin) become per-site settings
 async function migratePopupsAllowed() {
@@ -178,7 +182,7 @@ sitePop.addEventListener('click', async (e) => {
     const h = keepHostOf(sp.url);
     const list = keepActiveList();
     const next = list.includes(h) ? list.filter((x) => x !== h) : [...list, h];
-    if (!keepPrivateChoice('active', 'list', next)) { settings.keepActive = next; saveSettings(); settingsPage.refresh?.(); }
+    if (!keepPrivateChoice('active', 'sites', { ...keepActiveChanges(), [h]: !list.includes(h) })) { settings.keepActive = next; saveSettings(); settingsPage.refresh?.(); }
     renderSitePop();
     $('#site-pop [data-si="keep"]')?.focus();
   }
