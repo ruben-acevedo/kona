@@ -59,16 +59,18 @@ module.exports = [
     const snap = fixture.calls.filter(c => c[0] === 'sessionUpdate').at(-1)[1];
     return [ungrouped, back, snap.tabs.length, localStorage.getItem(profileKey('tabsets')).includes('private.test')];
   }, ['kona://start', 'https://work.test', 0, false]],
-  ['A second window lists its own tabs while the main one is in a group, and picking them reloads nothing', () => {
+  ['A second window lists its own tabs while the main one is in a group, picking them reloads nothing and the saved session stays the main one\'s', () => {
     library.switchTo(tabSets.createGroup('Work').id);
     library.primary = false; // as the window opened with Ctrl+N finds it
+    const saved = localStorage.getItem(profileKey('tabsets'));
     newTab('https://second.test', false);
     const before = tabs.map(t => t.id).join();
     renderMain();
     const row = $('#sb-sets [data-set="default"]');
     row.click();
-    return [row.classList.contains('active'), row.textContent.includes('2 Tabs'), $$('#sb-sets .sb-tab[data-tab]').length, tabs.map(t => t.id).join() === before];
-  }, [true, true, 2, true]],
+    library.flush();
+    return [row.classList.contains('active'), row.textContent.includes('2 Tabs'), $$('#sb-sets .sb-tab[data-tab]').length, tabs.map(t => t.id).join() === before, localStorage.getItem(profileKey('tabsets')) === saved];
+  }, [true, true, 2, true, true]],
   ['Private browsing opens its own window from every entry point and leaves the tabs alone', () => {
     newTab('https://keep.test', false);
     const before = tabs.map(t => t.id).join();
