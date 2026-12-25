@@ -107,7 +107,12 @@ function track(item, { partition, priv = false, danger = null, finalDir = null, 
   item.on('updated', (_e, state) => {
     // Chromium gave up trying, without a "done" of its own: the UI shows it as failed and the item waits for Retry to continue it
     cut = state === 'interrupted';
-    if (cut) { send('download:done', { ...info(id, item), state }); return; }
+    if (cut) {
+      send('download:done', { ...info(id, item), state });
+      // nothing received, nothing to continue: without a file holding its name, resuming could overwrite another download
+      if (!item.getReceivedBytes()) setImmediate(() => { if (live.has(id)) item.cancel(); });
+      return;
+    }
     const now = Date.now();
     if (now - last < 200 && !item.isPaused()) return; // at most 5 notices per second
     last = now;
@@ -162,6 +167,10 @@ function registerDownloads(opts) {
   windowsFor = opts.windowsFor;
   // risky files left without a decision when Kona closed: discarded
   fs.rm(holdingDir(), { recursive: true, force: true }, () => {});
+  // failed downloads can't continue after closing Kona: their unfinished files would pass for complete ones
+  app.on('will-quit', () => {
+    for (const item of live.values()) if (item.getState() === 'interrupted') try { fs.rmSync(item.getSavePath(), { force: true }); } catch { /* in use */ }
+  });
   // "Keep": the file goes to the downloads folder (or wherever the person chooses), with the internet mark
   handleUi('download:keep', async (e, id) => {
     id = Number(id);

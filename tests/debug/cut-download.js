@@ -1,5 +1,5 @@
 // A download the server cuts midway, or refuses with an error, ends as "Failed" with Retry, and Retry continues it from
-// where it stopped. Taking it off the list deletes the unfinished file.
+// where it stopped. Taking it off the list, or closing Kona, deletes the unfinished file.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 const DATA = process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-cut-download-${process.pid}`);
 const FILES = `${DATA}-files`;
@@ -12,7 +12,7 @@ let healthy = false; let asked = [];
 const server = http.createServer((req, res) => {
   const from = Number(/bytes=(\d+)/.exec(req.headers.range || '')?.[1] || 0);
   asked.push(from);
-  if (!healthy && req.url.startsWith('/error')) { res.writeHead(500); res.end('no'); return; }
+  if (!healthy && req.url.startsWith('/error')) { res.writeHead(500, { 'Content-Type': 'application/octet-stream' }); res.end('no'); return; }
   res.writeHead(from ? 206 : 200, { 'Content-Type': 'application/octet-stream', 'Accept-Ranges': 'bytes', ETag: '"a"', 'Content-Length': body.length - from,
     ...(from ? { 'Content-Range': `bytes ${from}-${body.length - 1}/${body.length}` } : {}) });
   if (healthy) { res.end(body.subarray(from)); return; }
@@ -45,14 +45,26 @@ app.whenReady().then(async () => {
     if (n === 'error.bin') await js('downloadsList.load(); refreshDownloadsView(); 0'); // as in a window opened after the failure
     healthy = true; asked = [];
     await press('retry');
-    const done = await until(`downloadsList.items[0].state === 'completed'`);
-    check(`${n}: Retry finishes it, whole and in the same row`, done && fs.readFileSync(file(n)).equals(body) && await js(`downloadsList.items.filter((x) => x.name === '${n}').length`) === 1, await row());
+    const done = await until(`downloadsList.items[0].name === '${n}' && downloadsList.items[0].state === 'completed'`);
+    check(`${n}: Retry finishes it, whole and in a single row`, done && fs.readFileSync(file(n)).equals(body) && await js(`downloadsList.items.filter((x) => x.name === '${n}').length`) === 1, await row());
     if (n === 'cut.bin') check('continuing from where it stopped', asked.length === 1 && asked[0] > 0, asked);
   }
+  // the refused one left no file, so the same link clicked again takes its name: Retry must not write over that file
+  await start('error-taken.bin'); await until(cut);
+  healthy = true;
+  await js(`active().wv.downloadURL('${base}/error-taken.bin'); 0`); await until(`downloadsList.items[0].state === 'completed'`);
+  await press('retry'); await until(`downloadsList.items.filter((x) => x.name.startsWith('error-taken') && x.state === 'completed').length === 2`);
+  const both = fs.readdirSync(FILES).filter((f) => f.startsWith('error-taken'));
+  check('Retry keeps another file that took the name meanwhile', both.length === 2, both);
+
   await start('gone.bin'); await until(cut);
   const partial = fs.existsSync(file('gone.bin'));
   await js('downloadsList.load(); refreshDownloadsView(); 0');
   await press('remove');
   const end = Date.now() + 3000; while (fs.existsSync(file('gone.bin')) && Date.now() < end) await sleep(50);
   check('removing a failed one deletes its unfinished file', partial && !fs.existsSync(file('gone.bin')), fs.readdirSync(FILES));
+  await start('quit.bin'); await until(cut);
+  const left = fs.existsSync(file('quit.bin'));
+  await new Promise((done) => { app.once('will-quit', (e) => { e.preventDefault(); done(); }); app.quit(); }); // after Kona's own listener
+  check('and so does closing Kona', left && !fs.existsSync(file('quit.bin')) && fs.existsSync(file('cut.bin')), fs.readdirSync(FILES));
 }).catch((e) => { failed += 1; console.log('R FAIL', e); }).finally(() => { console.log('R', failed ? `${failed} FAILED` : 'ALL PASSED'); server.close(); app.exit(failed ? 1 : 0); });

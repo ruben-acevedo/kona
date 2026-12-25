@@ -126,6 +126,16 @@ module.exports = [
     return [await load(url, one), await load(url), await load('https://example.test/b'), await load('https://other.test', two),
       await load('https://dead.test', 'error'), await load('https://other.test'), await load('file:///notes.txt')]; // only web pages have one
   }, ['one','one','one','two',null,'two',null]],
+  ['A page that fails to load after leaving a slow one does not get the previous icon', async () => {
+    const t = newTab('https://example.test', false), icon = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    const event = (name, detail = {}) => t.wv.dispatchEvent(Object.assign(new Event(name), detail));
+    event('did-navigate', {url:'https://example.test'}); event('page-favicon-updated', {favicons:[icon]});
+    event('did-start-loading'); event('did-navigate', {url:'https://example.test/slow'});
+    navigate(t, 'https://dead.test');
+    event('did-fail-load', {isMainFrame:true, errorCode:-105}); event('did-stop-loading');
+    await new Promise((r) => setTimeout(r, 150));
+    return t.favicon;
+  }, null],
   ['An icon that arrives after going back to the new tab is there when the page returns', () => {
     const t = newTab(START, false), icon = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     navigate(t, 'https://example.test/a');

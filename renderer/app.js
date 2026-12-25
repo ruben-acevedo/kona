@@ -624,6 +624,7 @@ function ensureWebview(t) {
   // without news by then, that one still applies
   let lastIcon = null, iconDue = false;
   on('did-start-loading', () => { t.loading = true; render(); });
+  on('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) iconDue = false; }); // the error page has none (-3: only stopped)
   on('did-stop-loading', () => {
     t.loading = false; sync(); render(); revealPage(t);
     setTimeout(() => { if (iconDue && !t.loading && t.wv === wv) { iconDue = false; t.favicon = lastIcon; render(); } }, 100);
