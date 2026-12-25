@@ -149,6 +149,8 @@ const settingsPage = {
         balanced: tl('Tabs become inactive after 1 hour, or sooner if Windows is low on memory. Recommended.'),
         maximum: tl('Tabs become inactive after 15 minutes. Frees the most memory.'),
       }[settings.memorySaverMode] || '', stSelect('memorySaverMode', [['moderate', tl('Moderate')], ['balanced', tl('Balanced')], ['maximum', tl('Maximum')]])) : '') +
+      stRow(tl('Close tabs'), tl('Closes tabs you haven’t opened for this long. Pinned tabs, tabs playing sound, sharing the screen or using the camera or microphone, tabs with a form you started filling in and the sites below stay open.'),
+        stSelect('autoCloseTabs', [['never', tl('Never')], ['day', tl('After a day')], ['week', tl('After a week')], ['month', tl('After a month')]])) +
       stRow(tl('Always keep these sites active'), tl('Tabs playing sound, sharing the screen, using the camera or microphone, with a form you started filling in, or from sites allowed to show notifications are never made inactive.'),
         `<div class="st-keep"><input class="pf-input st-keep-input" id="keep-host" placeholder="${tl('Site, e.g. web.whatsapp.com')}" spellcheck="false" aria-label="${tl('Site to keep active')}" /><button class="btn-secondary" data-do="keep-add">${tl('Add')}</button></div>`) +
       `<div class="st-keep-list">${list}</div>`);

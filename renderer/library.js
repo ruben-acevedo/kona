@@ -312,7 +312,7 @@ const library = {
   snapshot() {
     const own = tabs.filter((t) => t.url && !t.pinned);
     return {
-      tabs: own.map((t) => ({ url: t.url, title: t.title })),
+      tabs: own.map((t) => ({ url: t.url, title: t.title, lastSeen: t.lastSeen })),
       active: Math.max(0, own.indexOf(active())),
     };
   },
@@ -371,9 +371,9 @@ const library = {
     clearTimeout(this.pinTimer);
     this.pinTimer = setTimeout(() => pinnedTabs.save(), 800);
   },
-  /** Saves the current set's tabs (only the primary window keeps the session; never a private one). */
+  /** Saves the current set's tabs (only the primary window keeps the session; never a private one or an app's). */
   saveCurrent() {
-    if (this.private || !this.primary || !tabs.length) return;
+    if (APP_MODE || this.private || !this.primary || !tabs.length) return;
     const snap = this.snapshot();
     const cur = tabSets.data.current;
     if (cur === 'default') tabSets.data.default = snap;
@@ -389,7 +389,7 @@ const library = {
   reportSession() {
     if (APP_MODE) return; // the app window isn't part of session recovery
     const own = this.private ? [] : tabs.filter((t) => !t.pinned && t.url && t.url !== START && !/^(data|about|view-source):/i.test(t.url));
-    api?.sessionUpdate?.({ set: this.currentKey(), tabs: own.map((t) => ({ url: t.url, title: t.title })), active: Math.max(0, own.indexOf(active())) });
+    api?.sessionUpdate?.({ set: this.currentKey(), tabs: own.map((t) => ({ url: t.url, title: t.title, lastSeen: t.lastSeen })), active: Math.max(0, own.indexOf(active())) });
   },
 
   /** Closes the set's tabs (pinned ones stay) and opens the saved ones. */
@@ -398,7 +398,7 @@ const library = {
     this.syncPinned(false);
     const np = this.pinnedCount();
     const list = snap?.tabs?.length ? snap.tabs : [{ url: START }];
-    for (const s of list) makeTab(LEGACY_URLS[s.url] || s.url, { title: LEGACY_URLS[s.url] ? '' : s.title });
+    for (const s of list) makeTab(LEGACY_URLS[s.url] || s.url, { title: LEGACY_URLS[s.url] ? '' : s.title, lastSeen: s.lastSeen });
     activate(tabs[Math.min(np + (snap?.active || 0), tabs.length - 1)].id);
     prewarmTabs();
   },
@@ -450,10 +450,11 @@ const library = {
     tabSets.load();
     const stashed = tabSets.data.current !== 'default' ? tabSets.data.default.tabs : [];
     tabSets.data.current = 'default';
-    for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title });
+    for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title, lastSeen: s.lastSeen });
     if (stashed.length) { render(); prewarmTabs(); }
     tabSets.save();
     this.saveCurrent();
+    this.reportSession(); // now as the primary: a crash before the next tab change must not restore it as a second window
     this.changed('sets');
   },
 

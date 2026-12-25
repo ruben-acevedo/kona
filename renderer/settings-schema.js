@@ -20,6 +20,7 @@
     smartAnswers: true, // address bar answers: Wikipedia card and weather (asks Wikipedia and Open-Meteo)
     // Performance: memory saver (renderer/memory-saver.js), like Chrome's
     memorySaver: true, memorySaverMode: 'balanced', keepActive: [],
+    autoCloseTabs: 'never', // closes tabs not opened for: 'never' | 'day' | 'week' | 'month'
     // Privacy (applied in the main process — see MAIN_KEYS)
     cookies: 'block-third-party', // 'allow' | 'block-third-party' | 'block-all'
     clearOnExit: false, gpc: true,

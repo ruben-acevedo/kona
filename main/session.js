@@ -17,7 +17,7 @@ const dataFile = () => path.join(app.getPath('userData'), 'session-recovery.json
 
 let crashed = false; // last time it didn't close properly
 let recovered = null; // { windows: [...] } from last time (only if it crashed)
-const live = new Map(); // window id → { primary, set, tabs: [{ url, title }], active }
+const live = new Map(); // window id → { primary, set, tabs: [{ url, title, lastSeen }], active }
 let order = []; // ids in opening order
 
 /** At startup (before the 1st window): reads the marker and what was open. */
@@ -51,7 +51,7 @@ const save = debounced(() => {
 const cleanTabs = (list) => (Array.isArray(list) ? list : [])
   .filter((x) => x && typeof x.url === 'string' && /^(https?|file|kona):/i.test(x.url) && x.url.length < 4000)
   .slice(0, 300)
-  .map((x) => ({ url: x.url, title: typeof x.title === 'string' ? x.title.slice(0, 300) : '' }));
+  .map((x) => ({ url: x.url, title: typeof x.title === 'string' ? x.title.slice(0, 300) : '', lastSeen: x.lastSeen > 0 && x.lastSeen <= Date.now() ? Number(x.lastSeen) : undefined }));
 
 /**
  * opts: { windowOf(webContents) → BrowserWindow, isPrimary(win), partitionOf(win), createWindow({ restoreTabs, partition }) }.

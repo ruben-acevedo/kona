@@ -2,12 +2,14 @@
    memory (the webview is closed), the back/forward history is kept in the main process
    (tab:stash) and, when the tab is clicked, it is reborn in the same place (ensureWebview + t.restore).
    Never suspends: the current tab, a tab playing sound, sharing the screen, with camera/microphone allowed,
-   from a site with notifications allowed, with a filled-in form, or from a site in "always keep active". */
+   from a site with notifications allowed, with a filled-in form, or from a site in "always keep active".
+   The same tick closes old tabs ("Close tabs"), with the saver on or off. */
 const SAVER_MODES = { // idle minutes until suspending
   moderate: 120, // and before that only if Windows is almost out of memory
   balanced: 60,
   maximum: 15,
 };
+const AUTO_CLOSE = { day: 1440, week: 10080, month: 43200 }; // idle minutes until closing (settings.autoCloseTabs)
 const LOW_MEMORY = 0.12; // free memory below this: suspends the longest-idle ones before the deadline
 const LOW_MEMORY_MIN = 5; // ...but never a tab used less than 5 min ago
 
@@ -58,14 +60,28 @@ const saver = (() => {
     return true;
   }
 
+  /** Old enough to close, and nothing in use? The active tab never closes, so the window always keeps one. */
+  const old = (t) => idleOf(t) / unit() >= (AUTO_CLOSE[settings.autoCloseTabs] ?? Infinity)
+    && t !== active() && !t.pinned && !t.loading && !t.audible && !sharing(t) && !hostIn(t, keepActiveList());
+  async function closeOld() {
+    if (library.isPrivate()) return;
+    for (const t of tabs.filter(old)) {
+      const wv = t.wv || t.parked?.wv;
+      if (wv && ((await api?.tabSuspendInfo?.(wv.getWebContentsId(), t.partition))?.keep === 'media' || await dirty(wv))) continue; // 'media': camera or microphone
+      if (tabs.includes(t) && old(t)) closeTab(t.id, { silent: true }); // the person may have opened it meanwhile
+    }
+  }
+
   let busy = false;
   let lowMem = false;
   async function tick() {
     const a = active();
     if (a) a.lastSeen = Date.now();
-    if (!settings.memorySaver || busy || APP_MODE) return;
+    if (busy || APP_MODE) return;
     busy = true;
     try {
+      await closeOld();
+      if (!settings.memorySaver) return;
       const limit = SAVER_MODES[settings.memorySaverMode] ?? SAVER_MODES.balanced;
       const list = tabs.filter(candidate).sort((x, y) => idleOf(y) - idleOf(x)); // the longest-idle first
       for (const t of list) {
