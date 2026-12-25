@@ -114,7 +114,7 @@ function renderSitePop() {
     ${rows}${permRows}
     ${changed ? `<div class="si-reload"><span>${tl('Reload to apply your changes')}</span><button class="btn-primary small" data-si="reload">${tl('Reload')}</button></div>` : ''}
     ${priv ? `<p class="si-note">${tl('In private browsing, these choices only last until you close this window.')}</p>` : ''}
-    ${settings.memorySaver ? (() => { // memory saver: this site never goes inactive
+    ${settings.memorySaver || settings.autoCloseTabs !== 'never' ? (() => { // this site never goes inactive nor closes on its own
       const on = keepActiveList().includes(keepHostOf(sp.url));
       return `<button class="si-keep" data-si="keep" role="switch" aria-checked="${on}"><span data-icon="gauge"></span><span class="si-keep-label">${tl('Always keep this site active')}</span><span class="sw${on ? ' on' : ''}"><span></span></span></button>`;
     })() : ''}

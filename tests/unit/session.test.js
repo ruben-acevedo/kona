@@ -51,6 +51,15 @@ test('Session prioritizes the requesting profile and restores other windows only
   assert.deepEqual(reopened, [{ partition: 'home' }]);
 });
 
+test('Session keeps the recovery offer for the next startup when no browser window could make it', () => {
+  const { api, call, fs, lock } = session({ locked: true, snapshot: saved });
+  api.endSession(); // only an installed app's window was open
+  assert.equal(fs.existsSync(lock), true);
+  call('recovery');
+  api.endSession();
+  assert.equal(fs.existsSync(lock), false);
+});
+
 test('Session keeps when each tab was last seen and drops a bad date', () => {
   const { api, call } = session({ locked: false, snapshot: saved });
   const seen = Date.now() - 86400000;

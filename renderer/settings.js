@@ -136,7 +136,7 @@ const settingsPage = {
         stSelect('zoom', [[0.75, '75%'], [0.9, '90%'], [1, '100%'], [1.1, '110%'], [1.25, '125%'], [1.5, '150%']])));
   },
 
-  /** Memory saver (O1): on/off, mode (like Chrome) and always-active sites. */
+  /** Memory saver (O1): on/off, mode (like Chrome) and always-active sites; and closing old tabs. */
   performance() {
     const keep = settings.keepActive || [];
     const list = keep.length

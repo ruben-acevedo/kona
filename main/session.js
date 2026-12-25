@@ -17,6 +17,7 @@ const dataFile = () => path.join(app.getPath('userData'), 'session-recovery.json
 
 let crashed = false; // last time it didn't close properly
 let recovered = null; // { windows: [...] } from last time (only if it crashed)
+let asked = false; // a browser window got to offer them
 const live = new Map(); // window id → { primary, set, tabs: [{ url, title, lastSeen }], active }
 let order = []; // ids in opening order
 
@@ -34,6 +35,7 @@ function startSession() {
 
 /** Closed properly: without the marker, the next startup is normal. */
 function endSession() {
+  if (recovered && !asked) return; // only an installed app was open: the next startup still offers the tabs
   try { fs.rmSync(lockFile(), { force: true }); } catch { /* already gone */ }
 }
 
@@ -81,7 +83,7 @@ function registerSession(opts) {
     const i = list.findIndex((x) => x.primary && (!x.partition || x.partition === p));
     return i > 0 ? [list[i], ...list.filter((_, j) => j !== i)] : list;
   };
-  handleUi('session:recovery', (e) => (crashed && recovered ? { crashed: true, windows: mineFirst(e) } : { crashed }));
+  handleUi('session:recovery', (e) => { asked = true; return crashed && recovered ? { crashed: true, windows: mineFirst(e) } : { crashed }; });
   // "Restore tabs": the other windows from last time reopen, each in its profile; the primary
   // takes the 1st of the list. Another profile's primary reopens its saved tabs on its own.
   handleUi('session:restore', (e) => {

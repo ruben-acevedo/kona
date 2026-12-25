@@ -115,7 +115,8 @@ module.exports = [
     settings.memorySaver = false; // works without the memory saver
     navigate(active(), 'https://active.test');
     const add = (name, days, props = {}) => {
-      const t = newTab('https://' + name + '.test', false);
+      const t = makeTab('https://' + name + '.test');
+      ensureWebview(t);
       Object.assign(t, { loading: false, lastSeen: Date.now() - days * DAY }, props);
       return t;
     };
@@ -171,6 +172,44 @@ module.exports = [
     await saver.tick();
     return [ahead === undefined, fresh, !!t.wv];
   }, [true, true, false]],
+  ['A tab that has just arrived does not get the age of the window', async () => {
+    settings.autoCloseTabs = 'day';
+    const now = Date.now;
+    Date.now = () => now() + 3 * 86400000; // this window has been open for days
+    const t = makeTab('https://arrived.test');
+    await saver.tick();
+    Date.now = now;
+    return tabs.includes(t);
+  }, true],
+  ['A tab seen for a moment, or just unpinned, stays', async () => {
+    settings.autoCloseTabs = 'day';
+    const front = active();
+    const glanced = newTab('https://glanced.test', false), pinned = newTab('https://pinned.test', false);
+    library.pin(pinned);
+    activate(front.id);
+    glanced.lastSeen = pinned.lastSeen = 1;
+    activate(glanced.id); activate(front.id);
+    library.unpin(pinned);
+    for (const t of [glanced, pinned]) { t.wv.executeJavaScript = async () => false; t.loading = false; }
+    await saver.tick();
+    return [tabs.includes(glanced), tabs.includes(pinned)];
+  }, [true, true]],
+  ['Opening a group starts counting its tabs again', async () => {
+    settings.autoCloseTabs = 'day';
+    const old = (n) => ({ url: 'https://' + n + '.test', title: n, lastSeen: 1 });
+    const g = tabSets.createGroup('Work');
+    Object.assign(g, { tabs: [old('a'), old('b'), old('c')], active: 0 });
+    library.switchTo(g.id);
+    for (const t of tabs) t.loading = false;
+    await saver.tick();
+    return tabs.map(t => t.title).join();
+  }, 'a,b,c'],
+  ['The site panel offers to keep a site open when only "Close tabs" is on', async () => {
+    settings.memorySaver = false;
+    navigate(active(), 'https://keep.test');
+    const shown = async (choice) => { settings.autoCloseTabs = choice; toggleSitePop(active(), $('#tabs .active'), true); await new Promise(r => setTimeout(r, 50)); const on = !!$('[data-si="keep"]'); toggleSitePop(null, null, false); return on; };
+    return [await shown('never'), await shown('week')];
+  }, [false, true]],
   ['A restored tab keeps its age, from the saved session and from recovery', () => {
     const t = newTab('https://old.test', false);
     newTab('https://now.test', false);

@@ -20,11 +20,10 @@ function suspendedNote(t) {
 }
 
 const saver = (() => {
-  const started = Date.now();
   // tests shorten the deadlines: minutes become this many milliseconds
   const unit = () => settings.memorySaverTestMs || 60000;
-  const idleOf = (t) => Date.now() - (t.lastSeen || started);
-  const idleHere = (t) => Math.min(idleOf(t), Date.now() - t.created); // a restored tab brings its age, but its page has just loaded
+  const idleOf = (t) => Date.now() - (t.lastSeen || t.created);
+  const idleHere = (t) => Math.min(idleOf(t), Date.now() - t.created); // a restored tab brings its age, but was not idle here
   const hostIn = (t, list) => { const h = hostOf(t.url); return !!h && list.some((x) => h === x || h.endsWith(`.${x}`)); };
   const sharing = (t) => typeof share !== 'undefined' && [...share.active.values()].some((a) => a.wcId === t.wv?.getWebContentsId?.());
 

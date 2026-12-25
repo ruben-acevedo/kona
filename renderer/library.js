@@ -352,6 +352,7 @@ const library = {
     if (!t.pinned) return;
     pinnedTabs.list = pinnedTabs.list.filter((p) => p.id !== t.pinId);
     t.pinned = false;
+    t.lastSeen = Date.now(); // just handled: "Close tabs" doesn't take it right away
     t.pinId = null;
     placeTab(t, 0); // the first after the pinned ones
     this.savePinned();
@@ -410,6 +411,7 @@ const library = {
     tabSets.data.current = target;
     tabSets.save();
     this.openSnapshot(tabSets.snapshotOf(target));
+    for (const t of tabs) t.lastSeen = Date.now(); // the time the group was not open doesn't count for "Close tabs"
     this.changed('sets');
   },
 
@@ -450,7 +452,7 @@ const library = {
     tabSets.load();
     const stashed = tabSets.data.current !== 'default' ? tabSets.data.default.tabs : [];
     tabSets.data.current = 'default';
-    for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title, lastSeen: s.lastSeen });
+    for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title }); // counted from now, as in switchTo
     if (stashed.length) { render(); prewarmTabs(); }
     tabSets.save();
     this.saveCurrent();
