@@ -33,6 +33,18 @@ function setSiteRule(site, kind, value, { profile = false } = {}) {
   else { saveSettings(); settingsPage.refresh?.(); }
 }
 
+// The per-site choices kept elsewhere (zoom, automatic reader, never translate, always active) follow the same rule
+const privateChoices = new Map(); // 'private partition kind host' → value
+const choiceKey = (kind, host) => `${library.partition()} ${kind} ${host}`;
+/** The choice made in this private window or, without one, what the profile has saved. */
+const siteChoice = (kind, host, saved) => privateChoices.get(choiceKey(kind, host)) ?? saved;
+/** Keeps the choice in this private window's memory. false: not a private window, save it in the profile. */
+function keepPrivateChoice(kind, host, value) {
+  if (library.isPrivate()) privateChoices.set(choiceKey(kind, host), value);
+  return library.isPrivate();
+}
+const keepActiveList = () => siteChoice('active', 'list', settings.keepActive || []);
+
 // The old "always allow pop-ups" sites (saved per origin) become per-site settings
 async function migratePopupsAllowed() {
   const list = settings.popupsAllowed || [];
@@ -99,7 +111,7 @@ function renderSitePop() {
     ${changed ? `<div class="si-reload"><span>${tl('Reload to apply your changes')}</span><button class="btn-primary small" data-si="reload">${tl('Reload')}</button></div>` : ''}
     ${priv ? `<p class="si-note">${tl('In private browsing, these choices only last until you close this window.')}</p>` : ''}
     ${settings.memorySaver ? (() => { // memory saver: this site never goes inactive
-      const on = (settings.keepActive || []).includes(keepHostOf(sp.url));
+      const on = keepActiveList().includes(keepHostOf(sp.url));
       return `<button class="si-keep" data-si="keep" role="switch" aria-checked="${on}"><span data-icon="gauge"></span><span class="si-keep-label">${tl('Always keep this site active')}</span><span class="sw${on ? ' on' : ''}"><span></span></span></button>`;
     })() : ''}
     ${priv ? '' : (() => { // AC3d: the site's data goes when its last tab closes (main/security/forget-sites.js)
@@ -164,9 +176,9 @@ sitePop.addEventListener('click', async (e) => {
   if (b.dataset.si === 'reload') { toggleSitePop(null, null, false); t?.wv?.reload(); }
   else if (b.dataset.si === 'keep') {
     const h = keepHostOf(sp.url);
-    const list = settings.keepActive || [];
-    settings.keepActive = list.includes(h) ? list.filter((x) => x !== h) : [...list, h];
-    saveSettings(); settingsPage.refresh?.();
+    const list = keepActiveList();
+    const next = list.includes(h) ? list.filter((x) => x !== h) : [...list, h];
+    if (!keepPrivateChoice('active', 'list', next)) { settings.keepActive = next; saveSettings(); settingsPage.refresh?.(); }
     renderSitePop();
     $('#site-pop [data-si="keep"]')?.focus();
   }

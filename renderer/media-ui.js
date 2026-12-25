@@ -17,7 +17,7 @@ function mediaRow(s) {
   const title = s.title || s.pageTitle || host;
   const sub = [s.artist, host].filter(Boolean).join(' · ');
   const art = s.artwork
-    ? `<img class="md-art" src="${escapeHtml(s.artwork)}" alt="" draggable="false" />`
+    ? `<img class="md-art" src="${escapeHtml(pageImage(s.artwork))}" alt="" draggable="false" />`
     : `<span class="md-art md-site">${siteIcon(s.url || '')}</span>`;
   const has = (a) => s.actions?.includes(a);
   return `<div class="md-row" data-wc="${s.wcId}">

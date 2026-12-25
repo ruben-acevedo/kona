@@ -63,7 +63,7 @@ const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.
 const zoomHost = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.hostname : null; } catch { return null; } };
 function zoomFor(url) {
   const h = zoomHost(url);
-  return (h && settings.siteZoom?.[h]) || settings.zoom || 1;
+  return (h && siteChoice('zoom', h, settings.siteZoom?.[h])) || settings.zoom || 1;
 }
 /** Applies the site's saved zoom (or the default) to the tab's webview. */
 function applyZoom(t) {
@@ -72,11 +72,13 @@ function applyZoom(t) {
 function setSiteZoom(t, factor) {
   const h = zoomHost(t.url);
   if (!h || !t.wv) return;
-  settings.siteZoom ||= {};
   factor = Math.min(5, Math.max(0.25, Math.round(factor * 100) / 100));
-  if (Math.abs(factor - (settings.zoom || 1)) < 0.001) delete settings.siteZoom[h];
-  else settings.siteZoom[h] = factor;
-  saveSettings();
+  if (!keepPrivateChoice('zoom', h, factor)) {
+    settings.siteZoom ||= {};
+    if (Math.abs(factor - (settings.zoom || 1)) < 0.001) delete settings.siteZoom[h];
+    else settings.siteZoom[h] = factor;
+    saveSettings();
+  }
   for (const o of tabs) if (zoomHost(o.url) === h) applyZoom(o); // every tab of the same site, as in Chrome
   render();
   toast(tl('Zoom {n}%', { n: Math.round(factor * 100) }));

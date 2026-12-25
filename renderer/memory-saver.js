@@ -37,7 +37,7 @@ const saver = (() => {
   /** Can it suspend now (without asking the main process)? */
   function candidate(t) {
     return t.wv && !t.suspended && t !== active() && !t.loading && !isInternal(t.url) && /^https?:/.test(t.url)
-      && !t.audible && !sharing(t) && !hostIn(t, settings.keepActive || []);
+      && !t.audible && !sharing(t) && !hostIn(t, keepActiveList());
   }
 
   async function suspend(t) {

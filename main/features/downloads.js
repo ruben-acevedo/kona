@@ -16,7 +16,7 @@ let seq = 0;
 let windowsFor = () => [];
 const sendTo = (id, channel, data) => { for (const w of windowsFor(owner.get(id))) w.webContents.send(channel, data); };
 const ownedBy = (e, id) => owner.has(id) && windowsFor(owner.get(id)).includes(BrowserWindow.fromWebContents(e.sender));
-let sessionFor = () => null; // window webContents → its profile session (O7)
+let sessionFor = () => null; // window webContents → its profile session (O7), or its private one
 
 /* ───────────── Files downloaded by Kona ───────────── */
 let known = null;
@@ -93,6 +93,7 @@ function markOfTheWeb(file, url) {
 
 /** Called by the session policy (session-policy.js) for each download that starts. */
 function track(item, { partition, priv = false, danger = null, finalDir = null, ask = false } = {}) {
+  if (closed.has(partition)) { item.cancel(); return; }
   const id = ++seq;
   live.set(id, item);
   owner.set(id, partition);
@@ -123,6 +124,19 @@ function track(item, { partition, priv = false, danger = null, finalDir = null, 
     send('download:done', { ...info(id, item), state });
     owner.delete(id);
   });
+}
+
+const closed = new Set(); // sessions of private windows that closed: a request still waiting for its answer may start late
+/** The private window closed: its downloads stop (nowhere is left to follow or cancel them) and undecided files go. */
+function dropDownloads(partition) {
+  closed.add(partition);
+  for (const [id, item] of live) if (owner.get(id) === partition) item.cancel();
+  for (const [id, h] of held) {
+    if (owner.get(id) !== partition) continue;
+    if (h.file) fs.rm(path.dirname(h.file), { recursive: true, force: true }, () => {});
+    held.delete(id);
+    owner.delete(id);
+  }
 }
 
 /* ───────────── Icons (from Windows, per file type) ───────────── */
@@ -182,10 +196,11 @@ function registerDownloads(opts) {
   handleUi('download:pause', (e, id) => { byId(e, id)?.pause(); return true; });
   handleUi('download:resume', (e, id) => { const it = byId(e, id); if (it?.canResume()) it.resume(); return true; });
   handleUi('download:cancel', (e, id) => { byId(e, id)?.cancel(); return true; });
-  handleUi('download:retry', (e, url) => {
+  handleUi('download:retry', (e, url, priv) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
-    sessionFor(e.sender)?.downloadURL(url);
-    return true;
+    const ses = sessionFor(e.sender, priv === true);
+    ses?.downloadURL(url);
+    return !!ses;
   });
   handleUi('download:open', async (_e, file) => (isKnown(file) ? (await shell.openPath(file)) === '' : false));
   handleUi('download:show', (_e, file) => { if (isKnown(file)) shell.showItemInFolder(file); });
@@ -203,4 +218,4 @@ function registerDownloads(opts) {
   });
 }
 
-module.exports = { track, registerDownloads, riskOf, holdingPath, uniquePath };
+module.exports = { track, registerDownloads, dropDownloads, riskOf, holdingPath, uniquePath };
