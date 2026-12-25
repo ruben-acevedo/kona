@@ -724,10 +724,9 @@ function activate(id) {
     refocusAfterFullscreen = true; // the window leaves fullscreen a moment later and hands focus back to the old page
   }
   const leaving = id !== activeId;
-  // both were just seen, however briefly ("Close tabs" goes by it)
+  // the tab being left was just seen, however briefly ("Close tabs" goes by it)
   if (leaving && active()) active().lastSeen = Date.now();
   activeId = id;
-  if (active()) active().lastSeen = Date.now();
   // the highlight bar and card belong to the page they were opened on (after activeId: the card hands focus to the new page)
   if (leaving && typeof closeNoteBar !== 'undefined') { closeNoteBar(); closeNoteCard(); }
   mru = [id, ...mru.filter((x) => x !== id)].slice(0, 12);

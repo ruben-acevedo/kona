@@ -125,6 +125,7 @@ module.exports = [
     add('form', 40).wv.executeJavaScript = async () => true;
     add('loading', 40, { loading: true });
     add('always', 40);
+    share.active.set('s', { wcId: add('sharing', 40).wv.getWebContentsId() });
     settings.keepActive = ['always.test'];
     const pinned = add('pinned', 40);
     library.pin(pinned);
@@ -139,7 +140,7 @@ module.exports = [
     library.private = null;
     out.push(await left('day'));
     return [...out, names().split(',').sort().join()];
-  }, ['never', 'days,months,recent,weeks', 'days,recent,weeks', 'days,recent', 'days,recent', 'recent', 'active,always,audible,form,loading,pinned,recent']],
+  }, ['never', 'days,months,recent,weeks', 'days,recent,weeks', 'days,recent', 'days,recent', 'recent', 'active,always,audible,form,loading,pinned,recent,sharing']],
   ['An old tab using the camera or microphone is not closed', async () => {
     const t = newTab('https://call.test', false);
     newTab();
