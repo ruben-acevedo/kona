@@ -1,10 +1,11 @@
 // AC3 audit: every request Kona makes by itself. Fresh profile, Kona left on the new tab page for
 // KONA_NET_IDLE ms (default 120 s), Chromium's net log on (all sessions); then lists host, path and count.
-// KONA_NET_PRIVATE=1: the same, in a private window (the private tab set).
+// KONA_NET_PRIVATE=1: the same, with only a private window left open.
 const os = require('os'); const fs = require('fs'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-net-${process.pid}`);
 require('../../main/main.js');
 const { app, BrowserWindow, netLog } = require('electron');
+const openPrivate = require('../fixtures/private-window');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('R', ...a);
 const IDLE = Number(process.env.KONA_NET_IDLE || 120000);
@@ -13,7 +14,7 @@ app.whenReady().then(async () => {
   try {
     await netLog.startLogging(file, { captureMode: 'default' });
     let w; while (!(w = BrowserWindow.getAllWindows()[0])) await sleep(50);
-    if (process.env.KONA_NET_PRIVATE) { await sleep(3000); await w.webContents.executeJavaScript(`library.switchTo('private'); 0`); }
+    if (process.env.KONA_NET_PRIVATE) { await sleep(3000); await openPrivate(w); w.close(); }
     await sleep(IDLE);
     await netLog.stopLogging();
     // the net log is JSON; URL_REQUEST_START_JOB carries the url and the method

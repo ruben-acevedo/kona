@@ -1,5 +1,5 @@
 'use strict';
-// Sidebar: tabs of the current set, private mode, tab groups and library
+// Sidebar: tabs of the current set, private window, tab groups and library
 // (favorites, reading list, history) in subviews.
 
 const sb = {
@@ -64,8 +64,7 @@ function keepEditor(render) {
 function renderMain() { keepEditor(renderMainNow); }
 function renderMainNow() {
   const d = tabSets.data;
-  const own = library.primary ? d.default.tabs.length : library.ownTabs?.tabs.length;
-  const nDefault = library.currentKey() === 'default' ? tabs.length : own || 1;
+  const nDefault = library.currentKey() === 'default' ? tabs.length : d.default.tabs.length || 1;
   $('#sb-sets').innerHTML =
     (library.isPrivate() ? '' : setRow({ key: 'default', ic: 'tabs', label: tln(nDefault, '{n} Tab', '{n} Tabs') })) +
     setRow({ key: 'private', ic: 'hand', label: tl('Private'), count: library.isPrivate() ? tabs.length : null });
@@ -378,7 +377,7 @@ async function deleteGroup(id) {
     danger: true,
   });
   if (!yes) return;
-  if (library.currentKey() === id) await library.switchTo('default');
+  if (library.currentKey() === id) library.switchTo('default');
   tabSets.removeGroup(id);
   renderSidebar();
   toast(tl('Group “{name}” deleted', { name: g.name }));

@@ -5,6 +5,7 @@ const os = require('os'); const fs = require('fs'); const path = require('path')
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
 require('../../main/main.js');
 const { app, BrowserWindow, session, webContents } = require('electron');
+const openPrivate = require('../fixtures/private-window');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'dict-card'); fs.mkdirSync(OUT, { recursive: true });
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Dictionary test</title>
@@ -125,7 +126,8 @@ app.whenReady().then(async () => {
     let wc; while (!(wc = BrowserWindow.getAllWindows()[0]?.webContents)) await sleep(50);
     await sleep(3500);
     const js = (c) => wc.executeJavaScript(c);
-    await js(`settings.sounds = false; window.__errors = ''; addEventListener('error', (e) => { window.__errors += e.message + ' | '; }); navigate(active(), ${JSON.stringify(base)}); 0`);
+    const WATCH = `window.__errors = ''; addEventListener('error', (e) => { window.__errors += e.message + ' | '; });`; let mainErrors = '';
+    await js(`settings.sounds = false; ${WATCH} navigate(active(), ${JSON.stringify(base)}); 0`);
     let guest; for (let i = 0; i < 50 && !guest; i++) { guest = webContents.getAllWebContents().find((w) => w.getType() === 'webview' && w.getURL().startsWith(base)); await sleep(100); }
     await sleep(1500);
     const card = () => js(`document.querySelector('#ctx-dict').classList.contains('show') ? document.querySelector('#ctx-dict').textContent.replace(/\\s+/g, ' ').trim() : ''`);
@@ -740,13 +742,14 @@ app.whenReady().then(async () => {
     is('works with the address bar’s answers off', await fontOf('#sys'), ['Georgia', 'Semibold 600', '20 px']);
     check('without any request', !hits && !sent.length, sent);
     await js('settings.smartAnswers = true; 0');
-    await js(`Promise.resolve(library.switchTo('private')).then(() => 0)`); await sleep(1500);
+    mainErrors = await js('window.__errors');
+    wc = (await openPrivate(BrowserWindow.fromWebContents(wc))).webContents; await js(`${WATCH} 0`);
     await open(`${base}fonts`); await sleep(1000); count(guest.session); hits = 0; sent = [];
     is('works in a private window', [await js('library.isPrivate()'), ...(await fontOf('#web'))], [true, 'Inter', '650', '18.3 px']);
     check('without any request', !hits && !sent.length, sent);
     }
     }
-    const err = await js("window.__errors || ''");
+    const err = mainErrors + await js('window.__errors');
     check('no page errors', !err, err);
   } catch (e) { check('script', false, e.stack); }
   console.log('R', `${results.filter(Boolean).length}/${results.length} passed`);

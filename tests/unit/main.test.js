@@ -117,11 +117,11 @@ test('Profile windows reuse their partition, isolate identities and protect in-u
 });
 
 test('Private cleanup clears only the temporary partition', async () => {
-  const {call, session} = await browser();
-  const part = call('private:open');
-  assert.match(part,/^kona-private-[a-f0-9]{12}$/);
-  assert.equal(await call('private:close','persist:kona'),false);
-  assert.equal(await call('private:close',part),true);
+  const {call, session, windows} = await browser();
+  await call('win:new-private');
+  const part = windows[1].query.private;
+  windows[1].close();
+  await new Promise(setImmediate);
   assert.ok(session.fromPartition(part).evicted);
   assert.ok(!session.fromPartition('persist:kona').cleared);
   await call('data:clear','persist:kona',{cache:true});
@@ -211,7 +211,7 @@ test('Window controls, theme, language and defaults only act on valid input', as
 });
 
 test('Extra windows list each other\'s tabs and focus a requested tab', async () => {
-  const {call, windows} = await browser();
+  const {call, windows, ipc} = await browser();
   assert.equal(await call('win:new','https://moved.test'),true);
   assert.equal(windows.length,2);
   const [first,second] = windows;
@@ -219,9 +219,12 @@ test('Extra windows list each other\'s tabs and focus a requested tab', async ()
     ? [{id:'4',url:'https://two.test/',title:'Two'},{id:5,url:'ftp://skip'},null] : 'Second');
   assert.deepEqual(await call('win:others'),[{id:2,title:'Second'}]);
   assert.deepEqual(await call('win:tabs'),[{winId:2,id:4,url:'https://two.test/',title:'Two'}]);
-  await call('win:private',true);
-  assert.deepEqual(await call('win:tabs'),[]);
-  await call('win:private',false);
+  await call('win:new-private'); // neither listed nor told about the others
+  windows[2].webContents.executeJavaScript = second.webContents.executeJavaScript; // it has tabs that could leak
+  assert.deepEqual((await call('win:others')).map(w => w.id),[2]);
+  assert.deepEqual((await call('win:tabs')).map(t => t.winId),[2]);
+  assert.deepEqual(await ipc.call('win:tabs',{sender:windows[2].webContents}),[]);
+  windows[2].close();
   assert.equal(await call('win:focus-tab',99,1),false);
   second.minimized = true; second.isMinimized = () => true;
   assert.equal(await call('win:focus-tab',2,4),true);
@@ -505,7 +508,9 @@ test('Callbacks given to feature modules resolve windows, profiles and sessions 
   assert.equal(reg.policy.uaHints(), null);
   assert.equal(reg.policy.isPrivate('persist:kona'), false);
   assert.equal(reg.policy.parentOf('kona-private-unknown'), 'persist:kona');
-  const part = await call('private:open');
+  await call('win:new-private');
+  const priv = windows[1], part = priv.query.private;
+  w.focus();
   assert.equal(reg.policy.isPrivate(part), true);
   assert.equal(reg.policy.parentOf(part), 'persist:kona');
   for (const key of ['passwords', 'autofill', 'downloads']) assert.ok(reg[key]);
@@ -514,8 +519,8 @@ test('Callbacks given to feature modules resolve windows, profiles and sessions 
   assert.equal(reg.passwords.win(), w);
   reg.autofill.broadcast('x', 1);
   assert.deepEqual(w.sent.at(-1), ['x', 1]);
-  assert.deepEqual(reg.downloads.windowsFor('persist:kona'), [w]);
-  assert.deepEqual(reg.downloads.windowsFor(part), [w]);
+  assert.deepEqual(reg.downloads.windowsFor('persist:kona'), [w, priv]);
+  assert.deepEqual(reg.downloads.windowsFor(part), [priv]);
   assert.equal(reg.downloads.sessionFor(wc), session.fromPartition('persist:kona'));
   assert.equal(reg.session.windowOf(w.webContents), w);
   assert.equal(reg.session.windowOf({}), null);
@@ -533,7 +538,7 @@ test('Callbacks given to feature modules resolve windows, profiles and sessions 
   assert.equal(reg.importer.sessionFor(wc), session.fromPartition('persist:kona'));
   assert.match(reg.importer.extensionsPathFor(wc), /Extensions$/);
   const created = reg.session.createWindow({partition: 'persist:kona-other'});
-  assert.equal(windows.length, 2);
+  assert.equal(windows.length, 3);
 });
 
 test('Installed apps open in their own window, reuse it and send outside links to the browser window', async () => {

@@ -131,7 +131,7 @@ const bgColor = () => (nativeTheme.shouldUseDarkColors ? '#161618' : '#f2f2f7');
 // Each profile has its own Chromium session (cookies, sign-ins, cache, extensions).
 // The first profile uses the original session, to keep the data that already existed.
 const DEFAULT_PARTITION = 'persist:kona';
-// Private mode: in-memory session (no "persist:"), nothing goes to disk
+// Private window: in-memory session (no "persist:"), nothing goes to disk
 const isPrivatePartition = (p) => typeof p === 'string' && /^kona-private-[a-f0-9]{12}$/.test(p);
 // Each window has its own profile (O7, as in Chrome). This is only the last one used: the profile of
 // whoever hasn't said theirs yet (e.g. the 1st window before its UI loads).
@@ -166,7 +166,7 @@ function partitionFor(wc) {
   return w ? partOfWin(w) : null;
 }
 /** The normal (not private) browser windows, the last used first. */
-const normalWins = () => windows.filter((w) => alive(w) && !privateWins.has(w)).sort((a, b) => frontSeq.get(b) - frontSeq.get(a));
+const normalWins = () => windows.filter((w) => alive(w) && !privatePartOf.has(w)).sort((a, b) => frontSeq.get(b) - frontSeq.get(a));
 /** A normal browser window of that profile (the last used). */
 const winOfPartition = (p) => normalWins().find((w) => partOfWin(w) === p) || null;
 /** Makes `win` its profile's primary, if the profile doesn't have a live one yet. */
@@ -252,7 +252,7 @@ function createWindow(opts = {}) {
   } else {
     windows.push(win);
     winPart.set(win, opts.partition && isPartition(opts.partition) ? opts.partition : lastPartition);
-    if (opts.private) { privateWins.add(win); openPrivateSession(win); } else claimPrimary(win); // a private window never keeps the session
+    if (opts.private) openPrivateSession(win); else claimPrimary(win); // a private window never keeps the session
     lastFocused = win;
     frontSeq.set(win, ++frontCount);
     win.on('focus', () => { lastFocused = win; frontSeq.set(win, ++frontCount); });
@@ -273,7 +273,7 @@ function createWindow(opts = {}) {
     winInfo.delete(win);
     if (primaryOf.get(part) === win) {
       primaryOf.delete(part);
-      const next = windows.find((w) => alive(w) && partOfWin(w) === part && !privateWins.has(w));
+      const next = windows.find((w) => alive(w) && partOfWin(w) === part && !privatePartOf.has(w));
       if (next) { primaryOf.set(part, next); next.webContents.send('win:promote'); }
     }
     updateIdentities();
@@ -570,7 +570,7 @@ handleUi('default:set', async () => {
 });
 
 // Downloads: controls, open, icons and drag (the list lives in the UI)
-// windows of a profile (including those in private mode, which also show its list) or
+// windows of a profile (including its private ones, which also show its list) or
 // the window owning a private session
 const windowsFor = (p) => [...windows, ...appWins.keys()].filter((w) => alive(w) && (isPrivatePartition(p) ? privatePartOf.get(w) === p : partOfWin(w) === p));
 registerDownloads({ windowsFor, sessionFor: (wc, priv) => {
@@ -706,14 +706,14 @@ handleUi('data:clear', async (_e, partition, { cookies = false, cache = false } 
   return true;
 });
 
-/* ───────────── Private mode ───────────── */
-const privatePartOf = new WeakMap(); // window in private mode → its private session
+/* ───────────── Private windows ───────────── */
+// private window → its session. They don't receive tabs from other windows (nor show up in "Move to…")
+const privatePartOf = new WeakMap();
 function openPrivateSession(w) {
   const partition = `kona-private-${require('crypto').randomBytes(6).toString('hex')}`;
   privatePartOf.set(w, partition);
   privateParent.set(partition, partOfWin(w));
   installSession(session.fromPartition(partition), partition); // no extensions, like Chrome's incognito mode
-  return partition;
 }
 async function wipePrivateSession(partition) {
   dropDownloads(partition);
@@ -722,12 +722,6 @@ async function wipePrivateSession(partition) {
   await ses.clearCache();
   await siteIcons.forgetPrivateIcons(partition);
 }
-handleUi('private:open', (e) => openPrivateSession(BrowserWindow.fromWebContents(e.sender)));
-handleUi('private:close', async (_e, partition) => {
-  if (!isPrivatePartition(partition)) return false;
-  await wipePrivateSession(partition);
-  return true;
-});
 
 /* ───────────── Search suggestions (Google) ───────────── */
 // Done here (not in the UI) because of CORS. Uses the profile session, as Chrome does.
@@ -793,12 +787,6 @@ handleUi('win:new', (e, url) => {
 handleUi('win:new-private', (e) => { newWindowFrom(BrowserWindow.fromWebContents(e.sender), null, true); return true; });
 handleUi('win:count', () => windows.filter(alive).length);
 onUi('lang:set', (_e, lang) => i18nMain.setLanguage(lang));
-// windows in private mode don't receive tabs from other windows (nor show up in "Move to…")
-const privateWins = new WeakSet();
-onUi('win:private', (e, on) => {
-  const w = BrowserWindow.fromWebContents(e.sender);
-  if (w) { if (on) privateWins.add(w); else privateWins.delete(w); }
-});
 handleUi('win:role', (e) => { const w = BrowserWindow.fromWebContents(e.sender); return { primary: !!w && primaryOf.get(partOfWin(w)) === w }; });
 /** The other windows (for "Move to…"): title of each one's active tab. */
 handleUi('win:others', async (e) => {
@@ -806,7 +794,7 @@ handleUi('win:others', async (e) => {
   const out = [];
   for (const w of windows) {
     // tabs only move between windows of the same profile (O7)
-    if (!alive(w) || w === me || privateWins.has(w) || partOfWin(w) !== partOfWin(me)) continue;
+    if (!alive(w) || w === me || privatePartOf.has(w) || partOfWin(w) !== partOfWin(me)) continue;
     const title = await w.webContents.executeJavaScript('typeof active === "function" ? active()?.title || "" : ""').catch(() => '');
     out.push({ id: w.id, title: String(title).slice(0, 80) });
   }
@@ -815,10 +803,10 @@ handleUi('win:others', async (e) => {
 // Address bar: tabs of the other windows ("Switch to tab"); private windows are left out
 handleUi('win:tabs', async (e) => {
   const me = BrowserWindow.fromWebContents(e.sender);
-  if (privateWins.has(me)) return [];
+  if (privatePartOf.has(me)) return [];
   const out = [];
   for (const w of windows) {
-    if (!alive(w) || w === me || privateWins.has(w) || partOfWin(w) !== partOfWin(me)) continue;
+    if (!alive(w) || w === me || privatePartOf.has(w) || partOfWin(w) !== partOfWin(me)) continue;
     const list = await w.webContents.executeJavaScript('typeof tabs === "object" ? tabs.map((t) => ({ id: t.id, url: t.url, title: t.title })) : []').catch(() => []);
     for (const t of Array.isArray(list) ? list.slice(0, 200) : []) {
       if (typeof t?.url === 'string' && /^https?:/.test(t.url)) out.push({ winId: w.id, id: Number(t.id), url: t.url.slice(0, 2000), title: String(t.title || '').slice(0, 300) });
@@ -882,7 +870,7 @@ const frontAt = (pt) => windows.filter((w) => alive(w) && !w.isMinimized() && wi
 function dropTargetAt(pt, src, zone = STRIP_ZONE) {
   // the window in front at that point decides (AD4): a bar covered by another Kona window doesn't take the tab
   const top = frontAt(pt);
-  if (!top || top === src || privateWins.has(top) || privateWins.has(src) || partOfWin(top) !== partOfWin(src) || !winHas(top, pt, zone)) return null;
+  if (!top || top === src || privatePartOf.has(top) || privatePartOf.has(src) || partOfWin(top) !== partOfWin(src) || !winHas(top, pt, zone)) return null;
   return top;
 }
 /* The dragged tab's label between windows (AD4): once the cursor leaves the source window its UI can't draw the label,
@@ -932,7 +920,7 @@ onUi('tab:drag-watch', (e, info) => {
   const icon = typeof info.icon === 'string' && /^(https?:\/\/|data:image\/|kona-icon:)/.test(info.icon) && info.icon.length < 200000 ? info.icon : '';
   // pressing the tab brought its window to the front, over the others: they come up again (without the keyboard),
   // so the tab can be dropped on any of them (AD4)
-  const raised = windows.filter((x) => alive(x) && x !== src && !x.isMinimized() && !privateWins.has(x) && partOfWin(x) === partOfWin(src));
+  const raised = windows.filter((x) => alive(x) && x !== src && !x.isMinimized() && !privatePartOf.has(x) && partOfWin(x) === partOfWin(src));
   raised.forEach(raise);
   const w = { last: null, src, timer: null, label: dragLabel({ ...tab, icon, dark: !!info.dark }), shown: false, raised };
   // Alt+Tab mid-drag takes the mouse from the dragging window for good (the release never reaches it, nor any page):
@@ -982,7 +970,7 @@ handleUi('tab:move', (e, { wcId, url, title, to, more } = {}) => {
   // a real drag: the cursor as Electron sees it, the same measure as getBounds (the page's screenX drifts with display scaling and several screens)
   const pt = to?.cursor ? screen.getCursorScreenPoint() : to?.point;
   const samePart = (w) => partOfWin(w) === partOfWin(src); // tabs only between windows of the same profile (O7)
-  if (Number.isInteger(to?.window)) target = windows.find((w) => alive(w) && w.id === to.window && w !== src && !privateWins.has(w) && samePart(w));
+  if (Number.isInteger(to?.window)) target = windows.find((w) => alive(w) && w.id === to.window && w !== src && !privatePartOf.has(w) && samePart(w));
   else if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
     // dropped on another window's tab strip → goes to it; anywhere else → new window
     target = dropTargetAt(pt, src);

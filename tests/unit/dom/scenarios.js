@@ -45,17 +45,45 @@ module.exports = [
     omnibox.close();
     return [seen, target, omnibox.isOpen()];
   }, [true, 'https://en.wikipedia.org/w/index.php?search=two+words', false]],
-  ['Private sessions discard their tabs and restore the previous group', async () => {
+  ['Each group brings its own tabs back, and a private window reports and saves none of its own', () => {
     const group = tabSets.createGroup('Work');
-    await library.switchTo(group.id);
+    library.switchTo(group.id);
     navigate(active(), 'https://work.test');
-    await library.switchTo('private');
+    library.switchTo('default');
+    const ungrouped = active().url;
+    library.switchTo(group.id);
+    const back = active().url;
+    library.private = 'kona-private-' + '0'.repeat(12);
     navigate(active(), 'https://private.test');
-    library.reportSession();
+    library.flush();
     const snap = fixture.calls.filter(c => c[0] === 'sessionUpdate').at(-1)[1];
-    await library.switchTo(group.id);
-    return [snap.tabs.length, active().url, library.isPrivate(), JSON.stringify(tabSets.data).includes('private.test')];
-  }, [0, 'https://work.test', false, false]],
+    return [ungrouped, back, snap.tabs.length, localStorage.getItem(profileKey('tabsets')).includes('private.test')];
+  }, ['kona://start', 'https://work.test', 0, false]],
+  ['A second window lists its own tabs, reloads nothing when they are picked and leaves the saved session alone', () => {
+    library.switchTo(tabSets.createGroup('Work').id);
+    library.primary = false; // as the window opened with Ctrl+N finds it
+    const saved = localStorage.getItem(profileKey('tabsets'));
+    newTab('https://second.test', false);
+    const before = tabs.map(t => t.id).join();
+    renderMain();
+    const row = $('#sb-sets [data-set="default"]');
+    row.click();
+    library.flush();
+    return [row.classList.contains('active'), row.textContent.includes('2 Tabs'), $$('#sb-sets .sb-tab[data-tab]').length, tabs.map(t => t.id).join() === before, localStorage.getItem(profileKey('tabsets')) === saved];
+  }, [true, true, 2, true, true]],
+  ['The window that takes over from a main one in a group gets its ungrouped tabs and leaves the group as it was', () => {
+    const group = tabSets.createGroup('Work');
+    navigate(active(), 'https://loose.test');
+    library.switchTo(group.id);
+    navigate(active(), 'https://work.test');
+    library.saveCurrent();
+    library.primary = false; // from here on, the second window
+    library.openSnapshot({ tabs: [{ url: 'https://second.test' }] });
+    library.promote();
+    const saved = JSON.parse(localStorage.getItem(profileKey('tabsets')));
+    const urls = (set) => set.tabs.map(t => t.url).join();
+    return [library.primary, library.currentKey(), active().url, saved.current, urls(saved.default), urls(saved.groups[0])];
+  }, [true, 'default', 'https://second.test', 'default', 'https://second.test,https://loose.test', 'https://work.test']],
   ['Private browsing opens its own window from every entry point and leaves the tabs alone', () => {
     newTab('https://keep.test', false);
     const before = tabs.map(t => t.id).join();
