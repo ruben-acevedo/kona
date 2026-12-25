@@ -1,5 +1,5 @@
-// A download the server cuts midway, or refuses with an error, ends as "Failed" with Retry, and Retry continues it from
-// where it stopped. Taking it off the list, or closing Kona, deletes the unfinished file.
+// A download the server cuts midway, or refuses with an error, ends as "Failed" with Retry; Retry continues a cut one from
+// where it stopped. Taking it off the list, or closing Kona, deletes the unfinished file, but never another with its name.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 const DATA = process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-cut-download-${process.pid}`);
 const FILES = `${DATA}-files`;
@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
   await sleep(1500);
   await js(`downloadsList.clear(); openSidebarView('downloads'); 0`); // the address above also counts as one
   const row = () => js(`document.querySelector('#sb-list .dl-row')?.innerText.replace(/\\s+/g, ' ')`);
-  const press = (act) => until(`(() => { if (!sidebarOpen()) openSidebarView('downloads'); const b = document.querySelector('#sb-list [data-dl-act="${act}"]'); b?.click(); return !!b; })()`);
+  const press = (act) => until(`(() => { if (!sidebarOpen()) openSidebarView('downloads'); const b = document.querySelector('#sb-list .failed [data-dl-act="${act}"]'); b?.click(); return !!b; })()`);
   const file = (n) => path.join(FILES, n);
   const start = async (n) => { healthy = false; asked = []; await js(`active().wv.downloadURL('${base}/${n}'); 0`); await until(`downloadsList.items[0]?.name === '${n}'`); };
   const cut = `document.querySelector('#sb-list .dl-row .dl-status')?.textContent === tl('Failed') && !!document.querySelector('#sb-list [data-dl-act="retry"]')`;
@@ -50,12 +50,23 @@ app.whenReady().then(async () => {
     if (n === 'cut.bin') check('continuing from where it stopped', asked.length === 1 && asked[0] > 0, asked);
   }
   // the refused one left no file, so the same link clicked again takes its name: Retry must not write over that file
-  await start('error-taken.bin'); await until(cut);
-  healthy = true;
-  await js(`active().wv.downloadURL('${base}/error-taken.bin'); 0`); await until(`downloadsList.items[0].state === 'completed'`);
-  await press('retry'); await until(`downloadsList.items.filter((x) => x.name.startsWith('error-taken') && x.state === 'completed').length === 2`);
-  const both = fs.readdirSync(FILES).filter((f) => f.startsWith('error-taken'));
-  check('Retry keeps another file that took the name meanwhile', both.length === 2, both);
+  // (a cut one's name is free again if the person deletes the unfinished file)
+  const intact = (n) => fs.existsSync(file(n)) && fs.readFileSync(file(n)).equals(body);
+  const taken = async (n) => {
+    await start(n); await until(cut);
+    fs.rmSync(file(n), { force: true });
+    healthy = true;
+    await js(`active().wv.downloadURL('${base}/${n}'); 0`); await until(`downloadsList.items[0].state === 'completed'`);
+    healthy = false; // whatever writes over that file now ruins it
+  };
+  for (const n of ['error-taken.bin', 'cut-taken.bin']) {
+    await taken(n); await press('retry'); await until(cut);
+    check(`${n}: Retry keeps another file that took the name meanwhile`, intact(n), fs.readdirSync(FILES));
+    await press('remove');
+  }
+  await taken('remove-taken.bin'); await press('remove'); await sleep(500);
+  check('so does removing', intact('remove-taken.bin') && await js(`downloadsList.items.every((x) => x.state === 'completed')`), fs.readdirSync(FILES));
+  await taken('quit-taken.bin'); // checked at the end
 
   await start('gone.bin'); await until(cut);
   const partial = fs.existsSync(file('gone.bin'));
@@ -66,5 +77,6 @@ app.whenReady().then(async () => {
   await start('quit.bin'); await until(cut);
   const left = fs.existsSync(file('quit.bin'));
   await new Promise((done) => { app.once('will-quit', (e) => { e.preventDefault(); done(); }); app.quit(); }); // after Kona's own listener
-  check('and so does closing Kona', left && !fs.existsSync(file('quit.bin')) && fs.existsSync(file('cut.bin')), fs.readdirSync(FILES));
+  check('and so does closing Kona', left && !fs.existsSync(file('quit.bin')) && intact('cut.bin'), fs.readdirSync(FILES));
+  check('but not another file with the name of a failed one', intact('quit-taken.bin'), null);
 }).catch((e) => { failed += 1; console.log('R FAIL', e); }).finally(() => { console.log('R', failed ? `${failed} FAILED` : 'ALL PASSED'); server.close(); app.exit(failed ? 1 : 0); });

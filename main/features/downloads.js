@@ -107,12 +107,7 @@ function track(item, { partition, priv = false, danger = null, finalDir = null, 
   item.on('updated', (_e, state) => {
     // Chromium gave up trying, without a "done" of its own: the UI shows it as failed and the item waits for Retry to continue it
     cut = state === 'interrupted';
-    if (cut) {
-      send('download:done', { ...info(id, item), state });
-      // nothing received, nothing to continue: without a file holding its name, resuming could overwrite another download
-      if (!item.getReceivedBytes()) setImmediate(() => { if (live.has(id)) item.cancel(); });
-      return;
-    }
+    if (cut) { send('download:done', { ...info(id, item), state }); return; }
     const now = Date.now();
     if (now - last < 200 && !item.isPaused()) return; // at most 5 notices per second
     last = now;
@@ -137,11 +132,18 @@ function track(item, { partition, priv = false, danger = null, finalDir = null, 
   });
 }
 
+/** A failed download whose file isn't the one it left: it received nothing, or the person deleted the file and another
+ *  took its name. Continuing it would write over that file, and cancelling it would delete it. */
+function lostItsFile(item) {
+  if (item.getState() !== 'interrupted') return false;
+  try { return !item.getReceivedBytes() || fs.statSync(item.getSavePath()).size !== item.getReceivedBytes(); } catch { return true; }
+}
+
 const closed = new Set(); // sessions of private windows that closed: a request still waiting for its answer may start late
 /** The private window closed: its downloads stop (nowhere is left to follow or cancel them) and undecided files go. */
 function dropDownloads(partition) {
   closed.add(partition);
-  for (const [id, item] of live) if (owner.get(id) === partition) item.cancel();
+  for (const [id, item] of live) if (owner.get(id) === partition && !lostItsFile(item)) item.cancel();
   for (const [id, h] of held) {
     if (owner.get(id) !== partition) continue;
     if (h.file) fs.rm(path.dirname(h.file), { recursive: true, force: true }, () => {});
@@ -169,7 +171,7 @@ function registerDownloads(opts) {
   fs.rm(holdingDir(), { recursive: true, force: true }, () => {});
   // failed downloads can't continue after closing Kona: their unfinished files would pass for complete ones
   app.on('will-quit', () => {
-    for (const item of live.values()) if (item.getState() === 'interrupted') try { fs.rmSync(item.getSavePath(), { force: true }); } catch { /* in use */ }
+    for (const item of live.values()) if (item.getState() === 'interrupted' && !lostItsFile(item)) try { fs.rmSync(item.getSavePath(), { force: true }); } catch { /* in use */ }
   });
   // "Keep": the file goes to the downloads folder (or wherever the person chooses), with the internet mark
   handleUi('download:keep', async (e, id) => {
@@ -211,7 +213,10 @@ function registerDownloads(opts) {
   const byId = (e, id) => {
     const [, n, start] = /^dl-(\d+)-(\d+)$/.exec(id) || [null, id];
     const item = ownedBy(e, Number(n)) ? live.get(Number(n)) : null;
-    return item && start && info(n, item).start !== Number(start) ? null : item;
+    if (!item || (start && info(n, item).start !== Number(start))) return null;
+    if (!lostItsFile(item)) return item;
+    for (const m of [live, held, owner]) m.delete(Number(n)); // nothing to continue: Retry starts another, with a free name
+    return null;
   };
   handleUi('download:pause', (e, id) => { byId(e, id)?.pause(); return true; });
   handleUi('download:resume', (e, id) => { const it = byId(e, id); if (it?.canResume()) it.resume(); return !!it; }); // true: it's still here, so Retry doesn't start another
