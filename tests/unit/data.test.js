@@ -156,6 +156,21 @@ test('Address submission proposes a save, fills the originating frame and ignore
   });
 });
 
+test('Filling an address or a card in a private window does not record when it was used', async () => {
+  const {page,call,notices,fills,tab,fs}=vault('autofill');
+  call('af:save-address','one',{street:'Lane',city:'Town'}); call('af:save-card','one',{number:'4111 1111 1111 1111',exp:'08/27'});
+  const file=path.join('fixture','autofill','one.json'), before=fs.readFileSync(file);
+  tab.session.isPersistent=()=>false;
+  const fill=async kind=>{ page('af:focus',{kind}); const {id,items}=notices.at(-1)[1]; return call('af:fill','one',id,items[0].id); };
+  // the fixture's vault gives the same text for every number, so only that a card was filled matters here
+  assert.deepEqual([await fill('address'),await fill('card')],[true,true]);
+  assert.equal(fills.length,2);
+  assert.equal(fs.readFileSync(file),before);
+  tab.session.isPersistent=()=>true;
+  await fill('address');
+  assert.notEqual(fs.readFileSync(file),before);
+});
+
 test('Autofill honors per-profile preferences and sorts suggestions by recent use', () => {
   const {call,page,notices,tab} = vault('autofill');
   call('af:save-address','one',{street:'Old Rd',city:'A'}); call('af:save-address','one',{street:'New Rd',city:'B'});

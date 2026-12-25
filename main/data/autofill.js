@@ -128,6 +128,12 @@ function offerSave(wcId) {
   }
 }
 
+/** The last one used comes first in the list; a private window doesn't leave that in the profile. */
+function markUsed(entry, sg) {
+  if (!webContents.fromId(sg.wcId)?.session.isPersistent()) return;
+  entry.used = Date.now(); save(sg.P);
+}
+
 function registerPageChannels() {
   ipcMain.on('af:focus', (e, info) => {
     const origin = fromPage(e);
@@ -219,7 +225,7 @@ function registerAutofill(opts) {
     if (sg.kind === 'address') {
       const a = s.addresses.find((x) => x.id === itemId);
       if (!a) return false;
-      a.used = Date.now(); save(sg.P);
+      markUsed(a, sg);
       sg.frame.send('af:fill', { kind: 'address', data: cleanAddress(a) });
       return true;
     }
@@ -229,7 +235,7 @@ function registerAutofill(opts) {
     if (sg.frame.isDestroyed?.() || originOf(sg.frame.url) !== sg.origin) return false;
     const number = dec(c.num);
     if (!number) return false;
-    c.used = Date.now(); save(sg.P);
+    markUsed(c, sg);
     sg.frame.send('af:fill', { kind: 'card', data: { name: c.name, number, expMonth: c.expMonth, expYear: c.expYear } });
     return true;
   });

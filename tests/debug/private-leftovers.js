@@ -1,7 +1,7 @@
 // What a private window leaves in the profile. A site is visited only there, with everything that used to be saved or
 // to go through the profile's session: the tab and padlock icons, a track's artwork, zoom, automatic reader, "Never
 // translate", "Always keep active", a failed download tried again, finished ones (a risky file too), one still running
-// when the window closes, a sign-up and a saved password filled in.
+// when the window closes, a sign-up and a saved password and address filled in.
 // Every address of the private visit has "konaleak-" in it, so afterwards nothing in the data folder may contain that.
 const os = require('os'); const path = require('path'); const http = require('http'); const fs = require('fs');
 const DATA = process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-private-leftovers-${process.pid}`);
@@ -30,6 +30,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>${p}</title><form method="post" action="${p}"><input id="u" name="email"><input id="p" type="password" autocomplete="${kind}-password"><button>Go</button></form>`); return;
   }
+  if (p === '/address') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>/address</title><form><input id="p" autocomplete="address-line1"><input id="city" autocomplete="address-level2"></form>'); return; }
   if (req.method === 'POST') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>welcome</title>Welcome'); return; }
   const who = /^\/who-(\w+)/.exec(p)?.[1];
   if (/^\/(who|konaleak)-/.test(p)) {
@@ -92,7 +93,7 @@ app.whenReady().then(async () => {
   const vault = path.join(DATA, 'passwords', 'persist_kona.json');
   const inPage = (w, c) => js(w, `active().wv.executeJavaScript(${JSON.stringify(c)}, true)`);
   const signIn = (w) => inPage(w, `document.querySelector('#u').value = 'alex'; document.querySelector('#p').value = 'S3cret-pass!'; document.querySelector('form').requestSubmit(); 0`);
-  const focusPassword = async (w) => { // the page counts as focused even with the window behind others
+  const focusField = async (w) => { // the page counts as focused even with the window behind others
     const d = webContents.fromId(await js(w, 'active().wv.getWebContentsId()')).debugger;
     if (!d.isAttached()) d.attach();
     await d.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -106,13 +107,21 @@ app.whenReady().then(async () => {
     await js(w1, `document.querySelector('#pw-bubble [data-pwb="save"]')?.click(); 0`);
     check('a password is saved in the normal window', await until(() => fs.existsSync(vault), 2000), null);
     const saved = fs.readFileSync(vault, 'utf8');
-    await visit(w2, `${base}/login`); await focusPassword(w2);
+    await visit(w2, `${base}/login`); await focusField(w2);
     await until(() => showing('#pw-suggest.show [data-acc]'));
     await js(w2, `document.querySelector('#pw-suggest [data-acc]')?.click(); 0`);
     check('a saved password is filled in the private window', await until(() => inPage(w2, `document.querySelector('#p').value === 'S3cret-pass!'`), 3000), null);
     check('without writing when it was used', fs.readFileSync(vault, 'utf8') === saved, null);
   }
-  await visit(w2, `${site}/konaleak-signup`); await focusPassword(w2); await sleep(500);
+  // an address too: filled, without writing when it was used
+  await js(w1, `api.af.saveAddress({ street: 'Lane 1', city: 'Town' })`);
+  const addresses = path.join(DATA, 'autofill', 'persist_kona.json'), kept = fs.readFileSync(addresses, 'utf8');
+  await visit(w2, `${base}/address`); await focusField(w2);
+  await until(() => showing('#af-suggest.show [data-af]'));
+  await js(w2, `document.querySelector('#af-suggest [data-af]')?.click(); 0`);
+  check('a saved address is filled in the private window', await until(() => inPage(w2, `document.querySelector('#city').value === 'Town'`), 3000), null);
+  check('without writing when it was used either', fs.readFileSync(addresses, 'utf8') === kept, null);
+  await visit(w2, `${site}/konaleak-signup`); await focusField(w2); await sleep(500);
   check('a sign-up in private gets no suggested password', !await showing('#pw-suggest.show [data-gen]'), null);
   await signIn(w2); await sleep(2600);
   check('and no offer to save', !await showing('#pw-bubble.show'), await js(w2, `document.querySelector('#toast').textContent`));
