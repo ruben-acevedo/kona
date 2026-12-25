@@ -574,11 +574,12 @@ const active = () => tabs.find((t) => t.id === activeId);
 /** Tab's displayed title: internal pages in the current language. */
 const tabTitle = (t) => (t.url === START ? tl('New Tab') : t.url === SETTINGS ? tl('Settings') : t.title);
 
-function makeTab(url = START, { title, index, pinned = false } = {}) {
+function makeTab(url = START, { title, index, pinned = false, lastSeen } = {}) {
   const t = {
     id: ++seq, url, title: title || (url === START ? 'New Tab' : url === SETTINGS ? 'Settings' : hostOf(url)),
     favicon: null, loading: false, canBack: false, canFwd: false, fromStart: false, wv: null, thumb: null,
     partition: library.partition(), pinned,
+    created: Date.now(), lastSeen: lastSeen <= Date.now() ? lastSeen : undefined, // a restored tab keeps its age (the clock may have been ahead)
   };
   placeTab(t, index ?? tabs.length);
   return t;
@@ -723,6 +724,8 @@ function activate(id) {
     refocusAfterFullscreen = true; // the window leaves fullscreen a moment later and hands focus back to the old page
   }
   const leaving = id !== activeId;
+  // the tab being left was just seen, however briefly ("Close tabs" goes by it)
+  if (leaving && active()) active().lastSeen = Date.now();
   activeId = id;
   // the highlight bar and card belong to the page they were opened on (after activeId: the card hands focus to the new page)
   if (leaving && typeof closeNoteBar !== 'undefined') { closeNoteBar(); closeNoteCard(); }
@@ -746,8 +749,8 @@ function newTab(url = START, focus = true) {
   return t;
 }
 
-/** moved: the tab went to another window (doesn't enter "reopen closed tab" nor plays the sound). */
-function closeTab(id, { moved = false, force = false } = {}) {
+/** moved: the tab went to another window (doesn't enter "reopen closed tab" nor plays the sound). silent: closed on its own, without the sound. */
+function closeTab(id, { moved = false, force = false, silent = false } = {}) {
   const i = tabs.findIndex((t) => t.id === id);
   if (i < 0) return;
   // a pinned tab doesn't close with Ctrl+W or the middle button: goes to the next tab
@@ -758,10 +761,10 @@ function closeTab(id, { moved = false, force = false } = {}) {
     }
     return;
   }
-  if (tabs[i].pinned) { library.unpin(tabs[i]); return closeTab(id, { moved, force }); }
+  if (tabs[i].pinned) { library.unpin(tabs[i]); return closeTab(id, { moved, force, silent }); }
   const [t] = tabs.splice(i, 1);
   if (!moved && typeof rememberClosed === 'function') rememberClosed(t, i); // Ctrl+Shift+T
-  if (!moved) sfx.play('tabClose');
+  if (!moved && !silent) sfx.play('tabClose');
   t.wv?.remove();
   // its address field was being edited (Ctrl+W with the list open): the field goes away without a blur, so the list is closed here
   if (typeof omnibox !== 'undefined' && omnibox.tab === t) { const input = omnibox.input; omnibox.close(); input?.blur(); }

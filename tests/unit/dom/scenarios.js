@@ -84,6 +84,156 @@ module.exports = [
     const urls = (set) => set.tabs.map(t => t.url).join();
     return [library.primary, library.currentKey(), active().url, saved.current, urls(saved.default), urls(saved.groups[0])];
   }, [true, 'default', 'https://second.test', 'default', 'https://second.test,https://loose.test', 'https://work.test']],
+  ['An app window never replaces the saved tabs, in a group or out of one', () => {
+    const tab = (url) => ({ tabs: [{ url }], active: 0 });
+    const saved = JSON.stringify({ current: 'g', default: tab('https://loose.test'), groups: [{ id: 'g', name: 'Work', ...tab('https://work.test') }] });
+    localStorage.setItem(profileKey('tabsets'), saved);
+    tabSets.load();
+    library.flush();
+    const group = localStorage.getItem(profileKey('tabsets')) === saved;
+    tabSets.data.current = 'default';
+    library.flush();
+    return [active().url, group, localStorage.getItem(profileKey('tabsets')) === saved, fixture.calls.some(c => c[0] === 'sessionRecovery')];
+  }, ['https://app.test/', true, true, false], undefined, { app: 'a1', url: 'https://app.test/', partition: 'persist:kona', name: 'App' }],
+  ['The window that takes over reports its tabs for recovery right away', () => {
+    library.primary = false;
+    library.openSnapshot({ tabs: [{ url: 'https://second.test' }] });
+    fixture.calls.length = 0;
+    library.promote();
+    return fixture.calls.filter(c => c[0] === 'sessionUpdate').map(c => c[1].tabs.map(t => t.url).join());
+  }, ['https://second.test']],
+  ['Restoring after a crash leaves to the main process a window that was not the main one', async () => {
+    const restore = async (primary) => {
+      restoreBar.data = { windows: [{ primary, set: 'default', tabs: [{ url: 'https://back.test' }], active: 0 }] };
+      await restoreSession();
+      return tabs.filter(t => t.url === 'https://back.test').length;
+    };
+    return [await restore(false), await restore(true), fixture.calls.filter(c => c[0] === 'sessionRestore').length];
+  }, [0, 1, 2]],
+  ['Old background tabs close on their own, and the ones in use stay', async () => {
+    const DAY = 86400000, names = () => tabs.map(t => hostOf(t.url).split('.')[0]).join();
+    settings.memorySaver = false; // works without the memory saver
+    navigate(active(), 'https://active.test');
+    const add = (name, days, props = {}) => {
+      const t = makeTab('https://' + name + '.test');
+      ensureWebview(t);
+      Object.assign(t, { loading: false, lastSeen: Date.now() - days * DAY }, props);
+      return t;
+    };
+    const front = tabs[0];
+    add('audible', 40, { audible: true });
+    add('form', 40).wv.executeJavaScript = async () => true;
+    add('loading', 40, { loading: true });
+    add('always', 40);
+    share.active.set('s', { wcId: add('sharing', 40).wv.getWebContentsId() });
+    settings.keepActive = ['always.test'];
+    const pinned = add('pinned', 40);
+    library.pin(pinned);
+    add('recent', 0.5); add('days', 2); add('weeks', 10); add('months', 40);
+    activate(front.id);
+    front.lastSeen = 1;
+    const left = async (choice) => { settings.autoCloseTabs = choice; await saver.tick(); return names().split(',').filter(n => /recent|days|weeks|months/.test(n)).sort().join(); };
+    const out = [KONA_SETTINGS.DEFAULTS.autoCloseTabs];
+    for (const c of ['never', 'month', 'week']) out.push(await left(c));
+    library.private = 'kona-private-' + '0'.repeat(12);
+    out.push(await left('day'));
+    library.private = null;
+    out.push(await left('day'));
+    return [...out, names().split(',').sort().join()];
+  }, ['never', 'days,months,recent,weeks', 'days,recent,weeks', 'days,recent', 'days,recent', 'recent', 'active,always,audible,form,loading,pinned,recent,sharing']],
+  ['An old tab using the camera or microphone is not closed', async () => {
+    const t = newTab('https://call.test', false);
+    newTab();
+    Object.assign(t, { loading: false, lastSeen: 1 });
+    t.wv.executeJavaScript = async () => false;
+    settings.autoCloseTabs = 'day';
+    const kept = async (keep) => { defaults.tabSuspendInfo = { kb: 1, keep }; await saver.tick(); return tabs.includes(t); };
+    return [await kept('media'), await kept('notifications')];
+  }, [true, false]],
+  ['A tab opened while its form is being checked is not closed', async () => {
+    const t = newTab('https://late.test', false);
+    newTab();
+    Object.assign(t, { loading: false, lastSeen: 1 });
+    t.wv.executeJavaScript = async () => { activate(t.id); return false; };
+    settings.autoCloseTabs = 'day';
+    await saver.tick();
+    return tabs.includes(t);
+  }, true],
+  ['A tab restored with an old age is not suspended before it sits idle here, and a future date is dropped', async () => {
+    defaults.tabSuspendInfo = { kb: 1 };
+    defaults.tabStash = 'stored';
+    library.openSnapshot({ tabs: [{ url: 'https://front.test' }, { url: 'https://old.test', lastSeen: 1 }, { url: 'https://ahead.test', lastSeen: Date.now() + 1e9 }] });
+    const t = tabs[1], ahead = tabs[2].lastSeen;
+    ensureWebview(t);
+    t.loading = false;
+    t.wv.executeJavaScript = async () => false;
+    await saver.tick();
+    const fresh = !!t.wv;
+    t.created = 1;
+    await saver.tick();
+    return [ahead === undefined, fresh, !!t.wv];
+  }, [true, true, false]],
+  ['A tab that has just arrived does not get the age of the window', async () => {
+    settings.autoCloseTabs = 'day';
+    const now = Date.now;
+    Date.now = () => now() + 3 * 86400000; // this window has been open for days
+    const t = makeTab('https://arrived.test');
+    await saver.tick();
+    Date.now = now;
+    return tabs.includes(t);
+  }, true],
+  ['A tab seen for a moment, or just unpinned, stays', async () => {
+    settings.autoCloseTabs = 'day';
+    const front = active();
+    const glanced = newTab('https://glanced.test', false), pinned = newTab('https://pinned.test', false);
+    library.pin(pinned);
+    activate(front.id);
+    glanced.lastSeen = pinned.lastSeen = 1;
+    activate(glanced.id); activate(front.id);
+    library.unpin(pinned);
+    for (const t of [glanced, pinned]) { t.wv.executeJavaScript = async () => false; t.loading = false; }
+    await saver.tick();
+    return [tabs.includes(glanced), tabs.includes(pinned)];
+  }, [true, true]],
+  ['Opening a group or switching profile starts counting its tabs again', async () => {
+    settings.autoCloseTabs = 'day';
+    const old = (n) => ({ url: 'https://' + n + '.test', title: n, lastSeen: 1 });
+    const g = tabSets.createGroup('Work');
+    Object.assign(g, { tabs: [old('a'), old('b'), old('c')], active: 0 });
+    library.switchTo(g.id);
+    for (const t of tabs) t.loading = false;
+    await saver.tick();
+    const group = tabs.map(t => t.title).join();
+    tabSets.data = { current: 'default', default: { tabs: [old('d'), old('e')], active: 0 }, groups: [] };
+    tabSets.save();
+    library.afterProfileSwitch();
+    for (const t of tabs) t.loading = false;
+    await saver.tick();
+    return [group, tabs.map(t => t.title).join()];
+  }, ['a,b,c', 'd,e']],
+  ['The site panel offers to keep a site open when only "Close tabs" is on', async () => {
+    settings.memorySaver = false;
+    navigate(active(), 'https://keep.test');
+    const shown = async (choice) => { settings.autoCloseTabs = choice; toggleSitePop(active(), $('#tabs .active'), true); await new Promise(r => setTimeout(r, 50)); const on = !!$('[data-si="keep"]'); toggleSitePop(null, null, false); return on; };
+    return [await shown('never'), await shown('week')];
+  }, [false, true]],
+  ['A restored tab keeps its age, from the saved session and from recovery', () => {
+    const t = newTab('https://old.test', false);
+    newTab('https://now.test', false);
+    t.lastSeen = 12345;
+    const age = () => tabs.find(x => x.url === 'https://old.test').lastSeen;
+    library.flush();
+    const saved = JSON.parse(localStorage.getItem(profileKey('tabsets'))).default;
+    const reported = fixture.calls.filter(c => c[0] === 'sessionUpdate').at(-1)[1];
+    library.openSnapshot(saved);
+    const session = age();
+    library.openSnapshot(null);
+    openRecoveredTabs(reported);
+    const replaced = age();
+    library.openSnapshot({ tabs: [{ url: 'https://x.test' }] });
+    openRecoveredTabs(reported);
+    return [session, replaced, age()];
+  }, [12345, 12345, 12345]],
   ['Private browsing opens its own window from every entry point and leaves the tabs alone', () => {
     newTab('https://keep.test', false);
     const before = tabs.map(t => t.id).join();
@@ -293,7 +443,7 @@ module.exports = [
     defaults.tabStash = 'stored';
     const t = newTab('https://idle.test', false);
     newTab();
-    t.lastSeen = 1;
+    t.lastSeen = t.created = 1;
     settings.memorySaver = true;
     await saver.tick();
     const note = suspendedNote(t);

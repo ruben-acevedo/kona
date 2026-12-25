@@ -16,7 +16,7 @@ function openRecoveredTabs(snap) {
   const fresh = own.length === 1 && own[0].url === START && !own[0].wv;
   if (fresh) { library.openSnapshot({ tabs: list, active: snap.active || 0 }); return; }
   const first = tabs.length;
-  for (const s of list) makeTab(s.url, { title: s.title });
+  for (const s of list) makeTab(s.url, { title: s.title, lastSeen: s.lastSeen });
   activate(tabs[Math.min(first + (snap.active || 0), tabs.length - 1)].id);
   prewarmTabs();
 }
@@ -28,7 +28,7 @@ async function restoreSession() {
   const [mine] = data.windows;
   // the primary window: a group already came back on its own (it's saved), and with "Restore tabs" the
   // ungrouped tabs too; otherwise they come in here
-  const own = mine && (!mine.partition || mine.partition === PROFILES.currentProfile().partition); // O7: only the profile's own
+  const own = mine?.primary && (!mine.partition || mine.partition === PROFILES.currentProfile().partition); // O7: only the profile's own; sessionRestore reopens any other in its own window
   if (own && mine.set === 'default' && settings.startup !== 'restore') openRecoveredTabs(mine);
   await api?.sessionRestore();
   sfx.play('select');
@@ -56,9 +56,9 @@ $('#ib-close').addEventListener('click', () => {
   closeRestoreBar();
 });
 
-// Startup: only the 1st window asks (the others are reopened by the main process)
+// Startup: only the 1st window asks (the others are reopened by the main process), never an app's: it doesn't keep tabs
 (async () => {
-  if (!library.primary || params.get('role') === 'secondary') return;
+  if (APP_MODE || !library.primary || params.get('role') === 'secondary') return;
   const r = await api?.sessionRecovery?.();
   if (!r?.crashed || !r.windows?.length) return;
   restoreBar.data = r;

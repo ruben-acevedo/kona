@@ -312,7 +312,7 @@ const library = {
   snapshot() {
     const own = tabs.filter((t) => t.url && !t.pinned);
     return {
-      tabs: own.map((t) => ({ url: t.url, title: t.title })),
+      tabs: own.map((t) => ({ url: t.url, title: t.title, lastSeen: t.lastSeen })),
       active: Math.max(0, own.indexOf(active())),
     };
   },
@@ -352,6 +352,7 @@ const library = {
     if (!t.pinned) return;
     pinnedTabs.list = pinnedTabs.list.filter((p) => p.id !== t.pinId);
     t.pinned = false;
+    t.lastSeen = Date.now(); // just handled: "Close tabs" doesn't take it right away
     t.pinId = null;
     placeTab(t, 0); // the first after the pinned ones
     this.savePinned();
@@ -371,9 +372,9 @@ const library = {
     clearTimeout(this.pinTimer);
     this.pinTimer = setTimeout(() => pinnedTabs.save(), 800);
   },
-  /** Saves the current set's tabs (only the primary window keeps the session; never a private one). */
+  /** Saves the current set's tabs (only the primary window keeps the session; never a private one or an app's). */
   saveCurrent() {
-    if (this.private || !this.primary || !tabs.length) return;
+    if (APP_MODE || this.private || !this.primary || !tabs.length) return;
     const snap = this.snapshot();
     const cur = tabSets.data.current;
     if (cur === 'default') tabSets.data.default = snap;
@@ -389,7 +390,7 @@ const library = {
   reportSession() {
     if (APP_MODE) return; // the app window isn't part of session recovery
     const own = this.private ? [] : tabs.filter((t) => !t.pinned && t.url && t.url !== START && !/^(data|about|view-source):/i.test(t.url));
-    api?.sessionUpdate?.({ set: this.currentKey(), tabs: own.map((t) => ({ url: t.url, title: t.title })), active: Math.max(0, own.indexOf(active())) });
+    api?.sessionUpdate?.({ set: this.currentKey(), tabs: own.map((t) => ({ url: t.url, title: t.title, lastSeen: t.lastSeen })), active: Math.max(0, own.indexOf(active())) });
   },
 
   /** Closes the set's tabs (pinned ones stay) and opens the saved ones. */
@@ -398,7 +399,7 @@ const library = {
     this.syncPinned(false);
     const np = this.pinnedCount();
     const list = snap?.tabs?.length ? snap.tabs : [{ url: START }];
-    for (const s of list) makeTab(LEGACY_URLS[s.url] || s.url, { title: LEGACY_URLS[s.url] ? '' : s.title });
+    for (const s of list) makeTab(LEGACY_URLS[s.url] || s.url, { title: LEGACY_URLS[s.url] ? '' : s.title, lastSeen: s.lastSeen });
     activate(tabs[Math.min(np + (snap?.active || 0), tabs.length - 1)].id);
     prewarmTabs();
   },
@@ -410,6 +411,7 @@ const library = {
     tabSets.data.current = target;
     tabSets.save();
     this.openSnapshot(tabSets.snapshotOf(target));
+    for (const t of tabs) t.lastSeen = Date.now(); // the time the group was not open doesn't count for "Close tabs"
     this.changed('sets');
   },
 
@@ -450,10 +452,11 @@ const library = {
     tabSets.load();
     const stashed = tabSets.data.current !== 'default' ? tabSets.data.default.tabs : [];
     tabSets.data.current = 'default';
-    for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title });
+    for (const s of stashed) makeTab(LEGACY_URLS[s.url] || s.url, { title: s.title }); // counted from now, as in switchTo
     if (stashed.length) { render(); prewarmTabs(); }
     tabSets.save();
     this.saveCurrent();
+    this.reportSession(); // now as the primary: a crash before the next tab change must not restore it as a second window
     this.changed('sets');
   },
 
@@ -485,6 +488,7 @@ const library = {
     this.loadProfileData();
     const snap = tabSets.snapshotOf(tabSets.data.current);
     this.openSnapshot(snap);
+    for (const t of tabs) t.lastSeen = Date.now(); // as in switchTo
     this.changed('profile');
   },
 };

@@ -15,7 +15,7 @@ app.on('window-all-closed', () => {});
 
 async function run() {
   await app.whenReady();
-  for (const [i, [name, scenario, expected, preload]] of cases.entries()) {
+  for (const [i, [name, scenario, expected, preload, query]] of cases.entries()) {
     const view = new WebContentsView({ webPreferences: { partition: 'case-' + i, sandbox: true, webviewTag: false, backgroundThrottling: false } });
     const wc = view.webContents;
     const origin = 'https://fixture.test/';
@@ -38,7 +38,7 @@ async function run() {
         await send('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
       }
       if (preload) await wc.loadURL(origin);
-      else await wc.loadFile(path.join(renderer, 'index.html'));
+      else await wc.loadFile(path.join(renderer, 'index.html'), { query });
       const {result, exceptionDetails} = await send('Runtime.evaluate', {
         expression: '(' + scenario.toString() + ')()', awaitPromise: true, returnByValue: true,
       });

@@ -3,7 +3,8 @@
 // Each window reports its tabs all the time; they are kept in session-recovery.json. A
 // marker (session.lock) exists while Kona is open and goes away on a proper close: if it's still
 // there at startup, Kona closed the wrong way (crash, power loss, Windows
-// shutting down) and the UI offers "Restore tabs" (or restores directly, with "Restore tabs" on).
+// shutting down), then or before a run with only an installed app, which can't offer the tabs
+// and leaves the marker. The UI offers "Restore tabs" (or restores directly, with "Restore tabs" on).
 // Also: a tab whose page crashed or stopped responding, and the UI of a window that crashed
 // (reloads on its own, with its tabs).
 const { app } = require('electron');
@@ -17,7 +18,8 @@ const dataFile = () => path.join(app.getPath('userData'), 'session-recovery.json
 
 let crashed = false; // last time it didn't close properly
 let recovered = null; // { windows: [...] } from last time (only if it crashed)
-const live = new Map(); // window id → { primary, set, tabs: [{ url, title }], active }
+let asked = false; // a browser window got to offer them
+const live = new Map(); // window id → { primary, set, tabs: [{ url, title, lastSeen }], active }
 let order = []; // ids in opening order
 
 /** At startup (before the 1st window): reads the marker and what was open. */
@@ -34,6 +36,7 @@ function startSession() {
 
 /** Closed properly: without the marker, the next startup is normal. */
 function endSession() {
+  if (recovered && !asked) return; // only an installed app was open: the next startup still offers the tabs
   try { fs.rmSync(lockFile(), { force: true }); } catch { /* already gone */ }
 }
 
@@ -51,7 +54,7 @@ const save = debounced(() => {
 const cleanTabs = (list) => (Array.isArray(list) ? list : [])
   .filter((x) => x && typeof x.url === 'string' && /^(https?|file|kona):/i.test(x.url) && x.url.length < 4000)
   .slice(0, 300)
-  .map((x) => ({ url: x.url, title: typeof x.title === 'string' ? x.title.slice(0, 300) : '' }));
+  .map((x) => ({ url: x.url, title: typeof x.title === 'string' ? x.title.slice(0, 300) : '', lastSeen: x.lastSeen > 0 && x.lastSeen <= Date.now() ? Number(x.lastSeen) : undefined }));
 
 /**
  * opts: { windowOf(webContents) → BrowserWindow, isPrimary(win), partitionOf(win), createWindow({ restoreTabs, partition }) }.
@@ -81,7 +84,7 @@ function registerSession(opts) {
     const i = list.findIndex((x) => x.primary && (!x.partition || x.partition === p));
     return i > 0 ? [list[i], ...list.filter((_, j) => j !== i)] : list;
   };
-  handleUi('session:recovery', (e) => (crashed && recovered ? { crashed: true, windows: mineFirst(e) } : { crashed }));
+  handleUi('session:recovery', (e) => { asked = true; return crashed && recovered ? { crashed: true, windows: mineFirst(e) } : { crashed }; });
   // "Restore tabs": the other windows from last time reopen, each in its profile; the primary
   // takes the 1st of the list. Another profile's primary reopens its saved tabs on its own.
   handleUi('session:restore', (e) => {
