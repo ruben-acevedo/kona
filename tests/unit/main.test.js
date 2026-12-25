@@ -220,7 +220,7 @@ test('Extra windows list each other\'s tabs and focus a requested tab', async ()
   assert.deepEqual(await call('win:others'),[{id:2,title:'Second'}]);
   assert.deepEqual(await call('win:tabs'),[{winId:2,id:4,url:'https://two.test/',title:'Two'}]);
   await call('win:new-private'); // neither listed nor told about the others
-  windows[2].webContents.executeJavaScript = second.webContents.executeJavaScript;
+  windows[2].webContents.executeJavaScript = second.webContents.executeJavaScript; // it has tabs that could leak
   assert.deepEqual((await call('win:others')).map(w => w.id),[2]);
   assert.deepEqual((await call('win:tabs')).map(t => t.winId),[2]);
   assert.deepEqual(await ipc.call('win:tabs',{sender:windows[2].webContents}),[]);

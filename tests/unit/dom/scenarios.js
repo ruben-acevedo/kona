@@ -59,7 +59,7 @@ module.exports = [
     const snap = fixture.calls.filter(c => c[0] === 'sessionUpdate').at(-1)[1];
     return [ungrouped, back, snap.tabs.length, localStorage.getItem(profileKey('tabsets')).includes('private.test')];
   }, ['kona://start', 'https://work.test', 0, false]],
-  ['A second window lists its own tabs while the main one is in a group, picking them reloads nothing and the saved session stays the main one\'s', () => {
+  ['A second window lists its own tabs, reloads nothing when they are picked and leaves the saved session alone', () => {
     library.switchTo(tabSets.createGroup('Work').id);
     library.primary = false; // as the window opened with Ctrl+N finds it
     const saved = localStorage.getItem(profileKey('tabsets'));
@@ -71,6 +71,19 @@ module.exports = [
     library.flush();
     return [row.classList.contains('active'), row.textContent.includes('2 Tabs'), $$('#sb-sets .sb-tab[data-tab]').length, tabs.map(t => t.id).join() === before, localStorage.getItem(profileKey('tabsets')) === saved];
   }, [true, true, 2, true, true]],
+  ['The window that takes over from a main one in a group gets its ungrouped tabs and leaves the group as it was', () => {
+    const group = tabSets.createGroup('Work');
+    navigate(active(), 'https://loose.test');
+    library.switchTo(group.id);
+    navigate(active(), 'https://work.test');
+    library.saveCurrent();
+    library.primary = false; // from here on, the second window
+    library.openSnapshot({ tabs: [{ url: 'https://second.test' }] });
+    library.promote();
+    const saved = JSON.parse(localStorage.getItem(profileKey('tabsets')));
+    const urls = (set) => set.tabs.map(t => t.url).join();
+    return [library.primary, library.currentKey(), active().url, saved.current, urls(saved.default), urls(saved.groups[0])];
+  }, [true, 'default', 'https://second.test', 'default', 'https://second.test,https://loose.test', 'https://work.test']],
   ['Private browsing opens its own window from every entry point and leaves the tabs alone', () => {
     newTab('https://keep.test', false);
     const before = tabs.map(t => t.id).join();
