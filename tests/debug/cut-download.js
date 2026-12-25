@@ -10,6 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const body = Buffer.from(Array.from({ length: 200000 }, (_, i) => i % 251));
 let healthy = false; let asked = [];
 const server = http.createServer((req, res) => {
+  if (req.url === '/page') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>page</title>'); return; }
   const from = Number(/bytes=(\d+)/.exec(req.headers.range || '')?.[1] || 0);
   asked.push(from);
   if (!healthy && req.url.startsWith('/error')) { res.writeHead(500, { 'Content-Type': 'application/octet-stream' }); res.end('no'); return; }
@@ -34,7 +35,7 @@ app.whenReady().then(async () => {
   await js(`Object.assign(settings, { sounds: false, downloadDir: ${JSON.stringify(FILES)} }); saveSettings(); navigate(active(), '${base}/page'); 0`);
   await until('!!active().wv');
   await sleep(1500);
-  await js(`downloadsList.clear(); openSidebarView('downloads'); 0`); // the address above also counts as one
+  await js(`openSidebarView('downloads'); 0`);
   const row = () => js(`document.querySelector('#sb-list .dl-row')?.innerText.replace(/\\s+/g, ' ')`);
   const press = (act) => until(`(() => { if (!sidebarOpen()) openSidebarView('downloads'); const b = document.querySelector('#sb-list .failed [data-dl-act="${act}"]'); b?.click(); return !!b; })()`);
   const file = (n) => path.join(FILES, n);
