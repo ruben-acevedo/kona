@@ -31,7 +31,9 @@ function createForget({ siteOf, partitionOf, forgets, clear, keep = KEEP }) {
     timers.delete(k);
     const origins = new Set(used.get(k));
     used.delete(k);
-    for (const scheme of ['https', 'http']) for (const host of [site, `www.${site}`]) origins.add(`${scheme}://${host}`);
+    // www of a suffix (sp.gov.br) is another site
+    const hosts = [site, `www.${site}`].filter((h) => siteOf(`https://${h}`) === site);
+    for (const scheme of ['https', 'http']) for (const host of hosts) origins.add(`${scheme}://${host}`);
     return Promise.resolve(clear(partition, [...origins])).catch(() => { /* the profile is gone */ });
   }
 

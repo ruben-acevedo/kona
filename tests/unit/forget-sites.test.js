@@ -51,6 +51,16 @@ test('Coming back within the 30 s keeps the data; other sites and other profiles
   assert.deepEqual(t.elapse(), []);
 });
 
+test('Forgetting a suffix that is itself a site leaves its www site alone', () => {
+  const cleared = [];
+  const { createForget } = load('main/security/forget-sites.js', {}, { setTimeout: (fn) => fn(), clearTimeout() {}, URL });
+  const f = createForget({ siteOf: (u) => (u ? new URL(u).hostname : ''), partitionOf: () => 'persist:kona', // each host is a site
+    forgets: () => true, clear: async (_p, origins) => { cleared.push(...origins); } });
+  const wc = Object.assign(new EventEmitter(), { id: 1 }); f.track(wc);
+  wc.emit('did-navigate', {}, 'https://sp.gov.br/'); wc.emit('destroyed');
+  assert.deepEqual(cleared.sort(), ['http://sp.gov.br', 'https://sp.gov.br']);
+});
+
 test('On quit, the sites to forget go at once: those waiting and those still open', async () => {
   const t = setup();
   assert.equal(t.f.flush(), null); // nothing to do: quitting isn't held

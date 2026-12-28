@@ -13,7 +13,8 @@ function load(file, doubles = {}, globals = {}) {
   const module = { exports: {} };
   const resolve = (id) => {
     if (Object.hasOwn(doubles, id)) return doubles[id];
-    if (['path', 'url', 'crypto'].includes(id)) return require(id);
+    // tldts-experimental is pure too: the public suffix list, no I/O
+    if (['path', 'url', 'crypto', 'tldts-experimental'].includes(id)) return require(id);
     // shared pure data (renderer/settings-schema.js) loads as is
     if (id.endsWith('renderer/settings-schema.js')) return require(path.join(path.dirname(filename), id));
     // the shared data store runs for real, on the same doubles (fs, electron) as the module under test
