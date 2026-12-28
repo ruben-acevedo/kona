@@ -33,7 +33,7 @@ function run(pass) {
     KONA_TEST_UPDATE_BASELINE: args.includes('--update-baseline') ? '1' : '0',
     KONA_TEST_ONLY: ONLY,
   });
-  spawnSync(electron, [path.join(ROOT, 'tests', 'harness.js'), ...flags], { stdio: ['ignore', 'inherit', 'ignore'], env, cwd: ROOT });
+  spawnSync(electron, ['--mute-audio', path.join(ROOT, 'tests', 'harness.js'), ...flags], { stdio: ['ignore', 'inherit', 'ignore'], env, cwd: ROOT });
   const file = path.join(OUT, `results-${pass}.json`);
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { pass, results: [{ pass, suite: 'harness', name: 'the pass produced no results', status: 'FAIL', detail: '' }] };
 }
