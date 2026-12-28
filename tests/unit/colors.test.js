@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { colorFormats } = require('../../renderer/colors');
+const { colorFormats, textContrast } = require('../../renderer/colors');
 
 // expected values: CSS Color 4 examples and what Chrome DevTools shows for the same HEX
 test('A screen color in the four formats, in CSS syntax', () => {
@@ -17,4 +17,47 @@ test('Grays have no hue nor chroma, and a hue never rounds up to 360', () => {
   assert.deepEqual(Object.values(colorFormats([0, 0, 0])), ['#000000', 'rgb(0, 0, 0)', 'hsl(0, 0%, 0%)', 'oklch(0% 0 0)']);
   for (let g = 0; g < 256; g++) assert.match(colorFormats([g, g, g]).OKLCH, / 0 0\)$/);
   assert.equal(colorFormats([255, 0, 0.01]).HSL, 'hsl(0, 100%, 50%)');
+});
+
+// ratios and levels: WebAIM's contrast checker for the same pairs
+const flat = (...rgb) => Uint8Array.from(Array(50).fill(rgb).flat());
+test('Contrast in a number and a word, with the smaller limits of large text', () => {
+  const of = (text, back, large = false) => { const c = textContrast(() => text, flat(...back), large); return [c.ratio, c.level]; };
+  assert.deepEqual(of([0, 0, 0], [255, 255, 255]), [21, 'Excellent']);
+  assert.deepEqual(of([118, 118, 118], [255, 255, 255]), [4.54, 'Good']); // #767676, the lightest gray that passes
+  assert.deepEqual(of([119, 119, 119], [255, 255, 255]), [4.47, 'Low']); // never rounded up to the limit
+  assert.deepEqual(of([119, 119, 119], [255, 255, 255], true), [4.47, 'Good']);
+  assert.deepEqual(of([118, 118, 118], [255, 255, 255], true), [4.54, 'Excellent']);
+  assert.deepEqual(of([153, 153, 153], [255, 255, 255], true), [2.84, 'Low']);
+  assert.deepEqual(of([255, 255, 255], [0, 0, 255]), [8.59, 'Excellent']);
+});
+
+test('The background is its most common color; where it varies, the worst part counts', () => {
+  const noisy = Uint8Array.from([...flat(255, 255, 255), 0, 0, 0]); // one stray pixel in 51
+  const plain = textContrast(() => [0, 0, 0], noisy, false);
+  assert.deepEqual([plain.back, plain.varies, plain.ratio], [[255, 255, 255], false, 21]);
+  const halves = Uint8Array.from([...flat(255, 255, 255), ...flat(255, 255, 255), ...flat(0, 0, 0)]);
+  const both = textContrast(() => [119, 119, 119], halves, false);
+  assert.deepEqual([both.back, both.varies, both.ratio, both.level], [[255, 255, 255], true, 4.47, 'Low']);
+  assert.deepEqual(textContrast(() => [255, 255, 255], halves, false).try, [118, 118, 118]); // passes on both
+  const hidden = textContrast(() => [255, 255, 255], Uint8Array.from([...halves, ...flat(119, 119, 119)]), false);
+  assert.deepEqual([hidden.ratio, hidden.level, hidden.try], [1, 'Low', null]); // nothing passes on white, black and gray
+  // see-through text is a different color on each part
+  const half = textContrast((back) => back.map((v) => Math.round(v / 2)), flat(255, 255, 255), false);
+  assert.deepEqual([half.text, half.ratio], [[128, 128, 128], 3.94]);
+});
+
+test('The suggestion keeps the hue, changes the lightness as little as it can, and passes when measured again', () => {
+  const near = (text, back, large = false) => textContrast(() => text, flat(...back), large).try;
+  assert.deepEqual(near([119, 119, 119], [255, 255, 255]), [118, 118, 118]);
+  assert.equal(near([118, 118, 118], [255, 255, 255]), null); // only when Low
+  for (const [text, back, large] of [[[255, 136, 0], [255, 255, 255]], [[90, 60, 200], [20, 20, 30]], [[200, 30, 30], [120, 0, 0]], [[255, 136, 0], [255, 255, 255], true], [[128, 128, 128], [119, 119, 119]]]) {
+    const got = near(text, back, large), again = textContrast(() => got, flat(...back), !!large), hue = (c) => +colorFormats(c).HSL.match(/[\d.]+/)[0];
+    assert.notEqual(again.level, 'Low');
+    assert.ok(again.ratio < (large ? 3 : 4.5) * 1.05, `${got} is further than needed: ${again.ratio}`);
+    assert.ok(Math.abs(hue(got) - hue(text)) <= 1.5, `${text} → ${got}`);
+  }
+  const shades = Uint8Array.from([...flat(255, 255, 255), ...flat(255, 255, 255), ...flat(200, 200, 200)]);
+  const worst = textContrast(() => [150, 150, 150], shades, false);
+  assert.ok(worst.varies && textContrast(() => worst.try, flat(200, 200, 200), false).level === 'Good');
 });

@@ -1230,6 +1230,31 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .cc-head .cc-copy { width: auto; flex: 1; margin: 0; font-size: 18px; font-weight: 700; }
 .cc-name { width: 46px; flex: none; font-size: 11px; color: var(--text-2); }
 .cc-value { overflow-wrap: anywhere; }
+.cc-aim { display: grid; place-items: center; width: 30px; height: 30px; flex: none; margin-left: auto; border-radius: 8px; color: var(--text-2); }
+.cc-aim:hover { background: var(--accent-fill); color: #fff; }
+.cc-aim .ic { width: 18px; height: 18px; }
+/* with text selected: its color and the background's, then their contrast */
+.cc-pair { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.cc-side { display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 9px; color: var(--text-2); }
+.cc-side:hover { color: var(--text); }
+.cc-side[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); color: var(--text); font-weight: 600; }
+.cc-side .cc-swatch { width: 24px; height: 24px; border-radius: 6px; }
+.cc-formats .cc-head { margin: 0; }
+.cc-formats .cc-head .cc-copy { margin: 0 -6px; }
+.cc-contrast { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--stroke); font-variant-numeric: tabular-nums; }
+.cc-contrast b { font-size: 14px; }
+.cc-contrast .cc-name, .cc-try .cc-name { width: auto; min-width: 58px; }
+.cc-note { color: var(--text-2); }
+.cc-try { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.cc-try .cc-swatch { width: 18px; height: 18px; border-radius: 5px; }
+.cc-try .cc-copy { width: auto; margin: 0; }
+#ctx-menu.away, #ctx-dict.away, #ctx-dict.away * { visibility: hidden !important; transition: none !important; } /* while the loupe is open */
+/* the loupe (loupe.js): the still page, the lens and its HEX */
+#loupe { position: fixed; z-index: 200; cursor: none; outline: none; user-select: none; }
+#loupe[hidden] { display: none; }
+#loupe > * { position: absolute; left: 0; top: 0; }
+.lp-lens { border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(0, 0, 0, .35), var(--shadow-lg); image-rendering: pixelated; pointer-events: none; }
+.lp-hex { padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: 0 0 0 0.5px var(--stroke), var(--shadow-lg); pointer-events: none; }
 #ctx-dict :focus-visible { outline-offset: -2px; } /* the view cuts what goes past its edge */
 .cf-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
 
@@ -1751,6 +1776,9 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
   :focus-visible { outline-color: Highlight; }
   #ctx-dict .cd-tab[aria-selected="true"]:focus-visible { outline-color: HighlightText; outline-offset: -4px; } /* inside the tab, or it would blend with what is around */
   .cc-swatch { border: 1px solid CanvasText; }
+  .cc-side[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  #ctx-dict .cc-side:focus-visible { outline: 3px dashed Highlight; outline-offset: -3px; }
+  .lp-hex { border: 1px solid CanvasText; }
   .scrim { background: transparent; }
 }
 

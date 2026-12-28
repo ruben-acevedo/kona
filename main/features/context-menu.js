@@ -7,7 +7,7 @@ const { onUi, handleUi } = require('../ipc');
 const { tl } = require('../i18n');
 const { contextItems } = require('./extensions');
 const { fontAt } = require('./font-info');
-const { colorAt } = require('./color-info');
+const { colorAt, stillOf } = require('./color-info');
 
 let askNext = () => {};
 const clicked = new WeakMap(); // page → its last right click: the frame (page or iframe), and whether on selected text
@@ -111,6 +111,7 @@ function registerContextMenu(opts) {
         return fontAt(wc, clicked.get(wc)?.frame, x / zoom, y / zoom);
       }
       case 'color': return colorAt(wc, clicked.get(wc) || {}, x, y);
+      case 'still': return stillOf(wc, clicked.get(wc) || {});
       default: return false;
     }
     return true;

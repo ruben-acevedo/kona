@@ -1,5 +1,5 @@
-// "Identify font" (right click on selected text): which font Chromium really drew at a point of a page, through the
-// DevTools protocol (webContents.debugger). Connects, reads and always disconnects; works next to an open DevTools.
+// The selected text at a right click: which font Chromium really drew it with ("Identify font"), and what its contrast
+// is measured from ("Identify color", color-info.js). Through the DevTools protocol (webContents.debugger). Connects, reads and always disconnects; works next to an open DevTools.
 
 const WAIT = 3000; // a busy page, or one stopped at a breakpoint, never answers
 
@@ -60,6 +60,41 @@ const STYLE = String.raw`function () {
   return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0] };
 }`;
 
+// What the contrast needs: the color, how see-through its boxes make it, its size and where its selected part is, in the
+// frame's pixels. {} when the point isn't on it; null when no single color draws it, or what the site paints changes it.
+const INK = String.raw`function (x, y) {
+  const el = this.assignedSlot || this.parentElement || this.parentNode.host, st = getComputedStyle(el), roots = [];
+  for (let r = this.getRootNode(); r.host; r = r.host.getRootNode()) roots.push(r);
+  const s = getSelection()?.getComposedRanges({ shadowRoots: roots })[0], part = document.createRange();
+  if (!s) return null;
+  part.selectNodeContents(this);
+  if (s.startContainer === this) part.setStart(this, s.startOffset);
+  if (s.endContainer === this) part.setEnd(this, s.endOffset);
+  let lines = [...part.getClientRects()].filter((r) => r.width && r.height).slice(0, 200);
+  if (!lines.some((r) => x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2)) return {};
+  const color = el instanceof SVGElement ? st.fill : st.webkitTextFillColor;
+  const alpha = color.startsWith('rgba(') || color.includes('/') ? parseFloat(color.match(/[\d.]+(?=\)$)/)) : 1;
+  let opacity = el instanceof SVGElement ? +st.fillOpacity : 1, painted = false, clipped = false;
+  let box = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  for (let e = el; e; e = e.assignedSlot || e.parentElement || e.getRootNode().host) {
+    const c = getComputedStyle(e);
+    if (c.webkitBackgroundClip.includes('text')) clipped = true;
+    else if (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$/.test(c.backgroundColor)) painted = true;
+    opacity *= c.opacity;
+    // a box with a background of its own, faded with its text: what is behind both can't be told
+    if (c.filter !== 'none' || c.mixBlendMode !== 'normal' || c.maskImage !== 'none' || (c.opacity < 1 && painted)) return null;
+    if (c.overflow !== 'visible' && e !== document.documentElement && e !== document.body && c.display !== 'inline') {
+      const b = e.getBoundingClientRect();
+      box = { left: Math.max(box.left, b.left), top: Math.max(box.top, b.top), right: Math.min(box.right, b.right), bottom: Math.min(box.bottom, b.bottom) };
+    }
+  }
+  if (!/^(rgb|color|lab|lch|okl)/.test(color) || !alpha || !opacity || (clipped && alpha < 1)) return null;
+  // the height of the letters, without the room above and below them, that may be outside of a tight box; in view and not covered
+  lines = lines.map((r) => ({ left: Math.max(box.left, r.left), right: Math.min(box.right, r.right), top: Math.max(box.top, r.top + r.height * .15), bottom: Math.min(box.bottom, r.bottom - r.height * .15) })).filter((r) => r.right > r.left && r.bottom > r.top);
+  const clear = lines.filter((r) => { const top = this.getRootNode().elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return top && (top.contains(el) || el.contains(top)); });
+  return { color, opacity, shadow: st.textShadow !== 'none', size: parseFloat(st.fontSize), weight: +st.fontWeight, lines: (clear.length ? clear : lines).map((r) => [r.left, r.top, r.right, r.bottom]) };
+}`;
+
 /** A name made by the site: no control or text-direction characters, and not endless. */
 const clean = (s) => [...String(s || '').replace(/\p{Z}|\s/gu, ' ').replace(/\p{C}/gu, '').replace(/ +/g, ' ').trim()].slice(0, 100).join('');
 
@@ -69,25 +104,33 @@ function into([ax, ay, bx, by, , , dx, dy], [w, h], [x, y]) { // shortcut: no pe
   return [(px * vy - py * vx) / area * w, (ux * py - uy * px) / area * h];
 }
 
-/** The font at a point of the page (CSS pixels), in the frame clicked there: goes down through the iframes to its depth. */
-async function query(command, join, clicked, x, y) {
+/** A box of a frame, in the pixels of the session's view where the frame is drawn as that quad. */
+function outOf([ax, ay, bx, by, , , dx, dy], [w, h], [left, top, right, bottom]) {
+  const xs = [], ys = [];
+  for (const px of [left / w, right / w]) for (const py of [top / h, bottom / h]) { xs.push(ax + px * (bx - ax) + py * (dx - ax)); ys.push(ay + px * (by - ay) + py * (dy - ay)); }
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** What `answer` tells of the selected text at a point of the page (CSS pixels), in the frame clicked there: goes down through the iframes to its depth. */
+async function query(command, join, clicked, x, y, answer) {
   let depth = 0;
   for (let f = clicked; f.parent; f = f.parent) depth++;
   const { frameTree } = await command('Page.getFrameTree');
-  let frameId = frameTree.frame.id, session, own, quad;
+  let frameId = frameTree.frame.id, session, own, quad, views = []; // views: the frames whose own view holds the session's, from the inside out
   let at = [x, y]; // in the session's view: the page, or the last iframe that runs in a process of its own
   const send = (method, params) => command(method, params, session);
   for (let level = 0; ; level++) {
     if (own) session = own;
     const { executionContextId: contextId } = await send('Page.createIsolatedWorld', { frameId });
     const run = async (expression, returnByValue = false) => (await send('Runtime.evaluate', { expression, contextId, returnByValue })).result;
-    const point = quad ? into(quad, (await run('[innerWidth, innerHeight]', true)).value, at) : at;
-    if (own) at = point;
+    const size = quad && (await run('[innerWidth, innerHeight]', true)).value, point = quad ? into(quad, size, at) : at;
+    const around = quad ? [[quad, size], ...views] : [];
+    if (own) { at = point; views = around; }
     // an about: frame may have been written by the page, and then it carries the page's address
     const url = level < depth ? null : !level || clicked.url.startsWith('about:') ? '' : clicked.url;
     const { objectId } = await run(`(${PICK})(${point.join(', ')}, ${JSON.stringify(url)})`);
     if (!objectId) return null;
-    if (level === depth) return fontOf(send, objectId);
+    if (level === depth) return answer(send, objectId, point, (box) => around.reduce((b, [q, s]) => outOf(q, s, b), box));
     ({ node: { frameId } } = await send('DOM.describeNode', { objectId }));
     quad = (await send('DOM.getBoxModel', { objectId })).model.content;
     own = await join(frameId);
@@ -112,7 +155,13 @@ async function fontOf(send, objectId) {
   return name ? { name, weight: style.weight, size: style.size } : null;
 }
 
-async function read(wc, clicked, x, y) {
+/** The color and the place of a text node, in the page's pixels (INK). */
+async function inkOf(send, objectId, [x, y], outward) {
+  const { result: { value } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: INK, arguments: [{ value: x }, { value: y }], returnByValue: true });
+  return value?.lines ? { ...value, lines: value.lines.map(outward) } : value || null;
+}
+
+async function read(wc, clicked, x, y, answer) {
   const joined = [];
   let dbg, ours = false, timer;
   try {
@@ -128,7 +177,7 @@ async function read(wc, clicked, x, y) {
       return sessionId;
     };
     return await Promise.race([
-      query(command, join, clicked, x, y),
+      query(command, join, clicked, x, y, answer),
       new Promise((done) => { timer = setTimeout(done, WAIT, null); }),
     ]);
   } catch { return null; } finally {
@@ -140,11 +189,14 @@ async function read(wc, clicked, x, y) {
 }
 
 const reading = new WeakMap(); // page → its last reading: the next waits, or the first to end would disconnect both
-/** { name, weight, size } of the selected text at a point of the page (CSS pixels), in the frame clicked there, or null. */
-function fontAt(wc, clicked, x, y) {
-  const next = Promise.resolve(reading.get(wc)).then(() => read(wc, clicked, x, y));
+const inTurn = (answer) => (wc, clicked, x, y) => {
+  const next = Promise.resolve(reading.get(wc)).then(() => read(wc, clicked, x, y, answer));
   reading.set(wc, next);
   return next;
-}
+};
+/** { name, weight, size } of the selected text at a point of the page (CSS pixels), in the frame clicked there, or null. */
+const fontAt = inTurn(fontOf);
+/** { color, opacity, shadow, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
+const inkAt = inTurn(inkOf);
 
-module.exports = { fontAt };
+module.exports = { fontAt, inkAt };

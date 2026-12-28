@@ -12,7 +12,8 @@ const menuEl = $('#ctx-menu');
    a plain selection): their meaning (Wiktionary) or, for a name, the Wikipedia summary. Nothing shows when nothing is
    found; off with the address bar's answers (and in private windows).
    The others come when asked for: the font ("Identify font") and the color ("Identify color"). With more than one there
-   are tabs, and ←/→ switch. Tab goes from the menu into the card and around. */
+   are tabs, and ←/→ switch. Tab goes from the menu into the card and around. A color chosen with the loupe
+   (loupe.js) shows in the card alone, next to its point: the menu was about another one. */
 const PAGES = { def: 'Definition', font: 'Font', color: 'Color' };
 const dictEl = document.createElement('div');
 dictEl.id = 'ctx-dict';
@@ -26,8 +27,8 @@ const byPage = (prefix) => Object.fromEntries(Object.keys(PAGES).map((p) => [p, 
 const pageEls = byPage('#cd-'), tabEls = byPage('#cd-tab-'), viewEl = $('.cd-view', dictEl), tabsEl = $('.cd-tabs', dictEl);
 // turn: changes when the menu closes, so late answers are dropped. page: the one chosen. side: where the card is.
 // pages: those that apply to the click, in the tabs' order. read(page): asks for the font or the color; asked: the
-// questions already made, once per menu. clickY: the clicked line
-const dict = { cache: new Map(), turn: 0, page: 'def', pages: [], side: '', read: null, asked: {}, clickY: 0 };
+// questions already made, once per menu. view: where the page is in the window; click: the point clicked, or chosen with the loupe
+const dict = { cache: new Map(), turn: 0, page: 'def', pages: [], side: '', read: null, asked: {}, view: null, click: null };
 const lookable = (q) => q.length >= 2 && q.length <= 40 && q.split(' ').length <= 3 && /^\p{L}[\p{L}\p{M}'’\- ]*$/u.test(q);
 /** The meaning; a name ("Mauna Kea": capitalised or a phrase) shows its Wikipedia summary when there is one. */
 function dictLookup(q, pageLang) {
@@ -56,10 +57,10 @@ function dictHtml(c) {
     <p class="cd-extract">${escapeHtml(c.extract || '')}</p>
     <div class="cd-foot"><span>Wikipedia</span><button class="cd-more" data-url="${escapeHtml(c.url)}">${escapeHtml(tl('Open article'))}</button></div>`;
 }
-/** An empty card for the menu that just opened. */
-function newCard(pages, read, clickY) {
+/** An empty card, for the menu that just opened or a point chosen with the loupe. */
+function newCard(pages, read, view, click) {
   hideDict();
-  Object.assign(dict, { page: 'def', pages, side: '', read, asked: {}, clickY });
+  Object.assign(dict, { page: 'def', pages, side: '', read, asked: {}, view, click });
   for (const p in PAGES) { pageEls[p].innerHTML = ''; tabEls[p].textContent = tl(PAGES[p]); }
 }
 async function showDict(q, pageLang = '') {
@@ -92,14 +93,16 @@ function drawCard(stay = false) {
 /** Above the clicked line (never over the word) and the menu, else below the menu. Where it fits in neither, it stays
     away (false), or opens beside the menu when the person asked for it. There's room for the tallest page read so far, so switching moves nothing. */
 function placeCard(stay) {
-  const top = menuEl.offsetTop, bottom = top + menuEl.offsetHeight, start = menuEl.offsetLeft, end = start + menuEl.offsetWidth; // not the rectangle: the menu may still be growing
-  const w = Math.max(menuEl.offsetWidth, 300);
+  const alone = !menuEl.classList.contains('show'), { x, y } = dict.click;
+  const [top, bottom, start, end] = alone ? [y, y + 12, x, x + 6]
+    : [menuEl.offsetTop, menuEl.offsetTop + menuEl.offsetHeight, menuEl.offsetLeft, menuEl.offsetLeft + menuEl.offsetWidth]; // not the rectangle: the menu may still be growing
+  const w = Math.max(end - start, 300);
   const height = (el) => el.getBoundingClientRect().height;
   let rest, tall; // the card's height without the page, and with the tallest one
   const measure = (width) => { dictEl.style.width = `${width}px`; rest = height(dictEl) - height(viewEl); tall = rest + Math.max(...Object.values(pageEls).map(height)); };
   dictEl.style.removeProperty('--room');
   measure(w);
-  const up = Math.min(top, dict.clickY - 18) - 6, down = bottom + 6;
+  const up = Math.min(top, y - 18) - 6, down = bottom + 6;
   const room = { above: up - 8, below: innerHeight - 8 - down, beside: innerHeight - 16 };
   if (!stay || !dict.side) dict.side = [dict.side, 'above', 'below'].find((s) => s && room[s] >= tall) || (dict.page === 'def' ? '' : 'beside');
   if (!dict.side) return false;
@@ -127,12 +130,66 @@ function fontHtml(f) {
   const cols = [[tl('Font'), f.name], [tl('Weight'), `${WEIGHTS[f.weight] || ''} ${f.weight}`.trim()], [tl('Size'), `${+f.size.toFixed(1)} px`]];
   return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
 }
-/* The color page: what the clicked point shows on the screen (main/features/color-info.js), each format copied with a click. */
-function colorHtml(rgb) {
+/* The color page (main/features/color-info.js): what the clicked point shows on the screen, or the color of the selected
+   text and its background, with their contrast. Each format is copied with a click. */
+const copyHtml = (value, name = '') => `<button class="cc-copy" data-copy="${value}" aria-label="${escapeHtml(tl('Copy {value}', { value }))}">${name && `<span class="cc-name">${name}</span>`}<span class="cc-value">${value}</span></button>`;
+const swatchHtml = (hex) => `<span class="cc-swatch" style="background:${hex}"></span>`;
+/** A CSS color drawn over an opaque one, both ways of being see-through included: [r, g, b] (a canvas does the parsing). */
+const colorOver = (() => {
+  const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  return (color, opacity, back) => {
+    for (const [fill, alpha] of [[`rgb(${back.join(' ')})`, 1], [color, opacity]]) { cx.globalAlpha = alpha; cx.fillStyle = fill; cx.fillRect(0, 0, 1, 1); }
+    return [...cx.getImageData(0, 0, 1, 1).data.subarray(0, 3)];
+  };
+})();
+function colorHtml(answer) {
+  const rgb = Array.isArray(answer) ? answer : answer?.point;
+  const aim = `<button class="cc-aim" aria-label="${escapeHtml(tl('Choose another point'))}" title="${escapeHtml(tl('Choose another point'))}">${icon('loupe')}</button>`;
+  const formats = ({ HEX, ...others }, before = '', after = '') => `<div class="cc-head">${before}${copyHtml(HEX)}${after}</div>${Object.entries(others).map(([name, value]) => copyHtml(value, name)).join('')}`;
+  if (answer?.pixels) {
+    const c = textContrast((back) => colorOver(answer.color, answer.opacity, back), answer.pixels, answer.large);
+    const sides = [['text', tl('Text'), colorFormats(c.text)], ['back', tl('Background'), colorFormats(c.back)]];
+    const better = c.try && colorFormats(c.try).HEX;
+    return `<div class="cc-pair">${sides.map(([side, name, { HEX }], i) => `<button class="cc-side" data-side="${side}" aria-pressed="${!i}">${swatchHtml(HEX)}<span>${escapeHtml(name)}</span></button>`).join('')}${aim}</div>
+      ${sides.map(([side, , f], i) => `<div class="cc-formats" data-side="${side}"${i ? ' hidden' : ''}>${formats(f)}</div>`).join('')}
+      <div class="cc-contrast"><span class="cc-name">${escapeHtml(tl('Contrast'))}</span> <b>${c.ratio}</b> <b>${escapeHtml(tl(c.level))}</b> ${c.varies ? `<span class="cc-note">${escapeHtml(tl('Background varies'))}</span>` : ''}</div>
+      ${better ? `<div class="cc-try"><span class="cc-name">${escapeHtml(tl('Try'))}</span>${swatchHtml(better)}${copyHtml(better)}</div>` : ''}`;
+  }
   if (!rgb) return failHtml(tl('Couldn’t read this page'), 'why-the-color-can-fail');
-  const { HEX, ...others } = colorFormats(rgb);
-  const copy = (value, name = '') => `<button class="cc-copy" data-copy="${value}" aria-label="${escapeHtml(tl('Copy {value}', { value }))}">${name && `<span class="cc-name">${name}</span>`}<span class="cc-value">${value}</span></button>`;
-  return `<div class="cc-head"><span class="cc-swatch" style="background:${HEX}"></span>${copy(HEX)}</div>${Object.entries(others).map(([name, value]) => copy(value, name)).join('')}`;
+  const f = colorFormats(rgb);
+  return `${formats(f, swatchHtml(f.HEX), aim)}${answer.point ? `<div class="cc-contrast"><span class="cc-note">${escapeHtml(tl('Couldn’t measure the contrast of this text'))}</span></div>` : ''}`;
+}
+/** One of the two colors of a text: the formats shown are its own. */
+function chooseSide(side) {
+  sfx.play('select');
+  for (const el of $$('[data-side]', pageEls.color)) {
+    const on = el.dataset.side === side;
+    if (el.matches('button')) el.setAttribute('aria-pressed', String(on)); else { el.hidden = !on; if (on) dictSay.textContent = el.innerText; }
+  }
+}
+/** Its picture is of a page that is no longer there: another tab, another address. */
+function leaveLoupe() { if (!loupeEl.hidden || dict.aiming === dict.turn) closeMenu(true); }
+/** The loupe, over the page as it is now. The menu and the card wait out of sight; after a choice only the card comes back, at that point. */
+async function aim() {
+  if (dict.aiming === dict.turn) return;
+  const { turn, read, view, click } = dict, from = document.activeElement;
+  dict.aiming = turn;
+  const still = await read('still').catch(() => null);
+  if (turn !== dict.turn) return;
+  dict.aiming = null;
+  if (!still) { sfx.play('close'); toast(tl('Couldn’t read this page')); return; }
+  sfx.play('open');
+  menuEl.classList.add('away'); dictEl.classList.add('away');
+  openLoupe(still, view, click, (rgb, point, byKey) => {
+    if (!rgb) { menuEl.classList.remove('away'); dictEl.classList.remove('away'); from.focus({ focusVisible: true }); sfx.play('close'); return; }
+    menuEl.classList.remove('show');
+    newCard(['color'], read, view, point);
+    pageEls.color.innerHTML = colorHtml(rgb);
+    dict.page = 'color';
+    drawCard();
+    $('.cc-copy', pageEls.color).focus({ focusVisible: byKey });
+    sfx.play('select');
+  });
 }
 /** A page that is read only when chosen, in the menu or by its tab. */
 const READ_HTML = { font: fontHtml, color: colorHtml };
@@ -156,7 +213,7 @@ function chooseTab(page) {
 }
 /** Tab and Shift+Tab: around the menu and the card's buttons. */
 function moveFocus(dir) {
-  const stops = [menuEl, ...$$('button', dictEl).filter((b) => b.tabIndex === 0 && b.checkVisibility({ checkVisibilityCSS: true }))];
+  const stops = [...(menuEl.classList.contains('show') ? [menuEl] : []), ...$$('button', dictEl).filter((b) => b.tabIndex === 0 && b.checkVisibility({ checkVisibilityCSS: true }))];
   sfx.play('tick');
   stops[(stops.indexOf(document.activeElement) + dir + stops.length) % stops.length].focus({ focusVisible: true });
 }
@@ -170,12 +227,20 @@ function cardKey(e) {
   else return false;
   return true;
 }
-function hideDict() { dict.turn++; dictEl.classList.remove('show'); dictSay.textContent = ''; }
+function hideDict() {
+  dict.turn++;
+  closeLoupe();
+  menuEl.classList.remove('away'); dictEl.classList.remove('show', 'away');
+  dictSay.textContent = '';
+}
 dictEl.addEventListener('mouseover', (e) => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget)) sfx.play('tick'); });
 dictEl.addEventListener('click', (e) => {
   for (const p in tabEls) if (e.target === tabEls[p]) { chooseTab(p); return; }
   const c = e.target.closest('.cc-copy');
   if (c) { sfx.play('select'); copyText(c.dataset.copy); return; }
+  const s = e.target.closest('.cc-side');
+  if (s) { chooseSide(s.dataset.side); return; }
+  if (e.target.closest('.cc-aim')) { aim(); return; }
   const b = e.target.closest('.cd-more');
   if (!b) return;
   closeMenu(true);
@@ -302,8 +367,8 @@ document.addEventListener('keydown', (e) => {
   openSelect(sel);
 }, true);
 // Closes on a click outside (in the UI or a page), on scroll, resize or when the window loses focus
-document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict') && !(ctx.select && e.target.closest('select') === ctx.select)) closeMenu(); }, true);
-document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict')) closeMenu(); }, { capture: true, passive: true });
+document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict, #loupe') && !(ctx.select && e.target.closest('select') === ctx.select)) closeMenu(); }, true);
+document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict, #loupe')) closeMenu(); }, { capture: true, passive: true });
 addEventListener('resize', () => closeMenu());
 api?.on('page:mousedown', () => closeMenu());
 api?.on('ctx:scroll', () => closeMenu());
@@ -464,7 +529,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   const items = sections.flatMap((s) => ['-', ...s]);
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
   closeNoteBar(); // it may have shown between the click and the menu
-  newCard(selected ? ['font', 'color'] : ['color'], (page) => doPage(page)(), r.top + p.y);
+  newCard(selected ? ['font', 'color'] : ['color'], (page) => doPage(page)(), r, { x: r.left + p.x, y: r.top + p.y });
   const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
   if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, t.tr?.lang || '');
 });

@@ -468,27 +468,29 @@ test('Identify font never answers for another frame than the clicked one, and le
 
 /* ── "Identify color": the pixel at the click, from a capture of the page ── */
 /** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
-function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1} = {}) {
+function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1, ink = {}, zoom = 1} = {}) {
   const log = [], ipc = mockIpc(), wc = new EventEmitter();
-  Object.assign(wc,{id:4,getType:()=>'webview',hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}},
-    insertCSS:async css=>{ log.push('hide'); assert.match(css,/::selection/); return 'K'; }, removeInsertedCSS:async k=>{ log.push('show '+k); },
+  Object.assign(wc,{id:4,getType:()=>'webview',getZoomFactor:()=>zoom,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}},
+    insertCSS:async css=>{ log.push(/fill: transparent/.test(css) ? 'letters' : 'hide'); assert.match(css,/::selection/); return 'K'; }, removeInsertedCSS:async k=>{ log.push('show '+k); },
     executeJavaScript:async code=>{ log.push(/requestAnimationFrame/.test(code) ? 'painted' : 'js'); },
-    capturePage:async r=>{ log.push('capture'); if (capture) return capture(r);
+    capturePage:async (r={x:0,y:0,width:101,height:60})=>{ log.push('capture'); if (capture) return capture(r);
       const w = Math.ceil(Math.min(r.width,101-r.x)*scale), h = Math.ceil(Math.min(r.height,60-r.y)*scale), px = [];
       for (let y=0;y<h;y++) for (let x=0;x<w;x++) px.push(...[7,r.y*scale+y,r.x*scale+x].map(v=>v*painted),alpha);
       return {isEmpty:()=>false,getSize:()=>({width:w,height:h}),toBitmap:()=>Buffer.from(px)}; }});
-  const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }}});
+  const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }},
+    './font-info':{inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
     './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
-  return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y})};
+  return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y}),still:()=>ipc.call('ctx:do',{},4,'still',{x:1,y:2})};
 }
 
 test('Identify color answers the pixel under the click, at any display scale, with the selection and Kona’s marks away', async () => {
   const page = colorPage();
   assert.deepEqual(await page.read(10,21),[10,21,7]);
+  assert.equal(page.log.filter(l=>l==='capture').length,2); // the first may be of the frame before
   assert.ok(page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.indexOf('marks true') < page.log.indexOf('capture'));
-  assert.ok(page.log.indexOf('show K') > page.log.indexOf('capture') && page.log.indexOf('marks false') > page.log.indexOf('capture'));
+  assert.ok(page.log.indexOf('show K') > page.log.lastIndexOf('capture') && page.log.indexOf('marks false') > page.log.lastIndexOf('capture'));
   assert.deepEqual(await colorPage({scale:1.25}).read(10,20),[12,25,7]); // 12 of the screen is 9.6, which Chromium tells as 10
   assert.deepEqual(await colorPage({scale:1.5}).read(33,47),[49,70,7]);
   assert.deepEqual(await colorPage().read(100,59),[100,59,7]); // the last one
@@ -501,6 +503,39 @@ test('Identify color hides the selection in the clicked iframe and in the ones a
   const page = colorPage({frame:frame('inner',frame('outer',{parent:null}))});
   assert.deepEqual(await page.read(1,2),[1,2,7]);
   assert.deepEqual(log.sort(),['inner hide','inner show','outer hide','outer show']);
+});
+
+test('The place of selected text in an iframe is told in the page’s pixels', async () => {
+  const lines = [[0,0,200,100],[20,10,40,30]], ink = {color:'rgb(1, 2, 3)',lines}, top = {parent:{parent:null},url:'https://b.com/'};
+  const { inkAt } = load('main/features/font-info.js'), read = (value, page = iframePage({'Runtime.callFunctionOn':{result:{value}}})) => inkAt(page.wc,top,5,10);
+  assert.deepEqual((await read(ink)).lines,[[2,4,102,54],[82,39,92,49]]); // turned upside down, at half its size
+  assert.deepEqual(await read({}),{});
+  assert.equal(await read(null),null);
+});
+
+test('Identify color tells the declared color of selected text and the pixels behind its letters', async () => {
+  const text = {color:'rgb(1, 2, 3)',opacity:1,size:16,weight:400,lines:[[2,3,6,5],[2,10,4,11]]};
+  const page = colorPage({selectionText:'x',ink:text}), got = await page.read(4,4);
+  assert.deepEqual({...got,pixels:null},{color:'rgb(1, 2, 3)',opacity:1,large:false,pixels:null});
+  const at = [...got.pixels].reduce((l,v,i,a)=>i%3 ? l : [...l,[a[i],a[i+1]].join()],[]);
+  assert.deepEqual(at,['2,3','3,3','4,3','5,3','2,4','3,4','4,4','5,4','2,10','3,10']); // the boxes, and nothing between them
+  assert.ok(page.log.includes('letters') && !page.log.includes('hide') && page.log.filter(l=>l==='capture').length === 2 && page.log.includes('show K'));
+  const zoomed = colorPage({selectionText:'x',ink:text,zoom:2,scale:1.5});
+  assert.deepEqual([...(await zoomed.read(8,8)).pixels].slice(0,2),[6,9]);
+  assert.ok(zoomed.log.includes('ink 4,4'));
+  for (const [size,weight,large] of [[24,400,true],[23.9,400,false],[18.67,700,true],[18.67,600,false],[18,700,false]]) assert.equal((await colorPage({selectionText:'x',ink:{...text,size,weight}}).read(4,4)).large,large);
+  assert.deepEqual(await colorPage({selectionText:'x'}).read(4,4),[4,4,7]); // not on the text: the point
+  assert.deepEqual(await colorPage({selectionText:'x',ink:null}).read(4,4),{point:[4,4,7]}); // no color of its own to measure
+  assert.deepEqual(await colorPage({selectionText:'x',ink:{...text,lines:[]}}).read(4,4),{point:[4,4,7]});
+  assert.equal(await colorPage({selectionText:'x',ink:text,capture:()=>({isEmpty:()=>true})}).read(4,4),null);
+});
+
+test('The loupe gets the whole page as it is, without the selection', async () => {
+  const page = colorPage({selectionText:'x'}), got = await page.still();
+  assert.deepEqual([got.width,got.height,got.data.length],[101,60,101*60*4]);
+  assert.deepEqual([...got.data.subarray(4,8)],[7,0,1,255]);
+  assert.ok(page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.includes('show K'));
+  assert.equal(await colorPage({capture:()=>({isEmpty:()=>true})}).still(),null);
 });
 
 test('Identify color fails cleanly: nothing captured, a page that goes away, an iframe that refuses, one that never answers', async (t) => {

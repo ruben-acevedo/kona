@@ -49,6 +49,33 @@ It is the color **on your screen**, not the one written in the site's code: on a
 
 The item isn't in the menu inside a field you can type in.
 
+## Choosing the exact pixel
+
+The target button in the card opens the **loupe**: the page stands still, videos and animations included, and a lens shows its pixels one by one, with the HEX of the one in the middle.
+
+- Move it with the mouse or the arrow keys, 1 pixel at a time, or 10 with Shift.
+- Click or press Enter to choose. The card comes back next to that point with its color. Nothing is copied until you ask.
+- Esc goes back to where you were. Another tab, another page or another window size closes the loupe.
+
+## Contrast of selected text
+
+Right click selected text and the card shows two colors, the text's and its background's: choose one to see its formats. Below them, how readable the pair is, as a number from 1 to 21 and a word:
+
+| | Normal text | Large text |
+| --- | --- | --- |
+| **Low** | below 4.5 | below 3 |
+| **Good** | from 4.5 | from 3 |
+| **Excellent** | from 7 | from 4.5 |
+
+These are the limits of WCAG 2, levels AA and AAA. Large text is 24 px, or 18.66 px in bold, in the site's size, whatever your zoom.
+
+- **The text's color is the one the site asked for,** because the edges of thin letters blend with what is behind them. A link may have another color while the pointer is on it, and that is the one you get. If it is see-through, you get the color it makes on that background.
+- **The background is the most common color behind the letters.** Kona takes the selected letters out for an instant to see it.
+- **Background varies** means it isn't even, like a photo or a gradient. The number is then the worst part's.
+- **Try** shows up when the contrast is Low: the nearest color with the same hue that would be Good. Over an uneven background it only shows up if it would be Good everywhere.
+
+"Couldn't measure the contrast of this text" means no single color draws it, or something changes it on the way to your screen: letters filled with a gradient or a picture, a filter, a blend, a box faded together with its text, or words selected inside an image. You get the color of the point you clicked instead.
+
 ## Why the color can fail
 
 "Couldn't read this page" means Kona got no image of the page. It happens with:
