@@ -25,6 +25,7 @@ test('Contrast in a number and a word, with the smaller limits of large text', (
   const of = (text, back, large = false) => { const c = textContrast(() => text, flat(...back), large); return [c.ratio, c.level]; };
   assert.deepEqual(of([0, 0, 0], [255, 255, 255]), [21, 'Excellent']);
   assert.deepEqual(of([118, 118, 118], [255, 255, 255]), [4.54, 'Good']); // #767676, the lightest gray that passes
+  assert.deepEqual([of([89, 89, 89], [255, 255, 255])[1], of([90, 90, 90], [255, 255, 255])], ['Excellent', [6.89, 'Good']]);
   assert.deepEqual(of([119, 119, 119], [255, 255, 255]), [4.47, 'Low']); // never rounded up to the limit
   assert.deepEqual(of([119, 119, 119], [255, 255, 255], true), [4.47, 'Good']);
   assert.deepEqual(of([118, 118, 118], [255, 255, 255], true), [4.54, 'Excellent']);

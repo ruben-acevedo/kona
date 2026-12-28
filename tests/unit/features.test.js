@@ -489,7 +489,7 @@ test('Identify color answers the pixel under the click, at any display scale, wi
   const page = colorPage();
   assert.deepEqual(await page.read(10,21),[10,21,7]);
   assert.equal(page.log.filter(l=>l==='capture').length,2); // the first may be of the frame before
-  assert.ok(page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.indexOf('marks true') < page.log.indexOf('capture'));
+  assert.ok(page.log.includes('marks true') && page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.indexOf('marks true') < page.log.indexOf('capture'));
   assert.ok(page.log.indexOf('show K') > page.log.lastIndexOf('capture') && page.log.indexOf('marks false') > page.log.lastIndexOf('capture'));
   assert.deepEqual(await colorPage({scale:1.25}).read(10,20),[12,25,7]); // 12 of the screen is 9.6, which Chromium tells as 10
   assert.deepEqual(await colorPage({scale:1.5}).read(33,47),[49,70,7]);
