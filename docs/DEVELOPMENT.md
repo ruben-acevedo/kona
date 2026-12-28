@@ -132,6 +132,8 @@ npm test -- --update-baseline   # rewrites the reference screenshots
 
 The suite (`tests/harness.js`) launches the real app and uses real clicks and keystrokes. It runs twice: with a new profile and no cache (“cold”), and with the same profile reopened (“warm”). Test pages come from a local server (`tests/fixtures/server.js`), so results don’t depend on the internet. The app is visible during the tests. Don’t use the mouse while they run.
 
+Tests run muted: Kona still plays its sounds and the tests check them, but you don’t hear them. On Windows, add `--sound` to hear them.
+
 What gets checked:
 
 - **Performance**, frame by frame: app startup; first and second opening of each panel; switching theme and background; scrolling a long article and a heavy page; switching tabs; opening and closing many tabs; resizing and maximizing; scrolling under the acrylic bar. When a frame drops, the report says whether the cost was in the interface code or on the GPU.

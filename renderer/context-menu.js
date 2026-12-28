@@ -6,12 +6,13 @@
 const ctx = { items: [], sel: -1, open: false, restore: null, select: null };
 const menuEl = $('#ctx-menu');
 
-/* ───────────── Dictionary card (like Kindle's) ─────────────
-   Right click on 1 to 3 selected words: their meaning (Wiktionary) or, for a name, the Wikipedia summary, in a
-   card above the menu. Only on that click, never on a plain selection; the menu never moves for it, and
-   nothing shows when nothing is found. Off with the address bar's answers (and in private windows).
-   Its other pages are the font ("Identify font") and the color ("Identify color"). With more than one there are
-   tabs, and ←/→ switch. Tab goes from the menu into the card and around. */
+/* ───────────── Info card ─────────────
+   Opens next to the menu of a page, which never moves for it, and closes together with it.
+   Its definition page (like Kindle's dictionary) comes on its own, on a right click on 1 to 3 selected words (never on
+   a plain selection): their meaning (Wiktionary) or, for a name, the Wikipedia summary. Nothing shows when nothing is
+   found; off with the address bar's answers (and in private windows).
+   The others come when asked for: the font ("Identify font") and the color ("Identify color"). With more than one there
+   are tabs, and ←/→ switch. Tab goes from the menu into the card and around. */
 const PAGES = { def: 'Definition', font: 'Font', color: 'Color' };
 const dictEl = document.createElement('div');
 dictEl.id = 'ctx-dict';
@@ -83,6 +84,7 @@ function drawCard(stay = false) {
     pageEls[p].classList.toggle('on', p === dict.page);
     pageEls[p].classList.toggle('before', i < at);
   }
+  if (viewEl.contains(document.activeElement) && !el.contains(document.activeElement)) tabEls[dict.page].focus({ focusVisible: true }); // its button leaves with the page
   if (!placeCard(stay)) return;
   if (!open) { void dictEl.offsetHeight; dictEl.classList.add('show'); } // laid out first: it opens at its size, with nothing sliding
   if (turned) dictSay.textContent = [tabsEl.hidden ? '' : `${tl('{tab} tab', { tab: tabEls[dict.page].textContent })}.`, el.innerText].join(' ').trim();
@@ -150,7 +152,7 @@ function chooseTab(page) {
   sfx.play('select');
   if (READ_HTML[page]) showRead(page);
   else { dict.page = page; drawCard(true); }
-  if (dictEl.contains(document.activeElement)) tabEls[page].focus({ focusVisible: true }); // the button that had it may have left with its page
+  if (dictEl.contains(document.activeElement)) tabEls[page].focus({ focusVisible: true });
 }
 /** Tab and Shift+Tab: around the menu and the card's buttons. */
 function moveFocus(dir) {

@@ -7,9 +7,11 @@ const WAIT = 3000; // a busy page never paints, a covered one is never captured
 const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
 const CELL = 4; // captures start on multiples of it: at 125%, 150% or 175% those are whole pixels, so nothing is blended
 
-// Selected and found text without its tint. The ids are only there to win over the site's own ::selection rules.
+// Selected and found text without its tint, and no words of Live Text (preload/live-text-page.js) over an image. The ids
+// are only there to win over the site's own ::selection rules (shortcut: not over those inside a closed shadow tree, if a site ever has them).
 const PLAIN = ['selection', 'search-text', 'search-text:current']
-  .map((p) => `:not(#_#_#_)::${p} { background-color: transparent !important; color: currentcolor !important; }`).join('\n');
+  .map((p) => `:not(#_#_#_)::${p} { background-color: transparent !important; color: currentcolor !important; }`)
+  .concat('kona-live-text { opacity: 0 !important; }').join('\n');
 // In every open shadow tree too, where a component may have rules of its own; ends when the page has painted without the tint
 const HIDE = `(() => {
   const s = window[Symbol.for('kona.plain')] = new CSSStyleSheet(), roots = [document];
@@ -40,8 +42,9 @@ async function capture(wc, x, y) {
   // Chromium rounds the point of a right click up from its screen pixel: down again gives that one (at 125% or 150% it can be the next)
   const at = (v, size) => Math.min(Math.floor(v * scale), size - 1);
   const i = (at(y - top, height) * width + at(x - left, width)) * 4;
-  const [b, g, r] = shot.toBitmap().subarray(i, i + 3);
-  return [r, g, b];
+  // see-through where the page paints nothing: on screen that's the white behind every page (the colors come already multiplied by the alpha)
+  const [b, g, r, a] = shot.toBitmap().subarray(i, i + 4);
+  return [r, g, b].map((v) => Math.min(255, v + 255 - a));
 }
 
 async function read(wc, { frame, selected }, x, y) {

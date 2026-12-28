@@ -468,14 +468,14 @@ test('Identify font never answers for another frame than the clicked one, and le
 
 /* ── "Identify color": the pixel at the click, from a capture of the page ── */
 /** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
-function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255} = {}) {
+function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1} = {}) {
   const log = [], ipc = mockIpc(), wc = new EventEmitter();
   Object.assign(wc,{id:4,getType:()=>'webview',hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}},
     insertCSS:async css=>{ log.push('hide'); assert.match(css,/::selection/); return 'K'; }, removeInsertedCSS:async k=>{ log.push('show '+k); },
     executeJavaScript:async code=>{ log.push(/requestAnimationFrame/.test(code) ? 'painted' : 'js'); },
     capturePage:async r=>{ log.push('capture'); if (capture) return capture(r);
       const w = Math.ceil(Math.min(r.width,101-r.x)*scale), h = Math.ceil(Math.min(r.height,60-r.y)*scale), px = [];
-      for (let y=0;y<h;y++) for (let x=0;x<w;x++) px.push(7,r.y*scale+y,r.x*scale+x,alpha);
+      for (let y=0;y<h;y++) for (let x=0;x<w;x++) px.push(...[7,r.y*scale+y,r.x*scale+x].map(v=>v*painted),alpha);
       return {isEmpty:()=>false,getSize:()=>({width:w,height:h}),toBitmap:()=>Buffer.from(px)}; }});
   const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
@@ -492,6 +492,8 @@ test('Identify color answers the pixel under the click, at any display scale, wi
   assert.deepEqual(await colorPage({scale:1.25}).read(10,20),[12,25,7]); // 12 of the screen is 9.6, which Chromium tells as 10
   assert.deepEqual(await colorPage({scale:1.5}).read(33,47),[49,70,7]);
   assert.deepEqual(await colorPage().read(100,59),[100,59,7]); // the last one
+  assert.deepEqual(await colorPage({alpha:0,painted:0}).read(10,21),[255,255,255]); // nothing painted: the white behind every page
+  assert.deepEqual(await colorPage({alpha:155}).read(10,21),[110,121,107]); // see-through, over that white
 });
 
 test('Identify color hides the selection in the clicked iframe and in the ones around it, and puts it back', async () => {

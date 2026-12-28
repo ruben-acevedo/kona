@@ -63,11 +63,13 @@ module.exports = [
     const item=ctx.items[ctx.sel].label; key('Tab'); key('Tab',true); const back=where(); key('Tab',true); const last=where(); // around, both ways
     defaults.ctxDo={name:'Inter',weight:400,size:16}; key('ArrowLeft'); await tick(); const left=[where(),dict.page]; key('ArrowRight'); await tick(); const right=[where(),dict.page];
     key('Tab'); key('Tab'); key('ArrowLeft'); const inside=[where(),dict.page];
+    await open(); defaults.ctxDo=[255,0,0]; runItem(ctx.items.findIndex(x=>x.label==='Identify color')); await tick(); defaults.ctxDo=new Promise(r=>{answer=r;});
+    key('ArrowLeft'); key('Tab',true); key('Tab',true); const waiting=where(); answer({name:'Inter',weight:400,size:16}); await tick(); const arrived=where(); // the button leaves with its page
     key('Escape'); const closed=[ctx.open,dictEl.classList.contains('show')];
     closeMenu(); delete defaults.ctxDo;
-    return [none,pending,path,item,back,last,left,right,inside,closed];
-  },[false,[true,'menu'],['#FF0000','rgb(255, 0, 0)','hsl(0, 100%, 50%)','oklch(62.8% 0.2577 29.23)','Color','menu'],'Identify color','menu','Color',['Font','font'],['Color','color'],['Font','font'],[false,false]]],
-  ['The card has tabs when there is a definition, ends on the last one chosen, and the highlight bar stays away', async () => {
+    return [none,pending,path,item,back,last,left,right,inside,waiting,arrived,closed];
+  },[false,[true,'menu'],['#FF0000','rgb(255, 0, 0)','hsl(0, 100%, 50%)','oklch(62.8% 0.2577 29.23)','Color','menu'],'Identify color','menu','Color',['Font','font'],['Color','color'],['Font','font'],'oklch(62.8% 0.2577 29.23)','Font',[false,false]]],
+  ['The card adds a tab for the definition, ends on the last one chosen, and the highlight bar stays away', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};
     const key=k=>menuEl.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));

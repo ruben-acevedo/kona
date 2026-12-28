@@ -1,4 +1,4 @@
-// The dictionary card (like Kindle's) on a right click on selected words, against the real Wiktionary and Wikipedia.
+// The info card on a right click: its definition page (like Kindle's dictionary) on selected words, against the real Wiktionary and Wikipedia.
 // Then its font page ("Identify font"), its color page ("Identify color") and the keyboard in it, against local pages only.
 // Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors of real sites. KONA_SCALE=1.25 runs at another display scale.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
@@ -86,6 +86,9 @@ document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<sty
 const k = devicePixelRatio, g = document.querySelector('#grid'), x = g.getContext('2d'); g.width = 200; g.height = 100; g.style.width = 200 / k + 'px'; g.style.height = 100 / k + 'px';
 const d = x.createImageData(200, 100); for (let i = 0; i < 20000; i++) d.data.set([i % 200, Math.floor(i / 200), 77, 255], i * 4); x.putImageData(d, 0, 0);
 const c = document.createElement('canvas'); c.width = 200; c.height = 80; const y = c.getContext('2d'); setInterval(() => { y.fillStyle = '#7f3fbf'; y.fillRect(0, 0, 200, 80); }, 40); const v = document.querySelector('#video'); v.srcObject = c.captureStream(25); v.play();</script></body></html>`;
+/* No background at all: the capture is see-through there. And words for Live Text to find. */
+const BARE = `<!doctype html><meta charset="utf-8"><style>body{height:900px;margin:0} div,canvas{position:absolute;left:60px}</style><div id="half" style="top:200px;width:200px;height:80px;background:rgba(255,0,0,.5)"></div><canvas id="words" width="600" height="140" style="top:320px"></canvas>
+<script>const c = document.querySelector('#words').getContext('2d'); c.fillStyle = '#ffd60a'; c.fillRect(0, 0, 600, 140); c.fillStyle = '#111'; c.font = '700 80px Arial'; c.fillText('Mountain', 40, 100);</script>`;
 const INNER = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:900 60px/80px Arial;color:#ffcc00}</style><span id="in">████</span>';
 /** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
 async function listen() {
@@ -133,7 +136,7 @@ const server = http.createServer((req, res) => {
   if (req.url === '/a.pdf') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); res.end(pdf()); return; }
   res.writeHead(200, { 'Content-Type': 'text/html' }); 
   const port = server.address().port, sites = [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`];
-  res.end(req.url === '/fonts' ? FONTS : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : PAGE);
+  res.end(req.url === '/fonts' ? FONTS : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : req.url === '/bare' ? BARE : PAGE);
 });
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${JSON.stringify(detail)}`); };
@@ -231,13 +234,14 @@ app.whenReady().then(async () => {
     const cardBox = () => js(`(() => { const r = dictEl.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })()`);
     const shown = () => js(`dictEl.classList.contains('show') ? [...dictEl.querySelectorAll('.cd-page.on :is(dd, .cf-fail, .cc-value)')].map((x) => x.textContent) : []`);
     const FAIL = 'Couldn’t identify this font';
-    /** Chooses the item with the mouse, and what the font page then shows. */
+    /** Chooses the item with the mouse, and what the card then shows. */
     const choose = async (wait = 4500, item = 'Identify font') => {
       const p = await js(`(() => { const el = [...menuEl.querySelectorAll('.ctx-item')].find((x) => x.textContent.trim() === tl(${JSON.stringify(item)})); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + 40, y: r.y + r.height / 2 }; })()`);
       if (!p) return ['no item', ...(await labels())];
       wc.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x), y: Math.round(p.y) }); await sleep(60);
       mouse(wc, p.x, p.y);
       let got = []; for (let t = 0; t < wait && !got.length; t += 50) { await sleep(50); got = await shown(); }
+      if (!got.length && !BrowserWindow.fromWebContents(wc).isFocused()) console.log('R the window lost the focus: the menu closes, and the next result is not to be trusted');
       return got;
     };
     const fontOf = async (sel, opts) => { await rightClick(sel, opts); const got = await choose(); await esc(); return got; };
@@ -468,6 +472,18 @@ app.whenReady().then(async () => {
       check('which stays on the page', `${marked}` !== '200,30,30' && `${await seen(100, 90)}` === `${marked}`, marked);
       await js(`notes.items.slice().forEach((n) => notes.remove(n.id)); 0`); await sleep(300);
       guest.findInPage('█'); await sleep(500); is('under a find result', await colorOf('#text'), RED); guest.stopFindInPage('clearSelection');
+
+      // a page without a background: the white behind it
+      await open(`${base}bare`);
+      const spot = async (x, y) => { mouse(guest, x, y, 'right'); await sleep(450); const [got] = await pickColor(); await esc(); return got; };
+      is('a page without a background, and a see-through layer on it', [await spot(500, 100), await spot(160, 240)], ['#FFFFFF', '#FF7F7F']);
+      // a word chosen with “Select text in image”: over its letters and between them
+      const at = [[107, 400], [118, 345]], plain = []; for (const p of at) plain.push(await spot(...p));
+      await js(`liveText(${guest.id}, { x: 300, y: 390 }, 'select')`); await sleep(1800); const was = await seen(116, 344);
+      for (const clickCount of [1, 2]) for (const type of ['mouseDown', 'mouseUp']) guest.sendInputEvent({ type, x: 200, y: 390, button: 'left', clickCount }); await sleep(400);
+      const blue = []; for (const p of at) blue.push(await spot(...p)); const tint = await seen(200, 390);
+      check('a word selected in an image', `${blue}` === `${plain}` && await guest.executeJavaScript(`!!document.querySelector('kona-live-text')`), { plain, blue, tint, was });
+      await open(`${base}colors`); await sleep(800);
 
       // zoom, scroll, iframes
       guest.setZoomFactor(1.5); await guest.executeJavaScript('scrollTo(0, 50); 0'); await sleep(500);
