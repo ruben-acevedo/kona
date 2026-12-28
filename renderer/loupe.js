@@ -33,6 +33,7 @@ function openLoupe({ width, height, data }, view, at, done) {
   loupeEl.hidden = false;
   loupeEl.focus({ preventScroll: true });
   aimAt((at.x - view.left) * devicePixelRatio, (at.y - view.top) * devicePixelRatio);
+  dictSay.textContent = loupeHex.textContent;
 }
 function aimAt(x, y) {
   loupe.x = Math.max(0, Math.min(stillEl.width - 1, Math.floor(x)));
@@ -75,6 +76,7 @@ loupeEl.addEventListener('mousemove', (e) => {
 });
 loupeEl.addEventListener('mousedown', (e) => e.preventDefault()); // keeps the keyboard
 loupeEl.addEventListener('click', (e) => { aimMouse(e); endLoupe(true); });
+loupeEl.addEventListener('blur', () => { if (!loupeEl.hidden) closeMenu(true); }); // a shortcut took the keyboard elsewhere
 loupeEl.addEventListener('contextmenu', (e) => e.preventDefault());
 loupeEl.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return; // the browser's own shortcuts

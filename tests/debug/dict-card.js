@@ -100,6 +100,10 @@ const CONTRAST = (other) => `<!doctype html><meta charset="utf-8"><title>Contras
 <p id="torn" style="width:400px;background:linear-gradient(90deg,#fff,#777,#000);color:#888;padding:6px 0">Words that run over a background that changes a lot</p>
 <p id="clip" style="background:linear-gradient(90deg,red,blue);-webkit-background-clip:text;color:transparent;font-size:30px;line-height:40px">Gradient words</p>
 <p id="group" style="opacity:.6;background:#fee;color:#a00">Faded with its box</p>
+<p id="boxed" style="opacity:.6;position:relative"><i style="position:absolute;inset:0;background:#fdd;z-index:-1"></i>Faded with a layer</p><p id="animated" style="text-shadow:0 0 4px #000;transition:all 5s">Shadow and transitions</p>
+<div id="scroll" style="margin-left:60px;height:60px;width:300px;overflow:auto;background:#fff"><pre id="long" style="margin:0;font:16px/20px Arial">${'A line of a very long text\n'.repeat(400)}</pre></div>
+<iframe name="dim" src="${other}incontrast" style="position:absolute;top:540px;left:700px;width:420px;height:100px;border:0;opacity:.5"></iframe>
+<div style="position:absolute;top:660px;left:700px;width:420px;height:40px;overflow:hidden;background:#000"><iframe name="cut" src="${other}incontrast" style="display:block;margin-top:-22px;width:420px;height:100px;border:0"></iframe></div>
 <style>#own::selection{background:lime!important;color:blue!important}</style><p id="own" style="color:#c81e1e">Words with selection colors</p>
 <p>Two <b id="part" style="color:#c00000;font-weight:400">red words</b> inside black ones</p><div id="host" style="margin-left:60px"></div>
 <iframe name="cross" src="${other}incontrast" style="position:absolute;top:60px;left:700px;width:420px;height:200px;border:0"></iframe>
@@ -665,7 +669,7 @@ app.whenReady().then(async () => {
         await guest.executeJavaScript(`(() => { const e = document.querySelector('${sel}') || document.querySelector('#host').shadowRoot.querySelector('${sel}'); e.dataset.was = e.style.color; e.style.color = '${better}'; })()`); const now = await pairOf(sel); again.push([sel, now[0] === better, / Good/.test(now[2]), now[3]]);
         await guest.executeJavaScript(`(() => { const e = document.querySelector('${sel}') || document.querySelector('#host').shadowRoot.querySelector('${sel}'); e.style.color = e.dataset.was; })()`); }
       is('the suggestion passes when measured again', again, ['#low', '#alpha', '#varies', '#deep'].map((s) => [s, true, true, '']));
-      for (const sel of ['#clip', '#group']) { const got = await pairOf(sel); is(`no number when it can’t be measured: ${sel}`, got, ['Couldn’t measure the contrast of this text', '']); }
+      for (const sel of ['#clip', '#group', '#boxed']) { const got = await pairOf(sel); is(`no number when it can’t be measured: ${sel}`, got, ['Couldn’t measure the contrast of this text', '']); }
       // choosing a side
       const kept = await clipboard.readText(); await rightClick('#own'); await pickColor(); await js('window.__sfxLog = []; settings.sounds = true; 0'); const first = (await shown()).slice(0, 2);
       await key('Tab'); await key('Tab'); await key('Return'); await sleep(200); const second = (await shown()).slice(0, 2); await shot('contrast-back'); const sound = await js('settings.sounds = false; window.__sfxLog');
@@ -677,7 +681,10 @@ app.whenReady().then(async () => {
       // iframes and zoom
       const inFrame = async (name) => { const f = guest.mainFrame.frames.find((x) => x.name === name); await f.executeJavaScript('getSelection().selectAllChildren(document.body); 0'); await sleep(200); const b = await guest.executeJavaScript(`(() => { const b = document.querySelector('[name=${name}]').getBoundingClientRect(); return { x: b.x + ${name === 'turned' ? 'b.width - 60' : '60'}, y: b.y + ${name === 'turned' ? 'b.height - 30' : '30'} }; })()`);
         guest.debugger.attach('1.3'); for (const type of ['mousePressed', 'mouseReleased']) await spy.real('Input.dispatchMouseEvent', { type, ...b, button: 'right', clickCount: 1 }); guest.debugger.detach(); await sleep(450); await pickColor(); const got = await pairNow(); await esc(); return got; };
-      const FRAME = ['#FFCC00', '#663399', 'Contrast 5.55 Good', '']; for (const name of ['cross', 'turned']) is(`in an iframe of another site: ${name}`, await inFrame(name), FRAME);
+      const FRAME = ['#FFCC00', '#663399', 'Contrast 5.55 Good', '']; is('in an iframe the page fades: no number', await inFrame('dim'), ['Couldn’t measure the contrast of this text', '']); is('in an iframe the page cuts, only what shows', await inFrame('cut'), FRAME);
+      await guest.executeJavaScript(`document.querySelector('#scroll').scrollTop = 6000; getSelection().selectAllChildren(document.querySelector('#long')); 0`); await sleep(200); const deep = await guest.executeJavaScript(`(() => { const b = document.querySelector('#scroll').getBoundingClientRect(); return { x: b.x + 40, y: b.y + 30 }; })()`); mouse(guest, deep.x, deep.y, 'right'); await sleep(500); await pickColor(); is('far down a very long selection', await pairNow(), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']); await esc();
+      is('with a shadow and transitions', await pairOf('#animated'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']); await sleep(200); is('whose shadow is back at once, with no animation left', await guest.executeJavaScript(`[getComputedStyle(document.querySelector('#animated')).textShadow, document.getAnimations().length]`), ['rgb(0, 0, 0) 0px 0px 4px', 0]);
+      for (const name of ['cross', 'turned']) is(`in an iframe of another site: ${name}`, await inFrame(name), FRAME);
       guest.setZoomFactor(1.5); await sleep(500); is('at 150%, where the size is still the site’s', [await pairOf('#low'), await pairOf('#large'), await inFrame('cross')], [['#777777', '#FFFFFF', 'Contrast 4.47 Low', '#767676'], ['#777777', '#FFFFFF', 'Contrast 4.47 Good', ''], FRAME]); guest.setZoomFactor(1); await sleep(400);
       // looks and languages
       const theme = await js('settings.theme'); for (const t of ['light', 'dark']) { await js(`settings.theme = '${t}'; applyTheme(true); 0`); await sleep(500); for (const sel of ['#low', '#varies', '#clip']) { await rightClick(sel); await pickColor(); await shot(`contrast-${sel.slice(1)}-${t}`); await esc(); } }

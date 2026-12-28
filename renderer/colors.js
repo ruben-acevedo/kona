@@ -51,10 +51,11 @@ function groundOf(pixels) {
   const most = (entries, count) => entries.reduce((a, b) => (count(b) > count(a) ? b : a));
   const back = most([...most([...groups.values()], (g) => g.n).colors], (e) => e[1])[0].split(',').map(Number);
   all.sort((a, b) => a[0] - b[0]);
-  // the 2% at each end are strays: an underline, the edge of a box
-  const at = (share) => all[Math.round((all.length - 1) * share)], parts = Array.from({ length: 33 }, (_, i) => at(0.02 + 0.96 * i / 32));
+  // half a percent at each end are strays, like the edge of a box; between them, even steps and every group of some size
+  const at = (share) => all[Math.round((all.length - 1) * share)], parts = Array.from({ length: 33 }, (_, i) => at(0.005 + 0.99 * i / 32));
   const varies = ratioOf(parts[0][0], parts[32][0]) > 1.1;
-  return { back, varies, parts: varies ? parts.map(([, c]) => c) : [back] };
+  const sized = [...groups.values()].filter((g) => g.n >= all.length * 0.005).map((g) => most([...g.colors], (e) => e[1])[0].split(',').map(Number));
+  return { back, varies, parts: varies ? [...parts.map(([, c]) => c), ...sized] : [back] };
 }
 
 /**

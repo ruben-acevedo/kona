@@ -33,7 +33,7 @@ test('Contrast in a number and a word, with the smaller limits of large text', (
 });
 
 test('The background is its most common color; where it varies, the worst part counts', () => {
-  const noisy = Uint8Array.from([...flat(255, 255, 255), 0, 0, 0]); // one stray pixel in 51
+  const noisy = Uint8Array.from([...Array(5).fill([...flat(255, 255, 255)]).flat(), 0, 0, 0]); // one stray pixel in 251
   const plain = textContrast(() => [0, 0, 0], noisy, false);
   assert.deepEqual([plain.back, plain.varies, plain.ratio], [[255, 255, 255], false, 21]);
   const halves = Uint8Array.from([...flat(255, 255, 255), ...flat(255, 255, 255), ...flat(0, 0, 0)]);
@@ -45,6 +45,13 @@ test('The background is its most common color; where it varies, the worst part c
   // see-through text is a different color on each part
   const half = textContrast((back) => back.map((v) => Math.round(v / 2)), flat(255, 255, 255), false);
   assert.deepEqual([half.text, half.ratio], [[128, 128, 128], 3.94]);
+});
+
+test('A small dark patch behind a long text counts, and so does one as light as the text', () => {
+  const page = Array(40).fill([...flat(255, 255, 255)]).flat(), patch = textContrast(() => [0, 0, 0], Uint8Array.from([...page, ...Array(30).fill([0, 0, 0]).flat()]), false); // 1.5%
+  assert.deepEqual([patch.ratio, patch.level, patch.varies], [1, 'Low', true]);
+  const between = [...page, ...Array(1000).fill([0, 0, 0]).flat(), ...Array(20).fill([119, 119, 119]).flat()]; // thinner than the steps between parts
+  assert.equal(textContrast(() => [119, 119, 119], Uint8Array.from(between), false).ratio, 1);
 });
 
 test('The suggestion keeps the hue, changes the lightness as little as it can, and passes when measured again', () => {

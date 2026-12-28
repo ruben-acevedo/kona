@@ -663,7 +663,7 @@ function ensureWebview(t) {
   });
   // pinned tab: the main process opens links to other sites in a new tab
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
-  for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leaveLoupe !== 'undefined') leaveLoupe(); });
+  for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leaveLoupe !== 'undefined') leaveLoupe(true); });
   on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); resampleBar(t); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
   wv.addEventListener('page-favicon-updated', (e) => {

@@ -507,8 +507,11 @@ test('Identify color hides the selection in the clicked iframe and in the ones a
 
 test('The place of selected text in an iframe is told in the page’s pixels', async () => {
   const lines = [[0,0,200,100],[20,10,40,30]], ink = {color:'rgb(1, 2, 3)',lines}, top = {parent:{parent:null},url:'https://b.com/'};
-  const { inkAt } = load('main/features/font-info.js'), read = (value, page = iframePage({'Runtime.callFunctionOn':{result:{value}}})) => inkAt(page.wc,top,5,10);
+  const { inkAt } = load('main/features/font-info.js'), read = (value, page = iframePage({'Runtime.callFunctionOn':(p,s)=>({result:{value:s==='S' ? value : [0,0,999,999]}})})) => inkAt(page.wc,top,5,10);
   assert.deepEqual((await read(ink)).lines,[[2,4,102,54],[82,39,92,49]]); // turned upside down, at half its size
+  const clipped = iframePage({'Runtime.callFunctionOn':(p,s)=>({result:{value:s==='S' ? ink : [0,0,300,39]}})}); // the page shows only the top of the iframe
+  assert.deepEqual((await read(null,clipped)).lines,[[2,4,102,39]]);
+  assert.equal(await read(null,iframePage({'Runtime.callFunctionOn':(p,s)=>({result:{value:s==='S' ? ink : null}})})),null); // the iframe is faded: its colors on the screen are others
   assert.deepEqual(await read({}),{});
   assert.equal(await read(null),null);
 });
@@ -527,6 +530,8 @@ test('Identify color tells the declared color of selected text and the pixels be
   assert.deepEqual(await colorPage({selectionText:'x'}).read(4,4),[4,4,7]); // not on the text: the point
   assert.deepEqual(await colorPage({selectionText:'x',ink:null}).read(4,4),{point:[4,4,7]}); // no color of its own to measure
   assert.deepEqual(await colorPage({selectionText:'x',ink:{...text,lines:[]}}).read(4,4),{point:[4,4,7]});
+  const cut = await colorPage({selectionText:'x',ink:{...text,lines:[[-6,-4,3,2],[-9,-9,-1,-1],[99,58,140,90]]}}).read(4,4); // boxes that go past the view
+  assert.deepEqual([...cut.pixels].reduce((l,v,i,a)=>i%3 ? l : [...l,[a[i],a[i+1]].join()],[]),['0,0','1,0','2,0','0,1','1,1','2,1','99,58','100,58','99,59','100,59']);
   assert.equal(await colorPage({selectionText:'x',ink:text,capture:()=>({isEmpty:()=>true})}).read(4,4),null);
 });
 

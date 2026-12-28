@@ -5,7 +5,7 @@ const WAIT = 3000; // a busy page, or one stopped at a breakpoint, never answers
 
 const NAMELESS = 'OTS derived font'; // what Chromium writes in a web font file that has no name
 
-// Both run in a world of their own, out of reach of a page that replaces DOM functions.
+// These run in a world of their own, out of reach of a page that replaces DOM functions.
 // The selected text at a point, or the nearest to it (a line gap, a transparent layer on top); never text outside the
 // selection. Follows the selection through open shadow roots, where each tree is selected from one boundary to the
 // other, or wholly, as the element that holds it.
@@ -60,39 +60,58 @@ const STYLE = String.raw`function () {
   return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0] };
 }`;
 
+// What the boxes around an element do to what it paints: { box, opacity, clipped, group }, or null when an effect changes
+// its colors. box: where they let it show; clipped: a background cut to the shape of the text; group: the outermost faded one.
+const AROUND = String.raw`(el) => {
+  let opacity = 1, clipped = false, group = null, box = [0, 0, innerWidth, innerHeight];
+  for (let e = el; e; e = e.assignedSlot || e.parentElement || e.getRootNode().host) {
+    const c = getComputedStyle(e);
+    if (c.filter !== 'none' || c.mixBlendMode !== 'normal' || c.maskImage !== 'none') return null;
+    if (c.webkitBackgroundClip.includes('text')) clipped = true;
+    if (c.opacity !== '1') { opacity *= c.opacity; group = e; }
+    if (c.overflow !== 'visible' && e !== document.documentElement && e !== document.body && c.display !== 'inline') {
+      const b = e.getBoundingClientRect();
+      box = [Math.max(box[0], b.left), Math.max(box[1], b.top), Math.min(box[2], b.right), Math.min(box[3], b.bottom)];
+    }
+  }
+  return { box, opacity, clipped, group };
+}`;
+// Where the page lets an iframe show, in the page's pixels; null when the page changes its colors
+const SHOWN = String.raw`function () { const a = (${AROUND})(this); return a && a.opacity === 1 ? a.box : null; }`;
 // What the contrast needs: the color, how see-through its boxes make it, its size and where its selected part is, in the
 // frame's pixels. {} when the point isn't on it; null when no single color draws it, or what the site paints changes it.
 const INK = String.raw`function (x, y) {
-  const el = this.assignedSlot || this.parentElement || this.parentNode.host, st = getComputedStyle(el), roots = [];
+  const el = this.assignedSlot || this.parentElement || this.parentNode.host, st = getComputedStyle(el), roots = [], part = document.createRange();
   for (let r = this.getRootNode(); r.host; r = r.host.getRootNode()) roots.push(r);
-  const s = getSelection()?.getComposedRanges({ shadowRoots: roots })[0], part = document.createRange();
+  const s = getSelection()?.getComposedRanges({ shadowRoots: roots })[0];
   if (!s) return null;
   part.selectNodeContents(this);
   if (s.startContainer === this) part.setStart(this, s.startOffset);
   if (s.endContainer === this) part.setEnd(this, s.endOffset);
-  let lines = [...part.getClientRects()].filter((r) => r.width && r.height).slice(0, 200);
-  if (!lines.some((r) => x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2)) return {};
-  const color = el instanceof SVGElement ? st.fill : st.webkitTextFillColor;
+  const all = [...part.getClientRects()].filter((r) => r.width && r.height), room = parseFloat(st.lineHeight) || 0;
+  // between two lines is still on the text
+  if (!all.some((r) => { const pad = Math.max(2, (room - r.height) / 2 + 1); return x >= r.left - 2 && x <= r.right + 2 && y >= r.top - pad && y <= r.bottom + pad; })) return {};
+  const svg = el instanceof SVGElement, color = svg ? st.fill : st.webkitTextFillColor;
   const alpha = color.startsWith('rgba(') || color.includes('/') ? parseFloat(color.match(/[\d.]+(?=\)$)/)) : 1;
-  let opacity = el instanceof SVGElement ? +st.fillOpacity : 1, painted = false, clipped = false;
-  let box = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-  for (let e = el; e; e = e.assignedSlot || e.parentElement || e.getRootNode().host) {
-    const c = getComputedStyle(e);
-    if (c.webkitBackgroundClip.includes('text')) clipped = true;
-    else if (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$/.test(c.backgroundColor)) painted = true;
-    opacity *= c.opacity;
-    // a box with a background of its own, faded with its text: what is behind both can't be told
-    if (c.filter !== 'none' || c.mixBlendMode !== 'normal' || c.maskImage !== 'none' || (c.opacity < 1 && painted)) return null;
-    if (c.overflow !== 'visible' && e !== document.documentElement && e !== document.body && c.display !== 'inline') {
-      const b = e.getBoundingClientRect();
-      box = { left: Math.max(box.left, b.left), top: Math.max(box.top, b.top), right: Math.min(box.right, b.right), bottom: Math.min(box.bottom, b.bottom) };
-    }
+  const around = (${AROUND})(el);
+  if (!around || !/^(rgb|color|lab|lch|okl)/.test(color)) return null;
+  const { box, clipped, group } = around, opacity = around.opacity * (svg ? st.fillOpacity : 1);
+  if (!alpha || !opacity || (clipped && alpha < 1)) return null;
+  // the height of the letters, without the room above and below them, that may be outside of a tight box; in view
+  const seen = all.map((r) => [Math.max(box[0], r.left), Math.max(box[1], r.top + r.height * .15), Math.min(box[2], r.right), Math.min(box[3], r.bottom - r.height * .15)])
+    .filter(([l, t, r, b]) => r > l && b > t).slice(0, 200);
+  const paints = (e, pseudo) => { const c = getComputedStyle(e, pseudo); return (!pseudo || c.content !== 'none') && (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$/.test(c.backgroundColor)); };
+  const shows = (e) => e.matches('img, picture, video, canvas, svg, iframe, embed, object') || paints(e) || paints(e, '::before') || paints(e, '::after');
+  // a background faded together with its text: what is behind both can't be told
+  if (group) {
+    const inside = [group, ...group.querySelectorAll('*')];
+    if (inside.length > 2000 || inside.some((e) => e !== el && !svg && shows(e) && (() => { const b = e.getBoundingClientRect(); return seen.some(([l, t, r, d]) => b.left < r && b.right > l && b.top < d && b.bottom > t); })()) || (!clipped && shows(el))) return null;
   }
-  if (!/^(rgb|color|lab|lch|okl)/.test(color) || !alpha || !opacity || (clipped && alpha < 1)) return null;
-  // the height of the letters, without the room above and below them, that may be outside of a tight box; in view and not covered
-  lines = lines.map((r) => ({ left: Math.max(box.left, r.left), right: Math.min(box.right, r.right), top: Math.max(box.top, r.top + r.height * .15), bottom: Math.min(box.bottom, r.bottom - r.height * .15) })).filter((r) => r.right > r.left && r.bottom > r.top);
-  const clear = lines.filter((r) => { const top = this.getRootNode().elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return top && (top.contains(el) || el.contains(top)); });
-  return { color, opacity, shadow: st.textShadow !== 'none', size: parseFloat(st.fontSize), weight: +st.fontWeight, lines: (clear.length ? clear : lines).map((r) => [r.left, r.top, r.right, r.bottom]) };
+  // not where something else is painted over it
+  const lines = seen.filter(([l, t, r, b]) => { for (const e of this.getRootNode().elementsFromPoint((l + r) / 2, (t + b) / 2)) { if (e.contains(el) || el.contains(e)) return true; if (shows(e)) return false; } return true; });
+  // a shadow is drawn under the selection, whose own colors don't reach it: away for as long as a reading may take (SHOW, in color-info.js, brings it back sooner)
+  if (st.textShadow !== 'none') el.animate([{ textShadow: 'none' }, { textShadow: 'none' }], { duration: ${WAIT}, id: 'kona.plain' });
+  return { color, opacity, size: parseFloat(st.fontSize), weight: +st.fontWeight, lines };
 }`;
 
 /** A name made by the site: no control or text-direction characters, and not endless. */
@@ -117,6 +136,7 @@ async function query(command, join, clicked, x, y, answer) {
   for (let f = clicked; f.parent; f = f.parent) depth++;
   const { frameTree } = await command('Page.getFrameTree');
   let frameId = frameTree.frame.id, session, own, quad, views = []; // views: the frames whose own view holds the session's, from the inside out
+  const clips = []; // where the frames around let the text show, in the page's pixels
   let at = [x, y]; // in the session's view: the page, or the last iframe that runs in a process of its own
   const send = (method, params) => command(method, params, session);
   for (let level = 0; ; level++) {
@@ -130,7 +150,13 @@ async function query(command, join, clicked, x, y, answer) {
     const url = level < depth ? null : !level || clicked.url.startsWith('about:') ? '' : clicked.url;
     const { objectId } = await run(`(${PICK})(${point.join(', ')}, ${JSON.stringify(url)})`);
     if (!objectId) return null;
-    if (level === depth) return answer(send, objectId, point, (box) => around.reduce((b, [q, s]) => outOf(q, s, b), box));
+    const outward = (box) => around.reduce((b, [q, s]) => outOf(q, s, b), box);
+    if (level === depth) return answer(send, objectId, point, outward, clips);
+    if (answer === inkOf) {
+      const { result: { value: box } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: SHOWN, returnByValue: true });
+      if (!box) return null;
+      clips.push(outward(box));
+    }
     ({ node: { frameId } } = await send('DOM.describeNode', { objectId }));
     quad = (await send('DOM.getBoxModel', { objectId })).model.content;
     own = await join(frameId);
@@ -156,9 +182,11 @@ async function fontOf(send, objectId) {
 }
 
 /** The color and the place of a text node, in the page's pixels (INK). */
-async function inkOf(send, objectId, [x, y], outward) {
+async function inkOf(send, objectId, [x, y], outward, clips) {
   const { result: { value } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: INK, arguments: [{ value: x }, { value: y }], returnByValue: true });
-  return value?.lines ? { ...value, lines: value.lines.map(outward) } : value || null;
+  if (!value?.lines) return value || null;
+  const within = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+  return { ...value, lines: value.lines.map((line) => clips.reduce(within, outward(line))).filter(([l, t, r, b]) => r > l && b > t) };
 }
 
 async function read(wc, clicked, x, y, answer) {

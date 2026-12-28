@@ -26,9 +26,9 @@ document.body.append(dictEl, dictSay);
 const byPage = (prefix) => Object.fromEntries(Object.keys(PAGES).map((p) => [p, $(prefix + p)]));
 const pageEls = byPage('#cd-'), tabEls = byPage('#cd-tab-'), viewEl = $('.cd-view', dictEl), tabsEl = $('.cd-tabs', dictEl);
 // turn: changes when the menu closes, so late answers are dropped. page: the one chosen. side: where the card is.
-// pages: those that apply to the click, in the tabs' order. read(page): asks for the font or the color; asked: the
+// pages: those that apply to the click, in the tabs' order. read(what): asks for the font, the color or the loupe's still picture; aiming: the turn that waits for that picture; asked: the
 // questions already made, once per menu. view: where the page is in the window; click: the point clicked, or chosen with the loupe
-const dict = { cache: new Map(), turn: 0, page: 'def', pages: [], side: '', read: null, asked: {}, view: null, click: null };
+const dict = { cache: new Map(), turn: 0, page: 'def', pages: [], side: '', read: null, aiming: null, asked: {}, view: null, click: null };
 const lookable = (q) => q.length >= 2 && q.length <= 40 && q.split(' ').length <= 3 && /^\p{L}[\p{L}\p{M}'’\- ]*$/u.test(q);
 /** The meaning; a name ("Mauna Kea": capitalised or a phrase) shows its Wikipedia summary when there is one. */
 function dictLookup(q, pageLang) {
@@ -144,20 +144,20 @@ const colorOver = (() => {
 })();
 function colorHtml(answer) {
   const rgb = Array.isArray(answer) ? answer : answer?.point;
-  const aim = `<button class="cc-aim" aria-label="${escapeHtml(tl('Choose another point'))}" title="${escapeHtml(tl('Choose another point'))}">${icon('loupe')}</button>`;
+  const aimHtml = `<button class="cc-aim" aria-label="${escapeHtml(tl('Choose another point'))}" title="${escapeHtml(tl('Choose another point'))}">${icon('loupe')}</button>`;
   const formats = ({ HEX, ...others }, before = '', after = '') => `<div class="cc-head">${before}${copyHtml(HEX)}${after}</div>${Object.entries(others).map(([name, value]) => copyHtml(value, name)).join('')}`;
   if (answer?.pixels) {
     const c = textContrast((back) => colorOver(answer.color, answer.opacity, back), answer.pixels, answer.large);
     const sides = [['text', tl('Text'), colorFormats(c.text)], ['back', tl('Background'), colorFormats(c.back)]];
     const better = c.try && colorFormats(c.try).HEX;
-    return `<div class="cc-pair">${sides.map(([side, name, { HEX }], i) => `<button class="cc-side" data-side="${side}" aria-pressed="${!i}">${swatchHtml(HEX)}<span>${escapeHtml(name)}</span></button>`).join('')}${aim}</div>
+    return `<div class="cc-pair">${sides.map(([side, name, { HEX }], i) => `<button class="cc-side" data-side="${side}" aria-pressed="${!i}">${swatchHtml(HEX)}<span>${escapeHtml(name)}</span></button>`).join('')}${aimHtml}</div>
       ${sides.map(([side, , f], i) => `<div class="cc-formats" data-side="${side}"${i ? ' hidden' : ''}>${formats(f)}</div>`).join('')}
       <div class="cc-contrast"><span class="cc-name">${escapeHtml(tl('Contrast'))}</span> <b>${c.ratio}</b> <b>${escapeHtml(tl(c.level))}</b> ${c.varies ? `<span class="cc-note">${escapeHtml(tl('Background varies'))}</span>` : ''}</div>
       ${better ? `<div class="cc-try"><span class="cc-name">${escapeHtml(tl('Try'))}</span>${swatchHtml(better)}${copyHtml(better)}</div>` : ''}`;
   }
   if (!rgb) return failHtml(tl('Couldn’t read this page'), 'why-the-color-can-fail');
   const f = colorFormats(rgb);
-  return `${formats(f, swatchHtml(f.HEX), aim)}${answer.point ? `<div class="cc-contrast"><span class="cc-note">${escapeHtml(tl('Couldn’t measure the contrast of this text'))}</span></div>` : ''}`;
+  return `${formats(f, swatchHtml(f.HEX), aimHtml)}${answer.point ? `<div class="cc-contrast"><span class="cc-note">${escapeHtml(tl('Couldn’t measure the contrast of this text'))}</span></div>` : ''}`;
 }
 /** One of the two colors of a text: the formats shown are its own. */
 function chooseSide(side) {
@@ -167,8 +167,8 @@ function chooseSide(side) {
     if (el.matches('button')) el.setAttribute('aria-pressed', String(on)); else { el.hidden = !on; if (on) dictSay.textContent = el.innerText; }
   }
 }
-/** Its picture is of a page that is no longer there: another tab, another address. */
-function leaveLoupe() { if (!loupeEl.hidden || dict.aiming === dict.turn) closeMenu(true); }
+/** Its picture is of a page that is no longer there: another tab, or another address in the same one, that gets the keyboard back. */
+function leaveLoupe(sameTab = false) { if (!loupeEl.hidden || dict.aiming === dict.turn) closeMenu(!sameTab); }
 /** The loupe, over the page as it is now. The menu and the card wait out of sight; after a choice only the card comes back, at that point. */
 async function aim() {
   if (dict.aiming === dict.turn) return;

@@ -41,7 +41,7 @@ The weight is always the one the site asked for, even when the font doesn't have
 
 Right click anywhere on a page, on a photo, a video, a link or an empty area, and choose **Identify color**. The card shows the color of that point as HEX, RGB, HSL and OKLCH. Click a format to copy it; the card stays open, so you can copy more than one.
 
-It is the color **on your screen**, not the one written in the site's code: on a photo you get the photo's pixel, and under a see-through layer you get the mix of both. The tint of selected text, your highlights and the marks of Find in page are left out.
+It is the color **on your screen**, not the one written in the site's code (selected text is the exception, [below](#contrast-of-selected-text)): on a photo you get the photo's pixel, and under a see-through layer you get the mix of both. The tint of selected text, your highlights and the marks of Find in page are left out.
 
 - It happens on your computer, also in private windows and without internet. Nothing about the page is sent anywhere.
 - It only happens when you ask. Opening the menu reads nothing.

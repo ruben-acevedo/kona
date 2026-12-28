@@ -12,13 +12,12 @@ const CELL = 4; // captures start on multiples of it: at 125%, 150% or 175% thos
 
 // Selected and found text without its tint, and no words of Live Text (preload/live-text-page.js) over an image. The ids
 // are only there to win over the site's own ::selection rules (shortcut: not over those inside a closed shadow tree, if a site ever has them).
-const PLAIN = ['selection', 'search-text', 'search-text:current']
-  .map((p) => `:not(#_#_#_)::${p} { background-color: transparent !important; color: currentcolor !important; }`)
+const marks = (letters) => ['selection', 'search-text', 'search-text:current']
+  .map((p) => `:not(#_#_#_)::${p} { background-color: transparent !important; ${letters} }`)
   .concat('kona-live-text { opacity: 0 !important; }').join('\n');
+const PLAIN = marks('color: currentcolor !important;');
 // The selected letters away too: what is left is their background
-const LETTERS = PLAIN.replace('color: currentcolor !important;', 'color: transparent !important; -webkit-text-fill-color: transparent !important; -webkit-text-stroke-color: transparent !important; fill: transparent !important; stroke: transparent !important; text-decoration-color: transparent !important;');
-// A shadow is drawn under the selection, whose own rules don't reach it
-const SHADOWS = '\n:not(#_#_#_) { text-shadow: none !important; transition: none !important; }';
+const LETTERS = marks(['color', '-webkit-text-fill-color', '-webkit-text-stroke-color', 'fill', 'stroke', 'text-decoration-color'].map((p) => `${p}: transparent !important;`).join(' '));
 // In every open shadow tree too, where a component may have rules of its own; ends when the page has painted without the tint
 const HIDE = (css) => `(() => {
   const s = window[Symbol.for('kona.plain')] = new CSSStyleSheet(), roots = [document];
@@ -30,7 +29,7 @@ const HIDE = (css) => `(() => {
 const SHOW = `(() => {
   const k = Symbol.for('kona.plain'), s = window[k];
   delete window[k];
-  for (const r of s?.roots || []) r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => x !== s);
+  for (const r of s?.roots || []) { r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => x !== s); for (const a of r.getAnimations()) if (a.id === 'kona.plain') a.cancel(); }
 })()`;
 
 /** The frames whose selection may tint the point: the clicked one and those around it, the page last. */
@@ -40,7 +39,7 @@ function framesOf(wc, clicked) {
   return [...list, wc];
 }
 
-/** The page, or a box of it widened to whole cells: { left, top, width, height, scale, pixel(x, y) }, the last ones in screen pixels from its corner. */
+/** The page, or a box of it widened to whole cells: { left, top, width, height, scale, data (BGRA), pixel(x, y) }, all but the first two in screen pixels, from its corner. */
 async function capture(wc, box) {
   const down = (v) => Math.max(0, Math.floor(v / CELL) * CELL), left = box ? down(box[0]) : 0, top = box ? down(box[1]) : 0;
   const shot = await wc.capturePage(box && { x: left, y: top, width: down(box[2]) + CELL - left, height: down(box[3]) + CELL - top });
@@ -63,7 +62,7 @@ async function captureBoxes(wc, boxes) {
   const edge = (i, pick) => pick(...boxes.map((b) => b[i]));
   const shot = boxes.length && await capture(wc, [edge(0, Math.min), edge(1, Math.min), edge(2, Math.max), edge(3, Math.max)]);
   if (!shot) return null;
-  const px = boxes.map(([l, t, r, b]) => { const x = (v) => Math.min(shot.width, Math.round((v - shot.left) * shot.scale)), y = (v) => Math.min(shot.height, Math.round((v - shot.top) * shot.scale)); return [x(l), y(t), x(r), y(b)]; });
+  const px = boxes.map(([l, t, r, b]) => { const x = (v) => Math.max(0, Math.min(shot.width, Math.round((v - shot.left) * shot.scale))), y = (v) => Math.max(0, Math.min(shot.height, Math.round((v - shot.top) * shot.scale))); return [x(l), y(t), x(r), y(b)]; });
   const step = Math.max(1, Math.ceil(Math.sqrt(px.reduce((n, [l, t, r, b]) => n + (r - l) * (b - t), 0) / SAMPLES))), out = [];
   for (const [l, t, r, b] of px) for (let y = t; y < b; y += step) for (let x = l; x < r; x += step) out.push(...shot.pixel(x, y));
   return out.length ? Uint8Array.from(out) : null;
@@ -109,7 +108,7 @@ const colorAt = (wc, clicked, x, y) => inTurn(wc, async () => {
   const zoom = wc.getZoomFactor() || 1, since = Date.now(), ink = await inkAt(wc, clicked.frame, x / zoom, y / zoom);
   if (ink && !ink.lines) return point();
   if (ink?.lines.length) {
-    const pixels = await read(wc, clicked, ink.shadow ? LETTERS + SHADOWS : LETTERS, () => captureBoxes(wc, ink.lines.map((b) => b.map((v) => v * zoom))));
+    const pixels = await read(wc, clicked, LETTERS, () => captureBoxes(wc, ink.lines.map((b) => b.map((v) => v * zoom))));
     return pixels && { color: ink.color, opacity: ink.opacity, large: ink.size >= 24 || (ink.size >= 18.66 && ink.weight >= 700), pixels };
   }
   const rgb = Date.now() - since < WAIT ? await point() : null; // a page that didn't answer isn't waited for twice
