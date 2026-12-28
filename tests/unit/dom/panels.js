@@ -83,9 +83,10 @@ module.exports = [
     await read({color:'oklch(0 0 0 / 0.5)',opacity:.5,large:false,pixels:pixels([255,255,255])}); const faded=[shown()[0],line(),pageEls.color.querySelector('.cc-try')]; // its color changed, it would still be faded
     await read({color:'rgb(0, 0, 0)',opacity:1,large:false,pixels:pixels([255,255,255],[255,255,255],[200,200,200])}); const varied=[line(),pageEls.color.querySelector('.cc-try')];
     await read({point:[1,2,3]}); const none=[pageEls.color.querySelector('.cc-value').textContent,line(),!!pageEls.color.querySelector('.cc-pair')];
+    let late; await read(new Promise(r=>{late=r;})); await read([1,2,3]); late([9,9,9]); await tick(); const kept=pageEls.color.querySelector('.cc-value').textContent; // the answer to a menu already closed
     closeMenu(); delete defaults.ctxDo;
-    return [text,heard,back,faded,varied,none];
-  },[[['Text true','Background false'],['#777777','rgb(119, 119, 119)'],'Contrast 4.47 Low','#767676'],true,[['Text false','Background true'],['#FFFFFF','rgb(255, 255, 255)'],true,true,true],['#BFBFBF','Contrast 1.83 Low',null],['Contrast 12.55 Excellent Background varies',null],['#010203','Couldn’t measure the contrast of this text',false]]],
+    return [text,heard,back,faded,varied,none,kept];
+  },[[['Text true','Background false'],['#777777','rgb(119, 119, 119)'],'Contrast 4.47 Low','#767676'],true,[['Text false','Background true'],['#FFFFFF','rgb(255, 255, 255)'],true,true,true],['#BFBFBF','Contrast 1.83 Low',null],['Contrast 12.55 Excellent Background varies',null],['#010203','Couldn’t measure the contrast of this text',false],'#010203']],
   ['The loupe aims by mouse and arrows on a still page, and brings back the card with the color chosen or as it was', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20)), k=devicePixelRatio;
     // every pixel tells its place, in BGRA
