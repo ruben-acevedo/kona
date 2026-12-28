@@ -101,7 +101,9 @@ const INK = String.raw`function (x, y) {
   const seen = all.map((r) => [Math.max(box[0], r.left), Math.max(box[1], r.top + r.height * .15), Math.min(box[2], r.right), Math.min(box[3], r.bottom - r.height * .15)])
     .filter(([l, t, r, b]) => r > l && b > t).slice(0, 200);
   const paints = (e, pseudo) => { const c = getComputedStyle(e, pseudo); return (!pseudo || c.content !== 'none') && (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$/.test(c.backgroundColor)); };
-  const shows = (e) => (e.matches('img, picture, video, canvas, svg, iframe, embed, object, image, use, rect, path, circle, ellipse, line, polygon, polyline') && !e.contains(el)) || paints(e) || paints(e, '::before') || paints(e, '::after');
+  const inked = (c, paint) => c[paint] !== 'none' && c[paint + 'Opacity'] !== '0' && !/^rgba\(.*, 0\)$/.test(c[paint]);
+  const drawn = (e) => { const c = getComputedStyle(e); return c.opacity !== '0' && (inked(c, 'fill') || inked(c, 'stroke')); }; // charts have clear shapes, only for the mouse
+  const shows = (e) => (e.matches('img, picture, video, canvas, svg, iframe, embed, object, image, use') && !e.contains(el)) || (e.matches('rect, path, circle, ellipse, line, polygon, polyline') && drawn(e)) || paints(e) || paints(e, '::before') || paints(e, '::after');
   // a background faded together with its text: what is behind both can't be told
   if (group) {
     const inside = [group, ...group.querySelectorAll('*')];
