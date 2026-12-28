@@ -1,7 +1,7 @@
 'use strict';
-// the section on failures of the page "See why" opens, by the anchor GitHub gives its heading
-const [, FAILURES] = require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').match(/^## (.*\bfail\b.*)$/m);
-const SEE_WHY = `https://github.com/ruben-acevedo/kona/blob/main/docs/FONTS.md#${FAILURES.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')}`;
+// the sections on failures of the page "See why" opens, by the anchor GitHub gives its heading
+const [SEE_WHY, SEE_WHY_COLOR] = [...require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').matchAll(/^## (.*\bfail\b.*)$/gm)]
+  .map(([, heading]) => `https://github.com/ruben-acevedo/kona/blob/main/docs/FONTS.md#${heading.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')}`);
 module.exports = [
   ['Page menus show actions appropriate to the clicked content and dispatch spelling replacements', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId();
@@ -34,7 +34,85 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo;
     return [field,none,below,asked,named,stays,kept[0],plain,failed,why,closed,dropped];
   },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,'<b>Inter</b>',['Inter','650','13.3 px'],['Couldn’t identify this font'],['See why',SEE_WHY,1,true,false],null,null]],
-  ['The card has tabs when there is a definition, ends on the last one chosen, and the highlight bar stays away', async () => {
+  ['Identify color is in every page menu but a field’s, reads once and copies without closing', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const open=async(params)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,...params}});await tick();return ctx.items.map(x=>x.label);};
+    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='color').length, from=reads();
+    const has=[]; for(const p of [{},{linkURL:'https://x.test'},{mediaType:'image',srcURL:t.url},{mediaType:'video',srcURL:t.url},{isEditable:true}]) has.push((await open(p)).filter(l=>l==='Identify color').length);
+    const items=await open({selectionText:'a long selected sentence of text'}), below=items.indexOf('Identify color')-items.indexOf('Identify font'), once=items.filter(l=>l==='Identify color').length;
+    const choose=async(rgb)=>{defaults.ctxDo=rgb;runItem(ctx.items.findIndex(x=>x.label==='Identify color'));await tick();};
+    const tabsNow=()=>tabsEl.hidden?[]:Object.values(tabEls).filter(b=>!b.hidden).map(b=>b.textContent);
+    const unread=reads()-from; await choose([255,0,0]); const withText=tabsNow();
+    await open({}); await choose([102,51,153]); const alone=tabsNow();
+    const values=[...pageEls.color.querySelectorAll('.cc-copy')].map(b=>b.dataset.copy);
+    const copied=[]; for(const b of pageEls.color.querySelectorAll('.cc-copy')){b.click();copied.push(fixture.calls.findLast(c=>c[0]==='clipboardWrite')[1]);}
+    const stays=[ctx.open,dictEl.classList.contains('show'),$('#toast').textContent]; const before=reads(); await choose([1,2,3]); const again=reads()-before;
+    await open({}); await choose(null); const failed=[pageEls.color.querySelector('.cf-fail').textContent,pageEls.color.querySelector('.cd-more').dataset.url];
+    closeMenu(); delete defaults.ctxDo;
+    return [has,below,once,unread,withText,alone,values,copied.join()===values.join(),stays,again,failed];
+  },[[1,1,1,1,0],1,1,0,['Font','Color'],[],['#663399','rgb(102, 51, 153)','hsl(270, 50%, 40%)','oklch(44.03% 0.1603 303.37)'],true,[true,true,'Copied'],0,['Couldn’t read this page',SEE_WHY_COLOR]]],
+  ['The keyboard goes from the menu into the card and back, and reaches everything in it', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const open=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url}});await tick();};
+    const key=(k,shiftKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,shiftKey,bubbles:true,cancelable:true}));
+    const where=()=>{const a=document.activeElement;return a===menuEl?'menu':a.dataset.copy||a.title||a.textContent;};
+    await open(); key('Tab'); const none=ctx.open; // no card: Tab closes the menu, as before
+    await open(); let answer; defaults.ctxDo=new Promise(r=>{answer=r;}); setSel(ctx.items.findIndex(x=>x.label==='Identify color')); key('Enter'); await tick();
+    key('Tab'); const pending=[ctx.open,where()]; answer([255,0,0]); await tick();
+    const path=[]; for(let i=0;i<7;i++){key('Tab');path.push(where());}
+    const item=ctx.items[ctx.sel].label; key('Tab'); key('Tab',true); const back=where(); key('Tab',true); const last=where(); // around, both ways
+    defaults.ctxDo={name:'Inter',weight:400,size:16}; key('ArrowLeft'); await tick(); const left=[where(),dict.page]; key('ArrowRight'); await tick(); const right=[where(),dict.page];
+    key('Tab'); key('Tab'); key('ArrowLeft'); const inside=[where(),dict.page];
+    await open(); defaults.ctxDo=[255,0,0]; runItem(ctx.items.findIndex(x=>x.label==='Identify color')); await tick(); defaults.ctxDo=new Promise(r=>{answer=r;});
+    key('ArrowLeft'); key('Tab',true); key('Tab',true); const waiting=where(); answer({name:'Inter',weight:400,size:16}); await tick(); const arrived=where(); // the button leaves with its page
+    key('Escape'); const closed=[ctx.open,dictEl.classList.contains('show')];
+    closeMenu(); showMenu([{label:'One',run(){}}],10,10); key('Tab'); const other=ctx.open; // a menu without a card
+    closeMenu(); delete defaults.ctxDo;
+    return [none,other,pending,path,item,back,last,left,right,inside,waiting,arrived,closed];
+  },[false,false,[true,'menu'],['#FF0000','Choose another point','rgb(255, 0, 0)','hsl(0, 100%, 50%)','oklch(62.8% 0.2577 29.23)','Color','menu'],'Identify color','menu','Color',['Font','font'],['Color','color'],['Font','font'],'oklch(62.8% 0.2577 29.23)','Font',[false,false]]],
+  ['The color page of selected text: two colors to choose from, their contrast and a color that passes', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const read=async(answer)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url}});await tick();defaults.ctxDo=answer;runItem(ctx.items.findIndex(x=>x.label==='Identify color'));await tick();};
+    const pixels=(...colors)=>Uint8Array.from(colors.flatMap(c=>Array(50).fill(c).flat()));
+    const shown=()=>[...pageEls.color.querySelectorAll('.cc-formats .cc-value')].filter(e=>e.checkVisibility()).map(e=>e.textContent).slice(0,2);
+    const line=()=>pageEls.color.querySelector('.cc-contrast').innerText.replace(/\s+/g,' ').trim();
+    const pressed=()=>[...pageEls.color.querySelectorAll('.cc-side')].map(b=>b.textContent+' '+b.ariaPressed);
+    await read({color:'rgb(119, 119, 119)',opacity:1,large:false,pixels:pixels([255,255,255])});
+    const text=[pressed(),shown(),line(),pageEls.color.querySelector('.cc-try .cc-copy').dataset.copy], heard=dictSay.textContent.includes('4.47');
+    const side=pageEls.color.querySelector('[data-side=back]'); side.focus(); side.click(); const back=[pressed(),shown(),dictSay.textContent.includes('#FFFFFF'),document.activeElement===side,ctx.open];
+    await read({color:'oklch(0 0 0 / 0.5)',opacity:.5,large:false,pixels:pixels([255,255,255])}); const faded=[shown()[0],line(),pageEls.color.querySelector('.cc-try')]; // its color changed, it would still be faded
+    await read({color:'rgb(0, 0, 0)',opacity:1,large:false,pixels:pixels([255,255,255],[255,255,255],[200,200,200])}); const varied=[line(),pageEls.color.querySelector('.cc-try')];
+    await read({point:[1,2,3]}); const none=[pageEls.color.querySelector('.cc-value').textContent,line(),!!pageEls.color.querySelector('.cc-pair')];
+    let late; await read(new Promise(r=>{late=r;})); await read([1,2,3]); late([9,9,9]); await tick(); const kept=pageEls.color.querySelector('.cc-value').textContent; // the answer to a menu already closed
+    closeMenu(); delete defaults.ctxDo;
+    return [text,heard,back,faded,varied,none,kept];
+  },[[['Text true','Background false'],['#777777','rgb(119, 119, 119)'],'Contrast 4.47 Low','#767676'],true,[['Text false','Background true'],['#FFFFFF','rgb(255, 255, 255)'],true,true,true],['#BFBFBF','Contrast 1.83 Low',null],['Contrast 12.55 Excellent Background varies',null],['#010203','Couldn’t measure the contrast of this text',false],'#010203']],
+  ['The loupe aims by mouse and arrows on a still page, and brings back the card with the color chosen or as it was', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20)), k=devicePixelRatio;
+    // every pixel tells its place, in BGRA
+    const w=300,h=200,data=new Uint8Array(w*h*4); for(let i=0;i<w*h;i++) data.set([7,Math.floor(i/w),i%w%256,255],i*4);
+    const open=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:50/k,y:60/k,selectionText:'',pageURL:t.url}});await tick();defaults.ctxDo=[255,0,0];runItem(ctx.items.findIndex(x=>x.label==='Identify color'));await tick();defaults.ctxDo={width:w,height:h,data};};
+    const aimNow=async()=>{pageEls.color.querySelector('.cc-aim').click();await tick();};
+    const key=(key,shiftKey=false,repeat=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,repeat,bubbles:true,cancelable:true}));
+    const hex=()=>loupeHex.textContent, value=()=>pageEls.color.querySelector('.cc-value').textContent, seen=e=>e.checkVisibility({checkVisibilityCSS:true});
+    const copies=()=>fixture.calls.filter(c=>c[0]==='clipboardWrite').length, before=copies();
+    await open(); await aimNow(); const start=[hex(),seen(loupeEl),seen(menuEl),seen(dictEl),document.activeElement===loupeEl];
+    key('ArrowRight'); key('ArrowDown',true); const moved=[hex(),dictSay.textContent]; for(let i=0;i<20;i++) key('ArrowLeft',true); const edge=hex();
+    key('Escape'); const back=[value(),seen(loupeEl),seen(menuEl),seen(dictEl),ctx.open];
+    await aimNow(); key('ArrowUp'); key('Enter'); const chosen=[value(),seen(loupeEl),seen(menuEl),seen(dictEl),ctx.open,tabsEl.hidden,document.activeElement.dataset.copy,copies()-before];
+    key('Escape'); const closed=[ctx.open,dictEl.classList.contains('show')];
+    await open(); await aimNow(); const r=loupeEl.getBoundingClientRect(), mouse=(type,x,y)=>loupeEl.dispatchEvent(new MouseEvent(type,{clientX:r.left+(x+.5)/k,clientY:r.top+(y+.5)/k,bubbles:true,cancelable:true}));
+    mouse('mousemove',200,100); const first=hex(); mouse('mousemove',201,100); const second=hex(); mouse('mousedown',30,40); mouse('click',30,40); const clicked=value();
+    await aimNow(); mouse('mousemove',90,90); mouse('mousemove',91,90); key('ArrowRight'); mouse('click',91,90); const nudged=value(); // what the lens shows, not what is under the pointer
+    await aimNow(); key('Enter',false,true); const held=[seen(loupeEl),(key('Enter'),!key('Enter',false,true))];
+    await open(); let slow; defaults.ctxDo=new Promise(r=>{slow=r;}); await aimNow(); chooseTab('font'); slow({width:w,height:h,data}); await tick(); const turned=seen(loupeEl);
+    const gone=[]; for(const leave of [()=>dispatchEvent(new Event('resize')),()=>newTab('https://other.test',false),()=>closeMenu()]){activate(t.id);await open();await aimNow();const on=seen(loupeEl);leave();gone.push([on,seen(loupeEl),ctx.open,dictEl.classList.contains('show'),stillEl.width]);}
+    activate(t.id); await open(); defaults.ctxDo=null; await aimNow(); const failed=[$('#toast').textContent,seen(loupeEl),seen(dictEl)];
+    let late; defaults.ctxDo=new Promise(r=>{late=r;}); await aimNow(); closeMenu(); late({width:w,height:h,data}); await tick(); const dropped=seen(loupeEl);
+    closeMenu(); delete defaults.ctxDo;
+    return [start,moved,edge,back,chosen,closed,first,second,clicked,nudged,held,turned,gone,failed,dropped];
+  },[['#323C07',true,false,false,true],['#334607','#334607'],'#004607',['#FF0000',false,true,true,true],['#323B07',false,false,true,true,true,'#323B07',0],[false,false],'#323C07','#C96407','#1E2807','#5C5A07',[true,true],false,[[true,false,false,false,0],[true,false,false,false,0],[true,false,false,false,0]],['Couldn’t read this pageSee why',false,true],false]],
+  ['The card adds a tab for the definition, ends on the last one chosen, and the highlight bar stays away', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};
     const key=k=>menuEl.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));

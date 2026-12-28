@@ -54,6 +54,9 @@ function watchNotes(contents) {
   contents.once('destroyed', () => clearTimeout(timer));
 }
 
+/** Takes the highlights off a page, or puts them back: "Identify color" reads what is under them. */
+const hideMarks = async (wc, on) => { if (painted.has(wc.id)) await page(wc, `__konaNotes.hide(${on})`); };
+
 function registerNotes() {
   const tab = (id) => { const wc = webContents.fromId(Number(id)); return wc && !wc.isDestroyed() && wc.getType() === 'webview' ? wc : null; };
   const safe = (fn, fallback) => async (_e, id, ...args) => { const wc = tab(id); if (!wc) return fallback; try { return await fn(wc, ...args); } catch { return fallback; } };
@@ -73,4 +76,4 @@ function registerNotes() {
   handleUi('notes:show', safe((wc, noteId) => page(wc, `__konaNotes.show(${JSON.stringify(str(noteId, 40))})`), false));
 }
 
-module.exports = { registerNotes, watchNotes, forPage, COLORS };
+module.exports = { registerNotes, watchNotes, forPage, hideMarks, COLORS };

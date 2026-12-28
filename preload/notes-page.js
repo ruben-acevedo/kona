@@ -168,5 +168,8 @@
     return { hit: last ? at(last[0], last[1]) : null };
   }
 
-  window.__konaNotes = { capture, paint, at, show, rect, pick };
+  /** The layers out of sight for a moment, without touching what is painted. */
+  function hide(on) { for (const { host } of Object.values(layers || {})) host.style.display = on ? 'none' : ''; }
+
+  window.__konaNotes = { capture, paint, at, show, rect, pick, hide };
 })();

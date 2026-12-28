@@ -36,3 +36,55 @@ Sites ask for a list of fonts, and you get what was really drawn:
 - **The weight has its own font.** Some families keep a weight in a separate font, so light text in Segoe UI shows up as "Segoe UI Light".
 
 The weight is always the one the site asked for, even when the font doesn't have it and Chromium draws the closest one.
+
+# Identify color
+
+Right click anywhere on a page, on a photo, a video, a link or an empty area, and choose **Identify color**. The card shows the color of that point as HEX, RGB, HSL and OKLCH. Click a format to copy it; the card stays open, so you can copy more than one.
+
+It is the color **on your screen**, not the one written in the site's code (selected text is the exception, [below](#contrast-of-selected-text)): on a photo you get the photo's pixel, and under a see-through layer you get the mix of both. The tint of selected text, your highlights and the marks of Find in page are left out (the loupe may still show them in an iframe that has its scripts off or is too busy to answer).
+
+- It happens on your computer, also in private windows and without internet. Nothing about the page is sent anywhere.
+- It only happens when you ask. Opening the menu reads nothing.
+- On the edge of a letter you may get a blend of the letter and the background, because that is what the screen shows there.
+
+The item isn't in the menu inside a field you can type in.
+
+## Choosing the exact pixel
+
+The target button in the card opens the **loupe**: the page stands still, videos and animations included, and a lens shows its pixels one by one, with the HEX of the one in the middle.
+
+- Move it with the mouse or the arrow keys, 1 pixel at a time, or 10 with Shift.
+- Click or press Enter to choose. The card comes back next to that point with its color. Nothing is copied until you ask.
+- Esc goes back to where you were. Another tab, another page or another window size closes the loupe.
+
+## Contrast of selected text
+
+Right click selected text and the card shows two colors, the text's and its background's: choose one to see its formats. Below them, how readable the pair is, as a number from 1 to 21 and a word:
+
+| | Normal text | Large text |
+| --- | --- | --- |
+| **Low** | below 4.5 | below 3 |
+| **Good** | from 4.5 | from 3 |
+| **Excellent** | from 7 | from 4.5 |
+
+These are the limits of WCAG 2, levels AA and AAA. Large text is 24 px, or 18.66 px in bold, in the site's size, whatever your zoom.
+
+- **The text's color is the one the site asked for,** because the edges of thin letters blend with what is behind them. A link may have another color while the pointer is on it, and that is the one you get. If it is see-through, you get the color it makes on that background.
+- **The background is the most common color behind the letters.** Kona takes the selected letters out for an instant to see it.
+- **Background varies** means it isn't even, like a photo or a gradient. The number is then the worst part's.
+- **Try** shows up when the contrast is Low: the nearest color with the same hue that would be Good. Over an uneven background it only shows up if it would be Good everywhere. It doesn't show up on text the site fades, because the new color would be faded too.
+
+"Couldn't measure the contrast of this text" means no single color draws it, or something changes it on the way to your screen: letters filled with a gradient or a picture, a filter, a blend, a box faded together with its text, or words selected inside an image. You get the color of the point you clicked instead.
+
+A see-through layer the site puts over the text and lets the mouse go through isn't noticed: the number is the one without it.
+
+## Why the color can fail
+
+"Couldn't read this page" means Kona got no image of the page. It happens with:
+
+- **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Try again when it has finished loading.
+- **A page that is gone.** The tab closed or crashed after you opened the menu.
+- **Selected text in a PDF.** The PDF viewer paints the selection itself and Kona can't take it out, so it doesn't answer with the wrong color. Click on an empty part of the PDF first.
+- **Selected text in a frame with its scripts turned off.** Some sites embed parts that way, and Kona can't take the selection's tint out of them.
+
+**Protected video** (Netflix, Prime Video and others) is different: Windows may give Kona a black image instead of the picture, and Kona has no way to know. If a color comes out black on one of those, that is why.

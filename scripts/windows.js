@@ -12,6 +12,7 @@
 //   npm run test:windows -- --net   → includes real sites
 //   npm run test:windows -- --only=configuracoes → only some suites (per-feature test; only the cold pass)
 //   node scripts/windows.js --run=tests/debug/x.js → runs a standalone (diagnostic) script on Windows' Electron
+//   Tests run muted (sounds still play and are logged, just not heard); add --sound to hear them
 const { execFileSync, spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +34,7 @@ const electronDir = path.join(base, `electron-${version}`);
 const electronExe = path.join(electronDir, 'electron.exe');
 // tests use a separate copy, so they don't touch a Kona that's open
 const RUN = (process.argv.find((a) => a.startsWith('--run=')) || '').slice(6);
+const MUTE = process.argv.includes('--sound') ? [] : ['--mute-audio'];
 const appDir = path.join(base, process.argv.includes('--test') || RUN ? 'app-test' : 'app');
 
 async function ensureElectron() {
@@ -42,13 +44,21 @@ async function ensureElectron() {
 const SKIP_MODULES = new Set(['electron', '@electron', '@electron-internal', '.bin', '.package-lock.json']);
 
 function syncApp() {
-  fs.rmSync(appDir, { recursive: true, force: true });
+  // node_modules takes over a minute to copy: it stays while npm has installed nothing new (the stamp is written last,
+  // so a copy cut halfway is done again)
+  const modules = path.join(appDir, 'node_modules'), stamp = path.join(appDir, 'node_modules.json');
+  const installed = fs.readFileSync(path.join(ROOT, 'node_modules', '.package-lock.json'), 'utf8');
+  const keep = fs.existsSync(modules) && fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === installed;
   fs.mkdirSync(appDir, { recursive: true });
+  for (const f of fs.readdirSync(appDir)) if (!keep || !f.startsWith('node_modules')) fs.rmSync(path.join(appDir, f), { recursive: true, force: true });
   fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(appDir, 'package.json'));
   for (const d of ['main', 'preload', 'renderer', 'assets']) fs.cpSync(path.join(ROOT, d), path.join(appDir, d), { recursive: true });
-  for (const m of fs.readdirSync(path.join(ROOT, 'node_modules'))) {
-    if (SKIP_MODULES.has(m)) continue;
-    fs.cpSync(path.join(ROOT, 'node_modules', m), path.join(appDir, 'node_modules', m), { recursive: true, dereference: true });
+  if (!keep) {
+    for (const m of fs.readdirSync(path.join(ROOT, 'node_modules'))) {
+      if (SKIP_MODULES.has(m)) continue;
+      fs.cpSync(path.join(ROOT, 'node_modules', m), path.join(modules, m), { recursive: true, dereference: true });
+    }
+    fs.writeFileSync(stamp, installed);
   }
   // the test suite goes along (without old results or diagnostics)
   fs.cpSync(path.join(ROOT, 'tests'), path.join(appDir, 'tests'), {
@@ -80,7 +90,7 @@ function runTests() {
       // /p converts WSL paths to Windows paths
       WSLENV: 'KONA_TEST_PASS:KONA_TEST_OUT/p:KONA_TEST_PROFILE/p:KONA_TEST_NET:KONA_TEST_UPDATE_BASELINE:KONA_TEST_ONLY',
     };
-    spawnSync(electronExe, [wslToWin(path.join(appDir, 'tests', 'harness.js'))], { cwd: electronDir, env, stdio: ['ignore', 'inherit', 'ignore'] });
+    spawnSync(electronExe, [...MUTE, wslToWin(path.join(appDir, 'tests', 'harness.js'))], { cwd: electronDir, env, stdio: ['ignore', 'inherit', 'ignore'] });
     killLeftovers();
     const file = path.join(out, `results-${pass}.json`);
     passes.push(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -105,6 +115,7 @@ function killLeftovers() {
 }
 
 (async () => {
+  if (RUN && spawnSync(process.execPath, ['--check', path.join(ROOT, RUN)], { stdio: 'inherit' }).status) process.exit(1); // else Electron stops on an error dialog, waiting for a click
   await ensureElectron();
   if (RUN) {
     syncApp();
@@ -113,7 +124,7 @@ function killLeftovers() {
     const env = { ...process.env, WSLENV: [process.env.WSLENV, ...pass].filter(Boolean).join(':') };
     // time limit: a script that fails halfway doesn't reach app.exit and stays alive with hidden windows
     const limit = Number(process.env.KONA_RUN_TIMEOUT) || 300000;
-    const r = spawnSync(electronExe, [wslToWin(path.join(appDir, RUN))], { cwd: electronDir, env, stdio: ['ignore', 'inherit', 'inherit'], timeout: limit });
+    const r = spawnSync(electronExe, [...MUTE, wslToWin(path.join(appDir, RUN))], { cwd: electronDir, env, stdio: ['ignore', 'inherit', 'inherit'], timeout: limit });
     if (r.error?.code === 'ETIMEDOUT') console.error(`\n[windows.js] ${RUN} took over ${limit / 1000}s; stopping.`);
     killLeftovers();
     process.exit(r.status ?? 1);

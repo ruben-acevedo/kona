@@ -14,7 +14,7 @@ test('Renderer units in an isolated DOM', { timeout: 120000 }, async t => {
     KONA_COVERAGE: process.env.NODE_V8_COVERAGE || '' };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_V8_COVERAGE;
-  const child = spawn(require('electron'), ['--headless', '--ozone-platform=headless', '--disable-background-networking',
+  const child = spawn(require('electron'), ['--headless', '--mute-audio', '--ozone-platform=headless', '--disable-background-networking',
     '--disable-component-update', '--user-data-dir=' + dir, require.resolve('./dom/host')], {
     env, stdio: ['ignore', 'ignore', 'pipe', 'ipc'], signal: t.signal,
   });
