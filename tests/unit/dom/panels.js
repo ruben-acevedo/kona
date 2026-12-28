@@ -1,7 +1,7 @@
 'use strict';
-// the section on failures of the page "See why" opens, by the anchor GitHub gives its heading
-const [, FAILURES] = require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').match(/^## (.*\bfail\b.*)$/m);
-const SEE_WHY = `https://github.com/ruben-acevedo/kona/blob/main/docs/FONTS.md#${FAILURES.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')}`;
+// the sections on failures of the page "See why" opens, by the anchor GitHub gives its heading
+const [SEE_WHY, SEE_WHY_COLOR] = [...require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').matchAll(/^## (.*\bfail\b.*)$/gm)]
+  .map(([, heading]) => `https://github.com/ruben-acevedo/kona/blob/main/docs/FONTS.md#${heading.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')}`);
 module.exports = [
   ['Page menus show actions appropriate to the clicked content and dispatch spelling replacements', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId();
@@ -34,6 +34,39 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo;
     return [field,none,below,asked,named,stays,kept[0],plain,failed,why,closed,dropped];
   },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,'<b>Inter</b>',['Inter','650','13.3 px'],['Couldn’t identify this font'],['See why',SEE_WHY,1,true,false],null,null]],
+  ['Identify color is in every page menu but a field’s, reads once and copies without closing', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const open=async(params)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,...params}});await tick();return ctx.items.map(x=>x.label);};
+    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='color').length, from=reads();
+    const has=[]; for(const p of [{},{linkURL:'https://x.test'},{mediaType:'image',srcURL:t.url},{mediaType:'video',srcURL:t.url},{isEditable:true}]) has.push((await open(p)).filter(l=>l==='Identify color').length);
+    const items=await open({selectionText:'a long selected sentence of text'}), below=items.indexOf('Identify color')-items.indexOf('Identify font'), once=items.filter(l=>l==='Identify color').length;
+    const choose=async(rgb)=>{defaults.ctxDo=rgb;runItem(ctx.items.findIndex(x=>x.label==='Identify color'));await tick();};
+    const tabsNow=()=>tabsEl.hidden?[]:Object.values(tabEls).filter(b=>!b.hidden).map(b=>b.textContent);
+    const unread=reads()-from; await choose([255,0,0]); const withText=tabsNow();
+    await open({}); await choose([102,51,153]); const alone=tabsNow();
+    const values=[...pageEls.color.querySelectorAll('button')].map(b=>b.dataset.copy);
+    const copied=[]; for(const b of pageEls.color.querySelectorAll('button')){b.click();copied.push(fixture.calls.findLast(c=>c[0]==='clipboardWrite')[1]);}
+    const stays=[ctx.open,dictEl.classList.contains('show'),$('#toast').textContent]; const before=reads(); await choose([1,2,3]); const again=reads()-before;
+    await open({}); await choose(null); const failed=[pageEls.color.querySelector('.cf-fail').textContent,pageEls.color.querySelector('.cd-more').dataset.url];
+    closeMenu(); delete defaults.ctxDo;
+    return [has,below,once,unread,withText,alone,values,copied.join()===values.join(),stays,again,failed];
+  },[[1,1,1,1,0],1,1,0,['Font','Color'],[],['#663399','rgb(102, 51, 153)','hsl(270, 50%, 40%)','oklch(44.03% 0.1603 303.37)'],true,[true,true,'Copied'],0,['Couldn’t read this page',SEE_WHY_COLOR]]],
+  ['The keyboard goes from the menu into the card and back, and reaches everything in it', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const open=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url}});await tick();};
+    const key=(k,shiftKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,shiftKey,bubbles:true,cancelable:true}));
+    const where=()=>{const a=document.activeElement;return a===menuEl?'menu':a.dataset.copy||a.textContent;};
+    await open(); key('Tab'); const none=ctx.open; // no card: Tab closes the menu, as before
+    await open(); let answer; defaults.ctxDo=new Promise(r=>{answer=r;}); setSel(ctx.items.findIndex(x=>x.label==='Identify color')); key('Enter'); await tick();
+    key('Tab'); const pending=[ctx.open,where()]; answer([255,0,0]); await tick();
+    const path=[]; for(let i=0;i<6;i++){key('Tab');path.push(where());}
+    const item=ctx.items[ctx.sel].label; key('Tab'); key('Tab',true); const back=where(); key('Tab',true); const last=where(); // around, both ways
+    defaults.ctxDo={name:'Inter',weight:400,size:16}; key('ArrowLeft'); await tick(); const left=[where(),dict.page]; key('ArrowRight'); await tick(); const right=[where(),dict.page];
+    key('Tab'); key('Tab'); key('ArrowLeft'); const inside=[where(),dict.page];
+    key('Escape'); const closed=[ctx.open,dictEl.classList.contains('show')];
+    closeMenu(); delete defaults.ctxDo;
+    return [none,pending,path,item,back,last,left,right,inside,closed];
+  },[false,[true,'menu'],['#FF0000','rgb(255, 0, 0)','hsl(0, 100%, 50%)','oklch(62.8% 0.2577 29.23)','Color','menu'],'Identify color','menu','Color',['Font','font'],['Color','color'],['Font','font'],[false,false]]],
   ['The card has tabs when there is a definition, ends on the last one chosen, and the highlight bar stays away', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};

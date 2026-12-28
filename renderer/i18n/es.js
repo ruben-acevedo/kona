@@ -965,4 +965,7 @@
   "{tab} tab": "Pestaña {tab}",
   "Couldn’t identify this font": "No se pudo identificar esta fuente",
   "See why": "Ver por qué",
+  "Identify color": "Identificar color",
+  "Couldn’t read this page": "No se pudo leer esta página",
+  "Copy {value}": "Copiar {value}",
 });

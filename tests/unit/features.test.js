@@ -118,7 +118,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   const ipc = mockIpc(), sent = [], keys = [], copied = [], pageJs = [];
   const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',getZoomFactor:()=>1,executeJavaScript:async c=>pageJs.push(c),
     hostWebContents:{executeJavaScript:async()=>[0,52],send:(key,p)=>{keys.push(key);sent.push(p);}},copyImageAt:(...a)=>copied.push(a)});
-  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
   wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
@@ -329,7 +329,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   let answer = {canceled:false,filePath:'out.html'};
   const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
-    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{}});
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{}});
   menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
   const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
   for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
@@ -368,7 +368,7 @@ function fontPage(answers = {}, attached = false, frame = {parent:null,url:'http
   const ipc = mockIpc(), wc = new EventEmitter();
   Object.assign(wc,{getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':load('main/features/font-info.js')});
+    './extensions':{contextItems:()=>[]},'./font-info':load('main/features/font-info.js'),'./color-info':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame});
   return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:()=>ipc.call('ctx:do',{},4,'font',{x:10,y:20})};
 }
@@ -464,4 +464,57 @@ test('Identify font never answers for another frame than the clicked one, and le
   assert.equal((await taken.read()).name,'Arial');
   assert.equal(taken.connections(),'');
   assert.deepEqual(taken.log.at(-1),['Target.detachFromTarget',{sessionId:'S'}]);
+});
+
+/* ── "Identify color": the pixel at the click, from a capture of the page ── */
+/** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
+function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255} = {}) {
+  const log = [], ipc = mockIpc(), wc = new EventEmitter();
+  Object.assign(wc,{id:4,getType:()=>'webview',hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}},
+    insertCSS:async css=>{ log.push('hide'); assert.match(css,/::selection/); return 'K'; }, removeInsertedCSS:async k=>{ log.push('show '+k); },
+    executeJavaScript:async code=>{ log.push(/requestAnimationFrame/.test(code) ? 'painted' : 'js'); },
+    capturePage:async r=>{ log.push('capture'); if (capture) return capture(r);
+      const w = Math.ceil(Math.min(r.width,101-r.x)*scale), h = Math.ceil(Math.min(r.height,60-r.y)*scale), px = [];
+      for (let y=0;y<h;y++) for (let x=0;x<w;x++) px.push(7,r.y*scale+y,r.x*scale+x,alpha);
+      return {isEmpty:()=>false,getSize:()=>({width:w,height:h}),toBitmap:()=>Buffer.from(px)}; }});
+  const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
+    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color});
+  menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
+  return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y})};
+}
+
+test('Identify color answers the pixel under the click, at any display scale, with the selection and Kona’s marks away', async () => {
+  const page = colorPage();
+  assert.deepEqual(await page.read(10,21),[10,21,7]);
+  assert.ok(page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.indexOf('marks true') < page.log.indexOf('capture'));
+  assert.ok(page.log.indexOf('show K') > page.log.indexOf('capture') && page.log.indexOf('marks false') > page.log.indexOf('capture'));
+  assert.deepEqual(await colorPage({scale:1.25}).read(10,20),[12,25,7]); // 12 of the screen is 9.6, which Chromium tells as 10
+  assert.deepEqual(await colorPage({scale:1.5}).read(33,47),[49,70,7]);
+  assert.deepEqual(await colorPage().read(100,59),[100,59,7]); // the last one
+});
+
+test('Identify color hides the selection in the clicked iframe and in the ones around it, and puts it back', async () => {
+  const log = [], frame = (name,parent) => ({parent,executeJavaScript:async code=>{ log.push(name+(/replaceSync/.test(code) ? ' hide' : ' show')); return true; }});
+  const page = colorPage({frame:frame('inner',frame('outer',{parent:null}))});
+  assert.deepEqual(await page.read(1,2),[1,2,7]);
+  assert.deepEqual(log.sort(),['inner hide','inner show','outer hide','outer show']);
+});
+
+test('Identify color fails cleanly: nothing captured, a page that goes away, an iframe that refuses, one that never answers', async (t) => {
+  const gone = async () => { throw new Error('gone'); };
+  for (const page of [colorPage({capture:()=>({isEmpty:()=>true})}),colorPage({capture:gone}),colorPage({frame:{parent:{parent:null},executeJavaScript:gone},selectionText:'x'})]) {
+    assert.equal(await page.read(1,2),null);
+    assert.ok(page.log.includes('show K') && page.log.at(-1) !== 'marks true');
+  }
+  assert.deepEqual(await colorPage({frame:{parent:{parent:null},executeJavaScript:gone}}).read(1,2),[1,2,7]); // nothing selected in it: no tint to take out
+  const pdf = {executeJavaScript:async()=>true,parent:{executeJavaScript:async()=>true,origin:'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai',parent:{parent:null}}};
+  assert.equal(await colorPage({frame:pdf,selectionText:'x'}).read(1,2),null); // the PDF viewer paints its own selection
+  assert.deepEqual(await colorPage({frame:pdf}).read(1,2),[1,2,7]);
+  t.mock.timers.enable({apis:['setTimeout']});
+  const busy = colorPage({capture:()=>new Promise(()=>{})}), answer = busy.read(1,2);
+  for (let i=0;i<5;i++) await new Promise(r=>setImmediate(r));
+  t.mock.timers.tick(3000);
+  assert.equal(await answer,null);
+  assert.ok(busy.log.includes('show K'));
 });

@@ -965,4 +965,7 @@
   "{tab} tab": "Aba {tab}",
   "Couldn’t identify this font": "Não foi possível identificar esta fonte",
   "See why": "Ver por quê",
+  "Identify color": "Identificar cor",
+  "Couldn’t read this page": "Não foi possível ler esta página",
+  "Copy {value}": "Copiar {value}",
 });

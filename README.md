@@ -79,6 +79,7 @@ Track a product from the price tag in the address bar. Kona checks the page now 
 ## See more in every picture
 
 - **Live Text:** copy or select the text inside any image. Windows reads it on your computer; nothing is sent anywhere.
+- **Identify color:** right click any point of a page, photos and videos included, and copy its color as HEX, RGB, HSL or OKLCH.
 - **Google Lens:** right click a photo to find out what’s in it, from a dog’s breed to a place or a painting.
 
 ## Stream in 4K

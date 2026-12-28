@@ -36,3 +36,26 @@ Sites ask for a list of fonts, and you get what was really drawn:
 - **The weight has its own font.** Some families keep a weight in a separate font, so light text in Segoe UI shows up as "Segoe UI Light".
 
 The weight is always the one the site asked for, even when the font doesn't have it and Chromium draws the closest one.
+
+# Identify color
+
+Right click anywhere on a page, on a photo, a video, a link or an empty area, and choose **Identify color**. The card shows the color of that point as HEX, RGB, HSL and OKLCH. Click a format to copy it; the card stays open, so you can copy more than one.
+
+It is the color **on your screen**, not the one written in the site's code: on a photo you get the photo's pixel, and under a see-through layer you get the mix of both. The tint of selected text, your highlights and the marks of Find in page are left out.
+
+- It happens on your computer, also in private windows and without internet. Nothing about the page is sent anywhere.
+- It only happens when you ask. Opening the menu reads nothing.
+- On the edge of a letter you may get a blend of the letter and the background, because that is what the screen shows there.
+
+The item isn't in the menu inside a field you can type in.
+
+## Why the color can fail
+
+"Couldn't read this page" means Kona got no image of the page. It happens with:
+
+- **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Try again when it has finished loading.
+- **A page that is gone.** The tab closed or crashed after you opened the menu.
+- **Selected text in a PDF.** The PDF viewer paints the selection itself and Kona can't take it out, so it doesn't answer with the wrong color. Click on an empty part of the PDF first.
+- **Selected text in a frame with its scripts turned off.** Some sites embed parts that way, and Kona can't take the selection's tint out of them.
+
+**Protected video** (Netflix, Prime Video and others) is different: Windows may give Kona a black image instead of the picture, and Kona has no way to know. If a color comes out black on one of those, that is why.
