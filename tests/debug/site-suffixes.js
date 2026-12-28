@@ -3,7 +3,7 @@
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-suffixes-${process.pid}`);
 const { app, BrowserWindow, dialog, session, webContents } = require('electron');
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP *.com.co 127.0.0.1');
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP *.com.co 127.0.0.1, MAP com.co 127.0.0.1');
 require('../../main/main.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -51,28 +51,33 @@ app.whenReady().then(async () => {
     check('password NOT offered on loja.com.co', await offered('loja.com.co') === 0);
 
     // ── Per-site setting: JavaScript blocked on loja.com.co ──
-    const loja = await js(`api.siteKey(${JSON.stringify(at('a.loja.com.co'))})`);
-    check('the setting is kept under loja.com.co', loja === 'loja.com.co', loja);
-    await js(`setSiteRule(${JSON.stringify(loja)}, 'js', 'block'); 0`); await sleep(400);
+    const shopKey = await js(`api.siteKey(${JSON.stringify(at('a.loja.com.co'))})`);
+    check('the setting is kept under loja.com.co', shopKey === 'loja.com.co', shopKey);
+    await js(`setSiteRule(${JSON.stringify(shopKey)}, 'js', 'block'); 0`); await sleep(400);
     const title = async (host) => (await open(at(host, '/js'))).getTitle();
     check('JavaScript blocked on loja.com.co', await title('loja.com.co') === 'no js');
     check('and on its subdomain', await title('a.loja.com.co') === 'no js');
     check('JavaScript still runs on banco.com.co', await title('banco.com.co') === 'JS-RAN');
-    await js(`setSiteRule(${JSON.stringify(loja)}, 'js', ''); 0`);
+    await js(`setSiteRule(${JSON.stringify(shopKey)}, 'js', ''); 0`);
 
-    // ── Forget: only loja.com.co ──
-    await js(`setSiteRule(${JSON.stringify(loja)}, 'forget', 'on'); 0`); await sleep(400);
+    await js("setSiteRule('my_app.com.co', 'js', 'block'); 0"); await sleep(400);
+    check('and blocked on a name with an underscore', await title('my_app.com.co') === 'no js');
+
+    // ── Forget: only loja.com.co, and com.co (a suffix open as a site) without its www ──
+    await js(`setSiteRule(${JSON.stringify(shopKey)}, 'forget', 'on'); setSiteRule('com.co', 'forget', 'on'); 0`); await sleep(400);
     const ses = session.fromPartition('persist:kona');
     const mark = "localStorage.setItem('kona', 'here'); document.cookie = 'kona_test=1; max-age=3600; path=/'; 0";
     const cookie = async (host) => (await ses.cookies.get({ url: at(host) })).some((c) => c.name === 'kona_test');
-    for (const host of ['banco.com.co', 'loja.com.co']) await (await open(at(host))).executeJavaScript(mark);
-    check('both sites got a cookie', await cookie('banco.com.co') && await cookie('loja.com.co'));
+    for (const host of ['banco.com.co', 'www.com.co', 'com.co', 'loja.com.co']) await (await open(at(host))).executeJavaScript(mark);
+    check('the sites got a cookie', await cookie('banco.com.co') && await cookie('loja.com.co') && await cookie('com.co') && await cookie('www.com.co'));
     await open(`http://127.0.0.1:${port}/`);
     await sleep(32000); // the 30 s Kona waits before forgetting
     check('loja.com.co was forgotten', !(await cookie('loja.com.co')));
     check('banco.com.co kept its cookie', await cookie('banco.com.co'));
     const stored = async (host) => (await open(at(host))).executeJavaScript("localStorage.getItem('kona')");
     check('and its stored data', await stored('banco.com.co') === 'here');
+    check('com.co was forgotten', !(await cookie('com.co')) && await stored('com.co') === null);
+    check('www.com.co, another site, kept its data', await cookie('www.com.co') && await stored('www.com.co') === 'here');
     check('loja.com.co lost its stored data', await stored('loja.com.co') === null);
     console.log('R', `${results.filter(Boolean).length}/${results.length} passed`);
   } catch (e) { results.push(false); console.log('R error', e.stack); }

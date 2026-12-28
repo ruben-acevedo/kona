@@ -88,6 +88,18 @@ test('IP addresses, localhost and local names are their own site', () => {
   assert.equal(siteOf('a.b.test'), 'b.test');
 });
 
+test('A site whose name has an underscore keeps its settings', () => {
+  const t = setup();
+  t.ipc.call('prefs:set', {}, 'persist:kona', { siteRules: { 'my_app.duckdns.org': { js: 'block' } } });
+  assert.deepEqual(t.policy.prefsFor('persist:kona').siteRules, { 'my_app.duckdns.org': { js: 'block' } });
+});
+
+test('Removing the data of a suffix that is itself a site leaves its www site alone', async () => {
+  const t = setup();
+  await t.ipc.call('sites:remove', {}, 'persist:kona', 'sp.gov.br');
+  assert.deepEqual(t.cleared.map(([, o]) => o.origin), ['https://sp.gov.br', 'http://sp.gov.br']);
+});
+
 test('Preferences are sanitized, persisted and forgotten per profile', async () => {
   const t = setup({ files: { [require('node:path').join('ud', 'site-prefs.json')]: JSON.stringify({
     'persist:kona': { cookies: 'bogus', gpc: false }, 'evil': { gpc: false } }) } });

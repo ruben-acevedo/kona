@@ -76,7 +76,7 @@ function sanitizeRules(rules) {
   const out = {};
   if (!rules || typeof rules !== 'object') return out;
   for (const [site, d] of Object.entries(rules).slice(0, 5000)) {
-    if (!/^[a-z0-9.-]{1,253}$|^\[[0-9a-f:.]+\]$/i.test(site) || !d || typeof d !== 'object') continue;
+    if (!/^[a-z0-9._-]{1,253}$|^\[[0-9a-f:.]+\]$/i.test(site) || !d || typeof d !== 'object') continue;
     const r = {};
     for (const [k, vals] of Object.entries(RULE_VALUES)) if (vals.includes(d[k])) r[k] = d[k];
     if (Object.keys(r).length) out[site.toLowerCase()] = r;
@@ -430,7 +430,8 @@ function createPolicy(ctx) {
       await ses.cookies.remove(`${c.secure ? 'https' : 'http'}://${d}${c.path || '/'}`, c.name).catch(() => {});
     }
     for (const proto of ['https', 'http']) {
-      for (const host of [site, `www.${site}`]) await ses.clearStorageData({ origin: `${proto}://${host}` }).catch(() => {});
+      // www of a suffix (sp.gov.br) is another site
+      for (const host of [site, `www.${site}`].filter((h) => siteOf(h) === site)) await ses.clearStorageData({ origin: `${proto}://${host}` }).catch(() => {});
     }
     return true;
   });
