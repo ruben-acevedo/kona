@@ -59,6 +59,35 @@ test('Site helpers map hosts to registrable domains and flag third parties', () 
   assert.equal(isThirdParty({ resourceType: 'mainFrame', url: 'https://t.net/' }), false);
 });
 
+test('The site comes from the full public suffix list', () => {
+  const { siteOf, siteKeyOf, isThirdParty } = setup();
+  assert.equal(siteOf('loja.com.co'), 'loja.com.co');
+  assert.equal(siteOf('a.loja.com.co'), 'loja.com.co');
+  assert.equal(siteKeyOf('https://a.banco.com.co/login'), 'banco.com.co');
+  assert.equal(siteOf('com.co'), 'com.co'); // a suffix alone is its own site
+  const wc = { getURL: () => 'https://loja.com.co/' };
+  assert.equal(isThirdParty({ resourceType: 'image', url: 'https://banco.com.co/p', webContents: wc }), true);
+  assert.equal(isThirdParty({ resourceType: 'image', url: 'https://cdn.loja.com.co/p', webContents: wc }), false);
+});
+
+test('Suffixes that already worked keep their sites', () => {
+  const { siteOf } = setup();
+  const suffixes = ['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.br', 'net.br', 'org.br', 'gov.br', 'edu.br', 'com.au', 'net.au',
+    'org.au', 'co.jp', 'ne.jp', 'or.jp', 'co.nz', 'com.mx', 'com.ar', 'co.in', 'com.cn', 'com.tr', 'co.za', 'com.sg', 'com.hk',
+    'co.kr', 'com.tw', 'com.pt', 'github.io', 'vercel.app', 'netlify.app', 'pages.dev', 'herokuapp.com', 'blogspot.com', 'appspot.com'];
+  for (const suffix of suffixes) {
+    assert.equal(siteOf(suffix), suffix);
+    assert.equal(siteOf(`x.${suffix}`), `x.${suffix}`);
+    assert.equal(siteOf(`a.x.${suffix}`), `x.${suffix}`);
+  }
+});
+
+test('IP addresses, localhost and local names are their own site', () => {
+  const { siteOf } = setup();
+  for (const host of ['', '127.0.0.1', '[::1]', 'localhost', 'intranet', 'printer.local']) assert.equal(siteOf(host), host);
+  assert.equal(siteOf('a.b.test'), 'b.test');
+});
+
 test('Preferences are sanitized, persisted and forgotten per profile', async () => {
   const t = setup({ files: { [require('node:path').join('ud', 'site-prefs.json')]: JSON.stringify({
     'persist:kona': { cookies: 'bogus', gpc: false }, 'evil': { gpc: false } }) } });

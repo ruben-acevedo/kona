@@ -13,6 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
+const { getDomain } = require('tldts-experimental');
 
 /**
  * "Windows 11 23H2 (build 22631.4602)", for "Report a problem" (O4). Windows 11 still
@@ -84,18 +85,14 @@ function sanitizeRules(rules) {
 }
 
 /* ───────────── Third parties ─────────────
-   "Site" ≈ registrable domain (eTLD+1). Without the full Public Suffix List, we use the
-   most common two-level suffixes; the possible error is treating as third party something that is the
-   same site on rare suffixes (more restrictive, never less). */
-const MULTI = new Set(['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.br', 'net.br', 'org.br', 'gov.br', 'edu.br', 'com.au', 'net.au',
-  'org.au', 'co.jp', 'ne.jp', 'or.jp', 'co.nz', 'com.mx', 'com.ar', 'co.in', 'com.cn', 'com.tr', 'co.za', 'com.sg', 'com.hk',
-  'co.kr', 'com.tw', 'com.pt', 'github.io', 'vercel.app', 'netlify.app', 'pages.dev', 'herokuapp.com', 'blogspot.com', 'appspot.com']);
+   "Site" = registrable domain (eTLD+1), by the public suffix list. Hosting suffixes (github.io, vercel.app) count:
+   each subdomain there is its own site. The list is stored as hashes; a rare false match splits a site in two
+   rather than joining two. */
+const SUFFIXES = { allowPrivateDomains: true, extractHostname: false };
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 function siteOf(host) {
   if (!host || /^[\d.]+$/.test(host) || host.includes(':')) return host;
-  const parts = host.split('.');
-  const last2 = parts.slice(-2).join('.');
-  return parts.length >= 3 && MULTI.has(last2) ? parts.slice(-3).join('.') : last2;
+  return getDomain(host, SUFFIXES) || host; // no domain: a single word, or a suffix alone
 }
 /** The site of the page in the tab (the "top" one), for a network request. */
 function topSiteOf(details) {
