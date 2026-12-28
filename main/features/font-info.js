@@ -101,13 +101,13 @@ const INK = String.raw`function (x, y) {
   const seen = all.map((r) => [Math.max(box[0], r.left), Math.max(box[1], r.top + r.height * .15), Math.min(box[2], r.right), Math.min(box[3], r.bottom - r.height * .15)])
     .filter(([l, t, r, b]) => r > l && b > t).slice(0, 200);
   const paints = (e, pseudo) => { const c = getComputedStyle(e, pseudo); return (!pseudo || c.content !== 'none') && (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$/.test(c.backgroundColor)); };
-  const shows = (e) => e.matches('img, picture, video, canvas, svg, iframe, embed, object') || paints(e) || paints(e, '::before') || paints(e, '::after');
+  const shows = (e) => (e.matches('img, picture, video, canvas, svg, iframe, embed, object, image, use, rect, path, circle, ellipse, line, polygon, polyline') && !e.contains(el)) || paints(e) || paints(e, '::before') || paints(e, '::after');
   // a background faded together with its text: what is behind both can't be told
   if (group) {
     const inside = [group, ...group.querySelectorAll('*')];
-    if (inside.length > 2000 || inside.some((e) => e !== el && !svg && shows(e) && (() => { const b = e.getBoundingClientRect(); return seen.some(([l, t, r, d]) => b.left < r && b.right > l && b.top < d && b.bottom > t); })()) || (!clipped && shows(el))) return null;
+    if (inside.length > 2000 || inside.some((e) => e !== el && shows(e) && (() => { const b = e.getBoundingClientRect(); return seen.some(([l, t, r, d]) => b.left < r && b.right > l && b.top < d && b.bottom > t); })()) || (!clipped && shows(el))) return null;
   }
-  // not where something else is painted over it
+  // not where something else is painted over it (shortcut: a layer the mouse goes through isn't told, if real sites have them over text)
   const lines = seen.filter(([l, t, r, b]) => { for (const e of this.getRootNode().elementsFromPoint((l + r) / 2, (t + b) / 2)) { if (e.contains(el) || el.contains(e)) return true; if (shows(e)) return false; } return true; });
   // a shadow is drawn under the selection, whose own colors don't reach it: away for as long as a reading may take (SHOW, in color-info.js, brings it back sooner)
   if (st.textShadow !== 'none') el.animate([{ textShadow: 'none' }, { textShadow: 'none' }], { duration: ${WAIT}, id: 'kona.plain' });
@@ -216,15 +216,15 @@ async function read(wc, clicked, x, y, answer) {
   }
 }
 
-const reading = new WeakMap(); // page → its last reading: the next waits, or the first to end would disconnect both
-const inTurn = (answer) => (wc, clicked, x, y) => {
-  const next = Promise.resolve(reading.get(wc)).then(() => read(wc, clicked, x, y, answer));
-  reading.set(wc, next);
-  return next;
-};
+/** (page, task): the page's tasks one after the other, each answering null if it fails. */
+function oneAtATime() {
+  const last = new WeakMap();
+  return (wc, task) => { const next = Promise.resolve(last.get(wc)).then(task).catch(() => null); last.set(wc, next); return next; };
+}
+const inTurn = oneAtATime(); // or the first reading to end would disconnect both
 /** { name, weight, size } of the selected text at a point of the page (CSS pixels), in the frame clicked there, or null. */
-const fontAt = inTurn(fontOf);
-/** { color, opacity, shadow, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
-const inkAt = inTurn(inkOf);
+const fontAt = (wc, clicked, x, y) => inTurn(wc, () => read(wc, clicked, x, y, fontOf));
+/** { color, opacity, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
+const inkAt = (wc, clicked, x, y) => inTurn(wc, () => read(wc, clicked, x, y, inkOf));
 
-module.exports = { fontAt, inkAt };
+module.exports = { fontAt, inkAt, oneAtATime };

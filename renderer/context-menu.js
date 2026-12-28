@@ -124,7 +124,8 @@ function placeCard(stay) {
 /* The font page: the font drawn at the click, read only when "Identify font" is chosen (main/features/font-info.js).
    The weight names are the fonts' own, in English in every language. */
 const WEIGHTS = { 100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black' };
-const failHtml = (text, section) => `<div class="cf-none"><span class="cf-fail">${escapeHtml(text)}</span><button class="cd-more" data-url="${REPO_URL}/blob/main/docs/FONTS.md#${section}">${escapeHtml(tl('See why'))}</button></div>`;
+const whyUrl = (section) => `${REPO_URL}/blob/main/docs/FONTS.md#${section}`;
+const failHtml = (text, section) => `<div class="cf-none"><span class="cf-fail">${escapeHtml(text)}</span><button class="cd-more" data-url="${whyUrl(section)}">${escapeHtml(tl('See why'))}</button></div>`;
 function fontHtml(f) {
   if (!f) return failHtml(tl('Couldn’t identify this font'), 'why-it-can-fail');
   const cols = [[tl('Font'), f.name], [tl('Weight'), `${WEIGHTS[f.weight] || ''} ${f.weight}`.trim()], [tl('Size'), `${+f.size.toFixed(1)} px`]];
@@ -149,7 +150,7 @@ function colorHtml(answer) {
   if (answer?.pixels) {
     const c = textContrast((back) => colorOver(answer.color, answer.opacity, back), answer.pixels, answer.large);
     const sides = [['text', tl('Text'), colorFormats(c.text)], ['back', tl('Background'), colorFormats(c.back)]];
-    const better = c.try && colorFormats(c.try).HEX;
+    const better = c.try && answer.opacity === 1 && colorFormats(c.try).HEX; // a new color on faded text would be faded too
     return `<div class="cc-pair">${sides.map(([side, name, { HEX }], i) => `<button class="cc-side" data-side="${side}" aria-pressed="${!i}">${swatchHtml(HEX)}<span>${escapeHtml(name)}</span></button>`).join('')}${aimHtml}</div>
       ${sides.map(([side, , f], i) => `<div class="cc-formats" data-side="${side}"${i ? ' hidden' : ''}>${formats(f)}</div>`).join('')}
       <div class="cc-contrast"><span class="cc-name">${escapeHtml(tl('Contrast'))}</span> <b>${c.ratio}</b> <b>${escapeHtml(tl(c.level))}</b> ${c.varies ? `<span class="cc-note">${escapeHtml(tl('Background varies'))}</span>` : ''}</div>
@@ -177,7 +178,12 @@ async function aim() {
   const still = await read('still').catch(() => null);
   if (turn !== dict.turn) return;
   dict.aiming = null;
-  if (!still) { sfx.play('close'); toast(tl('Couldn’t read this page')); return; }
+  if (dict.page !== 'color') return; // another tab, chosen meanwhile
+  if (!still) {
+    sfx.play('close');
+    toast(tl('Couldn’t read this page'), { label: tl('See why'), run: () => { closeMenu(true); sfx.play('select'); openInBackground(whyUrl('why-the-color-can-fail')); } });
+    return;
+  }
   sfx.play('open');
   menuEl.classList.add('away'); dictEl.classList.add('away');
   openLoupe(still, view, click, (rgb, point, byKey) => {
@@ -229,6 +235,7 @@ function cardKey(e) {
 }
 function hideDict() {
   dict.turn++;
+  dict.asked = {};
   closeLoupe();
   menuEl.classList.remove('away'); dictEl.classList.remove('show', 'away');
   dictSay.textContent = '';
@@ -248,7 +255,7 @@ dictEl.addEventListener('click', (e) => {
   openInBackground(b.dataset.url);
 });
 dictEl.addEventListener('contextmenu', (e) => e.preventDefault());
-dictEl.addEventListener('keydown', (e) => { if (cardKey(e)) { e.preventDefault(); e.stopPropagation(); } });
+dictEl.addEventListener('keydown', (e) => { if ((e.key === 'Enter' && e.repeat) || cardKey(e)) { e.preventDefault(); e.stopPropagation(); } });
 dictEl.addEventListener('mousedown', (e) => e.preventDefault()); // the menu keeps the keyboard
 
 /* ───────────── The menu ───────────── */

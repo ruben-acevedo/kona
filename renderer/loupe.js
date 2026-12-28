@@ -75,7 +75,8 @@ loupeEl.addEventListener('mousemove', (e) => {
   if (moved) aimMouse(e);
 });
 loupeEl.addEventListener('mousedown', (e) => e.preventDefault()); // keeps the keyboard
-loupeEl.addEventListener('click', (e) => { aimMouse(e); endLoupe(true); });
+// chooses what the lens shows, which the arrows may have moved away from the pointer; a finger has only this to aim
+loupeEl.addEventListener('click', (e) => { if (e.pointerType === 'touch' || (loupe.mouse && loupe.mouse !== `${e.clientX},${e.clientY}`)) aimMouse(e); endLoupe(true); });
 loupeEl.addEventListener('blur', () => { if (!loupeEl.hidden) closeMenu(true); }); // a shortcut took the keyboard elsewhere
 loupeEl.addEventListener('contextmenu', (e) => e.preventDefault());
 loupeEl.addEventListener('keydown', (e) => {
@@ -85,7 +86,7 @@ loupeEl.addEventListener('keydown', (e) => {
     aimAt(loupe.x + dx * step, loupe.y + dy * step);
     sfx.play('tick');
     dictSay.textContent = loupeHex.textContent;
-  } else if (e.key === 'Enter') endLoupe(true, true);
+  } else if (e.key === 'Enter') { if (!e.repeat) endLoupe(true, true); } // held since the card's button
   else if (e.key === 'Escape') endLoupe(false);
   else if (e.key !== 'Tab') return;
   e.preventDefault();

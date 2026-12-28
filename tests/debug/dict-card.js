@@ -100,7 +100,7 @@ const CONTRAST = (other) => `<!doctype html><meta charset="utf-8"><title>Contras
 <p id="torn" style="width:400px;background:linear-gradient(90deg,#fff,#777,#000);color:#888;padding:6px 0">Words that run over a background that changes a lot</p>
 <p id="clip" style="background:linear-gradient(90deg,red,blue);-webkit-background-clip:text;color:transparent;font-size:30px;line-height:40px">Gradient words</p>
 <p id="group" style="opacity:.6;background:#fee;color:#a00">Faded with its box</p>
-<p id="boxed" style="opacity:.6;position:relative"><i style="position:absolute;inset:0;background:#fdd;z-index:-1"></i>Faded with a layer</p><p id="animated" style="text-shadow:0 0 4px #000;transition:all 5s">Shadow and transitions</p>
+<p id="boxed" style="opacity:.6;position:relative"><i style="position:absolute;inset:0;background:#fdd;z-index:-1"></i>Faded with a layer</p><svg id="chart" opacity=".5" style="position:absolute;top:720px;left:700px" width="300" height="40"><rect width="300" height="40" fill="black"/><text id="label" x="10" y="26" fill="white">Faded with a shape</text></svg><svg style="position:absolute;top:770px;left:700px" width="300" height="40"><rect width="300" height="40" fill="#123456"/><text id="plain" x="10" y="26" fill="#ffcc00">Over a shape</text></svg><p id="animated" style="text-shadow:0 0 4px #000;transition:all 5s">Shadow and transitions</p>
 <div id="scroll" style="margin-left:60px;height:60px;width:300px;overflow:auto;background:#fff"><pre id="long" style="margin:0;font:16px/20px Arial">${'A line of a very long text\n'.repeat(400)}</pre></div>
 <iframe name="dim" src="${other}incontrast" style="position:absolute;top:540px;left:700px;width:420px;height:100px;border:0;opacity:.5"></iframe>
 <div style="position:absolute;top:660px;left:700px;width:420px;height:40px;overflow:hidden;background:#000"><iframe name="cut" src="${other}incontrast" style="display:block;margin-top:-22px;width:420px;height:100px;border:0"></iframe></div>
@@ -637,6 +637,10 @@ app.whenReady().then(async () => {
       is('at 150%', [big, (await shown())[0]], ['#FF8800', '#FF8800']); await esc(); guest.setZoomFactor(1); await sleep(400);
       // the selection isn't in the picture, and comes back
       await colorOf('#text', { select: '#text', keep: true }); await aim(); await point(100, 120); is('without the tint of the selection', await hex(), RED); await key('Escape'); await sleep(200); check('back to the text and its tabs', (await state()).tabs.length === 2); await esc();
+      // nor one of an iframe that wasn't clicked, selected or found
+      const f = guest.mainFrame.frames.find((x) => x.name === 'cross'), fb = await boxOf('[name=cross]'), spotOf = async () => { const [r, g, b] = await js('loupePixel()'); return [r, g, b]; };
+      const sameSpot = async () => { await colorOf('#img', { keep: true }); await aim(); const seen = []; for (const y of [30, 60, 90, 120]) for (const x of [30, 70, 110]) { await point(fb.x + x, fb.y + y); seen.push((await spotOf()).join()); } await key('Escape'); await esc(); return seen.join(' '); };
+      const clean0 = await sameSpot(); await f.executeJavaScript('getSelection().selectAllChildren(document.body); 0'); await sleep(300); is('nor the selection of another iframe', await sameSpot(), clean0); await f.executeJavaScript('getSelection().empty(); 0');
       // what closes it
       const first = await js('active().id'), left = [], clean = async (name) => { await sleep(500); left.push([name, ...(await visible()), await js('ctx.open')]); };
       const start = async () => { await colorOf('#link', { keep: true }); await aim(); if (!(await visible())[0]) left.push('it did not open'); };
@@ -661,7 +665,7 @@ app.whenReady().then(async () => {
       for (const [sel, name, want] of [['#best', 'Excellent', ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']], ['#good', 'Good', ['#767676', '#FFFFFF', 'Contrast 4.54 Good', '']], ['#low', 'Low, with a color that passes', ['#777777', '#FFFFFF', 'Contrast 4.47 Low', '#767676']],
         ['#large', 'large text', ['#777777', '#FFFFFF', 'Contrast 4.47 Good', '']], ['#bold', 'large bold text', ['#777777', '#FFFFFF', 'Contrast 4.47 Good', '']], ['#tight', 'a box as tall as its text', ['#FFCC00', '#123456', 'Contrast 8.41 Excellent', '']],
         ['#fancy', 'underlined, with a shadow', ['#FFFFFF', '#123456', 'Contrast 12.71 Excellent', '']], ['#own', 'with selection colors of its own', ['#C81E1E', '#FFFFFF', 'Contrast 5.73 Good', '']], ['#part', 'a part in another color', ['#C00000', '#FFFFFF', 'Contrast 6.47 Good', '']], ['#deep', 'in a component', ['#0A7D3C', '#000000', 'Contrast 4.01 Low', '#0B8741']]]) is(name, await pairOf(sel), want);
-      for (const sel of ['#alpha', '#faded', '#modern']) { const got = await pairOf(sel); check(`see-through: ${sel}`, /^#(7F7F7F|808080)$/.test(got[0]) && got[1] === '#FFFFFF' && /^Contrast (4|3\.9\d) Low$/.test(got[2]) && !!got[3], got); }
+      for (const sel of ['#alpha', '#faded', '#modern']) { const got = await pairOf(sel); check(`see-through: ${sel}`, /^#(7F7F7F|808080)$/.test(got[0]) && got[1] === '#FFFFFF' && /^Contrast (4|3\.9\d) Low$/.test(got[2]) && !!got[3] === (sel !== '#faded'), got); }
       const varies = await pairOf('#varies'); check('a background that varies: the worst part counts', varies[1] === '#FFFFFF' && /^Contrast (2\.[5-9]\d?|3(\.\d+)?|4\.[0-3]\d?) Low Background varies$/.test(varies[2]), varies);
       const torn = await pairOf('#torn'); check('and nothing is suggested when nothing passes', /^Contrast 1(\.\d+)? Low Background varies$/.test(torn[2]) && !torn[3], torn);
       // the suggestion, measured again
@@ -669,7 +673,8 @@ app.whenReady().then(async () => {
         await guest.executeJavaScript(`(() => { const e = document.querySelector('${sel}') || document.querySelector('#host').shadowRoot.querySelector('${sel}'); e.dataset.was = e.style.color; e.style.color = '${better}'; })()`); const now = await pairOf(sel); again.push([sel, now[0] === better, / Good/.test(now[2]), now[3]]);
         await guest.executeJavaScript(`(() => { const e = document.querySelector('${sel}') || document.querySelector('#host').shadowRoot.querySelector('${sel}'); e.style.color = e.dataset.was; })()`); }
       is('the suggestion passes when measured again', again, ['#low', '#alpha', '#varies', '#deep'].map((s) => [s, true, true, '']));
-      for (const sel of ['#clip', '#group', '#boxed']) { const got = await pairOf(sel); is(`no number when it can’t be measured: ${sel}`, got, ['Couldn’t measure the contrast of this text', '']); }
+      is('SVG text over a shape', await pairOf('#plain'), ['#FFCC00', '#123456', 'Contrast 8.41 Excellent', '']);
+      for (const sel of ['#clip', '#group', '#boxed', '#label']) { const got = await pairOf(sel); is(`no number when it can’t be measured: ${sel}`, got, ['Couldn’t measure the contrast of this text', '']); }
       // choosing a side
       const kept = await clipboard.readText(); await rightClick('#own'); await pickColor(); await js('window.__sfxLog = []; settings.sounds = true; 0'); const first = (await shown()).slice(0, 2);
       await key('Tab'); await key('Tab'); await key('Return'); await sleep(200); const second = (await shown()).slice(0, 2); await shot('contrast-back'); const sound = await js('settings.sounds = false; window.__sfxLog');

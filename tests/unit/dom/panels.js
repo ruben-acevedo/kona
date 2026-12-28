@@ -66,9 +66,10 @@ module.exports = [
     await open(); defaults.ctxDo=[255,0,0]; runItem(ctx.items.findIndex(x=>x.label==='Identify color')); await tick(); defaults.ctxDo=new Promise(r=>{answer=r;});
     key('ArrowLeft'); key('Tab',true); key('Tab',true); const waiting=where(); answer({name:'Inter',weight:400,size:16}); await tick(); const arrived=where(); // the button leaves with its page
     key('Escape'); const closed=[ctx.open,dictEl.classList.contains('show')];
+    closeMenu(); showMenu([{label:'One',run(){}}],10,10); key('Tab'); const other=ctx.open; // a menu without a card
     closeMenu(); delete defaults.ctxDo;
-    return [none,pending,path,item,back,last,left,right,inside,waiting,arrived,closed];
-  },[false,[true,'menu'],['#FF0000','Choose another point','rgb(255, 0, 0)','hsl(0, 100%, 50%)','oklch(62.8% 0.2577 29.23)','Color','menu'],'Identify color','menu','Color',['Font','font'],['Color','color'],['Font','font'],'oklch(62.8% 0.2577 29.23)','Font',[false,false]]],
+    return [none,other,pending,path,item,back,last,left,right,inside,waiting,arrived,closed];
+  },[false,false,[true,'menu'],['#FF0000','Choose another point','rgb(255, 0, 0)','hsl(0, 100%, 50%)','oklch(62.8% 0.2577 29.23)','Color','menu'],'Identify color','menu','Color',['Font','font'],['Color','color'],['Font','font'],'oklch(62.8% 0.2577 29.23)','Font',[false,false]]],
   ['The color page of selected text: two colors to choose from, their contrast and a color that passes', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const read=async(answer)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url}});await tick();defaults.ctxDo=answer;runItem(ctx.items.findIndex(x=>x.label==='Identify color'));await tick();};
@@ -79,19 +80,19 @@ module.exports = [
     await read({color:'rgb(119, 119, 119)',opacity:1,large:false,pixels:pixels([255,255,255])});
     const text=[pressed(),shown(),line(),pageEls.color.querySelector('.cc-try .cc-copy').dataset.copy], heard=dictSay.textContent.includes('4.47');
     const side=pageEls.color.querySelector('[data-side=back]'); side.focus(); side.click(); const back=[pressed(),shown(),dictSay.textContent.includes('#FFFFFF'),document.activeElement===side,ctx.open];
-    await read({color:'oklch(0 0 0 / 0.5)',opacity:.5,large:false,pixels:pixels([255,255,255])}); const faded=[shown()[0],line()];
+    await read({color:'oklch(0 0 0 / 0.5)',opacity:.5,large:false,pixels:pixels([255,255,255])}); const faded=[shown()[0],line(),pageEls.color.querySelector('.cc-try')]; // its color changed, it would still be faded
     await read({color:'rgb(0, 0, 0)',opacity:1,large:false,pixels:pixels([255,255,255],[255,255,255],[200,200,200])}); const varied=[line(),pageEls.color.querySelector('.cc-try')];
     await read({point:[1,2,3]}); const none=[pageEls.color.querySelector('.cc-value').textContent,line(),!!pageEls.color.querySelector('.cc-pair')];
     closeMenu(); delete defaults.ctxDo;
     return [text,heard,back,faded,varied,none];
-  },[[['Text true','Background false'],['#777777','rgb(119, 119, 119)'],'Contrast 4.47 Low','#767676'],true,[['Text false','Background true'],['#FFFFFF','rgb(255, 255, 255)'],true,true,true],['#BFBFBF','Contrast 1.83 Low'],['Contrast 12.55 Excellent Background varies',null],['#010203','Couldn’t measure the contrast of this text',false]]],
+  },[[['Text true','Background false'],['#777777','rgb(119, 119, 119)'],'Contrast 4.47 Low','#767676'],true,[['Text false','Background true'],['#FFFFFF','rgb(255, 255, 255)'],true,true,true],['#BFBFBF','Contrast 1.83 Low',null],['Contrast 12.55 Excellent Background varies',null],['#010203','Couldn’t measure the contrast of this text',false]]],
   ['The loupe aims by mouse and arrows on a still page, and brings back the card with the color chosen or as it was', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20)), k=devicePixelRatio;
     // every pixel tells its place, in BGRA
     const w=300,h=200,data=new Uint8Array(w*h*4); for(let i=0;i<w*h;i++) data.set([7,Math.floor(i/w),i%w%256,255],i*4);
     const open=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:50/k,y:60/k,selectionText:'',pageURL:t.url}});await tick();defaults.ctxDo=[255,0,0];runItem(ctx.items.findIndex(x=>x.label==='Identify color'));await tick();defaults.ctxDo={width:w,height:h,data};};
     const aimNow=async()=>{pageEls.color.querySelector('.cc-aim').click();await tick();};
-    const key=(key,shiftKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,bubbles:true,cancelable:true}));
+    const key=(key,shiftKey=false,repeat=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,repeat,bubbles:true,cancelable:true}));
     const hex=()=>loupeHex.textContent, value=()=>pageEls.color.querySelector('.cc-value').textContent, seen=e=>e.checkVisibility({checkVisibilityCSS:true});
     const copies=()=>fixture.calls.filter(c=>c[0]==='clipboardWrite').length, before=copies();
     await open(); await aimNow(); const start=[hex(),seen(loupeEl),seen(menuEl),seen(dictEl),document.activeElement===loupeEl];
@@ -101,12 +102,15 @@ module.exports = [
     key('Escape'); const closed=[ctx.open,dictEl.classList.contains('show')];
     await open(); await aimNow(); const r=loupeEl.getBoundingClientRect(), mouse=(type,x,y)=>loupeEl.dispatchEvent(new MouseEvent(type,{clientX:r.left+(x+.5)/k,clientY:r.top+(y+.5)/k,bubbles:true,cancelable:true}));
     mouse('mousemove',200,100); const first=hex(); mouse('mousemove',201,100); const second=hex(); mouse('mousedown',30,40); mouse('click',30,40); const clicked=value();
+    await aimNow(); mouse('mousemove',90,90); mouse('mousemove',91,90); key('ArrowRight'); mouse('click',91,90); const nudged=value(); // what the lens shows, not what is under the pointer
+    await aimNow(); key('Enter',false,true); const held=[seen(loupeEl),(key('Enter'),!key('Enter',false,true))];
+    await open(); let slow; defaults.ctxDo=new Promise(r=>{slow=r;}); await aimNow(); chooseTab('font'); slow({width:w,height:h,data}); await tick(); const turned=seen(loupeEl);
     const gone=[]; for(const leave of [()=>dispatchEvent(new Event('resize')),()=>newTab('https://other.test',false),()=>closeMenu()]){activate(t.id);await open();await aimNow();const on=seen(loupeEl);leave();gone.push([on,seen(loupeEl),ctx.open,dictEl.classList.contains('show'),stillEl.width]);}
     activate(t.id); await open(); defaults.ctxDo=null; await aimNow(); const failed=[$('#toast').textContent,seen(loupeEl),seen(dictEl)];
     let late; defaults.ctxDo=new Promise(r=>{late=r;}); await aimNow(); closeMenu(); late({width:w,height:h,data}); await tick(); const dropped=seen(loupeEl);
     closeMenu(); delete defaults.ctxDo;
-    return [start,moved,edge,back,chosen,closed,first,second,clicked,gone,failed,dropped];
-  },[['#323C07',true,false,false,true],['#334607','#334607'],'#004607',['#FF0000',false,true,true,true],['#323B07',false,false,true,true,true,'#323B07',0],[false,false],'#323C07','#C96407','#1E2807',[[true,false,false,false,0],[true,false,false,false,0],[true,false,false,false,0]],['Couldn’t read this page',false,true],false]],
+    return [start,moved,edge,back,chosen,closed,first,second,clicked,nudged,held,turned,gone,failed,dropped];
+  },[['#323C07',true,false,false,true],['#334607','#334607'],'#004607',['#FF0000',false,true,true,true],['#323B07',false,false,true,true,true,'#323B07',0],[false,false],'#323C07','#C96407','#1E2807','#5C5A07',[true,true],false,[[true,false,false,false,0],[true,false,false,false,0],[true,false,false,false,0]],['Couldn’t read this pageSee why',false,true],false]],
   ['The card adds a tab for the definition, ends on the last one chosen, and the highlight bar stays away', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};

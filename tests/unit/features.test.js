@@ -470,7 +470,7 @@ test('Identify font never answers for another frame than the clicked one, and le
 /** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
 function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1, ink = {}, zoom = 1} = {}) {
   const log = [], ipc = mockIpc(), wc = new EventEmitter();
-  Object.assign(wc,{id:4,getType:()=>'webview',getZoomFactor:()=>zoom,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}},
+  Object.assign(wc,{id:4,mainFrame:{framesInSubtree:[]},getType:()=>'webview',getZoomFactor:()=>zoom,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}},
     insertCSS:async css=>{ log.push(/fill: transparent/.test(css) ? 'letters' : 'hide'); assert.match(css,/::selection/); return 'K'; }, removeInsertedCSS:async k=>{ log.push('show '+k); },
     executeJavaScript:async code=>{ log.push(/requestAnimationFrame/.test(code) ? 'painted' : 'js'); },
     capturePage:async (r={x:0,y:0,width:101,height:60})=>{ log.push('capture'); if (capture) return capture(r);
@@ -478,7 +478,7 @@ function colorPage({scale = 1, frame = {parent:null}, selectionText = '', captur
       for (let y=0;y<h;y++) for (let x=0;x<w;x++) px.push(...[7,r.y*scale+y,r.x*scale+x].map(v=>v*painted),alpha);
       return {isEmpty:()=>false,getSize:()=>({width:w,height:h}),toBitmap:()=>Buffer.from(px)}; }});
   const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }},
-    './font-info':{inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
+    './font-info':{oneAtATime:load('main/features/font-info.js').oneAtATime,inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
     './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
@@ -541,6 +541,22 @@ test('The loupe gets the whole page as it is, without the selection', async () =
   assert.deepEqual([...got.data.subarray(4,8)],[7,0,1,255]);
   assert.ok(page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.includes('show K'));
   assert.equal(await colorPage({capture:()=>({isEmpty:()=>true})}).still(),null);
+});
+
+test('The loupe’s picture has no tint in any iframe, and one that refuses or never answers doesn’t hold it', async () => {
+  const log = [], frame = (id,answer=async()=>true) => ({frameTreeNodeId:id,parent:{parent:null},executeJavaScript:code=>{ if (!/adoptedStyleSheets = /.test(code)) log.push(id); return answer(); }});
+  const clicked = frame(1), page = colorPage({frame:clicked});
+  page.wc.mainFrame = {framesInSubtree:[{frameTreeNodeId:0,parent:null},clicked,frame(2),frame(3,async()=>{ throw new Error('no scripts'); }),frame(4,()=>new Promise(()=>{}))]};
+  assert.equal((await page.still()).width,101);
+  assert.deepEqual(log.sort(),[1,2,3,4]); // once each
+});
+
+test('A reading that fails doesn’t stop the next ones', async () => {
+  let gone = true; const frame = {get parent() { if (gone) throw new Error('Render frame was disposed'); return null; }}, page = colorPage({frame,selectionText:'x'});
+  assert.equal(await page.read(1,2),null);
+  assert.equal(await page.still(),null);
+  gone = false;
+  assert.deepEqual(await page.read(1,2),[1,2,7]);
 });
 
 test('Identify color fails cleanly: nothing captured, a page that goes away, an iframe that refuses, one that never answers', async (t) => {

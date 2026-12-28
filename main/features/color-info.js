@@ -3,7 +3,7 @@
 // The menu and the info card are drawn by Kona's window, not by the page, so they are never in the capture.
 const { BrowserWindow, screen } = require('electron');
 const { hideMarks } = require('./notes');
-const { inkAt } = require('./font-info');
+const { inkAt, oneAtATime } = require('./font-info');
 
 const WAIT = 3000; // a busy page never paints, a covered one is never captured
 const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai';
@@ -18,13 +18,13 @@ const marks = (letters) => ['selection', 'search-text', 'search-text:current']
 const PLAIN = marks('color: currentcolor !important;');
 // The selected letters away too: what is left is their background
 const LETTERS = marks(['color', '-webkit-text-fill-color', '-webkit-text-stroke-color', 'fill', 'stroke', 'text-decoration-color'].map((p) => `${p}: transparent !important;`).join(' '));
-// In every open shadow tree too, where a component may have rules of its own; ends when the page has painted without the tint
-const HIDE = (css) => `(() => {
+// In every open shadow tree too, where a component may have rules of its own; with wait, ends when the page has painted without the tint
+const HIDE = (css, wait) => `(() => {
   const s = window[Symbol.for('kona.plain')] = new CSSStyleSheet(), roots = [document];
   s.replaceSync(${JSON.stringify(css)});
   for (const r of roots) { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot); r.adoptedStyleSheets.push(s); }
   s.roots = roots;
-  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
+  return ${wait} && new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
 })()`;
 const SHOW = `(() => {
   const k = Symbol.for('kona.plain'), s = window[k];
@@ -68,14 +68,18 @@ async function captureBoxes(wc, boxes) {
   return out.length ? Uint8Array.from(out) : null;
 }
 
-/** What `take` gets from the page while the css is on it, or null. */
-async function read(wc, { frame, selected }, css, take) {
-  let timer, added, frames = [];
+/** What `take` gets from the page while the css is on it, or null. everywhere: on the iframes away from the click too. */
+async function read(wc, { frame, selected }, css, take, everywhere = false) {
+  let timer, added, frames = [], others = [];
   try {
     if (selected && frame?.parent?.origin === PDF_VIEWER) return null; // it paints the selection itself: the tint can't be taken out
     frames = framesOf(wc, frame);
     // an iframe with its scripts off refuses: no matter, unless there is a tint to take out
-    const hide = (f) => f.executeJavaScript(HIDE(css)).catch((e) => { if (selected) throw e; });
+    const hide = (f) => f.executeJavaScript(HIDE(css, true)).catch((e) => { if (selected) throw e; });
+    const near = new Set(frames.map((f) => f.frameTreeNodeId));
+    if (everywhere) others = wc.mainFrame.framesInSubtree.filter((f) => f.parent && !near.has(f.frameTreeNodeId));
+    // these only have a moment: one out of view never paints, and a busy one can't hold the reading
+    await Promise.race([Promise.allSettled(others.map(async (f) => f.executeJavaScript(HIDE(css, false)))), new Promise((done) => { setTimeout(done, 200); })]);
     added = wc.insertCSS(css); // reaches the closed shadow trees, by inheritance
     const plain = Promise.all([added, hideMarks(wc, true), ...frames.map(hide)]);
     return await Promise.race([
@@ -88,16 +92,11 @@ async function read(wc, { frame, selected }, css, take) {
     // not waited for: a busy page does it when it can
     added?.then((key) => wc.removeInsertedCSS(key)).catch(() => {});
     hideMarks(wc, false).catch(() => {});
-    for (const f of frames) try { f.executeJavaScript(SHOW).catch(() => {}); } catch { /* the frame is gone */ }
+    for (const f of [...frames, ...others]) try { f.executeJavaScript(SHOW).catch(() => {}); } catch { /* the frame is gone */ }
   }
 }
 
-const reading = new WeakMap(); // page → its last reading: the next waits, or the first to end would bring the tint back too soon
-const inTurn = (wc, task) => {
-  const next = Promise.resolve(reading.get(wc)).then(task);
-  reading.set(wc, next);
-  return next;
-};
+const inTurn = oneAtATime(); // or the first reading to end would bring the tint back too soon
 /**
  * What a point of the page (in the view's pixels, zoom included) shows on the screen, or null. clicked: { frame, selected } of the right click there.
  * [r, g, b]; on selected text { color, opacity, large, pixels }: its declared color, as CSS, and the pixels behind it; { point: [r, g, b] } when its contrast can't be measured.
@@ -118,6 +117,6 @@ const colorAt = (wc, clicked, x, y) => inTurn(wc, async () => {
 const stillOf = (wc, clicked) => inTurn(wc, () => read(wc, clicked, PLAIN, async () => {
   const shot = await capture(wc);
   return shot && { width: shot.width, height: shot.height, data: shot.data };
-}));
+}, true));
 
 module.exports = { colorAt, stillOf };
