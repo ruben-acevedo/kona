@@ -349,8 +349,8 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   assert.equal(ipc.call('ctx:ui',{sender:wc},'cut'),true);
   ipc.call('ctx:ui',{sender:wc},'pastePlain'); ipc.call('ctx:ui',{sender:wc},'nothing');
   assert.equal((await ipc.call('clipboard:read',{})).length,8192);
-  ipc.call('clipboard:write',{},'y'.repeat(70000)); ipc.call('clipboard:write',{},5);
-  assert.deepEqual(calls.filter(c => c.startsWith('clip:')),['clip:65536']);
+  ipc.call('clipboard:write',{},'y'.repeat(1100000)); ipc.call('clipboard:write',{},5);
+  assert.deepEqual(calls.filter(c => c.startsWith('clip:')),['clip:1048576']);
 });
 
 /* ── "Identify font": the reading, through the page's debugger ── */
@@ -749,6 +749,7 @@ function guidePage(frames, { hang = '', attached = false, clock } = {}) {
       if (face) return {result:{value:{weight:400,size:16,family:'Asked',asked:['Asked']}}};
       const f = frames[p.objectId], value = p.arguments[0].value, does = p.functionDeclaration;
       if (does.includes('faces()')) return {result:{value:(f.fonts || []).map(({n,weight,sizes})=>({n,weight,sizes}))}};
+      if (does.includes('mixed()')) return {result:{value:f.mixed || []}};
       if (does.includes('sample(')) return {result:{objectId:`${p.objectId}/${value}`}};
       if (does.includes('rename(')) return {result:f.fonts[value[0]].itself === null ? {type:'object'} : {objectId:`${p.objectId}/${value[0]}!`}};
       if (does.includes('draw(')) return {result:{value:f.fonts[value].picture}};
@@ -798,12 +799,12 @@ test('The Style guide stops after 3 seconds with what it read, and tells it is p
 
 test('The Style guide adds up the fonts that draw the page and its iframes, with their weights and sizes, each with a picture of its name if it can draw it', async () => {
   const red = [[['rgb(255, 0, 0)',1]]], png = 'data:image/png;base64,AAAA', page = guidePage({
-    top:{url:'https://a.com/',steps:red,inside:['in'],fonts:[{n:9,weight:700,sizes:[24,13.3],name:'Inter',picture:png},{n:5,weight:400,sizes:[16],name:'Lato\u202e\n Black',picture:png},{n:4,weight:400,sizes:[16,24],name:'Inter',picture:'other'},
+    top:{url:'https://a.com/',steps:red,inside:['in'],mixed:[[[0,2],4],[[1,3],2]],fonts:[{n:9,weight:700,sizes:[24,13.3],name:'Inter',picture:png},{n:5,weight:400,sizes:[16],name:'Lato\u202e\n Black',picture:png},{n:4,weight:400,sizes:[16,24],name:'Inter',picture:'other'},
       {n:3,weight:900,sizes:[10],name:'Icons',itself:'Arial',picture:png},{n:2,weight:400,sizes:[11],name:'Partial',itself:null,picture:png},{n:1,weight:400,sizes:[12],name:'Odd',picture:'data:image/svg+xml,<svg onload=x>'}]},
     in:{url:'https://b.a.com/',steps:red,fonts:[{n:7,weight:300,sizes:[8],name:'Lato Black',picture:png},{n:1,weight:400,sizes:[9],name:'OTS derived font',picture:png}]}});
   const got = await guideFeature()(page.wc);
-  assert.deepEqual(got.fonts,[
-    {name:'Inter',weights:[400,700],sizes:[13.3,16,24],picture:png},{name:'Lato Black',weights:[300,400],sizes:[8,16],picture:png},{name:'Icons',weights:[900],sizes:[10],picture:null},
+  assert.deepEqual(got.fonts,[ // Lato Black 12, Inter 9: 4 of its 13 are the same elements
+    {name:'Lato Black',weights:[300,400],sizes:[8,16],picture:png},{name:'Inter',weights:[400,700],sizes:[13.3,16,24],picture:png},{name:'Icons',weights:[900],sizes:[10],picture:null},
     {name:'Partial',weights:[400],sizes:[11],picture:null},{name:'Odd',weights:[400],sizes:[12],picture:null},{name:'Asked',weights:[400],sizes:[9],picture:png}]);
   assert.equal(got.partial,false);
   assert.equal(page.log.filter(l=>l==='tidy').length,2);

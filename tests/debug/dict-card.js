@@ -971,7 +971,7 @@ app.whenReady().then(async () => {
       is('24 colors, the most used first', [g.colors.length, g.colors[0], g.colors.slice(1, 3).sort(), g.colors.slice(3, 5).sort(), g.note], [24, '#C81E1E', ['#0A7D3C80', '#123456'], ['#663399', '#FFCC00'], '']);
       check('told to a screen reader', g.say === '32 colors, 5 fonts.', g.say);
       is('every font that draws the page and its iframes, the most used first, with its weights and sizes, each in itself', g.fonts.slice(0, 1).concat(g.fonts.slice(1, 5).filter((f) => !/Symbol|Emoji/.test(f[0])).sort((a, b) => b[0].localeCompare(a[0]))), [GUIDE_FONTS[0], GUIDE_FONTS[2], GUIDE_FONTS[3], GUIDE_FONTS[1]]); check('and the font of a star, by its real name', g.fonts.some((f) => /Symbol|Emoji/.test(f[0])), g.fonts);
-      check('nothing of Kona is left in the page', !(await guest.executeJavaScript(`document.querySelectorAll('kona-fonts').length`))); console.log('R read in', g.took, 'ms'); await shot('guide');
+      check('nothing of Kona is left in the page', !(await guest.executeJavaScript(`document.querySelectorAll('html > :not(head, body)').length`))); console.log('R read in', g.took, 'ms'); await shot('guide');
       await clickOn('[data-act=guide-all]'); is('“Show all” brings the rest', (await guideNow()).colors.length, 32);
       clipboard.writeText('mine'); await clickOn('#sg .sg-color:nth-child(2)'); g = await guideNow(); is('a click copies it, and the view stays', [await clipboard.readText(), await js(`$('#toast').textContent`), g.open], [g.colors[1], 'Copied', true]);
       await js(`$('#sg .sg-font').scrollIntoView({ block: 'start' }); 0`); await sleep(200); await shot('guide-fonts');

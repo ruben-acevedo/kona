@@ -21,10 +21,11 @@ globalThis.__konaStyleGuide = () => {
   const TEXTS = document.createExpression('text()[normalize-space()]'); // going through the children one by one held a page with 320,000 of them for 100 ms
   let places; // element → what placeOf found, for one step: the page may scroll before the next
   const frames = []; // the iframes that can be seen
-  const faces = new Map(); // style and alphabet → { style, lang, text: a sample, n: elements, sizes }
+  const faces = new Map(); // style and alphabet → { id, style, lang, text: a sample, n: elements, sizes }
   const MOST_FACES = 300, MOST_SIZES = 100; // a hostile page could make them up without end
+  const mixed = new Map(), MOST_MIXED = 5000; // elements written with more than one face: their numbers → { own: the faces, n: elements }
   const MOST_TEXTS = 20; // looked at in one element, that a <br> or a link parts: they nearly always have the same font
-  let at = 0, counts = new Map(), missed = false, samples = []; // samples: where each of the faces is written, for Chromium to tell its font
+  let at = 0, counts = new Map(), missed = false, ranked = [], samples = []; // ranked: the faces, the most used first; samples: where each of the faces is written, for Chromium to tell its font
 
   /** The color with an opacity declared apart (fill-opacity) in it. */
   const faded = (color, opacity) => {
@@ -123,10 +124,11 @@ globalThis.__konaStyleGuide = () => {
     const style = e.placeholder && getComputedStyle(e, '::placeholder');
     return style ? [{ style, text: e.placeholder, native: style.webkitTextFillColor === NATIVE_HINT }] : [];
   };
-  /** What a ::before or ::after writes: its strings and counters, not its pictures nor the words for screen readers after a "/". */
-  const written = (content) => {
+  /** What a ::before or ::after writes: its strings, counters and quote marks, not its pictures nor the words for screen readers after a "/". */
+  const written = ({ content, quotes }) => {
+    const mark = quotes === 'none' ? '' : quotes.match(/"((?:[^"\\]|\\.)*)"/)?.[1] ?? '“';
     let text = '';
-    for (const [all, string] of content.matchAll(/url\("(?:[^"\\]|\\.)*"\)|(?:counters?|attr)\([^)]*\)|"((?:[^"\\]|\\.)*)"|\//g)) { if (all === '/') break; text += string ?? (all.startsWith('url') ? '' : '1'); }
+    for (const [all, string] of content.matchAll(/url\("(?:[^"\\]|\\.)*"\)|(?:counters?|attr)\([^)]*\)|"((?:[^"\\]|\\.)*)"|(?:no-)?(?:open|close)-quote|\//g)) { if (all === '/') break; text += string ?? (/^(url|no-)/.test(all) ? '' : all.endsWith('quote') ? mark : '1'); }
     return text;
   };
   /** The language a text is in, that chooses between fonts; it comes from outside of a component too. */
@@ -148,7 +150,7 @@ globalThis.__konaStyleGuide = () => {
     let face = faces.get(key);
     if (!face) {
       if (faces.size >= MOST_FACES) { missed = true; return; }
-      faces.set(key, face = { style, lang, text, n: 0, sizes: new Set() });
+      faces.set(key, face = { id: faces.size, style, lang, text, n: 0, sizes: new Set() });
     }
     if (!own.has(face)) face.n++;
     own.add(face);
@@ -177,7 +179,7 @@ globalThis.__konaStyleGuide = () => {
     for (const t of texts) countText(faced, lang, t.style, t.text);
     if (text && !shape && /block|flow-root|list-item|table-c/.test(st.display)) for (const p of ['::first-letter', '::first-line']) { // a drop cap
       const ps = getComputedStyle(e, p);
-      if (['fontFamily', 'fontWeight', 'fontStyle', 'fontSize'].some((k) => ps[k] !== st[k]) && parseFloat(ps.fontSize)) countText(faced, lang, ps, p === '::first-letter' ? text.text.match(/\S/u)[0] : text.text);
+      if (['fontFamily', 'fontWeight', 'fontStyle', 'fontSize'].some((k) => ps[k] !== st[k]) && parseFloat(ps.fontSize)) countText(faced, lang, ps, p === '::first-letter' ? text.text.match(/\S/u)?.[0] || '' : text.text);
     }
     if (shape) {
       if (e.localName === 'use') useOf(e, st, paint);
@@ -188,11 +190,15 @@ globalThis.__konaStyleGuide = () => {
       if (!NO_PSEUDO.has(e.localName)) for (const p of ['::before', '::after']) {
         const ps = getComputedStyle(e, p);
         if (/^(none|normal)$/.test(ps.content) || ps.display === 'none' || ps.visibility !== 'visible' || ps.opacity === '0' || flat(ps)) continue;
-        const words = written(ps.content);
+        const words = written(ps);
         if (/\S/.test(words)) { paint.add(ps.webkitTextFillColor); if (parseFloat(ps.fontSize)) countText(faced, lang, ps, words); } // the icons of an icon font are written here
         if (thick(ps, 'width', 'Left', 'Right') && thick(ps, 'height', 'Top', 'Bottom')) paint.box(ps);
       }
       if (/^i?frame$/.test(e.localName) && !speck) frames.push(e);
+    }
+    if (faced.size > 1) {
+      const key = [...faced].map((f) => f.id).join();
+      if (mixed.has(key)) mixed.get(key).n++; else if (mixed.size < MOST_MIXED) mixed.set(key, { own: [...faced], n: 1 });
     }
     const picked = e.localName === 'option' && e.matches(':checked');
     for (const c of own) if (!picked || !NATIVE_PICKED.test(c)) counts.set(c, (counts.get(c) || 0) + 1);
@@ -214,18 +220,24 @@ globalThis.__konaStyleGuide = () => {
         [{ n, weight, sizes }]. Asked of the page's own texts, Chromium first lists all that is around them: 6 s on a
         page with 320,000 elements, frozen meanwhile. */
     faces() {
-      const all = [...faces.values()].sort((a, b) => b.n - a.n), host = document.createElement('kona-fonts'), root = host.attachShadow({ mode: 'closed' });
-      host.style.cssText = ['all:initial', 'position:fixed', 'visibility:hidden', 'contain:strict', 'width:0', 'height:0'].map((s) => `${s}!important`).join(';');
-      samples = all.map(({ style, lang, text }) => { const s = document.createElement('span'); if (lang) s.lang = lang; Object.assign(s.style, style, { whiteSpace: 'nowrap' }); s.textContent = text; root.append(s); return s; });
+      const host = document.createElement('div') /* a site can define an element of another name, and get in */, root = host.attachShadow({ mode: 'closed' });
+      ranked = [...faces.values()].sort((a, b) => b.n - a.n);
+      host.style.cssText = ['all:initial', 'display:flex' /* no ::first-letter of the site */, 'position:fixed', 'visibility:hidden', 'contain:strict', 'width:0', 'height:0'].map((s) => `${s}!important`).join(';');
+      samples = ranked.map(({ style, lang, text }) => { const s = document.createElement('span'); if (lang) s.lang = lang; Object.assign(s.style, style, { whiteSpace: 'nowrap' }); s.textContent = text; root.append(s); return s; });
       document.documentElement.append(host);
       host.getBoundingClientRect(); // Chromium tells no font of what isn't laid out yet
       this.tidy = () => host.remove();
       setTimeout(this.tidy, 3000); // if nobody asks for it, when the reading ends (WAIT, in main/features/font-info.js)
-      return all.map(({ n, style, sizes }) => ({ n, weight: +style.fontWeight, sizes: [...sizes] }));
+      return ranked.map(({ n, style, sizes }) => ({ n, weight: +style.fontWeight, sizes: [...sizes] }));
     },
+    /** The faces that share elements, [[their places in faces()], elements]…: the same font may draw them all. */
+    mixed: () => { const places = new Map(ranked.map((f, i) => [f, i])); return [...mixed.values()].map(({ own, n }) => [own.map((f) => places.get(f)), n]); },
     sample: (i) => samples[i].firstChild,
-    /** The sample with the font's name in it, in the installed font of that name if there is one, or null when a part of the font would have to be downloaded for it. */
+    /** The sample with the font's name in it, in the installed font of that name if there is one, or null when a part of the font
+        would have to be downloaded for it, or when it is a condensed or expanded one: a canvas would draw the normal one of its family. */
     rename([i, name]) {
+      if (getComputedStyle(samples[i]).fontStretch !== '100%') return null;
+      samples[i].textContent = ''; // or its text would download what the check below avoids
       samples[i].style.fontFamily = `"${name.replace(/["\\]/g, '\\$&')}", ${samples[i].style.fontFamily}`;
       if (!document.fonts.check(penFont(samples[i]), name)) return null;
       samples[i].textContent = name;

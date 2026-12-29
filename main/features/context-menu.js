@@ -137,7 +137,7 @@ function registerContextMenu(opts) {
     return true;
   });
   handleUi('clipboard:read', async () => String((await clipboard.readText()) || '').slice(0, 8192));
-  onUi('clipboard:write', (_e, text) => { if (typeof text === 'string') clipboard.writeText(text.slice(0, 65536)); });
+  onUi('clipboard:write', (_e, text) => { if (typeof text === 'string') clipboard.writeText(text.slice(0, 1048576)); });
 }
 
 module.exports = { registerContextMenu, watchPage };

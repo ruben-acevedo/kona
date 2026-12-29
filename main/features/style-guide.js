@@ -32,6 +32,11 @@ async function readFonts(send, ask, got) {
       font.n += faces[i].n; font.weights.add(faces[i].weight); for (const s of faces[i].sizes) font.sizes.add(s);
       if (!font.picture && !first.has(name)) first.set(name, i);
     });
+    // an element with texts in several styles or alphabets counts once for the font that draws them
+    for (const [places, n] of (await ask('function () { return this.mixed(); }', 0, true)).value) {
+      const drawn = places.map((i) => names[i]).filter((name) => got.fonts.has(name));
+      for (const name of drawn.filter((name, i) => drawn.indexOf(name) !== i)) got.fonts.get(name).n -= n;
+    }
     // a font without the letters of its own name (icons, another alphabet) doesn't draw it: no picture then
     await Promise.all([...first].map(async ([name, i]) => {
       if (await fontIn('function (a) { return this.rename(a); }', [i, name]) !== name) return;
