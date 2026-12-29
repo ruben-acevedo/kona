@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { colorFormats, textContrast, styleColors } = require('../../renderer/colors');
+const { colorFormats, textContrast, styleColors, styleCss } = require('../../renderer/colors');
 
 // expected values: CSS Color 4 examples and what Chrome DevTools shows for the same HEX
 test('A screen color in the four formats, in CSS syntax', () => {
@@ -96,4 +96,9 @@ test('The Style guide’s colors: the most used first, one entry per HEX, near o
   const channels = { red: [255, 0, 0, 255], '#f00': [255, 0, 0, 255], nearly: [254, 0, 0, 255], half: [255, 0, 0, 128], clear: [1, 2, 3, 0] };
   const entries = [['nearly', 4], ['red', 3], ['half', 9], ['junk', 50], ['clear', 50], ['#f00', 2]];
   assert.deepEqual(styleColors(entries, (css) => channels[css] || null), ['#FF000080', '#FF0000', '#FE0000']);
+});
+
+test('A Style guide as CSS: numbered variables, and a font’s name can’t get out of its string', () => {
+  assert.equal(styleCss(['#C81E1E', '#0A7D3C80'], ['Inter', 'Segoe UI']), ':root {\n  --color-1: #C81E1E;\n  --color-2: #0A7D3C80;\n  --font-1: "Inter";\n  --font-2: "Segoe UI";\n}');
+  assert.equal(styleCss([], ['a"; } * { x: "\\', '</style><b>']), ':root {\n  --font-1: "a\\"; } * { x: \\"\\\\";\n  --font-2: "\\3c /style>\\3c b>";\n}');
 });

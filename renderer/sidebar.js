@@ -124,7 +124,8 @@ function openSidebarView(view) {
       ? `<div class="sb-bm-tools"><button class="btn-link" data-act="guide-refresh">${icon('reload')}${tl('Refresh')}</button></div>`
       : '';
   $('#sb-subfoot').innerHTML = view === 'history' ? `<button class="btn-secondary wide" data-act="clear-history">${tl('Clear history…')}</button>`
-    : view === 'downloads' ? `<button class="btn-secondary wide" data-act="clear-downloads">${tl('Clear list')}</button>` : '';
+    : view === 'downloads' ? `<button class="btn-secondary wide" data-act="clear-downloads">${tl('Clear list')}</button>`
+    : view === 'guide' ? `<button class="btn-secondary wide" data-act="guide-css" hidden>${tl('Copy all as CSS')}</button>` : '';
   $('#sidebar').classList.add('sub-open');
   renderSub();
   if (view === 'history') requestAnimationFrame(() => $('#hist-q')?.focus());

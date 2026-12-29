@@ -125,14 +125,15 @@ function placeCard(stay) {
    The weight names are the fonts' own, in English in every language. The name is copied with a click, and all of it as
    CSS. "Google Fonts" is there only for a font in the list Kona comes with: nothing is asked of Google before the click. */
 const WEIGHTS = { 100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black' };
+const weightName = (w) => `${WEIGHTS[w] || ''} ${w}`.trim();
 const whyUrl = (section) => `${REPO_URL}/blob/main/docs/FONTS.md#${section}`;
 const failHtml = (text, section) => `<div class="cf-none"><span class="cf-fail">${escapeHtml(text)}</span><button class="cd-more" data-url="${whyUrl(section)}">${escapeHtml(tl('See why'))}</button></div>`;
 function fontHtml(f) {
   if (!f) return failHtml(tl('Couldn’t identify this font'), 'why-it-can-fail');
   const size = +f.size.toFixed(1), copyName = escapeHtml(tl('Copy {value}', { value: f.name }));
-  const css = `font-family: "${f.name.replace(/["\\]/g, '\\$&')}";\nfont-weight: ${f.weight};\nfont-size: ${size}px;`;
+  const css = `font-family: ${cssString(f.name)};\nfont-weight: ${f.weight};\nfont-size: ${size}px;`;
   const cols = [[tl('Font'), `<button class="cf-name" data-copy="${escapeHtml(f.name)}" aria-label="${copyName}">${escapeHtml(f.name)}</button>`],
-    [tl('Weight'), escapeHtml(`${WEIGHTS[f.weight] || ''} ${f.weight}`.trim())], [tl('Size'), `${size} px`]];
+    [tl('Weight'), escapeHtml(weightName(f.weight))], [tl('Size'), `${size} px`]];
   return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <div class="cd-foot"><button class="cd-more" data-copy="${escapeHtml(css)}">${escapeHtml(tl('Copy as CSS'))}</button>${f.google ? `<button class="cd-more" data-url="https://fonts.google.com/specimen/${encodeURIComponent(f.google).replace(/%20/g, '+')}">Google Fonts</button>` : ''}</div>`;
 }

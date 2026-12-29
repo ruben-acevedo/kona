@@ -164,15 +164,16 @@ data.src = 'data:image/png;base64,${IMAGES.png[1]}'; const bytes = Uint8Array.fr
 const long = new Uint8Array(2400000); long.set(bytes); let text = ''; for (let i = 0; i < long.length; i += 30000) text += String.fromCharCode(...long.subarray(i, i + 30000)); huge.src = 'data:image/png;base64,' + btoa(text);</script>`;
 const ONE = '<!doctype html><style>body{margin:0}</style><img id="in" src="/i/webp?in" style="margin:20px;width:120px">';
 /* The Style guide: how many elements use each color is written next to it. #EE00EE must never be listed. */
-const GUIDE = (here, near, other) => `<!doctype html><meta charset="utf-8"><title>Style guide</title><style>body{margin:0;background:#FAFAFA;color:#111111;font:16px Arial} p{margin:0 0 6px 300px} .r{color:#C81E1E} .c{width:200px;height:20px;margin:0 0 4px 300px;background:#0A7D3C80;border:2px solid #123456} .m{width:9px;height:9px;margin-left:300px}
+const GUIDE = (here, near, other) => `<!doctype html><meta charset="utf-8"><title>Style guide</title><style>body{margin:0;background:#FAFAFA;color:#111111;font:16px Arial} p{margin:0 0 6px 300px} @font-face{font-family:"Site brand";src:url(/font-brand);font-weight:100 900} .r{color:#C81E1E;font:650 20px 'Site brand',serif} .c{width:200px;height:20px;margin:0 0 4px 300px;background:#0A7D3C80;border:2px solid #123456} .m{width:9px;height:9px;margin-left:300px}
 .no,.no *{color:#EE00EE;background:#EE00EE} .i::before{content:"\\2605";color:#B8860B}</style>
 <p>Dark</p>${'<p class="r">Red words</p>'.repeat(7)}${'<div class="c"></div>'.repeat(6)}<p style="color:#C81E1F">Nearly red</p><p><a href="/guide2" id="go" style="color:#0000EE">Another page</a></p>
 <p><svg width="20" height="20" style="color:#008080"><path fill="currentColor" d="M0 0h20v20"/></svg> <i class="i"></i><img alt="" width="90" height="40" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='40'><rect width='90' height='40' fill='%23EE00EE'/></svg>"></p>
 <div class="no" style="display:none"><p>Hidden</p></div><div class="no" style="height:0;overflow:hidden"><p>Closed</p></div><div id="host"></div>
 <iframe src="${here}inguide" style="margin-left:300px;border:0;height:60px"></iframe><iframe src="${near}inguide" style="border:0;height:60px"></iframe><iframe src="${here}inguide-apart" style="border:0;height:60px"></iframe><iframe src="${other}inguide-no" style="border:0;height:60px"></iframe>
 <div style="height:2500px"></div>${Array.from({ length: 20 }, (_, i) => `<div class="m" style="background:rgb(${i}, 200, 90)"></div>`).join('')}
-<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p style="color:#7F3FBF;margin-left:300px">In a component</p>';</script>`;
+<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p style="color:#7F3FBF;margin-left:300px;font:18.25px Georgia">In a component</p>';</script>`;
 const GUIDED = [['#C81E1E', 7], ['#0A7D3C80', 6], ['#123456', 6], ['#663399', 3], ['#FFCC00', 3], ...['#FAFAFA', '#111111', '#C81E1F', '#0000EE', '#008080', '#B8860B', '#7F3FBF'].map((c) => [c, 1])];
+const GUIDE_FONTS = [['Inter', '650', '20 px', true], ['Arial', 'Regular 400', '16 px', true], ['Times New Roman', 'Regular 400', '16 px', true], ['Georgia', 'Regular 400', '18.3 px', true]]; // the star of .i too, in the font Windows has for it
 const INGUIDE = (color) => `<!doctype html><style>body{margin:0;background:${color}}</style><p style="color:${color === '#EE00EE' ? color : '#FFCC00'}">In a frame</p>`;
 /** Many elements, each with a style to work out: more than can be read in the time there is. */
 const HUGE = `<!doctype html><title>Huge</title><style>body{margin:0;font:12px Arial} i{display:inline-block;border:1px solid #123456;color:#C81E1E;background:#FFCC00}</style><div id="all"></div>
@@ -955,7 +956,7 @@ app.whenReady().then(async () => {
     }
 
     /* ───────────── Style guide ───────────── */
-    const guideNow = () => js(`({ open: guideOpen(), colors: [...$$('#sg .sg-color')].map((b) => b.textContent), text: $('#sg')?.innerText.replace(/\\s+/g, ' ').trim(), note: $('.sg-note')?.textContent || '', say: guideSay.textContent.trim(), busy: guide.busy })`);
+    const guideNow = () => js(`({ open: guideOpen(), colors: [...$$('#sg .sg-color')].map((b) => b.textContent), text: $('#sg')?.innerText.replace(/\\s+/g, ' ').trim(), fonts: [...$$('#sg .sg-font')].map((f) => [$('button', f).title, ...[...$$('p', f)].map((p) => p.textContent), !!$('.sg-drawn', f)]), note: $('.sg-note')?.textContent || '', say: guideSay.textContent.trim(), busy: guide.busy })`);
     /** Waits for the reading to end, and how long it took. */
     const guideRead = async (ms = 6000) => { const t = Date.now(); await until(() => js('!!guide.tab && !guide.busy && !!(guide.colors || guide.colors === false || !guide.wv || guideShut(guide.tab))'), ms); return { took: Date.now() - t, ...(await guideNow()) }; };
     const clickOn = async (sel) => { const p = await js(`(() => { const e = $(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); wc.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x), y: Math.round(p.y) }); await sleep(80); mouse(wc, p.x, p.y); await sleep(250); };
@@ -968,9 +969,15 @@ app.whenReady().then(async () => {
       const counted = await js(`api.ctxDo(guide.wv.getWebContentsId(), 'styleGuide').then((r) => r.colors.map(([c, n]) => [colorHex(cssChannels(c)), n]).filter(([c]) => !/C85A$/.test(c)))`);
       is('every color with its number of elements: components, icons and iframes of the site; no photo, hidden part or other site', counted.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), [...GUIDED].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
       is('24 colors, the most used first', [g.colors.length, g.colors[0], g.colors.slice(1, 3).sort(), g.colors.slice(3, 5).sort(), g.note], [24, '#C81E1E', ['#0A7D3C80', '#123456'], ['#663399', '#FFCC00'], '']);
-      check('told to a screen reader', g.say === '32 colors.', g.say); console.log('R read in', g.took, 'ms'); await shot('guide');
+      check('told to a screen reader', g.say === '32 colors, 5 fonts.', g.say);
+      is('every font that draws the page and its iframes, the most used first, with its weights and sizes, each in itself', g.fonts.slice(0, 1).concat(g.fonts.slice(1, 5).filter((f) => !/Symbol|Emoji/.test(f[0])).sort((a, b) => b[0].localeCompare(a[0]))), [GUIDE_FONTS[0], GUIDE_FONTS[2], GUIDE_FONTS[3], GUIDE_FONTS[1]]); check('and the font of a star, by its real name', g.fonts.some((f) => /Symbol|Emoji/.test(f[0])), g.fonts);
+      check('nothing of Kona is left in the page', !(await guest.executeJavaScript(`document.querySelectorAll('kona-fonts').length`))); console.log('R read in', g.took, 'ms'); await shot('guide');
       await clickOn('[data-act=guide-all]'); is('“Show all” brings the rest', (await guideNow()).colors.length, 32);
       clipboard.writeText('mine'); await clickOn('#sg .sg-color:nth-child(2)'); g = await guideNow(); is('a click copies it, and the view stays', [await clipboard.readText(), await js(`$('#toast').textContent`), g.open], [g.colors[1], 'Copied', true]);
+      await js(`$('#sg .sg-font').scrollIntoView({ block: 'start' }); 0`); await sleep(200); await shot('guide-fonts');
+      await clickOn('#sg .sg-font button'); is('a click on a font copies its name', await clipboard.readText(), 'Inter');
+      await clickOn('[data-act=guide-css]'); const css = await clipboard.readText(); const parsed = await guest.executeJavaScript(`(() => { const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); const st = s.cssRules[0].style; return [s.cssRules.length, st.length, st.getPropertyValue('--color-32') !== '', st.getPropertyValue('--font-1')]; })()`);
+      is('“Copy all as CSS”: valid, with every color and font', [css.split('\n')[1], ...parsed], ['  --color-1: #C81E1E;', 1, 37, true, '"Inter"']);
       const heard = await js('settings.sounds = false; window.__sfxLog'); check('with sounds', heard.includes('open') && heard.includes('tick') && heard.filter((x) => x === 'select').length >= 2, heard);
       check('one connection per reading, and none left', reads() - before === 2 && tidy(), [reads() - before, spy]);
       // the keyboard
@@ -987,7 +994,7 @@ app.whenReady().then(async () => {
       // an app: its own scroll, and a screen for each #address
       await open(`${base}guide2`); await waitFor('#345678', 3000); await guest.executeJavaScript(`document.body.innerHTML = '<main style="height:300px;overflow:auto"><p style="color:#0A0B0C">Above</p><div style="height:5000px"></div><p>End</p></main>'; document.querySelector('main').scrollTop = 5000; location.hash = '#/inbox'; 0`);
       await until(async () => (await guideNow()).colors.includes('#0A0B0C')); check('another # address is read, with what an inner scroll took out of sight', (await guideNow()).colors.includes('#0A0B0C'), await guideNow());
-      await key('t', ['control']); await sleep(500); g = await guideNow(); is('Ctrl+T keeps it open', [g.open, /^No page open/.test(g.text)], [true, true]);
+      await key('t', ['control']); await sleep(500); g = await guideNow(); is('Ctrl+T keeps it open', [g.open, /^No page open/.test(g.text), await js('$("[data-act=guide-css]").hidden')], [true, true, true]);
       await key('v', ['alt']); await until(() => js('ovOpen()'), 3000); const over = await js('ovOpen()'); await key('Escape'); await sleep(400); is('Esc closes the overview over it first', [over, await js('ovOpen()'), (await guideNow()).open], [true, false, true]);
       await js(`closeTab(active().id); 0`); await sleep(400); await js(`navigate(active(), ${JSON.stringify(`view-source:${base}guide`)}); 0`); await sleep(1500); g = await guideRead(); check('the source code of a page', /^Couldn’t read this page/.test(g.text), g);
       // nothing to read
@@ -996,13 +1003,13 @@ app.whenReady().then(async () => {
       await open(base); await js(`document.querySelector('#sidebar') && newTab(); 0`); await sleep(600);
       // by ">" in the address bar, here on a new tab
       for (const c of '>style gu') { wc.sendInputEvent({ type: 'keyDown', keyCode: c }); wc.sendInputEvent({ type: 'char', keyCode: c }); wc.sendInputEvent({ type: 'keyUp', keyCode: c }); await sleep(30); } await sleep(400); await shot('guide-command'); await key('Return'); await sleep(700);
-      g = await guideNow(); is('by “>” in the address bar; a new tab gets a message', [g.open, g.text], [true, 'No page open Open a site to see the colors it uses.']); await shot('guide-newtab');
+      g = await guideNow(); is('by “>” in the address bar; a new tab gets a message', [g.open, g.text], [true, 'No page open Open a site to see the colors and fonts it uses.']); await shot('guide-newtab');
       await js(`closeTab(active().id); 0`); await sleep(500);
       // a page too big: stops in time, and the page goes on working
       await open(`${base}huge`); await until(() => js('!active().loading'), 20000); await sleep(1500);
       const beat = `(ms) => new Promise((done) => { let last = performance.now(), worst = 0; const end = last + ms, f = (now) => { worst = Math.max(worst, now - last); last = now; now < end ? requestAnimationFrame(f) : done(Math.round(worst)); }; requestAnimationFrame(f); })`;
       const idle = await guest.executeJavaScript(`(${beat})(1500)`); const worst = guest.executeJavaScript(`(${beat})(4500)`); await js('leaveGuide(); renderSub(); 0'); const t0 = Date.now(); g = await guideRead(8000); const took = Date.now() - t0;
-      check('a huge page: stops in 3 s with what it read, and says so', took < 3600 && g.colors.length >= 3 && /couldn’t read the whole page/.test(g.note) && /whole page/.test(g.say), [took, g]); const slow = await worst;
+      check('a huge page: stops in 3 s with what it read, and says so', took < 3600 && g.colors.length >= 3 && g.fonts[0]?.[0] === 'Arial' && /couldn’t read the whole page/.test(g.note) && /whole page/.test(g.say), [took, g]); const slow = await worst;
       check('and the page never stops', slow < 150, { idle, worst: slow }); await shot('guide-partial');
       guest.executeJavaScript('const end = Date.now() + 6000; while (Date.now() < end); 0').catch(() => {}); await sleep(200); await js('leaveGuide(); renderSub(); 0'); const t1 = Date.now(); g = await guideRead(8000); check('a page that never answers: the message, in 3 s', Date.now() - t1 < 3600 && /^Couldn’t read this page/.test(g.text), [Date.now() - t1, g.text]); await sleep(3500);
       // looks, languages, private window
@@ -1010,7 +1017,7 @@ app.whenReady().then(async () => {
       for (const t of ['light', 'dark']) { await js(`settings.theme = '${t}'; applyTheme(true); 0`); await sleep(500); await shot(`guide-${t}`); } await js(`settings.theme = ${JSON.stringify(theme)}; applyTheme(true); 0`);
       for (const [lang, title, some] of [['pt-BR', 'Guia de estilo', 'Mostrar todas (32)'], ['es', 'Guía de estilo', 'Mostrar todos (32)']]) { await js(`setLanguage('${lang}'); openSidebarView('guide'); 0`); await guideRead(); is(`in ${lang}`, await js(`[$('#sb-subtitle').textContent, $('[data-act=guide-all]').textContent]`), [title, some]); await shot(`guide-${lang}`); }
       await js(`setLanguage('en'); toggleSidebar(false); 0`); await sleep(400);
-      app.setAccessibilitySupportEnabled(true); await sleep(1000); const ears = await listen(); await guideByMenu(); await guideRead(); await sleep(900); ears.stop(); app.setAccessibilitySupportEnabled(false); check('Windows tells a screen reader', ears.said.some((x) => /32 colors/.test(x)), ears.said);
+      app.setAccessibilitySupportEnabled(true); await sleep(1000); const ears = await listen(); await guideByMenu(); await guideRead(); await sleep(900); ears.stop(); app.setAccessibilitySupportEnabled(false); check('Windows tells a screen reader', ears.said.some((x) => /32 colors, 5 fonts/.test(x)), ears.said);
       await key('Escape'); await key('Escape'); await sleep(300); check('Esc closes it', !(await js('sidebarOpen()')));
       const bad = await js('window.__errors'); check('no page errors with the Style guide', !bad, bad);
       const main = wc; wc = (await openPrivate(BrowserWindow.fromWebContents(wc))).webContents; await js(`${WATCH} settings.sounds = false; 0`);
@@ -1023,7 +1030,7 @@ app.whenReady().then(async () => {
       for (const url of ['https://en.wikipedia.org/wiki/Mauna_Kea', 'https://github.com/electron/electron', 'https://www.bbc.com/news', 'https://stripe.com/']) {
         await js('sidebarOpen() && toggleSidebar(false); 0'); await open(url); await until(() => js('!active().loading'), 9000); await sleep(1500); await js(`openSidebarView('guide'); 0`); const g = await guideRead();
         const size = await guest.executeJavaScript(`[document.querySelectorAll('*').length, getComputedStyle(document.body).color]`), text = await js(`colorHex(cssChannels(${JSON.stringify(size[1])}))`);
-        check(`Style guide of a real site: ${new URL(url).host}`, g.colors.length > 3 && !g.note, { took: g.took, elements: size[0], total: await js('guide.colors.length'), first: g.colors.slice(0, 8), note: g.note, bodyText: text, listed: await js(`guide.colors.includes(${JSON.stringify(text)})`) }); await shot(`real-guide-${new URL(url).host}`);
+        check(`Style guide of a real site: ${new URL(url).host}`, g.colors.length > 3 && g.fonts.length && !g.note, { took: g.took, elements: size[0], fonts: g.fonts, total: await js('guide.colors.length'), first: g.colors.slice(0, 8), note: g.note, bodyText: text, listed: await js(`guide.colors.includes(${JSON.stringify(text)})`) }); await shot(`real-guide-${new URL(url).host}`); await js(`$('#sg .sg-font')?.scrollIntoView({ block: 'start' }); 0`); await sleep(200); await shot(`real-guide-fonts-${new URL(url).host}`);
       }
     }
 

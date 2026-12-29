@@ -1,5 +1,5 @@
 'use strict';
-// What "Identify color" and the Style guide work out: a color's formats, the contrast of a text, and the order of a page's colors. Pure math, no DOM: also loaded by Node (tests/unit/colors.test.js).
+// What "Identify color" and the Style guide work out: a color's formats, the contrast of a text, the order of a page's colors, and its colors and fonts as CSS. Pure math, no DOM: also loaded by Node (tests/unit/colors.test.js).
 
 const colorNumber = (v, digits) => String(+v.toFixed(digits)); // no trailing zeros
 const colorLinear = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
@@ -93,4 +93,9 @@ function styleColors(entries, channels) {
   return [...uses].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
 }
 
-if (typeof module !== 'undefined') module.exports = { colorFormats, textContrast, styleColors };
+/** A name a site chose, as a CSS string; it doesn't close a <style> it is pasted in either. */
+const cssString = (name) => `"${name.replace(/["\\<]/g, (c) => (c === '<' ? '\\3c ' : `\\${c}`))}"`;
+/** All of a Style guide as CSS variables. */
+const styleCss = (colors, fonts) => [':root {', ...colors.map((hex, i) => `  --color-${i + 1}: ${hex};`), ...fonts.map((name, i) => `  --font-${i + 1}: ${cssString(name)};`), '}'].join('\n');
+
+if (typeof module !== 'undefined') module.exports = { colorFormats, textContrast, styleColors, cssString, styleCss };

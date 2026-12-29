@@ -427,6 +427,8 @@ test('Identify font uses the site’s name for a nameless font and cleans what t
     'Runtime.callFunctionOn':{result:{value:{weight:650,size:18,family}}}}).read();
   assert.equal((await named('','Brand')).name,'Brand');
   assert.equal((await named('OTS derived font','Brand')).name,'Brand'); // Chromium's stand-in for a missing name
+  assert.equal((await named('.','BBC Reith Sans')).name,'BBC Reith Sans'); // what some foundries write in place of it
+  assert.equal((await named('Copyright Klim Type Foundry','sohne-var')).name,'sohne-var');
   assert.equal((await named(' \u202e\u0007 ','Brand')).name,'Brand');
   assert.equal((await named('A\u202eB\n\tC','x')).name,'AB C');
   assert.equal((await named('🙂'.repeat(500),'x')).name,'🙂'.repeat(100));
@@ -728,7 +730,7 @@ test('Identify color fails cleanly: nothing captured, a page that goes away, an 
 });
 
 /* ── The Style guide: the reading, frame by frame ── */
-/** frames: id → { url, steps: [[color, n]…][], inside: [ids], own (a process of its own), unreadable }; the first one is the page. */
+/** frames: id → { url, steps: [[color, n]…][], fonts: [{ n, weight, sizes, name, itself (its own name's font, if another; null: not without a download), picture }], inside: [ids], own (a process of its own), unreadable }; the first one is the page. */
 function guidePage(frames, { hang = '', attached = false, clock } = {}) {
   const log = [], ids = Object.keys(frames), at = {};
   const dbg = {isAttached:()=>attached,attach:()=>{ attached = true; log.push('attach'); },detach:()=>{ attached = false; log.push('detach'); },
@@ -740,7 +742,17 @@ function guidePage(frames, { hang = '', attached = false, clock } = {}) {
       if (m === 'Page.createIsolatedWorld') { log.push(s ? `${p.frameId} in ${s}` : p.frameId); if (frames[p.frameId].gone) throw new Error('No frame'); return {executionContextId:p.frameId}; }
       if (m === 'Runtime.evaluate') return {result:frames[p.contextId].unreadable ? {type:'object'} : {objectId:p.contextId}};
       if (m === 'DOM.describeNode') return {node:{frameId:p.objectId.slice(1),...(frames[p.objectId.slice(1)].own ? {} : {contentDocument:{documentURL:frames[p.objectId.slice(1)].url}})}};
-      const f = frames[p.objectId], value = p.arguments[0].value;
+      if (['DOM.enable','CSS.enable','DOM.getDocument','Network.enable','Network.setBlockedURLs'].includes(m)) return {};
+      if (m === 'DOM.requestNode') return {nodeId:p.objectId};
+      const [, of, i, renamed] = /^(\w+)\/(\d+)(!?)$/.exec(p.objectId || p.nodeId) || [], face = of && frames[of].fonts[i];
+      if (m === 'CSS.getPlatformFontsForNode') { if (face.fails) throw new Error('No node'); return {fonts:[{familyName:renamed && face.itself || face.name,glyphCount:9},{familyName:'Emoji',glyphCount:1}]}; }
+      if (face) return {result:{value:{weight:400,size:16,family:'Asked',asked:['Asked']}}};
+      const f = frames[p.objectId], value = p.arguments[0].value, does = p.functionDeclaration;
+      if (does.includes('faces()')) return {result:{value:(f.fonts || []).map(({n,weight,sizes})=>({n,weight,sizes}))}};
+      if (does.includes('sample(')) return {result:{objectId:`${p.objectId}/${value}`}};
+      if (does.includes('rename(')) return {result:f.fonts[value[0]].itself === null ? {type:'object'} : {objectId:`${p.objectId}/${value[0]}!`}};
+      if (does.includes('draw(')) return {result:{value:f.fonts[value].picture}};
+      if (does.includes('tidy(')) { log.push('tidy'); return {result:{}}; }
       if (!p.returnByValue) { const i = f.inside?.[value]; return {result:i ? {objectId:'#'+i} : {type:'undefined'}}; }
       const n = at[p.objectId] = (at[p.objectId] || 0) + 1; clock?.();
       if (hang === p.objectId && n > 1) return new Promise(()=>{});
@@ -761,8 +773,8 @@ test('The Style guide adds up the page and the iframes of its site, nested or in
     same:{url:'https://b.a.com/',steps:[red],inside:['deep']}, deep:{url:'about:srcdoc',steps:[red]}, other:{url:'https://ads.com/',steps:[red]}, blank:{url:'',steps:[red]},
     apart:{url:'https://c.a.com/',own:true,steps:[red],inside:['within']}, within:{url:'about:blank',steps:[red]}, away:{url:'https://ads.com/',own:true,steps:[red]},
     left:{url:'https://a.com/',gone:true}, data:{url:'data:text/html,x',steps:[red]}});
-  assert.deepEqual(await guideFeature()(page.wc),{colors:[['rgb(255, 0, 0)',9],['rgb(0, 0, 0)',1]],partial:false});
-  assert.deepEqual(page.log,['attach','top','same','blank','apart in s-apart','left','data','deep','within in s-apart','detach']);
+  assert.deepEqual(await guideFeature()(page.wc),{colors:[['rgb(255, 0, 0)',9],['rgb(0, 0, 0)',1]],fonts:[],partial:false});
+  assert.deepEqual(page.log.filter(l=>l!=='tidy'),['attach','top','same','blank','apart in s-apart','left','data','deep','within in s-apart','detach']);
 });
 
 test('The Style guide trusts nothing a page says to be a color, and stops at a number of them', async () => {
@@ -775,13 +787,37 @@ test('The Style guide trusts nothing a page says to be a color, and stops at a n
 test('The Style guide stops after 3 seconds with what it read, and tells it is partial', async () => {
   let now = 0; const Clock = {now:()=>now}, steps = Array.from({length:50},(_,i)=>[[`rgb(${i}, 0, 0)`,1]]);
   const slow = await guideFeature({Date:Clock})(guidePage({top:{url:'https://a.com/',steps}},{clock:()=>{ now += 500; }}).wc);
-  assert.deepEqual([slow.colors.length,slow.partial],[6,true]);
+  assert.deepEqual([slow.colors.length,slow.partial],[5,true]);
   const odd = await guideFeature()(guidePage({top:{url:'https://a.com/',steps:[[['rgb(1, 1, 1)',1]]],missed:true}}).wc);
   assert.deepEqual([odd.colors.length,odd.partial],[1,true]);
   // a page that stops answering halfway, and one that never did
   const quick = {setTimeout:(fn)=>setTimeout(fn,20),clearTimeout}, stuck = guidePage({top:{url:'https://a.com/',steps}},{hang:'top'});
-  assert.deepEqual(await guideFeature(quick)(stuck.wc),{colors:[['rgb(0, 0, 0)',1]],partial:true});
+  assert.deepEqual(await guideFeature(quick)(stuck.wc),{colors:[['rgb(0, 0, 0)',1]],fonts:[],partial:true});
   assert.equal(stuck.log.at(-1),'detach');
+});
+
+test('The Style guide adds up the fonts that draw the page and its iframes, with their weights and sizes, each with a picture of its name if it can draw it', async () => {
+  const red = [[['rgb(255, 0, 0)',1]]], png = 'data:image/png;base64,AAAA', page = guidePage({
+    top:{url:'https://a.com/',steps:red,inside:['in'],fonts:[{n:9,weight:700,sizes:[24,13.3],name:'Inter',picture:png},{n:5,weight:400,sizes:[16],name:'Lato\u202e\n Black',picture:png},{n:4,weight:400,sizes:[16,24],name:'Inter',picture:'other'},
+      {n:3,weight:900,sizes:[10],name:'Icons',itself:'Arial',picture:png},{n:2,weight:400,sizes:[11],name:'Partial',itself:null,picture:png},{n:1,weight:400,sizes:[12],name:'Odd',picture:'data:image/svg+xml,<svg onload=x>'}]},
+    in:{url:'https://b.a.com/',steps:red,fonts:[{n:7,weight:300,sizes:[8],name:'Lato Black',picture:png},{n:1,weight:400,sizes:[9],name:'OTS derived font',picture:png}]}});
+  const got = await guideFeature()(page.wc);
+  assert.deepEqual(got.fonts,[
+    {name:'Inter',weights:[400,700],sizes:[13.3,16,24],picture:png},{name:'Lato Black',weights:[300,400],sizes:[8,16],picture:png},{name:'Icons',weights:[900],sizes:[10],picture:null},
+    {name:'Partial',weights:[400],sizes:[11],picture:null},{name:'Odd',weights:[400],sizes:[12],picture:null},{name:'Asked',weights:[400],sizes:[9],picture:png}]);
+  assert.equal(got.partial,false);
+  assert.equal(page.log.filter(l=>l==='tidy').length,2);
+});
+
+test('The Style guide keeps the colors when the fonts can’t be told, and has time for the fonts when the colors take it all', async () => {
+  const lost = guidePage({top:{url:'https://a.com/',steps:[[['rgb(1, 1, 1)',1]]],fonts:[{n:1,weight:400,sizes:[9],name:'Inter',fails:true}]}}), got = await guideFeature()(lost.wc);
+  assert.deepEqual([got.colors.length,got.fonts,got.partial],[1,[],true]);
+  assert.ok(lost.log.includes('tidy'));
+  let now = 0; const steps = Array(50).fill([['rgb(1, 1, 1)',1]]);
+  const slow = await guideFeature({Date:{now:()=>now}})(guidePage({top:{url:'https://a.com/',steps,fonts:[{n:1,weight:400,sizes:[9],name:'Inter',picture:''}]}},{clock:()=>{ now += 500; }}).wc);
+  assert.deepEqual([slow.fonts.map(f=>f.name),slow.partial],[['Inter'],true]);
+  const many = Array.from({length:150},(_,i)=>({n:1,weight:400,sizes:[9],name:'Font '+i})), full = await guideFeature()(guidePage({top:{url:'https://a.com/',steps:[[]],fonts:many}}).wc);
+  assert.deepEqual([full.fonts.length,full.partial],[100,true]);
 });
 
 test('The Style guide of a page that can’t be read is no list at all, and a new reading ends the one before', async () => {

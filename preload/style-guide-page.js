@@ -1,7 +1,8 @@
 'use strict';
 // Injected by the Style guide (main/features/style-guide.js) into a page and its iframes, in a world of its own, out of
 // reach of the site's scripts. Counts the colors the site declares for the text, backgrounds, borders and icons of what
-// can be seen: each element counts once per color. Reads a few milliseconds at a time (step), so the page goes on working.
+// can be seen: each element counts once per color. And the styles its texts are written with, for the fonts.
+// Reads a few milliseconds at a time (step), so the page goes on working.
 globalThis.__konaStyleGuide = () => {
   // a PDF, a picture, a feed or a plain text opened on its own, and Chromium's error page: those colors are the browser's
   if (!/html/.test(document.contentType) || location.protocol === 'chrome-error:') return null;
@@ -20,7 +21,10 @@ globalThis.__konaStyleGuide = () => {
   const TEXTS = document.createExpression('text()[normalize-space()]'); // going through the children one by one held a page with 320,000 of them for 100 ms
   let places; // element → what placeOf found, for one step: the page may scroll before the next
   const frames = []; // the iframes that can be seen
-  let at = 0, counts = new Map(), missed = false;
+  const faces = new Map(); // style and alphabet → { style, lang, text: a sample, n: elements, sizes }
+  const MOST_FACES = 300, MOST_SIZES = 100; // a hostile page could make them up without end
+  const MOST_TEXTS = 20; // looked at in one element, that a <br> or a link parts: they nearly always have the same font
+  let at = 0, counts = new Map(), missed = false, samples = []; // samples: where each of the faces is written, for Chromium to tell its font
 
   /** The color with an opacity declared apart (fill-opacity) in it. */
   const faded = (color, opacity) => {
@@ -108,15 +112,53 @@ globalThis.__konaStyleGuide = () => {
     if (/dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches)) return color === 'rgb(170, 170, 170)';
     return /^(select|option|optgroup)$/.test(field.localName) ? color === 'rgb(128, 128, 128)' || color === 'rgb(109, 109, 109)' : color === 'rgb(84, 84, 84)';
   };
-  const hint = (e) => { const st = getComputedStyle(e, '::placeholder'); return st.webkitTextFillColor === NATIVE_HINT ? null : st; };
-  /** The style of what an element writes itself, or null: a text in a component is drawn where its slot is. */
+  /** What an element writes itself, [{ style, text, native: in a color of the browser }…]: a text in a component is drawn where its slot is. */
   const writes = (e, st) => {
-    if (e.localName === 'slot' && e.assignedNodes().length) return null; // its own text is only for when it gets none
-    const texts = TEXTS.evaluate(e, XPathResult.UNORDERED_NODE_ITERATOR_TYPE);
-    for (let n; (n = texts.iterateNext());) if (/\S/.test(n.data) && (!e.shadowRoot || n.assignedSlot)) return n.assignedSlot ? getComputedStyle(n.assignedSlot) : st;
-    if (e.matches('input, textarea, select') && !NO_TEXT.test(e.type)) return e.value || /^(submit|reset)$/.test(e.type) ? st : e.placeholder && hint(e);
-    return null;
+    if (e.matches('video, audio, canvas, progress, meter')) return []; // their text is for browsers that don't know them
+    if (e.localName === 'slot' && e.assignedNodes().length) return []; // its own text is only for when it gets none
+    const texts = TEXTS.evaluate(e, XPathResult.UNORDERED_NODE_ITERATOR_TYPE), all = [];
+    for (let n; all.length < MOST_TEXTS && (n = texts.iterateNext());) if (/\S/.test(n.data) && (!e.shadowRoot || n.assignedSlot)) all.push({ style: n.assignedSlot ? getComputedStyle(n.assignedSlot) : st, text: n.data });
+    if (all.length || !e.matches('input, textarea, select') || NO_TEXT.test(e.type)) return all;
+    if (e.value || /^(submit|reset)$/.test(e.type)) return [{ style: st, text: e.type === 'password' ? '•' : e.selectedOptions?.[0]?.text || e.value || e.type }];
+    const style = e.placeholder && getComputedStyle(e, '::placeholder');
+    return style ? [{ style, text: e.placeholder, native: style.webkitTextFillColor === NATIVE_HINT }] : [];
   };
+  /** What a ::before or ::after writes: its strings and counters, not its pictures nor the words for screen readers after a "/". */
+  const written = (content) => {
+    let text = '';
+    for (const [all, string] of content.matchAll(/url\("(?:[^"\\]|\\.)*"\)|(?:counters?|attr)\([^)]*\)|"((?:[^"\\]|\\.)*)"|\//g)) { if (all === '/') break; text += string ?? (all.startsWith('url') ? '' : '1'); }
+    return text;
+  };
+  /** The language a text is in, that chooses between fonts; it comes from outside of a component too. */
+  const langOf = (e) => { for (let n = e; n; n = n.getRootNode().host) { const near = n.closest('[lang]'); if (near) return near.lang; } return ''; };
+
+  /** The alphabet of a character: a font may have one and not another. Han and kana go together, and so do Latin's parts. */
+  const alphabet = (p) => (p < 0x250 || (p >= 0x1e00 && p < 0x1f00) ? 0 : p < 0x2e80 ? p >> 8 : p < 0xa000 ? 0x2e : p >= 0xac00 && p < 0xd800 ? 0xac : p > 0xffff ? p >> 12 : p >> 8);
+  /** Counts a text for the font it is drawn with: texts of the same style and alphabet have the same one. own: the faces its element already counts for. */
+  const countText = (own, lang, st, all) => {
+    const text = all.match(/\S[^]{0,99}/)?.[0];
+    if (!text) return;
+    let most = /[a-z]/i.test(text) ? 0 : -1; // -1: only numbers and signs
+    if (/[^\x00-\x7f]/.test(text)) {
+      const uses = new Map();
+      for (const c of text.match(/[\p{L}\p{N}\p{Co}]/gu) || text.match(/\S/gu)) { const a = alphabet(c.codePointAt()); uses.set(a, (uses.get(a) || 0) + 1); }
+      most = [...uses].sort((a, b) => b[1] - a[1])[0][0];
+    }
+    const style = { fontFamily: st.fontFamily, fontWeight: st.fontWeight, fontStyle: st.fontStyle, fontStretch: st.fontStretch }, key = [...Object.values(style), most, lang].join('\n');
+    let face = faces.get(key);
+    if (!face) {
+      if (faces.size >= MOST_FACES) { missed = true; return; }
+      faces.set(key, face = { style, lang, text, n: 0, sizes: new Set() });
+    }
+    if (!own.has(face)) face.n++;
+    own.add(face);
+    if (text.length > face.text.length) face.text = text;
+    const size = Math.round(parseFloat(st.fontSize) * 10) / 10;
+    if (face.sizes.has(size) || face.sizes.size < MOST_SIZES) face.sizes.add(size); else missed = true;
+  };
+
+  /** The font of a sample, for a canvas. */
+  const penFont = (sample) => { const st = getComputedStyle(sample); return `${st.fontStyle} ${st.fontWeight} 48px ${st.fontFamily}`; };
 
   /** Whether a ::before or ::after takes any room that way; one within the line has no size to tell (auto), only its text. */
   const thick = (ps, size, ...sides) => ps[size] === 'auto' || [ps[size], ...sides.flatMap((s) => [ps[`padding${s}`], ps[`border${s}Width`]])].some((v) => parseFloat(v) > 0);
@@ -131,17 +173,23 @@ globalThis.__konaStyleGuide = () => {
     if (st.visibility !== 'visible') return; // what is inside may say otherwise
     if (!boxless && !page && (bottom + place.y <= 0 || right + place.x <= 0)) return; // kept out of the page, where no scroll goes
     const own = new Set(), paint = colorsOf(own), shape = e instanceof SVGElement && e.localName !== 'svg' && e.localName !== 'foreignObject';
-    const text = parseFloat(st.fontSize) && writes(e, st);
+    const texts = parseFloat(st.fontSize) ? writes(e, st) : [], [text] = texts, faced = new Set(), lang = langOf(e);
+    for (const t of texts) countText(faced, lang, t.style, t.text);
+    if (text && !shape && /block|flow-root|list-item|table-c/.test(st.display)) for (const p of ['::first-letter', '::first-line']) { // a drop cap
+      const ps = getComputedStyle(e, p);
+      if (['fontFamily', 'fontWeight', 'fontStyle', 'fontSize'].some((k) => ps[k] !== st[k]) && parseFloat(ps.fontSize)) countText(faced, lang, ps, p === '::first-letter' ? text.text.match(/\S/u)[0] : text.text);
+    }
     if (shape) {
       if (e.localName === 'use') useOf(e, st, paint);
       else if (text || ((width || height) && e.matches(SHAPES))) paint.shape(e, st, !!width && !!height);
     } else {
-      if (text && !off(e, text.webkitTextFillColor)) paint.add(text.webkitTextFillColor);
+      if (text && !text.native && !off(e, text.style.webkitTextFillColor)) paint.add(text.style.webkitTextFillColor);
       if (page || (!boxless && !speck && width && height)) paint.box(st, st.appearance !== 'none' && e.matches('input, textarea, select, button'), e.localName === 'input' && NO_TEXT.test(e.type));
       if (!NO_PSEUDO.has(e.localName)) for (const p of ['::before', '::after']) {
         const ps = getComputedStyle(e, p);
         if (/^(none|normal)$/.test(ps.content) || ps.display === 'none' || ps.visibility !== 'visible' || ps.opacity === '0' || flat(ps)) continue;
-        if (/"[^"]*[^\s"][^"]*"|counter|attr/.test(ps.content)) paint.add(ps.webkitTextFillColor); // the icons of an icon font are written here
+        const words = written(ps.content);
+        if (/\S/.test(words)) { paint.add(ps.webkitTextFillColor); if (parseFloat(ps.fontSize)) countText(faced, lang, ps, words); } // the icons of an icon font are written here
         if (thick(ps, 'width', 'Left', 'Right') && thick(ps, 'height', 'Top', 'Bottom')) paint.box(ps);
       }
       if (/^i?frame$/.test(e.localName) && !speck) frames.push(e);
@@ -161,6 +209,38 @@ globalThis.__konaStyleGuide = () => {
         if (at < lists[0].length) { try { visit(lists[0][at++]); } catch { missed = true; } } else { lists.shift(); at = 0; }
       }
       return { done: !lists.length, colors: [...counts], missed };
+    },
+    /** Writes a sample of each face in an element of its own, out of sight, and tells how it is used, the most used first:
+        [{ n, weight, sizes }]. Asked of the page's own texts, Chromium first lists all that is around them: 6 s on a
+        page with 320,000 elements, frozen meanwhile. */
+    faces() {
+      const all = [...faces.values()].sort((a, b) => b.n - a.n), host = document.createElement('kona-fonts'), root = host.attachShadow({ mode: 'closed' });
+      host.style.cssText = ['all:initial', 'position:fixed', 'visibility:hidden', 'contain:strict', 'width:0', 'height:0'].map((s) => `${s}!important`).join(';');
+      samples = all.map(({ style, lang, text }) => { const s = document.createElement('span'); if (lang) s.lang = lang; Object.assign(s.style, style, { whiteSpace: 'nowrap' }); s.textContent = text; root.append(s); return s; });
+      document.documentElement.append(host);
+      host.getBoundingClientRect(); // Chromium tells no font of what isn't laid out yet
+      this.tidy = () => host.remove();
+      setTimeout(this.tidy, 3000); // if nobody asks for it, when the reading ends (WAIT, in main/features/font-info.js)
+      return all.map(({ n, style, sizes }) => ({ n, weight: +style.fontWeight, sizes: [...sizes] }));
+    },
+    sample: (i) => samples[i].firstChild,
+    /** The sample with the font's name in it, in the installed font of that name if there is one, or null when a part of the font would have to be downloaded for it. */
+    rename([i, name]) {
+      samples[i].style.fontFamily = `"${name.replace(/["\\]/g, '\\$&')}", ${samples[i].style.fontFamily}`;
+      if (!document.fonts.check(penFont(samples[i]), name)) return null;
+      samples[i].textContent = name;
+      samples[i].getBoundingClientRect();
+      return samples[i].firstChild;
+    },
+    /** A picture of that name: the site's font stays in the page, and never gets into Kona's own interface. */
+    draw(i) {
+      const canvas = document.createElement('canvas'), pen = canvas.getContext('2d'), name = samples[i].textContent;
+      pen.font = penFont(samples[i]);
+      const m = pen.measureText(name), up = Math.min(100, Math.ceil(m.fontBoundingBoxAscent)), down = Math.min(60, Math.ceil(m.fontBoundingBoxDescent)), left = Math.max(0, Math.ceil(m.actualBoundingBoxLeft));
+      Object.assign(canvas, { width: Math.min(4000, left + Math.ceil(Math.max(m.width, m.actualBoundingBoxRight))), height: up + down });
+      pen.font = penFont(samples[i]); // a canvas forgets it with its size
+      pen.fillText(name, left, up);
+      return canvas.toDataURL();
     },
   };
 };

@@ -3,7 +3,8 @@
 
 const WAIT = 3000; // a busy page, or one stopped at a breakpoint, never answers
 
-const NAMELESS = 'OTS derived font'; // what Chromium writes in a web font file that has no name
+/** A web font file without a name of use: Chromium writes "OTS derived font" where there is none, and foundries put "." or their copyright there so that nobody installs it. */
+const nameless = (name) => /^\p{P}*$/u.test(name) || /^(OTS derived font$|copyright\b)/i.test(name);
 
 // Document and every open shadow root inside it
 const ALL_ROOTS = String.raw`() => { const all = [document]; for (const r of all) for (const e of r.querySelectorAll('*')) if (e.shadowRoot) all.push(e.shadowRoot); return all; }`;
@@ -253,11 +254,15 @@ async function withoutLoading(send, ...commands) {
   return answers;
 }
 
-/** The font that draws a text node. */
-async function fontOf(send, objectId) {
+/** Before drawnFont: gets a page or an iframe ready to tell its fonts. */
+async function startFonts(send) {
   await send('DOM.enable');
   await withoutLoading(send, ['CSS.enable']);
   await send('DOM.getDocument', { depth: 0 }); // node ids only exist after it
+}
+
+/** The font that draws a text node. */
+async function drawnFont(send, objectId) {
   const { nodeId } = await send('DOM.requestNode', { objectId });
   const { result: { value: style } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: STYLE, returnByValue: true });
   const { fonts } = await send('CSS.getPlatformFontsForNode', { nodeId });
@@ -266,9 +271,11 @@ async function fontOf(send, objectId) {
   for (const f of fonts) letters.set(f.familyName, (letters.get(f.familyName) || 0) + f.glyphCount);
   const [drawn] = [...letters].sort((a, b) => b[1] - a[1])[0];
   const own = clean(drawn);
-  const name = own && own !== NAMELESS ? own : clean(style.family);
+  const name = !nameless(own) ? own : clean(style.family);
   return name ? { name, weight: style.weight, size: style.size, google: onGoogle(name, style.asked) } : null;
 }
+
+const fontOf = async (send, objectId) => { await startFonts(send); return drawnFont(send, objectId); };
 
 /** The color and the place of a text node, in the page's pixels (INK). */
 async function inkOf(send, objectId, { point: [x, y], outward, clips }) {
@@ -321,4 +328,4 @@ const fontAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, fontOf);
 /** { color, opacity, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
 const inkAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, inkOf);
 
-module.exports = { fontAt, inkAt, askPage, withPage, withoutLoading, oneAtATime, WAIT };
+module.exports = { fontAt, inkAt, askPage, withPage, startFonts, drawnFont, withoutLoading, oneAtATime, WAIT };
