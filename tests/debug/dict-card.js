@@ -54,7 +54,7 @@ body{margin:150px 60px 1500px;font:16px Arial} p{margin:0 0 26px} #cover{positio
 const LINES = { l1: ['600 20px Georgia', 'Georgia', 'Semibold 600', '20 px'], l2: ['700 17px Verdana', 'Verdana', 'Bold 700', '17 px'], l3: ['900 16px Tahoma', 'Tahoma', 'Black 900', '16 px'],
   l4: ['15px Courier New', 'Courier New', 'Regular 400', '15 px'], l5: ["650 18.25px 'Site brand'", 'Inter', '650', '18.3 px'], l6: ['500 14px Arial', 'Arial', 'Medium 500', '14 px'] };
 /* Fonts as Google serves them: static files, whose weights may have a font of their own, and variable ones. */
-const SERVED = [['Open Sans', 600], ['Poppins', 400], ['Poppins', 600], ['Lato', 300], ['Lato', 900], ['Roboto', 500], ['Noto Sans JP', 500], ['Bebas Neue', 400], ['DM Sans', 500]];
+const SERVED = [['Open Sans', 600], ['Poppins', 400], ['Poppins', 600], ['Lato', 300], ['Lato', 900], ['Roboto', 500], ['Noto Sans JP', 500], ['Bebas Neue', 400], ['DM Sans', 500], ['Archivo', 900]];
 const GOOGLE = `<!doctype html><html><head><meta charset="utf-8"><title>Served by Google</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${[...new Set(SERVED.map(([f]) => f))].map((f) => `family=${f.replace(/ /g, '+')}:wght@${SERVED.filter(([g]) => g === f).map(([, w]) => w).join(';')}`).join('&')}"></head><body style="margin:200px 60px 900px">
 ${SERVED.map(([f, w], i) => `<p><span id="g${i}" style="font:${w} 20px '${f}',Impact">Words drawn by Google</span></p>`).join('')}</body></html>`;
 const TEXT = `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Site brand";src:url(/font-brand);font-weight:100 900} body{margin:6px 0 400px 10px} p{margin:0;line-height:24px;white-space:nowrap}</style></head><body>
@@ -816,7 +816,7 @@ app.whenReady().then(async () => {
       for (const n of nets) n.webRequest.onSendHeaders(null);
 
       await open(`${base}google`); await sleep(1500);
-      for (const [i, [family, weight]] of SERVED.entries()) { await rightClick(`#g${i}`); const [name] = await choose(), b = await buttons(); check(`${family} ${weight}, as Google serves it, has the button`, name.startsWith(family) && b.length === 3, [name, b]); if (family === 'Noto Sans JP' && b.length === 3) { await press(2, 400); const r = await real(); check('and a page with spaces in its name opens', /^Noto Sans J/.test(r[0]), r); } else await esc(); }
+      for (const [i, [family, weight]] of SERVED.entries()) { await rightClick(`#g${i}`); const [name] = await choose(), b = await buttons(); const url = await js(`pageEls.font.querySelector('[data-url]')?.dataset.url`); check(`${family} ${weight}, as Google serves it, has the button to its family`, name.startsWith(family) && b.length === 3 && url === `https://fonts.google.com/specimen/${family.replace(/ /g, '+')}`, [name, b, url]); if (family === 'Noto Sans JP' && b.length === 3) { await press(2, 400); const r = await real(); check('and a page with spaces in its name opens', /^Noto Sans J/.test(r[0]), r); } else await esc(); }
 
       await open(`${base}fonts`); const theme = await js('settings.theme');
       for (const [i, lang] of ['pt-BR', 'es'].entries()) { await js(`setLanguage('${lang}'); settings.theme = '${['light', 'dark'][i]}'; applyTheme(true); 0`); await sleep(500); await rightClick('#web'); await choose(); is(`in ${lang}`, (await buttons())[1], 'Copiar como CSS'); check('nothing painted over the glass', await clear()); await shot(`font-card-${lang}`); await esc(); }

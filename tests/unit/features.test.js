@@ -391,6 +391,18 @@ test('Identify font tells how Google Fonts spells the drawn font, whatever its c
   // the files Google serves carry their weight, and the size they were drawn for, in the name
   for (const [drawn, family] of [['Lato Black','Lato'],['Noto Sans JP Thin Medium','Noto Sans JP'],['DM Sans 9pt ExtraLight','DM Sans'],['Archivo Black','Archivo Black'],
     ['Segoe UI Light',null],['Arial Black',null],['Black',null]]) assert.equal(await google(drawn),family,drawn);
+  // Archivo at weight 900 has the name of another family: the one the site asked for tells them apart
+  const asked = async (family) => (await fontPage({'Runtime.callFunctionOn':{result:{value:{weight:900,size:16,family}}},
+    'CSS.getPlatformFontsForNode':{fonts:[{familyName:'Archivo Black',glyphCount:4}]}}).read()).google;
+  for (const [family, page] of [['archivo','Archivo'],['Archivo Black','Archivo Black'],['Brand','Archivo Black']]) assert.equal(await asked(family),page,family);
+});
+
+test('Identify font reads the name the site gave a font without its CSS quotes and escapes', async () => {
+  const named = async (fontFamily) => (await fontPage({'CSS.getPlatformFontsForNode':{fonts:[{familyName:'',glyphCount:4}]},
+    'Runtime.callFunctionOn':({functionDeclaration})=>({result:{value:new Function('getComputedStyle','document',`return (${functionDeclaration}).call({parentElement:{}})`)(
+      ()=>({fontFamily,fontWeight:'400',fontSize:'16px'}),{fonts:[]})}})}).read()).name;
+  assert.equal(await named(String.raw`"My \"Brand\" \\ Font", Arial`),String.raw`My "Brand" \ Font`);
+  assert.equal(await named('Inter, Arial'),'Inter');
 });
 
 test('The Google Fonts list is replaced only by a whole new one', async (t) => {

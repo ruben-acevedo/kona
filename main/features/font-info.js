@@ -56,7 +56,7 @@ const PICK = String.raw`(x, y, url) => {
 // What the site asked for; the name of a web font it loaded comes first, for a font file without a name
 const STYLE = String.raw`function () {
   const st = getComputedStyle(this.assignedSlot || this.parentElement || this.parentNode.host);
-  const bare = (f) => f.trim().replace(/^(["'])(.*)\1$/, '$2');
+  const bare = (f) => f.trim().replace(/^(["'])(.*)\1$/, '$2').replace(/\\(["\\])/g, '$1');
   const asked = (st.fontFamily.match(/"(?:[^"\\]|\\.)*"|[^,"]+/g) || []).map(bare).filter(Boolean);
   const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => bare(f.family).toLowerCase()));
   return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0] };
@@ -238,8 +238,10 @@ async function query(command, join, clicked, x, y, answer) {
 const STYLE_WORD = / (?:(?:Extra|Ultra|Semi|Demi)? ?(?:Light|Bold)|Thin|Hairline|Regular|Medium|Black|Heavy|\d+pt)$/i;
 /** The family of a font in Google Fonts, as it is spelled there (google-fonts.json, updated by scripts/google-fonts.js
     before each release), or null. The files Google serves have the weight in their name ("Lato Black"): it goes, word by
-    word, until a family is found, so that "Archivo Black", which is one, stays whole. */
-function onGoogle(name) {
+    word, until a family is found, so that "Archivo Black", which is one, stays whole; unless the site asked for
+    Archivo, whose weight 900 has that same name. */
+function onGoogle(name, asked = '') {
+  if (name.replace(STYLE_WORD, '').toLowerCase() === asked.toLowerCase()) name = asked;
   const found = require('./google-fonts.json').find((f) => f.toLowerCase() === name.toLowerCase());
   return found || (STYLE_WORD.test(name) ? onGoogle(name.replace(STYLE_WORD, '')) : null);
 }
@@ -259,7 +261,7 @@ async function fontOf(send, objectId) {
   const [drawn] = [...letters].sort((a, b) => b[1] - a[1])[0];
   const own = clean(drawn);
   const name = own && own !== NAMELESS ? own : clean(style.family);
-  return name ? { name, weight: style.weight, size: style.size, google: onGoogle(name) } : null;
+  return name ? { name, weight: style.weight, size: style.size, google: onGoogle(name, style.family) } : null;
 }
 
 /** The color and the place of a text node, in the page's pixels (INK). */
