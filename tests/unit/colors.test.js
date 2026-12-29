@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { colorFormats, textContrast } = require('../../renderer/colors');
+const { colorFormats, textContrast, styleColors } = require('../../renderer/colors');
 
 // expected values: CSS Color 4 examples and what Chrome DevTools shows for the same HEX
 test('A screen color in the four formats, in CSS syntax', () => {
@@ -90,4 +90,10 @@ test('The suggestion keeps the hue, changes the lightness as little as it can, a
   assert.ok(!bothLow.varies && textContrast(() => bothLow.try, flat(200, 200, 200), false).level === 'Good');
   const worst = textContrast(() => [110, 110, 110], shades, false);
   assert.ok(worst.varies && textContrast(() => worst.try, flat(200, 200, 200), false).level === 'Good');
+});
+
+test('The Style guide’s colors: the most used first, one entry per HEX, near ones apart, see-through ones with 8 digits', () => {
+  const channels = { red: [255, 0, 0, 255], '#f00': [255, 0, 0, 255], nearly: [254, 0, 0, 255], half: [255, 0, 0, 128], clear: [1, 2, 3, 0] };
+  const entries = [['nearly', 4], ['red', 3], ['half', 9], ['junk', 50], ['clear', 50], ['#f00', 2]];
+  assert.deepEqual(styleColors(entries, (css) => channels[css] || null), ['#FF000080', '#FF0000', '#FE0000']);
 });

@@ -543,6 +543,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       ...appMenuItems(t),
     ], [
       { label: tl('View page source'), key: 'Ctrl+U', run: () => openInBackground(`view-source:${p.pageURL}`), disabled: !/^https?:/i.test(p.pageURL) },
+      ...(APP_MODE ? [] : [{ label: tl('Style guide'), run: () => openSidebarView('guide') }]), // an app window has no sidebar
     ]);
   }
   if (noteId) sections.unshift([

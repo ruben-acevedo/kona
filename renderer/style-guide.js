@@ -1,0 +1,84 @@
+'use strict';
+// The Style guide: the sidebar view with the colors the open page declares, from the most used to the least, each copied
+// with a click. Read by main/features/style-guide.js when the view opens, when the tab or its address changes, and on
+// "Refresh". Unlike the other views it stays open while the page, the tabs and the address bar are used (app.js).
+
+const GUIDE_FIRST = 24, GUIDE_SETTLE = 500; // colors before "Show all"; ms a page that changes its own address gets to draw itself
+// tab, wv, url: the page the view is about. turn: changes with every reading, so late answers are dropped.
+// colors: null until they arrive, false when the page can't be read. due: still loading, to be read again once it ends
+const guide = { tab: null, wv: null, url: '', turn: 0, colors: null, partial: false, all: false, busy: false, due: false, html: '' };
+const guideOpen = () => sidebarOpen() && sb.view === 'guide' && !document.body.classList.contains('warming');
+const guideUrl = (t) => (t.url || '').split('#')[0];
+const guideSay = document.createElement('div');
+guideSay.className = 'sr-only'; guideSay.setAttribute('aria-live', 'polite');
+document.body.append(guideSay);
+
+/** A CSS color a page gave, as [r, g, b, alpha], all 0-255; null when it isn't one. */
+function cssChannels(css) {
+  if (!CSS.supports('color', css)) return null;
+  const see = css.match(/^(rgb)a(\(.*), ([\d.e-]+)\)$/) || css.match(/^(\w+)(\(.*) \/ ([\d.e-]+)\)$/);
+  return [...colorOver(see ? `${see[1]}${see[2]})` : css, 1, [0, 0, 0]), see ? Math.round(see[3] * 255) : 255];
+}
+
+async function readGuide({ keep = false, wait = 0 } = {}) {
+  const t = active(), turn = ++guide.turn;
+  Object.assign(guide, { tab: t, wv: t.wv, url: guideUrl(t), busy: !!t.wv && !t.blocked });
+  if (!keep) Object.assign(guide, { colors: null, partial: false, all: false, due: true });
+  guideSay.textContent = '';
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  if (turn !== guide.turn || !guide.busy) return;
+  let id;
+  try { id = t.wv.getWebContentsId(); } catch { return; } // a page just created: read when it loads
+  const got = await api?.ctxDo(id, 'styleGuide').catch(() => null);
+  if (turn !== guide.turn) return;
+  Object.assign(guide, { busy: false, colors: got ? styleColors(got.colors, cssChannels) : false, partial: !!got?.partial });
+  drawGuide();
+}
+/** Nothing to keep up to date any more: opened again, it reads again. */
+function leaveGuide() { guide.turn++; guide.tab = null; guideSay.textContent = ''; }
+
+/** The tab's page went to another one (moved: true, a reload too), or got further in loading; ended: all of it. */
+function guidePage(t, { moved = false, ended = false } = {}) {
+  if (!guideOpen() || t !== active()) return;
+  if (moved) { readGuide({ wait: GUIDE_SETTLE }); drawGuide(); return; }
+  if (!guide.due) return;
+  readGuide({ keep: true });
+  if (ended) guide.due = false;
+}
+
+function guideHtml() {
+  const t = guide.tab, message = (say, body) => `<div id="sg" data-say="${escapeHtml(say)}">${body}</div>`;
+  if (!t.wv) { const title = tl('No page open'); return message(title, empty('palette', escapeHtml(title), escapeHtml(tl('Open a site to see the colors it uses.')))); }
+  if (t.blocked || (guide.colors === false && !t.loading)) {
+    const title = tl('Couldn’t read this page');
+    return message(title, empty('palette', escapeHtml(title), `<button class="btn-link" data-act="guide-why">${escapeHtml(tl('See why'))}</button>`));
+  }
+  if (!guide.colors || (!guide.colors.length && t.loading)) return message('', `<p class="sb-more">${escapeHtml(tl('Reading…'))}</p>`);
+  const n = guide.colors.length, warn = guide.partial ? tl('Kona couldn’t read the whole page: some colors may be missing.') : '';
+  const note = warn && `<p class="sg-note">${escapeHtml(warn)}</p>`;
+  if (!n) { const title = tl('No colors found'); return message(`${title}. ${warn}`, note + empty('palette', escapeHtml(title), escapeHtml(tl('This page shows no text, backgrounds, borders or icons yet.')))); }
+  const rows = (guide.all ? guide.colors : guide.colors.slice(0, GUIDE_FIRST)).map((hex) => `<button class="sg-color" data-act="guide-copy" data-key="${hex}" aria-label="${escapeHtml(tl('Copy {value}', { value: hex }))}">${swatchHtml(hex)}<span>${hex}</span></button>`).join('');
+  return message(`${tln(n, '{n} color', '{n} colors')}. ${warn}`, `${note}<div class="sg-colors${guide.busy ? ' busy' : ''}">${rows}</div>
+    ${!guide.all && n > GUIDE_FIRST ? `<button class="btn-secondary wide" data-act="guide-all">${escapeHtml(tl('Show all ({n})', { n }))}</button>` : ''}`);
+}
+/** Draws the view, and reads first when another page is in front. The sidebar repaints all the time: the same is left alone. */
+function drawGuide() {
+  const t = active(), url = guideUrl(t);
+  if (!guideOpen()) return;
+  if (guide.tab !== t || guide.wv !== t.wv || guide.url !== url) readGuide({ wait: guide.tab === t && guide.wv === t.wv ? GUIDE_SETTLE : 0 });
+  const html = guideHtml(), list = $('#sb-list');
+  if (html === guide.html && $('#sg', list)) return;
+  guide.html = html;
+  list.innerHTML = html;
+  const { say } = $('#sg', list).dataset;
+  if (!guide.busy && guideSay.textContent !== say) guideSay.textContent = say; // once per reading
+}
+/** A click in the view; true: it was one of its controls. */
+function guideClick(act, button) {
+  if (act === 'guide-copy') copyText(button.dataset.key);
+  else if (act === 'guide-all') { guide.all = true; drawGuide(); }
+  else if (act === 'guide-refresh') { readGuide({ keep: true }); drawGuide(); }
+  else if (act === 'guide-why') openInBackground(whyUrl('why-the-style-guide-can-fail'));
+  else return false;
+  return true;
+}

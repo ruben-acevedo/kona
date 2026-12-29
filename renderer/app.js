@@ -664,6 +664,11 @@ function ensureWebview(t) {
   // pinned tab: the main process opens links to other sites in a new tab
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
   for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leaveLoupe !== 'undefined') leaveLoupe(true); });
+  if (typeof guidePage !== 'undefined') { // the Style guide, when it's open (an address changed by the page itself: drawGuide)
+    on('did-navigate', () => guidePage(t, { moved: true }));
+    on('dom-ready', () => guidePage(t));
+    on('did-stop-loading', () => guidePage(t, { ended: true }));
+  }
   on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); resampleBar(t); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
   wv.addEventListener('page-favicon-updated', (e) => {
@@ -1671,12 +1676,13 @@ function toggleSidebar(force) {
 }
 
 // Clicking outside the sidebar closes it. Panels opened from it don't count as "outside".
+const sidebarStays = () => typeof sb !== 'undefined' && sb.view === 'guide'; // but the Style guide, that is looked at together with the page
 const SIDEBAR_INSIDE = '#note-bar, #note-card, #sidebar, #btn-sidebar, #import-sheet, #profile-pop, #profile-sheet, #ask-sheet, #ext-sheet, #confirm-sheet, #clear-sheet, #sites-sheet, #perm-sheet, #app-sheet, #print-sheet, #scrim, #toast';
 document.addEventListener('mousedown', (e) => {
-  if (document.body.classList.contains('sidebar-open') && !e.target.closest(SIDEBAR_INSIDE)) toggleSidebar(false);
+  if (document.body.classList.contains('sidebar-open') && !sidebarStays() && !e.target.closest(SIDEBAR_INSIDE)) toggleSidebar(false);
 }, true);
 document.addEventListener('focusin', (e) => {
-  if (e.target.tagName === 'WEBVIEW' && document.body.classList.contains('sidebar-open')) toggleSidebar(false);
+  if (e.target.tagName === 'WEBVIEW' && document.body.classList.contains('sidebar-open') && !sidebarStays()) toggleSidebar(false);
 });
 // Click inside a page (reported by the main process): also "outside the menu"
 /** Marks the tab at index i in the overview; with scroll, brings the card into view. */
@@ -1711,7 +1717,7 @@ function overviewKey(e) {
 }
 
 api?.on('page:mousedown', () => {
-  if (document.body.classList.contains('sidebar-open')) toggleSidebar(false);
+  if (document.body.classList.contains('sidebar-open') && !sidebarStays()) toggleSidebar(false);
 });
 // A press on the empty bar (a window drag region: the DOM never sees it, the main process reports every press):
 // like any click outside, it closes menus and pop-ups, then the address leaves editing (after the menu, which gives the focus back)

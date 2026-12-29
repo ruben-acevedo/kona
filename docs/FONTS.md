@@ -121,3 +121,34 @@ The item is only in the menu of images. A picture a site puts in the background 
 - **An image that is gone.** The page changed or removed it after you opened the menu, as galleries do. Right click it again.
 - **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Try again when it has finished loading.
 - **Closed components.** Some sites build parts of the page that are closed to outside scripts. Kona can't reach the images in them.
+
+# Style guide
+
+Right click an empty area of a page and choose **Style guide**, or type **>** and "Style guide" in the address bar. The sidebar lists the colors the whole page uses, from the most used to the least. Click one to copy its HEX. The first 24 are shown; **Show all** brings the rest.
+
+These are the colors **the site declares**, not the ones on your screen (for those, use [Identify color](#identify-color)):
+
+- **What counts:** the text, backgrounds, borders and icons of everything you could see by scrolling the page, including parts that are components, and iframes of the same site. The colors of a gradient count too.
+- **What doesn't:** colors inside photos and videos, shadows, hidden parts (a closed menu, for example), and iframes of other sites, like ads.
+- **The order** is by how many elements use each color, not by how much room it takes: the page's background is one element.
+- Colors that are almost the same are kept apart. A see-through color has 8 digits, and the last two are how solid it is.
+
+The Style guide stays open while you use the page and the tabs, and follows them: another tab or another address is read again. If the same page changed, click **Refresh**. Close it with the sidebar button, Alt+Z or Esc.
+
+It happens on your computer, also in private windows and without internet. Nothing about the page is sent anywhere, and nothing is read until you open it.
+
+## Why the Style guide can fail
+
+"Couldn't read this page" means Kona got no colors from it. It happens with:
+
+- **PDFs, pictures and text files** opened on their own. Their colors are the browser's, not a site's.
+- **A page that didn't open,** or one Kona blocked as dangerous.
+- **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Click **Refresh** when it has finished loading.
+
+"Kona couldn't read the whole page" shows up with the list when a very big page takes more than 3 seconds, or uses more than 2,000 colors: you get what was read until then.
+
+Some colors never show up:
+
+- **Closed components.** Some sites build parts of the page that are closed to outside scripts.
+- **Some icons.** One kept in a file apart only counts by the color the page gives it, and a picture (PNG, or an SVG used as an image) counts as a photo.
+- **What isn't there yet.** Parts a site only loads as you scroll count after they load: scroll, then click **Refresh**.

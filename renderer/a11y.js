@@ -156,7 +156,7 @@
    Enter/Space open, Delete closes the tab. In a subview (Favorites, History…) focus goes into it. */
 (() => {
   const sbEl = $('#sidebar');
-  const NAV = '.sb-item, .sb-tab, .sb-row, #sb-back, #sb-subaction, #sb-tools button, #rl-filter button, #sb-subfoot button, .sb-search, #sb-profile, #sb-settings';
+  const NAV = '.sb-item, .sb-tab, .sb-row, #sb-back, #sb-subaction, #sb-tools button, #rl-filter button, #sb-subfoot button, #sg button, .sb-search, #sb-profile, #sb-settings';
   // only the menu's current view (while switching, both are visible for a moment) + the footer (profile, settings);
   // without looking at opacity: when opening, the menu is still at the start of the animation
   const shown = (el) => el.checkVisibility({ checkVisibilityCSS: true }) && el.getBoundingClientRect().height > 0;

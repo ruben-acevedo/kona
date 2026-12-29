@@ -650,7 +650,7 @@ function konaCommands() {
     c('Tab overview', 'grid', () => toggleOverview(), 'Alt+V'),
     c('Favorites', 'star', () => openSidebarView('bookmarks')), c('Reading List', 'glasses', () => openSidebarView('reading')),
     c('History', 'clock', () => openSidebarView('history')), c('Downloads', 'download', () => openSidebarView('downloads'), 'Ctrl+J'),
-    c('Notes', 'note', () => openSidebarView('notes')),
+    c('Notes', 'note', () => openSidebarView('notes')), c('Style guide', 'palette', () => openSidebarView('guide')),
     c('Clear browsing data', 'trash', () => openClearSheet(), '', library.isPrivate()),
     c('Customize', 'palette', () => toggleCustomize(true), 'Alt+C'),
     c('Settings', 'gear', () => openSettings(), 'Ctrl+,'),

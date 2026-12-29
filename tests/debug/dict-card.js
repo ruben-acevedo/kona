@@ -1,6 +1,6 @@
 // The info card on a right click: its definition page (like Kindle's dictionary) on selected words, against the real Wiktionary and Wikipedia.
 // Then its font page ("Identify font"), its color page ("Identify color") and the keyboard in it, against local pages only.
-// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=font-card copying from the font page and Google Fonts (the real site too), KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=image the image page, KONA_ONLY=save saving it as PNG and JPG, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=real-image the images of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text. KONA_SCALE=1.25 runs at another display scale.
+// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=font-card copying from the font page and Google Fonts (the real site too), KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=image the image page, KONA_ONLY=save saving it as PNG and JPG, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=real-image the images of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text, KONA_ONLY=guide the Style guide, KONA_ONLY=real-guide the Style guide of real sites. KONA_SCALE=1.25 runs at another display scale.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
 const { app, BrowserWindow, clipboard, dialog, nativeImage, session, webContents } = require('electron');
@@ -163,6 +163,20 @@ ${['png', 'jpg', 'webp', 'avif', 'gif', 'liar.png', 'svg', 'sizeless.svg'].map((
 data.src = 'data:image/png;base64,${IMAGES.png[1]}'; const bytes = Uint8Array.from(atob('${IMAGES.png[1]}'), (c) => c.charCodeAt()); blob.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
 const long = new Uint8Array(2400000); long.set(bytes); let text = ''; for (let i = 0; i < long.length; i += 30000) text += String.fromCharCode(...long.subarray(i, i + 30000)); huge.src = 'data:image/png;base64,' + btoa(text);</script>`;
 const ONE = '<!doctype html><style>body{margin:0}</style><img id="in" src="/i/webp?in" style="margin:20px;width:120px">';
+/* The Style guide: how many elements use each color is written next to it. #EE00EE must never be listed. */
+const GUIDE = (here, near, other) => `<!doctype html><meta charset="utf-8"><title>Style guide</title><style>body{margin:0;background:#FAFAFA;color:#111111;font:16px Arial} p{margin:0 0 6px 300px} .r{color:#C81E1E} .c{width:200px;height:20px;margin:0 0 4px 300px;background:#0A7D3C80;border:2px solid #123456} .m{width:9px;height:9px;margin-left:300px}
+.no,.no *{color:#EE00EE;background:#EE00EE} .i::before{content:"\\2605";color:#B8860B}</style>
+<p>Dark</p>${'<p class="r">Red words</p>'.repeat(7)}${'<div class="c"></div>'.repeat(6)}<p style="color:#C81E1F">Nearly red</p><p><a href="/guide2" id="go" style="color:#0000EE">Another page</a></p>
+<p><svg width="20" height="20" style="color:#008080"><path fill="currentColor" d="M0 0h20v20"/></svg> <i class="i"></i><img alt="" width="90" height="40" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='40'><rect width='90' height='40' fill='%23EE00EE'/></svg>"></p>
+<div class="no" style="display:none"><p>Hidden</p></div><div class="no" style="height:0;overflow:hidden"><p>Closed</p></div><div id="host"></div>
+<iframe src="${here}inguide" style="margin-left:300px;border:0;height:60px"></iframe><iframe src="${near}inguide" style="border:0;height:60px"></iframe><iframe src="${here}inguide-apart" style="border:0;height:60px"></iframe><iframe src="${other}inguide-no" style="border:0;height:60px"></iframe>
+<div style="height:2500px"></div>${Array.from({ length: 20 }, (_, i) => `<div class="m" style="background:rgb(${i}, 200, 90)"></div>`).join('')}
+<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<p style="color:#7F3FBF;margin-left:300px">In a component</p>';</script>`;
+const GUIDED = [['#C81E1E', 7], ['#0A7D3C80', 6], ['#123456', 6], ['#663399', 3], ['#FFCC00', 3], ...['#FAFAFA', '#111111', '#C81E1F', '#0000EE', '#008080', '#B8860B', '#7F3FBF'].map((c) => [c, 1])];
+const INGUIDE = (color) => `<!doctype html><style>body{margin:0;background:${color}}</style><p style="color:${color === '#EE00EE' ? color : '#FFCC00'}">In a frame</p>`;
+/** Many elements, each with a style to work out: more than can be read in the time there is. */
+const HUGE = `<!doctype html><title>Huge</title><style>body{margin:0;font:12px Arial} i{display:inline-block;border:1px solid #123456;color:#C81E1E;background:#FFCC00}</style><div id="all"></div>
+<script>let h = ''; for (let i = 0; i < 320000; i++) h += '<i>a</i>'; document.querySelector('#all').innerHTML = h;</script>`;
 /** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
 async function listen() {
   const file = path.join(os.tmpdir(), `kona-dict-${process.pid}.ps1`);
@@ -210,18 +224,20 @@ const server = http.createServer((req, res) => {
   const image = IMAGES[req.url.match(/^\/i\/([^?]+)/)?.[1]];
   if (req.url.startsWith('/i/')) { res.writeHead(image ? 200 : 404, { 'Content-Type': image?.[0] || 'text/plain' }); const file = image && Buffer.from(image[1], 'base64');
     if (/half$/.test(req.url)) { res.write(file.subarray(0, 400)); finish = () => res.end(file.subarray(400)); } else res.end(file); return; }
-  res.writeHead(200, { 'Content-Type': 'text/html' }); 
+  if (req.url === '/inguide-apart') res.setHeader('Origin-Agent-Cluster', '?1'); // the same site, but may get a process of its own
+  res.writeHead(200, { 'Content-Type': 'text/html' });
   const port = server.address().port, sites = [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`];
-  res.end(req.url === '/fonts' ? FONTS : req.url === '/google' ? GOOGLE : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : req.url === '/bare' ? BARE : req.url === '/contrast' ? CONTRAST(sites[1]) : req.url === '/incontrast' ? INCONTRAST : req.url === '/images' ? PICTURES(sites[1]) : req.url === '/one' ? ONE : PAGE);
+  res.end(req.url === '/fonts' ? FONTS : req.url === '/google' ? GOOGLE : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : req.url === '/bare' ? BARE : req.url === '/contrast' ? CONTRAST(sites[1]) : req.url === '/incontrast' ? INCONTRAST : req.url === '/images' ? PICTURES(sites[1]) : req.url === '/one' ? ONE : req.url === '/guide' ? GUIDE(sites[0], `http://127.0.0.1:${siblingServer.address().port}/`, sites[1]) : req.url === '/guide2' ? INGUIDE('#345678') : req.url.startsWith('/inguide') ? INGUIDE(req.url.endsWith('-no') ? '#EE00EE' : '#663399') : req.url === '/huge' ? HUGE : PAGE);
 });
+const siblingServer = http.createServer((req, res) => server.emit('request', req, res)); // the same site, another origin
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${JSON.stringify(detail)}`); };
 
 app.whenReady().then(async () => {
   // no part needs this long: a window left open would be in the way
-  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['font-card', 'image', 'save', 'real-image', 'color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
+  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['font-card', 'image', 'save', 'real-image', 'color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast', 'guide', 'real-guide'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
   try {
-    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    await new Promise((r) => server.listen(0, '127.0.0.1', r)); await new Promise((r) => siblingServer.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${server.address().port}/`;
     let wc; while (!(wc = BrowserWindow.getAllWindows()[0]?.webContents)) await sleep(50);
     await sleep(3500);
@@ -938,6 +954,73 @@ app.whenReady().then(async () => {
       const bad = await js('window.__errors'); check('no page errors with the contrast', !bad, bad);
     }
 
+    /* ───────────── Style guide ───────────── */
+    const guideNow = () => js(`({ open: guideOpen(), colors: [...$$('#sg .sg-color')].map((b) => b.textContent), text: $('#sg')?.innerText.replace(/\\s+/g, ' ').trim(), note: $('.sg-note')?.textContent || '', say: guideSay.textContent.trim(), busy: guide.busy })`);
+    /** Waits for the reading to end, and how long it took. */
+    const guideRead = async (ms = 6000) => { const t = Date.now(); await until(() => js('!!guide.tab && !guide.busy && !!(guide.colors || guide.colors === false || !guide.wv)'), ms); return { took: Date.now() - t, ...(await guideNow()) }; };
+    const clickOn = async (sel) => { const p = await js(`(() => { const e = $(${JSON.stringify(sel)}); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); wc.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x), y: Math.round(p.y) }); await sleep(80); mouse(wc, p.x, p.y); await sleep(250); };
+    const guideByMenu = async (x = 900, y = 420) => { await js('sidebarOpen() && toggleSidebar(false); 0'); mouse(guest, x, y, 'right'); await sleep(450); const has = (await labels()).includes('Style guide'); await choose(0, 'Style guide'); return has; };
+    const waitFor = async (color, ms = 6000) => { await until(async () => (await guideNow()).colors[0] === color, ms); return (await guideNow()).colors[0]; };
+    async function guidePart() {
+      const kept = await clipboard.readText(); await open(`${base}guide`); await sleep(1000);
+      const none = !(await js(`$('#sbv-main').innerText`)).includes('Style guide'), reads = () => spy.attach, before = reads();
+      await js('window.__sfxLog = []; settings.sounds = true; 0'); check('in the menu of an empty area, with no row in the sidebar', (await guideByMenu()) && none); let g = await guideRead();
+      const counted = await js(`api.ctxDo(guide.wv.getWebContentsId(), 'styleGuide').then((r) => r.colors.map(([c, n]) => [colorHex(cssChannels(c)), n]).filter(([c]) => !/C85A$/.test(c)))`);
+      is('every color with its number of elements: components, icons and iframes of the site; no photo, hidden part or other site', counted.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), [...GUIDED].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
+      is('24 colors, the most used first', [g.colors.length, g.colors[0], g.colors.slice(1, 3).sort(), g.colors.slice(3, 5).sort(), g.note], [24, '#C81E1E', ['#0A7D3C80', '#123456'], ['#663399', '#FFCC00'], '']);
+      check('told to a screen reader', g.say === '32 colors.', g.say); console.log('R read in', g.took, 'ms'); await shot('guide');
+      await clickOn('[data-act=guide-all]'); is('“Show all” brings the rest', (await guideNow()).colors.length, 32);
+      clipboard.writeText('mine'); await clickOn('#sg .sg-color:nth-child(2)'); g = await guideNow(); is('a click copies it, and the view stays', [await clipboard.readText(), await js(`$('#toast').textContent`), g.open], [g.colors[1], 'Copied', true]);
+      const heard = await js('settings.sounds = false; window.__sfxLog'); check('with sounds', heard.includes('open') && heard.includes('tick') && heard.filter((x) => x === 'select').length >= 2, heard);
+      check('one connection per reading, and none left', reads() - before === 2 && tidy(), [reads() - before, spy]);
+      // the keyboard
+      await js(`$('#sb-back').focus({ focusVisible: true }); 0`); const path = []; for (let i = 0; i < 3; i++) { await key('Down'); path.push(await js(`document.activeElement.dataset.key || document.activeElement.textContent`)); } await key('Return'); await sleep(200);
+      is('the arrows reach “Refresh” and the colors, and Enter copies', [path, await clipboard.readText()], [['Refresh', ...g.colors.slice(0, 2)], g.colors[1]]);
+      // the page changes, moves on, and the tab too
+      await guest.executeJavaScript(`document.body.insertAdjacentHTML('afterbegin', '<p style="color:#ABCDEF">New</p>'.repeat(50)); 0`); await sleep(300); const same = (await guideNow()).colors[0]; await clickOn('[data-act=guide-refresh]'); is('“Refresh” reads the same page again', [same, await waitFor('#ABCDEF')], ['#C81E1E', '#ABCDEF']);
+      await open(`${base}guide`); await waitFor('#C81E1E'); const l = await guest.executeJavaScript(`(() => { const b = document.querySelector('#go').getBoundingClientRect(); return { x: b.x + 20, y: b.y + 8 }; })()`); mouse(guest, l.x, l.y);
+      await until(async () => (await guideNow()).colors.includes('#345678')); g = await guideNow(); is('a click on a link of the page keeps it open, with the colors of the next page', [g.open, [...g.colors].sort()], [true, ['#345678', '#FFCC00']]);
+      const first = await js('active().id'); await js(`openInBackground(${JSON.stringify(`${base}guide`)}); 0`); await sleep(1500); await key('Tab', ['control']); is('Ctrl+Tab: the other tab’s', [await waitFor('#C81E1E'), (await guideNow()).open], ['#C81E1E', true]);
+      const tabAt = await js(`(() => { const r = tabEl(tabs.find((t) => t.id === ${JSON.stringify(first)})).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); mouse(wc, tabAt.x, tabAt.y); await until(async () => (await guideNow()).colors.includes('#345678')); g = await guideNow(); is('and by a click on a tab', [g.open, g.colors.length], [true, 2]);
+      await guest.executeJavaScript(`document.body.innerHTML = '<p style="color:#010203">Moved</p>'; history.pushState(0, '', '/moved'); 0`); await until(async () => (await guideNow()).colors.includes('#010203')); check('an address changed by the page itself', (await guideNow()).colors.includes('#010203'), await guideNow());
+      await js(`tabs.filter((t) => t.id !== ${JSON.stringify(first)}).forEach((t) => closeTab(t.id)); 0`); await sleep(400);
+      // nothing to read
+      await open(`${base}a.pdf`); await sleep(1500); g = await guideRead(); check('a PDF: a message, not the colors of the viewer', /^Couldn’t read this page See why$/.test(g.text) && g.say === 'Couldn’t read this page', g); await shot('guide-fail');
+      await open('http://127.0.0.1:1/'); await sleep(1000); g = await guideRead(); check('a page that didn’t open', /^Couldn’t read this page/.test(g.text), g);
+      await open(base); await js(`document.querySelector('#sidebar') && newTab(); 0`); await sleep(600);
+      // by ">" in the address bar, here on a new tab
+      for (const c of '>style gu') { wc.sendInputEvent({ type: 'keyDown', keyCode: c }); wc.sendInputEvent({ type: 'char', keyCode: c }); wc.sendInputEvent({ type: 'keyUp', keyCode: c }); await sleep(30); } await sleep(400); await shot('guide-command'); await key('Return'); await sleep(700);
+      g = await guideNow(); is('by “>” in the address bar; a new tab gets a message', [g.open, g.text], [true, 'No page open Open a site to see the colors it uses.']); await shot('guide-newtab');
+      await js(`closeTab(active().id); 0`); await sleep(500);
+      // a page too big: stops in time, and the page goes on working
+      await open(`${base}huge`); await until(() => js('!active().loading'), 20000); await sleep(1500);
+      const beat = `(ms) => new Promise((done) => { let last = performance.now(), worst = 0; const end = last + ms, f = (now) => { worst = Math.max(worst, now - last); last = now; now < end ? requestAnimationFrame(f) : done(Math.round(worst)); }; requestAnimationFrame(f); })`;
+      const idle = await guest.executeJavaScript(`(${beat})(1500)`); const worst = guest.executeJavaScript(`(${beat})(4500)`); await js('leaveGuide(); renderSub(); 0'); const t0 = Date.now(); g = await guideRead(8000); const took = Date.now() - t0;
+      check('a huge page: stops in 3 s with what it read, and says so', took < 3600 && g.colors.length >= 3 && /couldn’t read the whole page/.test(g.note) && /whole page/.test(g.say), [took, g]); const slow = await worst;
+      check('and the page never stops', slow < 150, { idle, worst: slow }); await shot('guide-partial');
+      guest.executeJavaScript('const end = Date.now() + 6000; while (Date.now() < end); 0').catch(() => {}); await sleep(200); await js('leaveGuide(); renderSub(); 0'); const t1 = Date.now(); g = await guideRead(8000); check('a page that never answers: the message, in 3 s', Date.now() - t1 < 3600 && /^Couldn’t read this page/.test(g.text), [Date.now() - t1, g.text]); await sleep(3500);
+      // looks, languages, private window
+      const theme = await js('settings.theme'); await open(`${base}guide`); await waitFor('#C81E1E');
+      for (const t of ['light', 'dark']) { await js(`settings.theme = '${t}'; applyTheme(true); 0`); await sleep(500); await shot(`guide-${t}`); } await js(`settings.theme = ${JSON.stringify(theme)}; applyTheme(true); 0`);
+      for (const [lang, title, some] of [['pt-BR', 'Guia de estilo', 'Mostrar todas (32)'], ['es', 'Guía de estilo', 'Mostrar todos (32)']]) { await js(`setLanguage('${lang}'); openSidebarView('guide'); 0`); await guideRead(); is(`in ${lang}`, await js(`[$('#sb-subtitle').textContent, $('[data-act=guide-all]').textContent]`), [title, some]); await shot(`guide-${lang}`); }
+      await js(`setLanguage('en'); toggleSidebar(false); 0`); await sleep(400);
+      app.setAccessibilitySupportEnabled(true); await sleep(1000); const ears = await listen(); await guideByMenu(); await guideRead(); await sleep(900); ears.stop(); app.setAccessibilitySupportEnabled(false); check('Windows tells a screen reader', ears.said.some((x) => /32 colors/.test(x)), ears.said);
+      await key('Escape'); await key('Escape'); await sleep(300); check('Esc closes it', !(await js('sidebarOpen()')));
+      const bad = await js('window.__errors'); check('no page errors with the Style guide', !bad, bad);
+      const main = wc; wc = (await openPrivate(BrowserWindow.fromWebContents(wc))).webContents; await js(`${WATCH} settings.sounds = false; 0`);
+      await open(`${base}guide`); await sleep(1000); const sent = []; guest.session.webRequest.onSendHeaders((d) => sent.push(d.url)); hits = 0; await guideByMenu(); g = await guideRead();
+      is('works in a private window', [await js('library.isPrivate()'), g.colors.length, g.colors[0]], [true, 24, '#C81E1E']); check('without any request', !hits && !sent.length, sent);
+      const own = BrowserWindow.fromWebContents(wc); wc = main; own.close(); await sleep(400); clipboard.writeText(kept);
+    }
+    /** Real sites: how long, how many, and the first ones, to compare with the screenshot. */
+    async function realGuidePart() {
+      for (const url of ['https://en.wikipedia.org/wiki/Mauna_Kea', 'https://github.com/electron/electron', 'https://www.bbc.com/news', 'https://stripe.com/']) {
+        await js('sidebarOpen() && toggleSidebar(false); 0'); await open(url); await until(() => js('!active().loading'), 9000); await sleep(1500); await js(`openSidebarView('guide'); 0`); const g = await guideRead();
+        const size = await guest.executeJavaScript(`[document.querySelectorAll('*').length, getComputedStyle(document.body).color]`), text = await js(`colorHex(cssChannels(${JSON.stringify(size[1])}))`);
+        check(`Style guide of a real site: ${new URL(url).host}`, g.colors.length > 3 && !g.note, { took: g.took, elements: size[0], total: await js('guide.colors.length'), first: g.colors.slice(0, 8), note: g.note, bodyText: text, listed: await js(`guide.colors.includes(${JSON.stringify(text)})`) }); await shot(`real-guide-${new URL(url).host}`);
+      }
+    }
+
     /* ───────────── Keyboard ───────────── */
     async function keysPart() {
       const kept = await clipboard.readText(), where = () => js(`(() => { const a = document.activeElement; return a === menuEl ? 'menu' : dictEl.contains(a) ? a.dataset.copy || a.textContent : a.tagName; })()`);
@@ -1085,6 +1168,8 @@ app.whenReady().then(async () => {
     else if (ONLY === 'keys') await keysPart();
     else if (ONLY === 'loupe') await loupePart();
     else if (ONLY === 'contrast') await contrastPart();
+    else if (ONLY === 'guide') await guidePart();
+    else if (ONLY === 'real-guide') await realGuidePart();
     else {
     if (ONLY !== 'tabs') {
     await open(`${base}fonts`);
@@ -1310,7 +1395,7 @@ app.whenReady().then(async () => {
     }
 
     await tabsPart();
-    if (!ONLY) { await whyPart(); await fontCardPart(); await colorPart(); await colorCardPart(); await keysPart(); await loupePart(); await contrastPart(); await open(base); }
+    if (!ONLY) { await whyPart(); await fontCardPart(); await colorPart(); await colorCardPart(); await keysPart(); await loupePart(); await contrastPart(); await guidePart(); await open(base); }
     if (ONLY !== 'tabs') {
     // little room
     const calm = await js('window.__errors'); check('no page errors up to here', !calm, calm);

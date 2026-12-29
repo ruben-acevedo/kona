@@ -3,7 +3,7 @@
 // (favorites, reading list, history) in subviews.
 
 const sb = {
-  view: null,            // open subview: 'bookmarks' | 'reading' | 'notes' | 'downloads' | 'history' | null
+  view: null,            // open subview: 'bookmarks' | 'reading' | 'notes' | 'downloads' | 'history' | 'guide' | null
   editing: null,         // { kind: 'group'|'bookmark'|'newgroup'|'newfolder'|'note', id }
   openFolders: new Set(), // open favorite folders (closed by default)
   drag: null,            // id of the favorite/folder being dragged
@@ -100,12 +100,14 @@ const SUBVIEWS = {
   prices: { title: /*i18n*/'Tracked prices', action: null },
   downloads: { title: /*i18n*/'Downloads', action: null },
   history: { title: /*i18n*/'History', action: null },
+  guide: { title: /*i18n*/'Style guide', action: null }, // no row in the main view: opened from a page's menu or ">"
 };
 
 function openSidebarView(view) {
   if (!sidebarOpen()) toggleSidebar(true);
   sb.view = view;
   sb.editing = null;
+  leaveGuide();
   const v = SUBVIEWS[view];
   $('#sb-subtitle').textContent = tl(v.title);
   $('#sb-subaction').hidden = !v.action;
@@ -118,6 +120,8 @@ function openSidebarView(view) {
     ? `<input class="sb-search" id="note-q" placeholder="${tl('Search highlights')}" spellcheck="false" value="${escapeHtml(noteUi.query)}" />`
     : view === 'history'
       ? `<input class="sb-search" id="hist-q" placeholder="${tl('Search history')}" spellcheck="false" value="${escapeHtml(sb.historyQuery)}" />`
+    : view === 'guide'
+      ? `<div class="sb-bm-tools"><button class="btn-link" data-act="guide-refresh">${icon('reload')}${tl('Refresh')}</button></div>`
       : '';
   $('#sb-subfoot').innerHTML = view === 'history' ? `<button class="btn-secondary wide" data-act="clear-history">${tl('Clear history…')}</button>`
     : view === 'downloads' ? `<button class="btn-secondary wide" data-act="clear-downloads">${tl('Clear list')}</button>` : '';
@@ -128,6 +132,7 @@ function openSidebarView(view) {
 function closeSidebarView() {
   sb.view = null;
   sb.editing = null;
+  leaveGuide();
   $('#sidebar').classList.remove('sub-open');
   renderMain();
 }
@@ -180,6 +185,8 @@ function renderSubNow() {
     renderHistory(list);
   } else if (sb.view === 'downloads') {
     renderDownloads(list);
+  } else if (sb.view === 'guide') {
+    drawGuide();
   }
 }
 
@@ -284,7 +291,7 @@ $('#sidebar').addEventListener('click', async (e) => {
     renderSub();
     return;
   }
-  if (notesClick(e, act, row)) return;
+  if (notesClick(e, act, row) || guideClick(act, actBtn)) return;
   if (act === 'toggle-read') { const x = readingList.items.find((i) => i.id === row.dataset.rl); readingList.setRead(x.id, !x.read); return; }
   if (act === 'remove-rl') { readingList.remove(row.dataset.rl); return; }
   if (act === 'remove-price') { unwatchPrice(row.dataset.price); return; }
@@ -501,7 +508,7 @@ library.onChange((what) => {
   }
   renderSidebar();
 });
-new MutationObserver(() => { if (sidebarOpen()) renderSidebar(); else if (sb.editing) sb.editing = null; })
+new MutationObserver(() => { if (sidebarOpen()) renderSidebar(); else { sb.editing = null; if (typeof leaveGuide !== 'undefined') leaveGuide(); } })
   .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
 hydrateIcons($('#sidebar'));

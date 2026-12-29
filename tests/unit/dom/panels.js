@@ -1,6 +1,6 @@
 'use strict';
 // the sections on failures of the page "See why" opens, by the anchor GitHub gives its heading
-const [SEE_WHY, SEE_WHY_COLOR, SEE_WHY_IMAGE] = [...require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').matchAll(/^## (.*\bfail\b.*)$/gm)]
+const [SEE_WHY, SEE_WHY_COLOR, SEE_WHY_IMAGE, SEE_WHY_GUIDE] = [...require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').matchAll(/^## (.*\bfail\b.*)$/gm)]
   .map(([, heading]) => `https://github.com/ruben-acevedo/kona/blob/main/docs/FONTS.md#${heading.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')}`);
 module.exports = [
   ['Page menus show actions appropriate to the clicked content and dispatch spelling replacements', async () => {
@@ -173,6 +173,48 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo; delete defaults.smartDefine;
     return [before,hidden,late,waiting,arrived,left,again,pending,last];
   },[true,true,false,false,[true,'Font','cd-font'],[true,'Definition','cd-def'],[true,'Definition','cd-def'],[true,'Font','cd-def'],[true,'Definition','cd-def']]],
+  ['The Style guide opens from the menu of an empty area and from ">", and copies each color', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=(ms=40)=>new Promise(r=>setTimeout(r,ms)); activate(t.id); await tick();
+    const menu=params=>{fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,...params}});return ctx.items.map(x=>x.label);};
+    const has=[{linkURL:'https://x.test'},{mediaType:'image',srcURL:t.url},{selectionText:'words'},{isEditable:true}].map(p=>menu(p).includes('Style guide')), row=!!$('#sbv-main [data-view=guide]');
+    const rgb=i=>`rgb(${i}, 0, 0)`, shown=()=>[...$$('#sg .sg-color')].map(b=>b.textContent);
+    defaults.ctxDo={colors:[['rgba(0, 0, 255, 0.5)',2],['oklch(1 0 0)',90],...Array.from({length:30},(_,i)=>[rgb(i),60-i])],partial:false};
+    runItem(menu({}).indexOf('Style guide')); await tick(60);
+    const open=[sidebarOpen(),$('#sb-subtitle').textContent,shown().length,shown().slice(0,3),guideSay.textContent.trim()], asked=fixture.calls.filter(c=>c[0]==='ctxDo').at(-1).slice(1,3).join()===[id,'styleGuide'].join();
+    const all=$('[data-act=guide-all]'), label=all.textContent; all.click(); const more=[shown().length,shown().at(-1),!!$('[data-act=guide-all]')];
+    $('#sg .sg-color').click(); const copied=[fixture.calls.findLast(c=>c[0]==='clipboardWrite')[1],$('#toast').textContent,sidebarOpen()];
+    const node=$('#sg'); render(); await tick(); const still=node===$('#sg'); // a repaint of the sidebar leaves it alone
+    toggleSidebar(false); await tick(); const command=konaCommands().find(c=>c.en==='Style guide'); command.run(); await tick(60);
+    const again=[sidebarOpen(),shown().length]; toggleSidebar(false); delete defaults.ctxDo;
+    return [has,row,open,asked,label,more,copied,still,again];
+  },[[false,false,false,false],false,[true,'Style guide',24,['#FFFFFF','#000000','#010000'],'32 colors.'],true,'Show all (32)',[32,'#0000FF80',false],['#FFFFFF','Copied',true],true,[true,24]]],
+  ['The Style guide follows the tab and the page in front, drops late answers, and stays open while the page is used', async () => {
+    window.requestAnimationFrame=fn=>setTimeout(()=>fn(performance.now()),0); // no frames in a headless window
+    const tick=(ms=40)=>new Promise(r=>setTimeout(r,ms)), one=newTab('https://one.test/',false), two=newTab('https://two.test',false), start=newTab(); activate(one.id); await tick();
+    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='styleGuide').length, now=()=>$('#sg').innerText.replace(/\s+/g,' ').trim(), go=(t,type,props={})=>t.wv.dispatchEvent(Object.assign(new Event(type),props));
+    const say=(...colors)=>({colors:colors.map(c=>[c,1]),partial:false});
+    let late; defaults.ctxDo=new Promise(r=>{late=r;}); openSidebarView('guide'); await tick(); const waiting=now();
+    defaults.ctxDo=say('rgb(2, 2, 2)'); activate(two.id); await tick(60); const other=now(); late(say('rgb(1, 1, 1)')); await tick(); const dropped=now();
+    activate(start.id); await tick(60); const blank=[now(),guideSay.textContent]; activate(one.id); defaults.ctxDo=say('rgb(1, 1, 1)'); await tick(60); const back=now();
+    for (const leave of [()=>fixture.emit('page:mousedown'),()=>$('#toolbar').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))]) leave(); const stays=sidebarOpen();
+    let n=reads(); go(one,'did-navigate-in-page',{url:'https://one.test/#part',isMainFrame:true}); await tick(700); const hash=reads()-n;
+    defaults.ctxDo=say('rgb(3, 3, 3)'); go(one,'did-navigate-in-page',{url:'https://one.test/next',isMainFrame:true}); await tick(); const pushed=now(); await tick(600); const arrived=now();
+    defaults.ctxDo=say(); go(one,'did-start-loading'); go(one,'did-navigate',{url:'https://one.test/next'}); await tick(700); const loading=now();
+    defaults.ctxDo=say('rgb(4, 4, 4)'); go(one,'dom-ready'); await tick(); const early=now(); defaults.ctxDo=say('rgb(5, 5, 5)'); go(one,'did-stop-loading'); await tick(); const ended=now();
+    n=reads(); go(one,'did-start-loading'); go(one,'did-stop-loading'); await tick(); const adverts=reads()-n; // an iframe that loads later
+    defaults.ctxDo=say('rgb(6, 6, 6)'); $('[data-act=guide-refresh]').click(); const busy=!!$('.sg-colors.busy'); await tick(); const fresh=now();
+    toggleSidebar(false); await tick(); n=reads(); activate(two.id); await tick(60); const closed=reads()-n; toggleSidebar(true); await tick(60); const reopened=reads()-n;
+    openSidebarView('history'); fixture.emit('page:mousedown'); const others=sidebarOpen(); delete defaults.ctxDo;
+    return [waiting,other,dropped,blank,back,stays,hash,pushed,arrived,loading,early,ended,adverts,busy,fresh,closed,reopened,others];
+  },['Reading…','#020202','#020202',['No page open Open a site to see the colors it uses.','No page open'],'#010101',true,0,'Reading…','#030303','Reading…','#040404','#050505',0,true,'#060606',0,1,false]],
+  ['The Style guide says when the reading is partial, empty or impossible, and draws nothing a site writes', async () => {
+    const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://page.test',false); activate(t.id); t.loading=false; await tick();
+    const read=async(answer)=>{defaults.ctxDo=answer;openSidebarView('guide');await tick();return $('#sg').innerText.replace(/\s+/g,' ').trim();}, PART='Kona couldn’t read the whole page: some colors may be missing.';
+    const partial=await read({colors:[['rgb(1, 2, 3)',1]],partial:true}), heard=guideSay.textContent;
+    const none=await read({colors:[],partial:false}), failed=await read(null), count=tabs.length; $('[data-act=guide-why]').click(); const why=tabs.find(x=>x.url.includes('FONTS.md'))?.url, front=active()===t;
+    const hostile=await read({colors:[['rgb(1, 2, 3)"><img src=x>',9],['rgb(4, 5, 6)',1]],partial:false}); toggleSidebar(false); delete defaults.ctxDo;
+    return [partial===`${PART} #010203`,heard===`1 color. ${PART}`,none,failed,why,front,hostile,document.querySelectorAll('#sb-list img').length];
+  },[true,true,'No colors found This page shows no text, backgrounds, borders or icons yet.','Couldn’t read this page See why',SEE_WHY_GUIDE,true,'#040506',0]],
   ['Overview keyboard navigation activates the selected tab and returns focus to the page', async () => {
     const first=active();
     newTab('https://example.test',false);
