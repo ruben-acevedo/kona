@@ -629,7 +629,7 @@ document.addEventListener('beforeinput', (e) => {
 
 const plainText = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 // for the i18n check: the command names below go through tl() by variable
-const COMMAND_NAMES = [/*i18n*/'Private browsing', /*i18n*/'Find in page', /*i18n*/'Save to Reading List', /*i18n*/'Print…', /*i18n*/'Zoom in', /*i18n*/'Zoom out',
+const COMMAND_NAMES = [/*i18n*/'Private browsing', /*i18n*/'Find in page', /*i18n*/'Save to Reading List', /*i18n*/'Print…', /*i18n*/'Take screenshot', /*i18n*/'Zoom in', /*i18n*/'Zoom out',
   /*i18n*/'Actual size', /*i18n*/'Full screen', /*i18n*/'Tab overview', /*i18n*/'Notes', /*i18n*/'Clear browsing data'];
 /** Kona's commands for ">": the tab's own menu (context-menu.js) plus the browser's places and tools. */
 function konaCommands() {
@@ -645,6 +645,7 @@ function konaCommands() {
     c('Copy link', 'copy', () => copyText(t.url), '', !web),
     c('Save to Reading List', 'glasses', () => addToReadingList(t), '', !web),
     c('Print…', 'more', () => openPrint(t), 'Ctrl+P', !web),
+    c('Take screenshot', 'camera', () => takeScreenshot(), 'Ctrl+Shift+S', !canCapture(t)),
     c('Zoom in', 'plus', () => zoomStep(1), 'Ctrl++', !t?.wv), c('Zoom out', 'plus', () => zoomStep(-1), 'Ctrl+-', !t?.wv), c('Actual size', 'restore', () => zoomReset(), 'Ctrl+0', !t?.wv),
     c('Full screen', 'max', () => api?.toggleFullscreen(), 'F11'),
     c('Tab overview', 'grid', () => toggleOverview(), 'Alt+V'),

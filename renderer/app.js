@@ -663,7 +663,8 @@ function ensureWebview(t) {
   });
   // pinned tab: the main process opens links to other sites in a new tab
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
-  for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leaveLoupe !== 'undefined') leaveLoupe(true); });
+  for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leavePage !== 'undefined') leavePage(true); });
+  on('did-fail-load', (e) => { if (t.id === activeId && e.isMainFrame && e.errorCode !== -3 && typeof leavePage !== 'undefined') leavePage(true); });
   if (typeof guidePage !== 'undefined') { // the Style guide, when it's open
     on('did-navigate', () => guidePage(t, { moved: true }));
     on('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) guidePage(t, { moved: true }); }); // the error page is no did-navigate (-3: only stopped)
@@ -738,7 +739,7 @@ function activate(id) {
   activeId = id;
   // the highlight bar and card belong to the page they were opened on (after activeId: the card hands focus to the new page)
   if (leaving && typeof closeNoteBar !== 'undefined') { closeNoteBar(); closeNoteCard(); }
-  if (leaving && typeof leaveLoupe !== 'undefined') leaveLoupe();
+  if (leaving && typeof leavePage !== 'undefined') leavePage();
   mru = [id, ...mru.filter((x) => x !== id)].slice(0, 12);
   ensureWebview(active());
   render();
@@ -789,7 +790,7 @@ function closeTab(id, { moved = false, force = false, silent = false } = {}) {
   if (wasActive) {
     activeId = (tabs[i] || tabs[i - 1]).id;
     if (typeof closeNoteBar !== 'undefined') { closeNoteBar(); closeNoteCard(); } // as in activate()
-    if (typeof leaveLoupe !== 'undefined') leaveLoupe();
+    if (typeof leavePage !== 'undefined') leavePage();
   }
   ensureWebview(active());
   render();
@@ -1776,6 +1777,7 @@ function shortcut(key, shift) {
   else if (key === 'd' && shift) addToReadingList();
   else if (key === 'd') toggleBookmark();
   else if (key === 'h' && shift) highlightSelection();
+  else if (key === 's' && shift) takeScreenshot();
   else if (key === 'h') openSidebarView('history');
   else if (key === 'j') openSidebarView('downloads');
   else if (key === 'f' || key === 'g' || key === 'f3') {

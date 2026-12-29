@@ -1,5 +1,5 @@
 // The selected text at a right click: which font Chromium really drew it with ("Identify font"), and what its contrast
-// is measured from ("Identify color", color-info.js). And how a page is asked, for the clicked image (image-info.js) and the Style guide (style-guide.js) too. Through the DevTools protocol (webContents.debugger). Connects, reads and always disconnects; works next to an open DevTools.
+// is measured from ("Identify color", color-info.js). And how a page is asked, for the clicked image (image-info.js), the Style guide (style-guide.js) and screenshots (screenshot.js) too. Through the DevTools protocol (webContents.debugger). Connects, reads and always disconnects; works next to an open DevTools.
 
 const WAIT = 3000; // a busy page, or one stopped at a breakpoint, never answers
 
@@ -203,10 +203,11 @@ function outOf([ax, ay, bx, by, , , dx, dy], [w, h], [left, top, right, bottom])
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-/** What `answer` tells of what `pick` finds at a point of the page (CSS pixels), in the frame clicked there: goes down through the iframes to its depth. */
+/** What `answer` tells of what `pick` finds at a point of the page (CSS pixels), in the frame clicked there: goes down through the iframes to its depth.
+    Without a click, as deep as there are iframes: `answer` hears of each on the way, and tells its box in the page's pixels (null: stop there). */
 async function query(command, join, clicked, x, y, answer, pick) {
-  let depth = 0;
-  for (let f = clicked; f.parent; f = f.parent) depth++;
+  let depth = clicked ? 0 : Infinity;
+  for (let f = clicked; f?.parent; f = f.parent) depth++;
   const { frameTree } = await command('Page.getFrameTree');
   let frameId = frameTree.frame.id, session, own, quad, views = []; // views: the frames whose own view holds the session's, from the inside out
   const clips = []; // where the frames around let the text show, in the page's pixels
@@ -221,16 +222,23 @@ async function query(command, join, clicked, x, y, answer, pick) {
     if (own) { at = point; views = around; }
     // an about: frame may have been written by the page, and then it carries the page's address
     const url = level < depth ? null : !level || clicked.url.startsWith('about:') ? '' : clicked.url;
-    const { objectId } = await run(`(${level < depth ? PICK : pick})(${point.join(', ')}, ${JSON.stringify(url)})`);
+    const { objectId } = await run(`(${clicked && level < depth ? PICK : pick})(${point.join(', ')}, ${JSON.stringify(url)})`);
     if (!objectId) return null;
     const outward = (box) => around.reduce((b, [q, s]) => outOf(q, s, b), box);
     if (level === depth) return answer(send, objectId, { point, outward, clips, frameId });
+    if (!clicked) {
+      const box = await answer(send, objectId, { outward, clips });
+      if (!box) return null;
+      clips.push(box);
+    }
     if (answer === inkOf) {
       const { result: { value: box } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: SHOWN, returnByValue: true });
       if (!box) return null;
       clips.push(outward(box));
     }
-    ({ node: { frameId } } = await send('DOM.describeNode', { objectId }));
+    const { node } = await send('DOM.describeNode', { objectId });
+    if (!clicked && (!node.frameId || node.frameId === frameId)) return null; // not an iframe
+    ({ frameId } = node);
     quad = (await send('DOM.getBoxModel', { objectId })).model.content;
     own = await join(frameId);
   }
@@ -277,16 +285,17 @@ async function drawnFont(send, objectId) {
 
 const fontOf = async (send, objectId) => { await startFonts(send); return drawnFont(send, objectId); };
 
+/** What two boxes have in common. */
+const within = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
 /** The color and the place of a text node, in the page's pixels (INK). */
 async function inkOf(send, objectId, { point: [x, y], outward, clips }) {
   const { result: { value } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: INK, arguments: [{ value: x }, { value: y }], returnByValue: true });
   if (!value?.lines) return value || null;
-  const within = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
   return { ...value, lines: value.lines.map((line) => clips.reduce(within, outward(line))).filter(([l, t, r, b]) => r > l && b > t) };
 }
 
-/** What a task tells of a page through its debugger, (command, join) => answer, or null after WAIT. */
-async function connected(wc, task) {
+/** What a task tells of a page through its debugger, (command, join) => answer, or null after `wait` (0: as long as it takes). */
+async function connected(wc, task, wait) {
   const joined = [];
   let dbg, ours = false, timer;
   try {
@@ -303,7 +312,7 @@ async function connected(wc, task) {
     };
     return await Promise.race([
       task(command, join),
-      new Promise((done) => { timer = setTimeout(done, WAIT, null); }),
+      new Promise((done) => { if (wait) timer = setTimeout(done, wait, null); }),
     ]);
   } catch { return null; } finally {
     clearTimeout(timer);
@@ -320,12 +329,12 @@ function oneAtATime() {
 }
 const inTurn = oneAtATime(); // or the first reading to end would disconnect both
 /** The same, after the page's other tasks. */
-const withPage = (wc, task) => inTurn(wc, () => connected(wc, task));
+const withPage = (wc, task, wait = WAIT) => inTurn(wc, () => connected(wc, task, wait));
 /** What `answer` tells of what `pick` finds (the selected text, if not said) at a point of the page, or null (query). */
-const askPage = (wc, clicked, x, y, answer, pick = PICK) => withPage(wc, (command, join) => query(command, join, clicked, x, y, answer, pick));
+const askPage = async (wc, clicked, x, y, answer, pick = PICK) => (!clicked ? null : withPage(wc, (command, join) => query(command, join, clicked, x, y, answer, pick)));
 /** { name, weight, size, google } of the selected text at a point of the page (CSS pixels), in the frame clicked there, or null. */
 const fontAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, fontOf);
 /** { color, opacity, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
 const inkAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, inkOf);
 
-module.exports = { fontAt, inkAt, askPage, withPage, startFonts, drawnFont, withoutLoading, oneAtATime, WAIT };
+module.exports = { fontAt, inkAt, askPage, query, withPage, within, startFonts, drawnFont, withoutLoading, oneAtATime, WAIT };
