@@ -986,4 +986,8 @@
   "Size on page": "Tamaño en la página",
   "File size": "Tamaño del archivo",
   "Format": "Formato",
+  "Save as PNG": "Guardar como PNG",
+  "Save as JPG": "Guardar como JPG",
+  "Image saved": "Imagen guardada",
+  "Couldn’t save this image": "No se pudo guardar esta imagen",
 });

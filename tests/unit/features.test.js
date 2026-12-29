@@ -118,7 +118,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   const ipc = mockIpc(), sent = [], keys = [], copied = [], pageJs = [];
   const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',getZoomFactor:()=>1,executeJavaScript:async c=>pageJs.push(c),
     hostWebContents:{executeJavaScript:async()=>[0,52],send:(key,p)=>{keys.push(key);sent.push(p);}},copyImageAt:(...a)=>copied.push(a)});
-  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
   wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
@@ -329,7 +329,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   let answer = {canceled:false,filePath:'out.html'};
   const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
-    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{}});
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{}});
   menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
   const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
   for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
@@ -356,7 +356,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
 /* ── "Identify font": the reading, through the page's debugger ── */
 const FONTS = [{familyName:'Arial',glyphCount:14},{familyName:'YaHei',glyphCount:3}];
 /** A page whose debugger answers like Chromium's; `answers` replaces an answer (a function may throw or never end). */
-function fontPage(answers = {}, attached = false, frame = {parent:null,url:'https://a.com/'}) {
+function fontPage(answers = {}, attached = false, frame = {parent:null,url:'https://a.com/'}, save = {}) {
   const log = [];
   const all = {'Page.getFrameTree':{frameTree:{frame:{id:'F'}}},'Page.createIsolatedWorld':{executionContextId:7},
     'Runtime.evaluate':{result:{objectId:'T'}},'DOM.requestNode':{nodeId:3},
@@ -368,9 +368,9 @@ function fontPage(answers = {}, attached = false, frame = {parent:null,url:'http
   const ipc = mockIpc(), wc = new EventEmitter(), font = load('main/features/font-info.js');
   Object.assign(wc,{getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font})});
+    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font}),'./image-save':save});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,srcURL:'https://a.com/photo.png'});
-  return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:(what='font')=>ipc.call('ctx:do',{},4,what,{x:10,y:20})};
+  return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:(what='font',data={})=>ipc.call('ctx:do',{sender:'ui'},4,what,{x:10,y:20,...data})};
 }
 
 test('Identify font answers the family that draws the most letters, its weight and size, and disconnects', async () => {
@@ -512,7 +512,7 @@ const imageFile = (bytes, value = {}, answers = {}, page = fontPage, address = P
   'Runtime.callFunctionOn':(p)=>({result:{value:p.arguments?.length ? value && {real:[400,200],part:[1,1],...value} : p.arguments ? [address,false] : [0,0,999,999]}}),
   'Page.getResourceTree':tree(page===fontPage ? 'F' : 'K'),
   'DOM.getBoxModel':{model:{content:[0,0,100,0,100,50,0,50]}},'Page.getResourceContent':{base64Encoded:true,content:Buffer.from(bytes,'latin1').toString('base64')},...answers});
-const tree = (id, contentSize = 9) => ({frameTree:{frame:{id:'top'},resources:[],childFrames:[{frame:{id},resources:[{url:PHOTO,contentSize}]}]}});
+const tree = (id, contentSize = 9, url = PHOTO) => ({frameTree:{frame:{id:'top'},resources:[],childFrames:[{frame:{id},resources:[{url,contentSize}]}]}});
 
 test('Image info tells the format by the bytes received, whatever the address says', async () => {
   const format = async (bytes) => (await imageFile(bytes).read('image')).format;
@@ -563,6 +563,56 @@ test('Image info works out an SVG without a size by its viewBox, and leaves its 
   assert.equal((await imageFile('<svg>',{real:null,part:null}).read('image')).shown,null);
 });
 
+/** An image page whose "Save as" runs with this answer of the dialog, and this drawing of the empty page it's converted in. */
+function savingPage(bytes, {address, value, answers, chosen = {canceled:false,filePath:'out'}, draw = async () => new Uint8Array([7]), write = async () => {}} = {}) {
+  const did = {dialogs:[],drawn:[],written:[],moved:[],removed:[],closed:0};
+  const save = load('main/features/image-save.js',{electron:{BrowserWindow:{fromWebContents:w=>'window of '+w},dialog:{showSaveDialog:async (w,o)=>{ did.dialogs.push([w,o]); return chosen; }},
+    WebContentsView:class { webContents = {loadURL:async()=>{},executeJavaScript:async c=>{ did.drawn.push(JSON.parse(c.slice(c.lastIndexOf(')({')+2,-1))); return draw(); },close:()=>{ did.closed++; }}; }},
+    'fs/promises':{writeFile:async (...a)=>{ await write(); did.written.push(a); },rename:async (...a)=>{ did.moved.push(a); },rm:async (f)=>{ did.removed.push(f); }}},{setTimeout:(f)=>setTimeout(f,50)});
+  const page = imageFile(bytes,value,answers,(all)=>fontPage({...all,'Page.getResourceTree':tree('F',9,address),...answers},false,undefined,save),address);
+  return {did,log:page.log,read:()=>page.read('image'),save:(as)=>page.read('saveImage',{as})};
+}
+
+test('Save as PNG or JPG asks where, with the name of the file, and writes the picture drawn from its bytes', async () => {
+  const page = savingPage('GIF89a',{address:'https://a.com/x/My%20photo.svg.webp?w=9'});
+  assert.equal(await page.save('png'),false); // not read yet
+  const told = await page.read();
+  assert.deepEqual(Object.keys(told),['real','shown','bytes','format']); // the file stays out of the interface
+  assert.equal(await page.save('jpg'),true);
+  assert.deepEqual(page.did.dialogs,[['window of ui',{defaultPath:'My photo.jpg',filters:[{name:'JPG',extensions:['jpg','jpeg']}]}]]);
+  assert.deepEqual(page.did.drawn[0],{url:'https://a.com/x/My%20photo.svg.webp?w=9',svg:false,size:null,data:Buffer.from('GIF89a').toString('base64'),type:'image/jpeg'});
+  const [[half]] = page.did.written;
+  assert.match(half,/^[\da-f-]{36}\.part$/); // a name no file of the person has, and never too long
+  assert.deepEqual([page.did.written,page.did.moved],[[[half,Buffer.from([7])]],[[half,'out']]]);
+  assert.equal(page.did.closed,1);
+  assert.equal(await page.save('gif'),false);
+  for (const [address, name] of [['data:image/gif;base64,R0','image.png'],['https://a.com/','image.png'],['https://a.com/100%.png','100.png'],['https://a.com/%25USERNAME%25.webp','USERNAME.png'],['https://a.com/photo.webp%20','photo.png'],['https://a.com/a%2F..%5Cb%3A.png','a .. b.png'],['https://a.com/logo.v2.png','logo.v2.png']]) {
+    const other = savingPage('GIF89a',{address}); await other.read(); await other.save('png');
+    assert.equal(other.did.dialogs[0][1].defaultPath,name,address);
+  }
+});
+
+test('An SVG is saved whole at the size the page draws it, with the part of it the address opens', async () => {
+  const drawn = async (bytes, more) => { const page = savingPage(bytes,more); await page.read(); await page.save('png'); const {svg,size} = page.did.drawn[0]; return {svg,size}; };
+  assert.deepEqual(await drawn('<svg viewBox="0 0 24 12">',{value:{real:null,part:[2,1]}}),{svg:true,size:[200,50]});
+  assert.deepEqual(await drawn('<svg width="9" height="9">',{address:PHOTO+'#view'}),{svg:true,size:[100,50]});
+  for (const mark of ['\ufeff','']) for (const flip of [false,true]) { // two bytes a letter, in either order
+    const file = Buffer.from(mark+'<svg aria-label="丢" viewBox="0 0 24 12">','utf16le'); if (flip) file.swap16();
+    const page = savingPage(file,{value:{real:null,part:[2,1]}}); assert.equal((await page.read()).format,'SVG');
+    assert.deepEqual(page.log.filter(l=>l[0]==='Runtime.callFunctionOn').at(-1)[1].arguments[2].value,[24,12]);
+  }
+  assert.deepEqual(await drawn('<svg>',{value:{real:null,part:null}}),{svg:true,size:null}); // its own size, when the page's can't be told
+});
+
+test('Giving up writes no file, and a failure to draw, to finish or to write is told', async () => {
+  const run = async (more) => { const page = savingPage('GIF89a',more); await page.read(); return [await page.save('png'),page.did.moved.length,page.did.drawn.length,page.did.closed]; };
+  assert.deepEqual(await run({chosen:{canceled:true,filePath:''}}),[null,0,0,0]);
+  assert.deepEqual(await run({draw:async()=>{ throw new Error('not an image'); }}),[false,0,1,1]);
+  assert.deepEqual(await run({draw:()=>new Promise(()=>{})}),[false,0,1,1]);
+  assert.deepEqual(await run({write:async()=>{ throw new Error('disk full'); }}),[false,0,1,1]);
+  assert.deepEqual(await run({answers:{'Page.getResourceTree':tree('F',0)}}),[false,0,0,0]); // still arriving
+});
+
 /* ── "Identify color": the pixel at the click, from a capture of the page ── */
 /** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
 function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1, ink = {}, zoom = 1} = {}) {
@@ -580,7 +630,7 @@ function colorPage({scale = 1, frame = {parent:null}, selectionText = '', captur
   const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }},
     './font-info':{oneAtATime:load('main/features/font-info.js').oneAtATime,inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{}});
+    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{},'./image-save':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
   return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y}),still:()=>ipc.call('ctx:do',{},4,'still',{x:1,y:2})};
 }
