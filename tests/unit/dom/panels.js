@@ -81,12 +81,13 @@ module.exports = [
     const text=[pressed(),shown(),line(),pageEls.color.querySelector('.cc-try .cc-copy').dataset.copy], heard=dictSay.textContent.includes('4.47');
     const side=pageEls.color.querySelector('[data-side=back]'); side.focus(); side.click(); const back=[pressed(),shown(),dictSay.textContent.includes('#FFFFFF'),document.activeElement===side,ctx.open];
     await read({color:'oklch(0 0 0 / 0.5)',opacity:.5,large:false,pixels:pixels([255,255,255])}); const faded=[shown()[0],line(),pageEls.color.querySelector('.cc-try')]; // its color changed, it would still be faded
-    await read({color:'rgb(0, 0, 0)',opacity:1,large:false,pixels:pixels([255,255,255],[255,255,255],[200,200,200])}); const varied=[line(),pageEls.color.querySelector('.cc-try')];
+    await read({color:'rgb(0, 0, 0)',opacity:1,large:false,pixels:pixels([255,255,255],[255,255,255],[200,200,200])}); const even=[line(),pageEls.color.querySelector('.cc-try')];
+    await read({color:'rgb(0, 0, 0)',opacity:1,large:false,pixels:pixels([255,255,255],[255,255,255],[130,130,130])}); const varied=[line(),pageEls.color.querySelector('.cc-try')];
     await read({point:[1,2,3]}); const none=[pageEls.color.querySelector('.cc-value').textContent,line(),!!pageEls.color.querySelector('.cc-pair')];
     let late; await read(new Promise(r=>{late=r;})); await read([1,2,3]); late([9,9,9]); await tick(); const kept=pageEls.color.querySelector('.cc-value').textContent; // the answer to a menu already closed
     closeMenu(); delete defaults.ctxDo;
-    return [text,heard,back,faded,varied,none,kept];
-  },[[['Text true','Background false'],['#777777','rgb(119, 119, 119)'],'Contrast 4.47 Low','#767676'],true,[['Text false','Background true'],['#FFFFFF','rgb(255, 255, 255)'],true,true,true],['#BFBFBF','Contrast 1.83 Low',null],['Contrast 12.55 Excellent Background varies',null],['#010203','Couldn’t measure the contrast of this text',false],'#010203']],
+    return [text,heard,back,faded,even,varied,none,kept];
+  },[[['Text true','Background false'],['#777777','rgb(119, 119, 119)'],'Contrast 4.47 Low','#767676'],true,[['Text false','Background true'],['#FFFFFF','rgb(255, 255, 255)'],true,true,true],['#BFBFBF','Contrast 1.83 Low',null],['Contrast 12.55 Excellent',null],['Contrast 5.46 Good Background varies',null],['#010203','Couldn’t measure the contrast of this text',false],'#010203']],
   ['The loupe aims by mouse and arrows on a still page, and brings back the card with the color chosen or as it was', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20)), k=devicePixelRatio;
     // every pixel tells its place, in BGRA
@@ -104,14 +105,24 @@ module.exports = [
     await open(); await aimNow(); const r=loupeEl.getBoundingClientRect(), mouse=(type,x,y)=>loupeEl.dispatchEvent(new MouseEvent(type,{clientX:r.left+(x+.5)/k,clientY:r.top+(y+.5)/k,bubbles:true,cancelable:true}));
     mouse('mousemove',200,100); const first=hex(); mouse('mousemove',201,100); const second=hex(); mouse('mousedown',30,40); mouse('click',30,40); const clicked=value();
     await aimNow(); mouse('mousemove',90,90); mouse('mousemove',91,90); key('ArrowRight'); mouse('click',91,90); const nudged=value(); // what the lens shows, not what is under the pointer
+    // a second click at the same spot (double click) is caught before the page and keeps the card open
+    const pt=(x,y)=>({clientX:r.left+(x+.5)/k,clientY:r.top+(y+.5)/k,bubbles:true,cancelable:true});
+    const shield=$('#loupe-shield'), caught=!!shield&&!shield.hidden;
+    if(caught){shield.dispatchEvent(new MouseEvent('mousedown',{...pt(91,90),button:0}));shield.dispatchEvent(new MouseEvent('click',{...pt(91,90),button:0}));shield.dispatchEvent(new MouseEvent('dblclick',{...pt(91,90),button:0}));}
+    const afterDbl=[caught,ctx.open,seen(dictEl),!!shield&&shield.hidden];
+    // hovering pen keeps an arrow nudge; a pen or finger tapping without hovering aims at the tap
+    const pen=(type,x,y,pointerType='pen')=>loupeEl.dispatchEvent(new PointerEvent(type,{...pt(x,y),pointerType}));
+    await aimNow(); pen('pointermove',90,90); pen('pointermove',91,90); key('ArrowRight'); pen('pointerdown',91,90); pen('click',91,90); const penNudged=value();
+    await aimNow(); pen('pointerdown',30,40); mouse('mousemove',30,40); pen('click',30,40); const penTap=value();
+    await aimNow(); pen('click',40,50,'touch'); const finger=value();
     await aimNow(); key('Enter',false,true); const held=[seen(loupeEl),(key('Enter'),!key('Enter',false,true))];
     await open(); let slow; defaults.ctxDo=new Promise(r=>{slow=r;}); await aimNow(); chooseTab('font'); slow({width:w,height:h,data}); await tick(); const turned=seen(loupeEl);
     const gone=[]; for(const leave of [()=>dispatchEvent(new Event('resize')),()=>newTab('https://other.test',false),()=>closeMenu()]){activate(t.id);await open();await aimNow();const on=seen(loupeEl);leave();gone.push([on,seen(loupeEl),ctx.open,dictEl.classList.contains('show'),stillEl.width]);}
     activate(t.id); await open(); defaults.ctxDo=null; await aimNow(); const failed=[$('#toast').textContent,seen(loupeEl),seen(dictEl)];
     let late; defaults.ctxDo=new Promise(r=>{late=r;}); await aimNow(); closeMenu(); late({width:w,height:h,data}); await tick(); const dropped=seen(loupeEl);
     closeMenu(); delete defaults.ctxDo;
-    return [start,moved,edge,back,chosen,closed,first,second,clicked,nudged,held,turned,gone,failed,dropped];
-  },[['#323C07',true,false,false,true],['#334607','#334607'],'#004607',['#FF0000',false,true,true,true],['#323B07',false,false,true,true,true,'#323B07',0],[false,false],'#323C07','#C96407','#1E2807','#5C5A07',[true,true],false,[[true,false,false,false,0],[true,false,false,false,0],[true,false,false,false,0]],['Couldn’t read this pageSee why',false,true],false]],
+    return [start,moved,edge,back,chosen,closed,first,second,clicked,nudged,afterDbl,penNudged,penTap,finger,held,turned,gone,failed,dropped];
+  },[['#323C07',true,false,false,true],['#334607','#334607'],'#004607',['#FF0000',false,true,true,true],['#323B07',false,false,true,true,true,'#323B07',0],[false,false],'#323C07','#C96407','#1E2807','#5C5A07',[true,true,true,true],'#5C5A07','#1E2807','#283207',[true,true],false,[[true,false,false,false,0],[true,false,false,false,0],[true,false,false,false,0]],['Couldn’t read this pageSee why',false,true],false]],
   ['The card adds a tab for the definition, ends on the last one chosen, and the highlight bar stays away', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};

@@ -52,25 +52,28 @@ function groundOf(pixels) {
   const back = most([...most([...groups.values()], (g) => g.n).colors], (e) => e[1])[0].split(',').map(Number);
   all.sort((a, b) => a[0] - b[0]);
   // half a percent at each end are strays, like the edge of a box; between them, even steps and every group of some size
-  const at = (share) => all[Math.round((all.length - 1) * share)], parts = Array.from({ length: 33 }, (_, i) => at(0.005 + 0.99 * i / 32));
-  const varies = ratioOf(parts[0][0], parts[32][0]) > 1.1;
+  const at = (share) => all[Math.round((all.length - 1) * share)], steps = Array.from({ length: 33 }, (_, i) => at(0.005 + 0.99 * i / 32)[1]);
   const sized = [...groups.values()].filter((g) => g.n >= all.length * 0.005).map((g) => most([...g.colors], (e) => e[1])[0].split(',').map(Number));
-  return { back, varies, parts: varies ? [...parts.map(([, c]) => c), ...sized] : [back] };
+  const seen = new Map();
+  for (const c of [back, ...steps, ...sized]) seen.set(c.join(), c);
+  return { back, parts: [...seen.values()] };
 }
 
 /**
  * How readable a text is. over(back): its color on a background, which is another one on each if it's see-through.
- * → { text, back, ratio, level, varies, try }: on an uneven background the ratio is the worst part's. try: when Low, the
- * nearest color of the same hue that passes everywhere, or null.
+ * → { text, back, ratio, level, varies, try }: on an uneven background the ratio is the worst part's, and varies when
+ * the rating changes across it. try: when Low, the nearest color of the same hue that passes everywhere, or null.
  */
 function textContrast(over, pixels, large) {
-  const { back, varies, parts } = groundOf(pixels), pass = large ? 3 : 4.5, best = large ? 4.5 : 7;
-  const worst = (colorOn) => Math.min(...parts.map((p) => ratioOf(lightOf(colorOn(p)), lightOf(p))));
-  const text = over(back), ratio = worst(over), level = ratio >= best ? 'Excellent' : ratio >= pass ? 'Good' : 'Low';
+  const { back, parts } = groundOf(pixels), pass = large ? 3 : 4.5, best = large ? 4.5 : 7;
+  const grade = (r) => (r >= best ? 'Excellent' : r >= pass ? 'Good' : 'Low');
+  const worst = (c) => Math.min(...parts.map((p) => ratioOf(lightOf(c), lightOf(p))));
+  const got = parts.map((p) => ratioOf(lightOf(over(p)), lightOf(p)));
+  const text = over(back), ratio = Math.min(...got), level = grade(ratio), varies = grade(Math.max(...got)) !== level;
   const from = (Math.max(...text) + Math.min(...text)) / 510;
   let near = null;
   for (let step = 1; level === 'Low' && !near && step <= 510; step++) {
-    near = [from - step / 510, from + step / 510].filter((l) => l >= 0 && l <= 1).map((l) => atLightness(text, l)).find((c) => worst(() => c) >= pass) || null;
+    near = [from - step / 510, from + step / 510].filter((l) => l >= 0 && l <= 1).map((l) => atLightness(text, l)).find((c) => worst(c) >= pass) || null;
   }
   return { text, back, ratio: Math.floor(ratio * 100) / 100, level, varies, try: near };
 }

@@ -1251,7 +1251,8 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 #ctx-menu.away, #ctx-dict.away, #ctx-dict.away * { visibility: hidden !important; transition: none !important; } /* while the loupe is open */
 /* the loupe (loupe.js): the still page, the lens and its HEX */
 #loupe { position: fixed; z-index: 200; cursor: none; outline: none; user-select: none; }
-#loupe[hidden] { display: none; }
+#loupe[hidden], #loupe-shield[hidden] { display: none; }
+#loupe-shield { position: fixed; z-index: 199; }
 #loupe > * { position: absolute; left: 0; top: 0; }
 .lp-lens { border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(0, 0, 0, .35), var(--shadow-lg); image-rendering: pixelated; pointer-events: none; }
 .lp-hex { padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: 0 0 0 0.5px var(--stroke), var(--shadow-lg); pointer-events: none; }

@@ -55,6 +55,19 @@ test('A small dark patch behind a long text counts, and so does one as light as 
   assert.equal(textContrast(() => [119, 119, 119], Uint8Array.from(between), false).ratio, 1);
 });
 
+test('Background varies only when the rating changes across it, while the worst part always counts', () => {
+  const slight = Uint8Array.from([...flat(255, 255, 255), ...flat(255, 255, 255), ...flat(243, 243, 243)]);
+  const same = textContrast(() => [0, 0, 0], slight, false);
+  assert.deepEqual([same.back, same.varies, same.ratio, same.level], [[255, 255, 255], false, 18.92, 'Excellent']);
+  const crosses = textContrast(() => [118, 118, 118], slight, false); // Good on white, Low on #F3F3F3
+  assert.deepEqual([crosses.varies, crosses.ratio, crosses.level], [true, 4.09, 'Low']);
+  assert.equal(textContrast(() => crosses.try, flat(243, 243, 243), false).level, 'Good');
+  // both ends are Good, only the middle fails
+  const middle = Uint8Array.from([...flat(255, 255, 255), ...flat(118, 118, 118), ...flat(0, 0, 0)]);
+  const dip = textContrast(() => [118, 118, 118], middle, false);
+  assert.deepEqual([dip.varies, dip.ratio, dip.level], [true, 1, 'Low']);
+});
+
 test('The suggestion keeps the hue, changes the lightness as little as it can, and passes when measured again', () => {
   const near = (text, back, large = false) => textContrast(() => text, flat(...back), large).try;
   assert.deepEqual(near([119, 119, 119], [255, 255, 255]), [118, 118, 118]);
@@ -66,6 +79,8 @@ test('The suggestion keeps the hue, changes the lightness as little as it can, a
     assert.ok(Math.abs(hue(got) - hue(text)) <= 1.5, `${text} → ${got}`);
   }
   const shades = Uint8Array.from([...flat(255, 255, 255), ...flat(255, 255, 255), ...flat(200, 200, 200)]);
-  const worst = textContrast(() => [150, 150, 150], shades, false);
+  const bothLow = textContrast(() => [150, 150, 150], shades, false);
+  assert.ok(!bothLow.varies && textContrast(() => bothLow.try, flat(200, 200, 200), false).level === 'Good');
+  const worst = textContrast(() => [110, 110, 110], shades, false);
   assert.ok(worst.varies && textContrast(() => worst.try, flat(200, 200, 200), false).level === 'Good');
 });

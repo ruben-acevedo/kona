@@ -6,17 +6,29 @@ const LENS = 11, LENS_CELL = 12; // pixels across, and how big each is drawn
 const loupeEl = document.createElement('div');
 loupeEl.id = 'loupe'; loupeEl.hidden = true; loupeEl.tabIndex = -1; loupeEl.setAttribute('role', 'application');
 loupeEl.innerHTML = '<canvas class="lp-still"></canvas><canvas class="lp-lens"></canvas><span class="lp-hex" aria-hidden="true"></span>';
-document.body.append(loupeEl);
+const shieldEl = document.createElement('div');
+shieldEl.id = 'loupe-shield'; shieldEl.hidden = true;
+document.body.append(loupeEl, shieldEl);
 const [stillEl, lensEl, loupeHex] = loupeEl.children;
-const loupe = { done: null, x: 0, y: 0, mouse: '' }; // x, y: the chosen pixel of the picture
+const loupe = { done: null, x: 0, y: 0, mouse: '', shield: 0 }; // x, y: the chosen pixel of the picture
 
 const loupePixel = () => [...stillEl.getContext('2d').getImageData(loupe.x, loupe.y, 1, 1).data.subarray(0, 3)];
+function hideLoupeShield() { clearTimeout(loupe.shield); loupe.shield = 0; shieldEl.hidden = true; }
+function armLoupeShield(ms) { clearTimeout(loupe.shield); loupe.shield = setTimeout(hideLoupeShield, ms); }
+function guardSecondClick(e) {
+  hideLoupeShield();
+  // a double click on the loupe: the first chooses and hides it; without this, the second would land on the page
+  Object.assign(shieldEl.style, { left: `${e.clientX - 16}px`, top: `${e.clientY - 16}px`, width: '32px', height: '32px' });
+  shieldEl.hidden = false;
+  armLoupeShield(500);
+}
 
 /**
  * still: { width, height, data } from the main process (stillOf); view: where the page is in the window; at: where to start, in the window.
  * done(rgb, point, byKey) once: the color chosen and its place in the window, or nothing when it was left with Esc.
  */
 function openLoupe({ width, height, data }, view, at, done) {
+  hideLoupeShield();
   const picture = new ImageData(width, height), to = picture.data;
   for (let i = 0; i < to.length; i += 4) {
     const white = 255 - data[i + 3]; // see-through where the page paints nothing: the white behind every page
@@ -68,15 +80,29 @@ function endLoupe(chosen, byKey = false) {
   done?.(...answer);
 }
 const aimMouse = (e) => { const r = loupeEl.getBoundingClientRect(); aimAt((e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio); };
-loupeEl.addEventListener('mousemove', (e) => {
+const atOf = (e) => `${Math.floor(e.clientX)},${Math.floor(e.clientY)}`; // PointerEvent is fractional, click/mousemove are integers
+const onMove = (e) => {
   // the first one only tells where the mouse was: Chromium sends it by itself when something shows up under the pointer
-  const at = `${e.clientX},${e.clientY}`, moved = loupe.mouse && loupe.mouse !== at;
+  const at = atOf(e), moved = loupe.mouse && loupe.mouse !== at;
   loupe.mouse = at;
   if (moved) aimMouse(e);
+};
+loupeEl.addEventListener('pointermove', onMove);
+loupeEl.addEventListener('mousemove', onMove);
+loupeEl.addEventListener('pointerdown', (e) => {
+  // a pen that touched without hovering first has no move before this, and Chromium synthesizes one before click
+  if (e.pointerType === 'pen' && loupe.mouse !== atOf(e)) aimMouse(e);
 });
 loupeEl.addEventListener('mousedown', (e) => e.preventDefault()); // keeps the keyboard
-// chooses what the lens shows, which the arrows may have moved away from the pointer; a finger or a pen may have only this to aim
-loupeEl.addEventListener('click', (e) => { if (/touch|pen/.test(e.pointerType) || (loupe.mouse && loupe.mouse !== `${e.clientX},${e.clientY}`)) aimMouse(e); endLoupe(true); });
+// chooses what the lens shows, which the arrows may have moved away from the pointer; a finger never hovers, and a pen may not have
+loupeEl.addEventListener('click', (e) => {
+  if (e.pointerType === 'touch' || (e.pointerType === 'pen' && !loupe.mouse) || (loupe.mouse && loupe.mouse !== atOf(e))) aimMouse(e);
+  endLoupe(true);
+  guardSecondClick(e);
+});
+shieldEl.addEventListener('mousedown', (e) => { if (e.button !== 0) { hideLoupeShield(); return; } e.preventDefault(); armLoupeShield(500); });
+shieldEl.addEventListener('click', (e) => { e.preventDefault(); armLoupeShield(50); });
+shieldEl.addEventListener('dblclick', (e) => { e.preventDefault(); hideLoupeShield(); });
 loupeEl.addEventListener('blur', () => { if (!loupeEl.hidden) closeMenu(true); }); // a shortcut took the keyboard elsewhere
 loupeEl.addEventListener('contextmenu', (e) => e.preventDefault());
 loupeEl.addEventListener('keydown', (e) => {

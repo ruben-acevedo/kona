@@ -5,6 +5,9 @@ const WAIT = 3000; // a busy page, or one stopped at a breakpoint, never answers
 
 const NAMELESS = 'OTS derived font'; // what Chromium writes in a web font file that has no name
 
+// Document and every open shadow root inside it
+const ALL_ROOTS = String.raw`() => { const all = [document]; for (const r of all) for (const e of r.querySelectorAll('*')) if (e.shadowRoot) all.push(e.shadowRoot); return all; }`;
+
 // These run in a world of their own, out of reach of a page that replaces DOM functions.
 // The selected text at a point, or the nearest to it (a line gap, a transparent layer on top); never text outside the
 // selection. Follows the selection through open shadow roots, where each tree is selected from one boundary to the
@@ -15,8 +18,7 @@ const PICK = String.raw`(x, y, url) => {
   for (let e = top; e?.shadowRoot && (e = e.shadowRoot.elementFromPoint(x, y)) && e.getRootNode() === top.shadowRoot;) top = e;
   if (url === null) return top?.matches('iframe, frame, embed, object') ? top : null;
   if (url && url !== location.href) return null; // another frame took the clicked one's place (shortcut: not told apart when both have the same address)
-  const roots = [document];
-  for (const r of roots) for (const e of r.querySelectorAll('*')) if (e.shadowRoot) roots.push(e.shadowRoot);
+  const roots = (${ALL_ROOTS})();
   const s = getSelection()?.getComposedRanges({ shadowRoots: roots.slice(1) })[0];
   if (!s || s.collapsed) return null;
   const within = (n, root) => { while (n && n.getRootNode() !== root) n = n.getRootNode().host; return n; };
@@ -88,9 +90,10 @@ const INK = String.raw`function (x, y) {
   part.selectNodeContents(this);
   if (s.startContainer === this) part.setStart(this, s.startOffset);
   if (s.endContainer === this) part.setEnd(this, s.endOffset);
-  const all = [...part.getClientRects()].filter((r) => r.width && r.height), room = parseFloat(st.lineHeight) || 0;
-  // between two lines is still on the text
-  if (!all.some((r) => { const pad = Math.max(2, (room - r.height) / 2 + 1); return x >= r.left - 2 && x <= r.right + 2 && y >= r.top - pad && y <= r.bottom + pad; })) return {};
+  const all = [...part.getClientRects()].filter((r) => r.width && r.height), size = parseFloat(st.fontSize) || 16, room = parseFloat(st.lineHeight) || 0;
+  // near a line's edges (trailing selection, italic overhang) or between two lines is still on the text
+  const padX = Math.max(5, Math.min(8, size * 0.35));
+  if (!all.some((r) => { const padY = Math.max(4, (room - r.height) / 2 + 1); return x >= r.left - padX && x <= r.right + padX && y >= r.top - padY && y <= r.bottom + padY; })) return {};
   const svg = el instanceof SVGElement, color = svg ? st.fill : st.webkitTextFillColor;
   const alpha = color.startsWith('rgba(') || color.includes('/') ? parseFloat(color.match(/[\d.]+(?=\)$)/)) : 1;
   const around = (${AROUND})(el);
@@ -100,17 +103,58 @@ const INK = String.raw`function (x, y) {
   // the height of the letters, without the room above and below them, that may be outside of a tight box; in view
   const seen = all.map((r) => [Math.max(box[0], r.left), Math.max(box[1], r.top + r.height * .15), Math.min(box[2], r.right), Math.min(box[3], r.bottom - r.height * .15)])
     .filter(([l, t, r, b]) => r > l && b > t).slice(0, 200);
-  const paints = (e, pseudo) => { const c = getComputedStyle(e, pseudo); return (!pseudo || c.content !== 'none') && (c.backgroundImage !== 'none' || !/^rgba\(.*, 0\)$/.test(c.backgroundColor)); };
-  const inked = (c, paint) => c[paint] !== 'none' && c[paint + 'Opacity'] !== '0' && !/^rgba\(.*, 0\)$/.test(c[paint]);
+  const clear = (v) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(v);
+  const visible = (e) => {
+    if (getComputedStyle(e).visibility !== 'visible') return false;
+    for (let p = e; p; p = p.assignedSlot || p.parentElement || p.getRootNode().host) if (getComputedStyle(p).opacity === '0') return false;
+    return true;
+  };
+  const paints = (e, pseudo) => { const c = getComputedStyle(e, pseudo); return (!pseudo || c.content !== 'none') && c.opacity !== '0' && c.visibility === 'visible' && (c.backgroundImage !== 'none' || c.backdropFilter !== 'none' || !clear(c.backgroundColor)); };
+  const inked = (c, paint) => c[paint] !== 'none' && c[paint + 'Opacity'] !== '0' && !clear(c[paint]);
   const drawn = (e) => { const c = getComputedStyle(e); return c.opacity !== '0' && (inked(c, 'fill') || inked(c, 'stroke')); }; // charts have clear shapes, only for the mouse
-  const shows = (e) => (e.matches('img, picture, video, canvas, svg, iframe, embed, object, image, use') && !e.contains(el)) || (e.matches('rect, path, circle, ellipse, line, polygon, polyline') && drawn(e)) || paints(e) || paints(e, '::before') || paints(e, '::after');
+  const paintsSelf = (e) => (e.matches('img, picture, video, canvas, svg, iframe, embed, object, image, use') && !e.contains(el)) || (e.matches('rect, path, circle, ellipse, line, polygon, polyline') && drawn(e)) || paints(e);
+  const shows = (e) => visible(e) && (paintsSelf(e) || paints(e, '::before') || paints(e, '::after'));
   // a background faded together with its text: what is behind both can't be told
   if (group) {
     const inside = [group, ...group.querySelectorAll('*')];
     if (inside.length > 2000 || inside.some((e) => e !== el && shows(e) && (() => { const b = e.getBoundingClientRect(); return seen.some(([l, t, r, d]) => b.left < r && b.right > l && b.top < d && b.bottom > t); })()) || (!clipped && shows(el))) return null;
   }
-  // not where something else is painted over it (shortcut: a layer the mouse goes through isn't told, if real sites have them over text)
-  const lines = seen.filter(([l, t, r, b]) => { for (const e of this.getRootNode().elementsFromPoint((l + r) / 2, (t + b) / 2)) { if (e.contains(el) || el.contains(e)) return true; if (shows(e)) return false; } return true; });
+  // not where something else is painted over any part of a line, pointer-events: none layers included
+  const sheetRoots = (${ALL_ROOTS})(), sheet = (css) => { const s = new CSSStyleSheet(); s.replaceSync(css); return s; };
+  const hit = sheet('*, *::before, *::after { pointer-events: auto !important; }');
+  const pseudoSheets = { '::before': sheet('* { pointer-events: none !important; } *::before { pointer-events: auto !important; }'), '::after': sheet('* { pointer-events: none !important; } *::after { pointer-events: auto !important; }') };
+  const allSheets = new Set([hit, ...Object.values(pseudoSheets)]);
+  const root = this.getRootNode(), totalW = seen.reduce((n, [l, , r]) => n + (r - l), 0), stepX = Math.max(12, totalW / 80);
+  const swap = (off, on) => { for (const r of sheetRoots) { r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => x !== off); if (on) r.adoptedStyleSheets.push(on); } };
+  const pseudoAt = (e, px, py, own) => ['::before', '::after'].some((p) => {
+    if (!paints(e, p) || (own && parseInt(getComputedStyle(e, p).zIndex, 10) < 0)) return false;
+    swap(hit, pseudoSheets[p]);
+    const over = root.elementsFromPoint(px, py).includes(e);
+    swap(pseudoSheets[p], hit);
+    return over;
+  });
+  const coveredAt = (px, py) => {
+    for (const e of root.elementsFromPoint(px, py)) {
+      if (e === el) return pseudoAt(e, px, py, true);
+      if (e.contains(el)) return visible(e) && pseudoAt(e, px, py, false);
+      if (!visible(e)) continue;
+      if (paintsSelf(e) || pseudoAt(e, px, py, false)) return true;
+    }
+    return false;
+  };
+  let lines;
+  swap(null, hit);
+  try {
+    lines = seen.filter(([l, t, r, b]) => {
+      const x0 = Math.min(l + 1, (l + r) / 2), x1 = Math.max(r - 1, (l + r) / 2);
+      const y0 = Math.min(t + 1, (t + b) / 2), y1 = Math.max(b - 1, (t + b) / 2);
+      const ys = y1 - y0 > 2 ? (seen.length <= 10 ? [y0, (t + b) / 2, y1] : [y0, y1]) : [(t + b) / 2];
+      const xs = [x0];
+      for (let px = x0 + stepX; px < x1; px += stepX) xs.push(px);
+      if (x1 > x0) xs.push(x1);
+      return !ys.some((py) => xs.some((px) => coveredAt(px, py)));
+    });
+  } finally { for (const r of sheetRoots) r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => !allSheets.has(x)); }
   // a shadow is drawn under the selection, whose own colors don't reach it: away for as long as a reading may take (SHOW, in color-info.js, brings it back sooner)
   if (st.textShadow !== 'none') el.animate([{ textShadow: 'none' }, { textShadow: 'none' }], { duration: ${WAIT}, id: 'kona.plain' });
   return { color, opacity, size: parseFloat(st.fontSize), weight: +st.fontWeight, lines };
