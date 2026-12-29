@@ -1,7 +1,7 @@
 'use strict';
 // "Take screenshot" (Ctrl+Shift+S, a page's right-click menu or ">"): a dark layer over the page. A click copies the element under
 // the mouse, whole even where it goes past the screen, a drag copies an area, and two buttons copy what is on the screen
-// or the whole page. Read and copied by main/features/screenshot.js.
+// or the whole page. A thumbnail then stays for a moment, to check it, save it or drag it out. Read, copied and saved by main/features/screenshot.js.
 
 const DRAG = 5; // px the mouse may shake in a click
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ']);
@@ -28,6 +28,7 @@ function takeScreenshot() {
   const t = active();
   if (!shotEl.hidden) { leaveShot(); return; }
   if (!canCapture(t)) return;
+  closeThumb();
   closeMenu(true);
   const r = t.wv.getBoundingClientRect();
   Object.assign(shotEl.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
@@ -83,15 +84,17 @@ function closeShot(refocus = false) {
   if (refocus) active()?.wv?.focus();
 }
 function leaveShot() { closeShot(true); sfx.play('close'); }
-/** what: { x, y } of an element, { area }, or { page }: 'visible' or 'full'. */
-async function copyShot(what) {
+/** what: { x, y } of an element, { area }, or { page }: 'visible' or 'full'. byKey: the thumbnail then gets the keyboard, that a page wouldn't let reach it. */
+async function copyShot(what, byKey = false) {
   const { turn, id } = shot;
   shot.busy = true;
   shotEl.classList.add('busy');
   const got = await api?.ctxDo(id, 'capture', { ...what, scale: devicePixelRatio }).catch(() => null);
   await shot.released; // held down, it would go on in the page
-  if (turn !== shot.turn) return;
-  closeShot(shotEl.contains(document.activeElement)); // a long page takes seconds: the person may be writing an address by now
+  if (turn !== shot.turn) { if (got) api.shotForget(); return; }
+  const own = shotEl.contains(document.activeElement), toThumb = own && byKey && !!got; // a long page takes seconds: the person may be writing an address by now
+  closeShot(own && !toThumb);
+  if (got) showThumb(got.thumb, toThumb);
   sfx.play(got ? 'select' : 'close');
   toast(!got ? tl('Couldn’t capture this page') : got.cut ? tl('Page too long: the image was cut') : tl('Screenshot copied'));
 }
@@ -135,8 +138,8 @@ addEventListener('resize', () => closeShot(true));
 for (const [button, page] of [[shotVisible, 'visible'], [shotFull, 'full']]) button.addEventListener('click', (e) => {
   if (shot.busy) return;
   drawShot(null);
-  copyShot({ page });
-  if (e.detail) guardSecondClick(e); // 0: the keyboard
+  copyShot({ page }, !e.detail); // 0: the keyboard
+  if (e.detail) guardSecondClick(e);
 });
 shotEl.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return; // the browser's own shortcuts
@@ -150,4 +153,70 @@ shotEl.addEventListener('keydown', (e) => {
   }
   e.preventDefault();
   e.stopPropagation();
+});
+
+/* ───────────── The thumbnail ───────────── */
+const THUMB_TIME = 6000;
+const thumbEl = document.createElement('div');
+thumbEl.id = 'shot-thumb'; thumbEl.hidden = true; thumbEl.setAttribute('role', 'group');
+thumbEl.innerHTML = '<img alt="" draggable="true"><button class="btn-secondary"></button>';
+document.body.append(thumbEl);
+const [thumbImg, thumbSave] = thumbEl.children;
+const thumb = { turn: 0, timer: 0, over: false, busy: false }; // turn: changes with each picture; over: the mouse is on it; busy: being saved or dragged
+
+function showThumb(src, focus) {
+  thumbImg.src = src;
+  thumbEl.setAttribute('aria-label', tl('Screenshot: save it, or drag it to another program'));
+  thumbSave.textContent = tl('Save');
+  Object.assign(thumb, { turn: thumb.turn + 1, over: false, busy: false });
+  thumbEl.hidden = false;
+  if (focus) thumbSave.focus({ preventScroll: true });
+  armThumb();
+}
+/** It goes after a while, that only counts with nobody on it. */
+function armThumb() {
+  clearTimeout(thumb.timer);
+  thumb.timer = setTimeout(() => { if (!thumb.over && !thumb.busy && !thumbEl.contains(document.activeElement)) closeThumb(); }, THUMB_TIME);
+}
+function closeThumb() {
+  if (thumbEl.hidden) return;
+  clearTimeout(thumb.timer);
+  const own = thumbEl.contains(document.activeElement);
+  thumbEl.hidden = true;
+  thumbImg.removeAttribute('src');
+  api?.shotForget();
+  if (own) active()?.wv?.focus();
+}
+for (const type of ['pointerenter', 'pointermove']) thumbEl.addEventListener(type, () => { thumb.over = true; });
+thumbEl.addEventListener('pointerleave', () => { thumb.over = false; armThumb(); });
+thumbEl.addEventListener('focusout', armThumb);
+thumbEl.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault(); e.stopPropagation();
+  closeThumb(); sfx.play('close');
+});
+thumbSave.addEventListener('mousedown', (e) => e.preventDefault()); // the page keeps the keyboard, that would hold the thumbnail
+thumbSave.addEventListener('click', async () => {
+  if (thumb.busy) return;
+  const { turn } = thumb;
+  thumb.busy = true;
+  const saved = await api?.shotSave().catch(() => false);
+  if (turn === thumb.turn) { // else another picture took its place meanwhile
+    thumb.busy = false;
+    if (saved) closeThumb(); else armThumb();
+  }
+  tellSaved(saved);
+});
+thumbImg.addEventListener('dragstart', async (e) => {
+  e.preventDefault(); // Windows takes it from here, with a file
+  if (thumb.busy) return;
+  const { turn } = thumb;
+  thumb.busy = true;
+  sfx.play('tick');
+  const dragged = await api?.shotDrag().catch(() => false);
+  if (turn === thumb.turn) {
+    Object.assign(thumb, { over: false, busy: false }); // the mouse may be in another program by now
+    armThumb();
+  }
+  if (!dragged) tellSaved(false);
 });

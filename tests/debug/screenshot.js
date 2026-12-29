@@ -1,10 +1,11 @@
 // "Take screenshot" with real keys and clicks, against local pages only: the image left in the clipboard, its size and its colors at known points.
 // The text in the clipboard is put back at the end. Pictures of the layer: tests/output-windows/screenshot/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).
-// KONA_SCALE=1.25 runs at another display scale. KONA_QUICK=1 stops after the odd elements and the whole page.
+// KONA_SCALE=1.25 runs at another display scale. KONA_QUICK=1 stops after the odd elements and the whole page. KONA_THUMB=1 runs the thumbnail's part, and only it.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-screenshot-${process.pid}`);
-const { app, BrowserWindow, clipboard, ClipboardItem, nativeImage, screen, webContents } = require('electron');
+const { app, BrowserWindow, clipboard, ClipboardItem, dialog, nativeImage, screen, webContents } = require('electron');
 if (process.env.KONA_SCALE) app.commandLine.appendSwitch('force-device-scale-factor', process.env.KONA_SCALE);
+const LEFT = path.join(process.env.KONA_USER_DATA, 'Screenshot-drag'); fs.mkdirSync(path.join(LEFT, 'old'), { recursive: true }); fs.writeFileSync(path.join(LEFT, 'old', 'x.png'), 'left by a Kona that crashed');
 require('../../main/main.js');
 const openPrivate = require('../fixtures/private-window');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -118,6 +119,50 @@ app.whenReady().then(async () => {
     const { k, w: vw, h: vh } = await d.view();
     const files = () => [os.tmpdir(), app.getPath('downloads'), app.getPath('userData')].flatMap((f) => fs.readdirSync(f).filter((n) => /\.(png|jpe?g|tmp|part|bmp)$/i.test(n)).map((n) => path.join(f, n)));
     const filesBefore = files();
+
+    /* the thumbnail */
+    if (process.env.KONA_THUMB) {
+      check('what a Kona that crashed left of a drag is gone', !fs.existsSync(LEFT));
+      const shown = (o = d) => o.js('!thumbEl.hidden'), PNG = /^127\.0\.0\.1 \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \(1\))?\.png$/;
+      const shoot = async (o = d) => { await o.empty(); await o.start(); return o.click(...await o.at('#small')); };
+      const mouse = async (sel, types, o = d) => { const [x, y] = await o.js(`(() => { const r = ${sel}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`); for (const type of types) { o.wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 }); await sleep(30); } };
+      const PRESS = ['mouseMove', 'mouseDown', 'mouseUp'], away = () => d.mouse('mouseMove', 300, 300);
+      const byKeys = async () => { await d.empty(); await d.start(); d.keys(wc, 'Tab'); await sleep(60); enter(); return d.done(); }, enter = () => { for (const type of ['keyDown', 'char', 'keyUp']) wc.sendInputEvent({ type, keyCode: 'Return' }); };
+      const saved = path.join(process.env.KONA_USER_DATA, 'saved'), list = () => fs.readdirSync(saved); fs.mkdirSync(saved);
+      const same = (file, m) => { const img = nativeImage.createFromPath(file); return !!m && img.toBitmap().equals(m.img.toBitmap()); };
+      await js(`settings.downloadDir = ${JSON.stringify(saved)}; settings.downloadAsk = false; afterSetting('downloadDir'); 0`); await sleep(200);
+
+      await shoot(); const t = Date.now(); await away(); check('a thumbnail shows after a capture, and the page has the keyboard', await shown() && await js('document.activeElement === active().wv && thumbImg.naturalWidth > 0'));
+      fs.writeFileSync(path.join(OUT, 'thumbnail.png'), (await wc.capturePage()).toPNG());
+      await sleep(4800 - (Date.now() - t)); const at5 = await shown(); await sleep(2200); check('   for about 6 seconds, and nothing was saved', at5 && !(await shown()) && !list().length && !fs.existsSync(LEFT), [at5, await shown(), list()]);
+      await shoot(); await mouse('thumbImg', ['mouseMove']); await sleep(6800); const kept = await shown(); await away(); await sleep(5000); const still = await shown(); await sleep(1800); check('the mouse on it holds it, and then the time starts again', kept && still && !(await shown()), [kept, still, await shown()]);
+      const back = await shoot(); const src = await js('thumbImg.src'); await d.page("document.querySelector('#small').style.background = '#00f'; 0"); await sleep(150);
+      const plain = (await d.g.capturePage()).toBitmap(), again = await byKeys(); check('another capture takes its place, without it in the picture', back && again && again.img.toBitmap().equals(plain) && await shown() && await js('thumbImg.src') !== src);
+      check('after one by keyboard, “Save” has the focus', await js('document.activeElement === thumbSave')); await sleep(6500); const waits = await shown(); enter(); await sleep(700);
+      check('   that holds it; Enter saves the picture that was copied, and the page gets the keyboard back', waits && !(await shown()) && list().length === 1 && PNG.test(list()[0]) && same(path.join(saved, list()[0]), again) && /saved/i.test(await d.toast()) && await js('document.activeElement === active().wv'), [waits, await shown(), list(), await d.toast()]);
+      await byKeys(); d.keys(wc, 'Escape'); await sleep(200); check('Esc takes it away', !(await shown()) && list().length === 1);
+      // every name it may get in the next seconds is taken
+      for (const f of list()) fs.rmSync(path.join(saved, f)); const now = Date.now(), taken = Array.from({ length: 15 }, (_, n) => `127.0.0.1 ${new Date(now + n * 1000).toLocaleString('sv').replaceAll(':', '.')}.png`); for (const f of taken) fs.writeFileSync(path.join(saved, f), 'mine');
+      const m = await shoot(); await mouse('thumbSave', PRESS); await sleep(700); const fresh = list().filter((f) => !taken.includes(f));
+      check('a click on “Save” doesn’t touch a file of the same name', fresh.length === 1 && PNG.test(fresh[0]) && fresh[0].endsWith(' (1).png') && same(path.join(saved, fresh[0]), m) && taken.every((f) => fs.readFileSync(path.join(saved, f), 'utf8') === 'mine'), fresh);
+      const show = dialog.showSaveDialog, asked = []; let answer = { canceled: true }; dialog.showSaveDialog = async (_w, o) => { asked.push(o.defaultPath); return answer; };
+      await js("settings.downloadAsk = true; afterSetting('downloadAsk'); 0"); await sleep(200); const had = list().length, a = await shoot(); await mouse('thumbSave', PRESS); await sleep(400);
+      check('asking where: giving up saves nothing and leaves the thumbnail', asked.length === 1 && path.dirname(asked[0]) === saved && await shown() && list().length === had, asked);
+      answer = { canceled: false, filePath: path.join(saved, 'chosen.png') }; await mouse('thumbSave', PRESS); await sleep(700); check('   and a place chosen is where it goes', !(await shown()) && same(answer.filePath, a)); dialog.showSaveDialog = show;
+      await js("settings.downloadAsk = false; settings.downloadDir = null; afterSetting('downloadDir'); 0"); await sleep(200);
+
+      // the drag of Windows itself can't be made here: what it is given, and what is left of it
+      const later = global.setTimeout, given = []; global.setTimeout = (fn, ms, ...all) => later(fn, ms === 600000 ? 2500 : ms, ...all);
+      const drag = async (o, pic) => { o.wc.startDrag = ({ file, icon }) => given.push([path.basename(file), same(file, pic), !icon.isEmpty(), file]); await o.js("thumbImg.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true })); 0"); await sleep(400); return given.at(-1); };
+      const one = await drag(d, await shoot()); check('dragged, it is a file with its name and the picture', one && PNG.test(one[0]) && one[1] && one[2] && fs.existsSync(one[3]), one);
+      await sleep(2800); check('   that is deleted later', one && !fs.existsSync(one[3])); global.setTimeout = later;
+      await d.start(); const [flat] = await d.drag([300, 520], [900, 521]), line = await drag(d, flat); check('   also a line of a pixel', flat?.height === Math.round(521 * k) - Math.round(520 * k) && line[1] && line[2], [flat?.width, flat?.height, line]); given.pop();
+      const pw = await openPrivate(w), p = driver(pw); await p.go(base); const two = await drag(p, await shoot(p)), there = !!two && fs.existsSync(two[3]); pw.close(); await sleep(1200);
+      check('in a private window, closing it deletes the file', given.length === 2 && there && !fs.existsSync(two[3]), two);
+      const three = await drag(d, await shoot()), stays = !!three && fs.existsSync(three[3]); app.listeners('will-quit').forEach((fn) => { if (String(fn).includes('dragDir')) fn(); }); check('and so does closing Kona', given.length === 3 && stays && !fs.existsSync(LEFT)); delete wc.startDrag;
+      await js('closeThumb(); 0'); fs.rmSync(saved, { recursive: true });
+      return;
+    }
 
     /* what is drawn over the page, cut, disabled or slow to come back */
     await d.go(`${base}odd`);

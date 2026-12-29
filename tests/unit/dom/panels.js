@@ -174,6 +174,26 @@ module.exports = [
     delete defaults.ctxDo;
     return [names,around,open,space,visible,last,pressed,full,held,escaped,left];
   },[['Visible page','Full page'],[0,1,2,1,2,1],true,true,['visible',1,true],2,null,['full',true,'Page too long: the image was cut'],[false,true],true,[false,true]]],
+  ['The thumbnail of a screenshot: it stays while in use, saves with a press, starts a drag, and the next capture takes its place', async () => {
+    const later=setTimeout, never=clearTimeout, wait=(ms=20)=>new Promise(r=>later(r,ms)), n=(name)=>fixture.calls.filter(c=>c[0]===name).length, shown=()=>!thumbEl.hidden;
+    const t=newTab('https://page.test',false); t.pending=null; for(const e of $$('.sheet.show')) e.classList.remove('show'); t.wv.getBoundingClientRect=()=>new DOMRect(0,50,800,600);
+    let due=null; window.setTimeout=(fn,ms,...a)=>ms===6000?(due=fn,-1):later(fn,ms,...a); window.clearTimeout=id=>{if(id===-1) due=null; else never(id);}; const pass=()=>{const fn=due;due=null;fn?.();};
+    const point=(type)=>thumbEl.dispatchEvent(new PointerEvent(type)), key=(k)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+    defaults.ctxDo={cut:false,thumb:'data:image/gif;base64,R0lGODlhAQABAAAAACw='};
+    const shoot=async(detail=1)=>{shortcut('s',true);shotVisible.focus();const under=shown();shotVisible.dispatchEvent(new MouseEvent('click',{detail,bubbles:true}));await wait();return under;};
+    try {
+      await shoot(); const first=[shown(),document.activeElement===thumbSave,thumbEl.ariaLabel.startsWith('Screenshot'),thumbSave.textContent]; pass(); first.push(shown(),n('shotForget'));
+      await shoot(); point('pointerenter'); pass(); const over=[shown()]; point('pointerleave'); over.push(!!due); pass(); over.push(shown());
+      await shoot(0); const focus=[document.activeElement===thumbSave]; pass(); focus.push(shown()); key('Escape'); focus.push(shown());
+      await shoot(); const next=[await shoot(),shown()];
+      defaults.shotDrag=true; defaults.shotSave=null; thumbSave.click(); await wait(); const gaveUp=shown(); defaults.shotSave=false; thumbSave.click(); await wait(); const failed=[shown(),$('#toast').textContent];
+      let saved; defaults.shotSave=new Promise(r=>{saved=r;}); const asked=n('shotSave'); thumbSave.click(); thumbSave.click(); pass(); const saving=[shown(),n('shotSave')-asked]; saved(true); await wait(); saving.push(shown(),$('#toast').textContent);
+      let slow; defaults.shotSave=new Promise(r=>{slow=r;}); await shoot(); thumbSave.click(); await shoot(); const kept=n('shotForget'); slow(true); await wait(); const slowly=[shown(),n('shotForget')-kept]; // the one before was still being written
+      const down=new MouseEvent('mousedown',{bubbles:true,cancelable:true}); thumbSave.dispatchEvent(down); slowly.push(down.defaultPrevented);
+      await shoot(); const drag=new DragEvent('dragstart',{bubbles:true,cancelable:true}); point('pointerenter'); thumbImg.dispatchEvent(drag); await wait(); const dragged=[drag.defaultPrevented,n('shotDrag'),shown()]; pass(); dragged.push(shown());
+      return [first,over,focus,next,gaveUp,failed,saving,slowly,dragged];
+    } finally { window.setTimeout=later; window.clearTimeout=never; closeThumb(); delete defaults.ctxDo; delete defaults.shotSave; delete defaults.shotDrag; }
+  },[[true,false,true,'Save',false,1],[true,true,false],[true,true,false],[false,true],true,[true,'Couldn’t save this image'],[true,1,false,'Image saved'],[true,0,true],[true,1,true,false]]],
   ['The screenshot layer: a click takes the element, a drag takes an area whichever way it goes, and leaving takes nothing', async () => {
     const tick=(ms=20)=>new Promise(r=>setTimeout(r,ms)), k=devicePixelRatio, asked=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='capture').map(c=>c[3]);
     const t=newTab('https://page.test',false); $('#profile-sheet').classList.add('show'); shortcut('s',true); const start=[shotEl.hidden]; // under a window of Kona's own
