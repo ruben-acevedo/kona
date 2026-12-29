@@ -118,7 +118,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   const ipc = mockIpc(), sent = [], keys = [], copied = [], pageJs = [];
   const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',getZoomFactor:()=>1,executeJavaScript:async c=>pageJs.push(c),
     hostWebContents:{executeJavaScript:async()=>[0,52],send:(key,p)=>{keys.push(key);sent.push(p);}},copyImageAt:(...a)=>copied.push(a)});
-  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./page-font':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
   wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'+' \n'.repeat(3e4)+'x'.repeat(21000),dictionarySuggestions:Array(8).fill('word')});
@@ -329,7 +329,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   let answer = {canceled:false,filePath:'out.html'};
   const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
-    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./page-font':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
   const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
   for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
@@ -368,7 +368,7 @@ function fontPage(answers = {}, attached = false, frame = {parent:null,url:'http
   const ipc = mockIpc(), wc = new EventEmitter(), font = load('main/features/font-info.js');
   Object.assign(wc,{getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font}),'./image-save':save,'./style-guide':{},'./screenshot':{}});
+    './extensions':{contextItems:()=>[]},'./font-info':font,'./page-font':{},'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font}),'./image-save':save,'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,srcURL:'https://a.com/photo.png'});
   return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:(what='font',data={})=>ipc.call('ctx:do',{sender:'ui'},4,what,{x:10,y:20,...data})};
 }
@@ -381,6 +381,27 @@ test('Identify font answers the family that draws the most letters, its weight a
   // the files of one family count together
   const split = fontPage({'CSS.getPlatformFontsForNode':{fonts:[{familyName:'Arial',glyphCount:5},{familyName:'Noto',glyphCount:3},{familyName:'Noto',glyphCount:4}]}});
   assert.equal((await split.read()).name,'Noto');
+});
+
+test('A quote card gets the files of the page’s web font from the cache, only those with letters of the text', async () => {
+  const page = fontPage({'CSS.getPlatformFontsForNode':{fonts:[{familyName:'Brand',glyphCount:5,isCustomFont:true}]},
+    'Runtime.callFunctionOn':{result:{value:{weight:600,italic:true,size:17,family:'My Brand',asked:['Missing','My Brand']}}}}), {wc} = page, asked = [];
+  const font = (fontFamily,src,unicodeRange='U+0-10FFFF',platformFontFamily='Brand') => ({fontFamily,src,unicodeRange,platformFontFamily,fontWeight:'100 900',fontStyle:'normal',fontStretch:'normal'});
+  const told = [font('"My Brand"','https://cdn.test/latin','U+0-FF'),font('"My Brand"','https://cdn.test/greek','U+37?'),font('"My Brand"','https://cdn.test/gone','U+41, U+E9'),
+    font('"My Brand"','blob:https://a.com/1'),font('"My Brand"','data:font/woff2;base64,AQI='),font('Other','https://cdn.test/other')];
+  const send = wc.debugger.sendCommand;
+  Object.assign(wc.debugger,{events:new EventEmitter(),on(...a){this.events.on(...a);},off(...a){this.events.off(...a);},
+    sendCommand:async(m,...rest)=>{ if (m==='CSS.enable') for (const f of [...told,undefined]) wc.debugger.events.emit('message',{},'CSS.fontsUpdated',{font:f}); return send(m,...rest); }});
+  wc.session = 'the session';
+  const net = {request(options){ const r = new EventEmitter(), headers = {}; asked.push([options.url,options.cache,options.session,headers]); r.setHeader=(k,v)=>{headers[k]=v;}; r.abort=()=>{};
+    r.end=()=>setImmediate(()=>{ if (options.url.endsWith('gone')) return r.emit('error',new Error('net::ERR_CACHE_MISS')); const res = Object.assign(new EventEmitter(),{statusCode:200}); r.emit('response',res); res.emit('data',Buffer.from('file')); res.emit('end'); }); return r; }};
+  const { pageFont, covers } = load('main/features/page-font.js',{electron:{net},'./font-info':load('main/features/font-info.js')});
+  const got = await pageFont(wc,{origin:'https://a.com',parent:null},5,10,'Hé');
+  assert.deepEqual([got.family,got.weight,got.italic,got.files.map(f=>f.data.toString('latin1'))],['Brand',600,true,['file','\x01\x02']]);
+  assert.deepEqual(asked,['latin','gone'].map(f=>['https://cdn.test/'+f,'only-if-cached','the session',{Origin:'https://a.com'}])); // never the network
+  assert.equal(wc.debugger.events.listenerCount('message'),0);
+  assert.deepEqual(['U+0-FF','U+4??','U+41, U+e9','U+100-1FF'].map(r=>covers(r,'é')),[true,false,true,false]);
+  assert.equal(await pageFont(wc,null,5,10,'x'),null);
 });
 
 test('Identify font tells how Google Fonts spells the drawn font, whatever its case, only when it has it', async () => {
@@ -632,7 +653,7 @@ function colorPage({scale = 1, frame = {parent:null}, selectionText = '', captur
   const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }},
     './font-info':{oneAtATime:load('main/features/font-info.js').oneAtATime,inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
+    './extensions':{contextItems:()=>[]},'./font-info':{},'./page-font':{},'./color-info':color,'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
   return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y}),still:()=>ipc.call('ctx:do',{},4,'still',{x:1,y:2})};
 }

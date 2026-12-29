@@ -35,6 +35,7 @@
     offerPasswords: true, // offer to save passwords (Kona's manager)
     autofillAddresses: true, autofillCards: true, // save and fill addresses and cards
     reader: { size: 5, font: 'system', theme: null }, // reader mode (theme null = follows Kona's theme)
+    quoteCard: { style: 'neutral', format: 'square' }, // the last ones chosen for a quote card (renderer/quote-card.js)
     readerAuto: {}, // sites where reader mode opens on its own
     hiddenItems: {}, // hidden distracting items (D10): { "site.com": [CSS selector] }
     priceAlerts: true, priceWatch: [], // price drop alerts (D12): [{ url, title, currency, start, price, low, since, checked }]

@@ -1020,4 +1020,10 @@
   "Image copied": "Imagen copiada",
   "Couldn’t copy this image": "No se pudo copiar esta imagen",
   "This passage has too many lines for a card. Select a shorter one.": "Este fragmento tiene demasiadas líneas para una tarjeta. Selecciona uno más corto.",
+  "Site color": "Color del sitio",
+  "Neutral": "Neutro",
+  "Square": "Cuadrado",
+  "Vertical": "Vertical",
+  "Style": "Estilo",
+  "Format": "Formato",
 });

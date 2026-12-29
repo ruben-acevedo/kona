@@ -7,6 +7,7 @@ const { onUi, handleUi } = require('../ipc');
 const { tl } = require('../i18n');
 const { contextItems } = require('./extensions');
 const { fontAt } = require('./font-info');
+const { pageFont } = require('./page-font');
 const { colorAt, stillOf } = require('./color-info');
 const { imageAt } = require('./image-info');
 const { saveImage } = require('./image-save');
@@ -113,6 +114,10 @@ function registerContextMenu(opts) {
       case 'font': {
         const zoom = wc.getZoomFactor() || 1;
         return fontAt(wc, clicked.get(wc)?.frame, x / zoom, y / zoom);
+      }
+      case 'pageFont': { // of a quote card
+        const zoom = wc.getZoomFactor() || 1;
+        return pageFont(wc, clicked.get(wc)?.frame, x / zoom, y / zoom, String(data.text));
       }
       case 'image': {
         const zoom = wc.getZoomFactor() || 1;

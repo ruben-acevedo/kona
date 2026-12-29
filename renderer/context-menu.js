@@ -527,7 +527,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       { label: tl('Identify font'), keep: true, run: () => showRead('font') },
       identifyColor,
     ]);
-    const passage = web && quoteText(p.selectionText), page = { title: t.title, url: t.url, cut: p.selectionText.length >= QUOTE.cut };
+    const passage = web && quoteText(p.selectionText), page = { title: t.title, url: t.url, cut: p.selectionText.length >= QUOTE.cut, color: t.bar?.color, font: () => doPage('pageFont', { text: passage })() };
     sections.push([
       ...(canNote ? [
         { label: tl('Highlight'), key: 'Ctrl+Shift+H', run: () => highlightSelection(t) },

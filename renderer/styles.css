@@ -1496,13 +1496,18 @@ body.win-fullscreen #winctl { display: none; }
 .tab.editing .popupind { display: none; }
 
 /* ───────────── Quote card ───────────── */
+#quote-sheet { width: 540px; }
 #quote-sheet .sheet-head { align-items: center; }
-#quote-canvas { flex: none; max-width: calc(100% - 44px); max-height: calc(min(640px, 82vh) - 150px); margin: 2px auto 18px; border-radius: 12px; box-shadow: 0 0 0 0.5px var(--stroke), 0 2px 10px rgba(0, 0, 0, .14); }
-#quote-canvas[hidden], #quote-foot[hidden] { display: none; }
+#quote-canvas { flex: none; max-width: calc(100% - 44px); max-height: calc(min(640px, 82vh) - 194px); margin: 2px auto 14px; border-radius: 12px; box-shadow: 0 0 0 0.5px var(--stroke), 0 2px 10px rgba(0, 0, 0, .14); }
+#quote-sheet [hidden] { display: none; }
 #quote-long { margin: 0; padding: 4px 22px 24px; font-size: 13.5px; line-height: 1.5; }
-#quote-tone { min-width: 150px; }
+#quote-style { flex: none; margin: 0 22px 14px; }
+#quote-format, #quote-tone { min-width: 144px; }
 /* the card in its real pixels, where Chromium breaks the lines; the canvas draws them (quote-card.js) */
-#quote-lay { position: fixed; left: 0; top: 0; z-index: -1; visibility: hidden; pointer-events: none; box-sizing: border-box; width: 1080px; height: 1080px; padding: 88px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; }
+#quote-lay { position: fixed; left: 0; top: 0; z-index: -1; visibility: hidden; pointer-events: none; box-sizing: border-box; width: 1080px; height: 1080px; max-height: 1080px; padding: 88px; display: flex; flex-direction: column; justify-content: space-between; gap: 52px; }
+#quote-lay.tall { height: 1920px; max-height: 1920px; padding: 250px 88px; } /* stories cover the top and the bottom with their own buttons */
+#quote-lay.wall { left: 72px; width: 936px; height: auto; max-height: 936px; padding: 68px 68px 60px; gap: 48px; } /* the sheet over the photo */
+#quote-lay.wall.tall { max-height: 1420px; }
 #quote-lay p { margin: 0; white-space: pre-line; unicode-bidi: plaintext; text-align: start; }
 #quote-lay .ql-text { line-height: 1.28; letter-spacing: -.012em; text-wrap: pretty; }
 #quote-lay :is(.ql-text.cut, .ql-title, .ql-host) { overflow-wrap: anywhere; }

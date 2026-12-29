@@ -72,7 +72,7 @@ app.whenReady().then(async () => {
       for (let i = 0; i < data.length; i += 4) { if (data[i] === data[0] && data[i + 1] === data[1] && data[i + 2] === data[2]) continue; const x = (i / 4) % width, y = Math.floor(i / 4 / width); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); const l = lum(i); if (Math.abs(l - back) > Math.abs(far - back)) far = l; }
       return { size: [width, height], back: [data[2], data[1], data[0], data[3]], box, contrast: +((Math.max(back, far) + 0.05) / (Math.min(back, far) + 0.05)).toFixed(1) };
     };
-    const inside = ({ box }) => box[0] >= 80 && box[1] >= 88 && box[2] <= 1000 && box[3] <= 1000;
+    const inside = ({ box }) => box[0] >= 72 && /* the tail of a j */ box[1] >= 88 && box[2] <= 1000 && box[3] <= 1000;
 
     const d = driver(w), { js, wc } = d;
     await js(`if ($('#profile-sheet')?.classList.contains('show')) { closeSheet('#profile-sheet'); draft = null; profileSetupDone(); } window.__errors = ''; addEventListener('error', (e) => { window.__errors += e.message; }); addEventListener('unhandledrejection', (e) => { window.__errors += e.reason; }); window.__sfxLog = []; 0`);
@@ -90,9 +90,9 @@ app.whenReady().then(async () => {
     await d.press("$('#quote-tone [data-tone=dark]')"); await sleep(120); const dark = await d.preview(), b = look(dark);
     check('turned around: dark, with light letters', b.back.join() === '22,22,24,255' && b.contrast >= 4.5 && inside(b), b);
     /* the keyboard */
-    const at = () => js("document.activeElement.id || document.activeElement.dataset.tone"), stops = [];
-    for (let i = 0; i < 6; i++) { d.key(wc, 'Tab'); await sleep(60); stops.push(await at()); }
-    check('Tab stays in the window', new Set(stops).size === 5 && !stops.includes(undefined) && stops[0] === stops[5], stops);
+    const at = () => js("document.activeElement.id || Object.values(document.activeElement.dataset)[0]"), stops = [];
+    for (let i = 0; i < 11; i++) { d.key(wc, 'Tab'); await sleep(60); stops.push(await at()); }
+    check('Tab stays in the window', new Set(stops).size === 10 && !stops.includes(undefined) && stops[0] === stops[10], stops);
     await js("$('#quote-tone [data-tone=light]').focus(); 0"); d.key(wc, 'Space'); await sleep(120); check('   and Space turns it back', same(await d.preview(), light));
     await js("$('#quote-copy').focus(); 0"); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'char', keyCode: '\r' }); await sleep(500); const waits = await d.shown(); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); await d.closed(); await sleep(200);
     check('Enter copies what the preview shows; the window closes when the key is let go, and the page gets the keyboard', waits && !(await d.shown()) && same(await copied(), light) && await js('document.activeElement === active().wv'), [waits, await js("$('#toast').textContent")]);
@@ -109,7 +109,7 @@ app.whenReady().then(async () => {
       await d.create(id); const png = await d.preview(), l = look(png); fs.writeFileSync(path.join(OUT, `${id}.png`), png);
       const { text, size, drawn } = await js("({ text: quoteCanvas.ariaLabel.replace('Quote card: ', ''), size: quote.card.size, drawn: quote.card.lines.filter((l) => l.quote).map((l) => l.text).join('') })"); sizes[id] = size;
       check(`${id}: whole and inside, dark as the theme`, l.back.join() === '22,22,24,255' && inside(l) && drawn.replace(/\s/g, '') === text.replace(/\s/g, ''), [size, l.box]);
-      if (id === 'mixed') { await js("document.body.append(Object.assign(document.createElement('div'), { id: 'proof', innerHTML: `<p style=\"margin:0;width:904px;font:400 ${quote.card.size}px/1.28 'Inter Variable',system-ui;letter-spacing:-.012em;text-wrap:pretty;color:#fff\"></p>` })); Object.assign($('#proof').style, { position: 'fixed', inset: 0, zIndex: 999, background: '#161618', padding: '88px' }); $('#proof p').textContent = quoteCanvas.ariaLabel.replace('Quote card: ', ''); 0"); await sleep(200); fs.writeFileSync(path.join(OUT, '00-mixed-by-chromium.png'), (await wc.capturePage({ x: 0, y: 0, width: 1080, height: 900 })).toPNG()); await js("$('#proof').remove(); 0"); }
+      if (id === 'mixed') { await js("document.body.append(Object.assign(document.createElement('div'), { id: 'proof', innerHTML: `<p style=\"margin:0;width:904px;font:${quote.card.lines[0].font.replace(/\\x22/g, '')};line-height:1.28;letter-spacing:-.012em;text-wrap:pretty;color:#fff\"></p>` })); Object.assign($('#proof').style, { position: 'fixed', inset: 0, zIndex: 999, background: '#161618', padding: '88px' }); $('#proof p').textContent = quoteCanvas.ariaLabel.replace('Quote card: ', ''); 0"); await sleep(200); fs.writeFileSync(path.join(OUT, '00-mixed-by-chromium.png'), (await wc.capturePage({ x: 0, y: 0, width: 1080, height: 900 })).toPNG()); await js("$('#proof').remove(); 0"); }
       if (id === 'parts') check('   paragraphs stay, repeated spaces don’t', text === 'O primeiro parágrafo.\n\nO segundo, com marcas & "aspas".\n\nO terceiro.', text);
       if (id === 'full') { check('   400 characters', text.length === 400); fs.writeFileSync(path.join(OUT, '00-window-dark.png'), (await wc.capturePage()).toPNG()); }
       d.key(wc, 'Escape'); await d.closed(); await sleep(60);

@@ -239,7 +239,8 @@ const WALLPAPERS = [
   { id: 'areia', name: /*i18n*/'Sand', base: ['#120d08', '#f5efe6'] },
   { id: 'nevoa', name: /*i18n*/'Mist', base: ['#0b0d12', '#f3f4f7'] },
 ];
-const wallpaperCss = (w) => `center / cover no-repeat url('wallpapers/${w.id}-${isDark ? 'dark' : 'light'}.webp'), ${w.base[isDark ? 0 : 1]}`;
+const wallpaperFile = (w) => `wallpapers/${w.id}-${isDark ? 'dark' : 'light'}.webp`;
+const wallpaperCss = (w) => `center / cover no-repeat url('${wallpaperFile(w)}'), ${w.base[isDark ? 0 : 1]}`;
 const { DEFAULTS, MAIN_KEYS: PREF_KEYS } = window.KONA_SETTINGS; // renderer/settings-schema.js
 
 function loadSettings() {
@@ -300,16 +301,17 @@ function applyTheme(animate = false) {
 }
 darkMq.addEventListener('change', () => settings.theme === 'system' && applyTheme(true));
 
+/** src, color: its picture, or its only color. */
 function wallpaperStyle() {
   const id = settings.wallpaper;
   if (id === 'image' && settings.customImage)
-    return { css: `center / cover no-repeat url("${settings.customImage}")`, tone: settings.customImageTone };
+    return { css: `center / cover no-repeat url("${settings.customImage}")`, tone: settings.customImageTone, src: settings.customImage };
   const cur = curationPhoto();
   if (id === 'curation' && cur)
-    return { css: `center / cover no-repeat url("${CURATION_URL}${cur.file}"), ${wallpaperCss(WALLPAPERS[0])}`, tone: cur.tone };
-  if (id === 'color') return { css: settings.customColor, tone: luminance(settings.customColor) > 0.4 ? 'light' : 'dark' };
+    return { css: `center / cover no-repeat url("${CURATION_URL}${cur.file}"), ${wallpaperCss(WALLPAPERS[0])}`, tone: cur.tone, src: CURATION_URL + cur.file };
+  if (id === 'color') return { css: settings.customColor, tone: luminance(settings.customColor) > 0.4 ? 'light' : 'dark', color: settings.customColor };
   const w = WALLPAPERS.find((x) => x.id === id) || WALLPAPERS[0];
-  return { css: wallpaperCss(w), tone: isDark ? 'dark' : 'light' };
+  return { css: wallpaperCss(w), tone: isDark ? 'dark' : 'light', src: wallpaperFile(w) };
 }
 
 /** Switches the background with a fade: the new layer comes in on top, the old one leaves after. */
