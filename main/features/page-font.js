@@ -48,7 +48,7 @@ const readFont = async (send, objectId) => {
   return drawnBy(send, result.objectId || objectId);
 };
 
-/** { family, weight, italic, files: [{ data, weight, style, stretch, unicodeRange }] } of the drawn font of most of the selected text, in the frame
+/** { family, weight, italic, stretch (%), files: [{ data, weight, style, stretch, unicodeRange }] } of the drawn font of most of the selected text, in the frame
     clicked at a point of the page (CSS pixels), or null. files: only those with letters of `text`; none for a font of the computer. */
 async function pageFont(wc, clicked, x, y, text) {
   const loaded = new Map(), origin = clicked?.origin;
@@ -67,7 +67,7 @@ async function pageFont(wc, clicked, x, y, text) {
     if ((size += data.length) > MOST) break;
     files.push({ data, weight: f.fontWeight, style: f.fontStyle, stretch: f.fontStretch, unicodeRange: f.unicodeRange });
   }
-  return { family: got.drawn, weight: got.style.weight, italic: got.style.italic, files };
+  return { family: got.drawn, weight: got.style.weight, italic: got.style.italic, stretch: got.style.stretch, files };
 }
 
 module.exports = { pageFont, covers };

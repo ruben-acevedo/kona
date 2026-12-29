@@ -50,13 +50,13 @@ function linesOf(el) {
 const quoteLang = (text) => (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? 'ja' : '');
 
 /** Where each line of a card goes: { size, lines: [{ text, drawn, x, y, width, rtl, font, spacing, lang, quote }], sheet: the box around them }, or null when it has too many lines.
-    font: { family (as in CSS), weight, italic } of the passage. */
+    font: { family (as in CSS), weight, italic, stretch (a keyword) } of the passage. */
 function layQuote({ text, title, host, font, style = 'neutral', format = 'square' }) {
   const box = document.createElement('div');
   box.id = 'quote-lay'; box.className = `${style} ${format}`; box.setAttribute('aria-hidden', 'true'); box.style.fontFamily = QUOTE.face;
   box.innerHTML = '<p class="ql-text"></p><div><p class="ql-title"></p><p class="ql-host"></p></div>';
   const q = box.firstChild, src = box.lastChild, [name, site] = src.children;
-  if (font) Object.assign(q.style, { fontFamily: `${font.family}, ${QUOTE.face}`, fontWeight: font.weight, fontStyle: font.italic ? 'italic' : 'normal' });
+  if (font) Object.assign(q.style, { fontFamily: `${font.family}, ${QUOTE.face}`, fontWeight: font.weight, fontStyle: font.italic ? 'italic' : 'normal', fontStretch: font.stretch });
   q.lang = quoteLang(text); name.lang = quoteLang(title);
   q.textContent = text; name.textContent = title; site.textContent = host;
   document.body.append(box);
@@ -73,7 +73,7 @@ function layQuote({ text, title, host, font, style = 'neutral', format = 'square
     box.style.top = `${Math.round((QUOTE.heights[format] - box.offsetHeight) / 2)}px`;
     const cx = document.createElement('canvas').getContext('2d');
     const part = (el) => {
-      const { fontStyle, fontWeight, fontSize, fontFamily, letterSpacing } = getComputedStyle(el), face = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+      const { fontStyle, fontWeight, fontSize, fontFamily, letterSpacing } = getComputedStyle(el), face = `${fontStyle} ${fontWeight} ${(el === q && font?.stretch) || 'normal'} ${fontSize} ${fontFamily}`;
       cx.font = face;
       const { fontBoundingBoxAscent: ascent } = cx.measureText('x');
       return linesOf(el).map(({ top, ...line }) => ({ ...line, y: top + ascent, font: face, spacing: letterSpacing === 'normal' ? '0px' : letterSpacing, lang: el.lang, quote: el === q }));
@@ -85,8 +85,8 @@ function layQuote({ text, title, host, font, style = 'neutral', format = 'square
 
 /** Letters that read well on a color: soft black or white when it's enough, pure black on a mid tone. */
 function inkOn(back) {
-  const { light: [white, soft] } = QUOTE.tones, lum = (hex) => lightOf([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
-  const on = (ink) => ratioOf(lum(ink), lum(back)), best = (dark) => (on(dark) > on(white) ? dark : white);
+  const { light: [white, soft] } = QUOTE.tones;
+  const on = (ink) => ratioOf(luminance(ink), luminance(back)), best = (dark) => (on(dark) > on(white) ? dark : white);
   return on(best(soft)) >= 4.6 ? best(soft) : best('#000000');
 }
 
@@ -101,13 +101,17 @@ async function quoteWall() {
 }
 const inTime = (ms, task) => Promise.race([task, new Promise((_, late) => { setTimeout(late, ms, new Error('late')); })]);
 
+// The widths of letters a canvas takes: by name, never in %
+const WIDTHS = { 'ultra-condensed': 50, 'extra-condensed': 62.5, condensed: 75, 'semi-condensed': 87.5, normal: 100, 'semi-expanded': 112.5, expanded: 125, 'extra-expanded': 150, 'ultra-expanded': 200 };
+const widthName = (stretch = 100) => Object.keys(WIDTHS).reduce((best, name) => (Math.abs(WIDTHS[name] - stretch) < Math.abs(WIDTHS[best] - stretch) ? name : best), 'normal');
+
 /** The font of the passage in its page, ready to draw with, or null: the letters are Kona's then. */
 async function quoteFont(read) {
   const got = await read();
   if (!got?.family) return null;
   const loaded = await Promise.allSettled((got.files || []).map(({ data, ...descriptors }) => new FontFace('Kona quote', data, descriptors).load()));
   const faces = loaded.filter((l) => l.value).map((l) => l.value);
-  return { faces, family: faces.length ? '"Kona quote"' : `"${got.family.replace(/["\\]/g, '\\$&')}"`, weight: got.weight, italic: got.italic };
+  return { faces, family: faces.length ? '"Kona quote"' : `"${got.family.replace(/["\\]/g, '\\$&')}"`, weight: got.weight, italic: got.italic, stretch: widthName(got.stretch) };
 }
 
 /** The photo fills the card; the letters go on a sheet of blurred photo under a veil. 62% of it keeps them above 4.8:1 on any photo, even a white one under the dark veil.

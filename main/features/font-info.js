@@ -62,7 +62,7 @@ const STYLE = String.raw`function () {
   const bare = ${unquoted};
   const asked = (st.fontFamily.match(/"(?:[^"\\]|\\.)*"|[^,"]+/g) || []).map(bare).filter(Boolean);
   const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => bare(f.family).toLowerCase()));
-  return { weight: +st.fontWeight, italic: st.fontStyle !== 'normal', size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0], asked };
+  return { weight: +st.fontWeight, italic: st.fontStyle !== 'normal', stretch: parseFloat(st.fontStretch), size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0], asked };
 }`;
 
 // What the boxes around an element do to what it paints: { box, opacity, clipped, group }, or null when an effect changes

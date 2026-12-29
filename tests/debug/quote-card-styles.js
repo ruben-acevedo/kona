@@ -18,16 +18,16 @@ const check = (name, ok, got = '') => { if (!ok) failed++; console.log(`R ${ok ?
 app.whenReady().then(async () => {
   setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, 150000);
   try {
-    const asked = [], georgia = fs.readFileSync(path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'georgia.ttf'));
+    const asked = [], [georgia, wide] = ['georgia', 'bahnschrift'].map((name) => fs.readFileSync(path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', `${name}.ttf`)));
     const server = http.createServer((q, s) => {
       asked.push(q.url);
-      if (q.url.startsWith('/font')) { s.setHeader('content-type', 'font/ttf'); s.setHeader('access-control-allow-origin', q.headers.origin || '*'); s.setHeader('vary', 'Origin'); s.setHeader('cache-control', q.url.includes('gone') ? 'no-store' : 'max-age=600'); s.end(georgia); return; }
+      if (q.url.startsWith('/font')) { s.setHeader('content-type', 'font/ttf'); s.setHeader('access-control-allow-origin', q.headers.origin || '*'); s.setHeader('vary', 'Origin'); s.setHeader('cache-control', q.url.includes('gone') ? 'no-store' : 'max-age=600'); s.end(q.url.includes('wide') ? wide : georgia); return; }
       const { searchParams: p } = new URL(q.url, 'http://x'), other = `http://localhost:${server.address().port}`;
       s.setHeader('content-type', 'text/html'); s.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; font-src *"); // the page couldn't read its own font
       s.end(`<!doctype html><meta charset="utf-8"><title>Por que ainda recortamos frases dos jornais: uma história breve das margens e dos cadernos de citações</title><style>
-@font-face { font-family: "Marca Web"; src: url(${other}/font.ttf); } @font-face { font-family: Gone; src: url(${other}/font-gone.ttf); }
-body { margin: 0; padding: 90px 40px; background: ${p.get('back') || '#fff'}; color: ${p.get('ink') || '#111'}; font: 20px/1.5 sans-serif; } #web { font-family: "Marca Web", serif; } #gone { font-family: Gone; } #system { font: italic 700 20px "Courier New"; }</style>
-<p id="web">${TEXT}</p><p id="gone">${TEXT}</p><p id="system">${TEXT}</p><p id="bold"><b>A melhor</b> página é <i>aquela</i> que some: fica só a voz de quem escreveu.</p><p id="long" style="font-family:'Marca Web'">${LONG}</p>`);
+@font-face { font-family: "Marca Web"; src: url(${other}/font.ttf); } @font-face { font-family: Gone; src: url(${other}/font-gone.ttf); } @font-face { font-family: Wide; src: url(${other}/font-wide.ttf); font-weight: 300 700; font-stretch: 75% 100%; }
+body { margin: 0; padding: 90px 40px; background: ${p.get('back') || '#fff'}; color: ${p.get('ink') || '#111'}; font: 20px/1.5 sans-serif; } #web { font-family: "Marca Web", serif; } #gone { font-family: Gone; } #narrow { font-family: Wide; font-stretch: 75%; } #system { font: italic 700 20px "Courier New"; }</style>
+<p id="web">${TEXT}</p><p id="gone">${TEXT}</p><p id="narrow">${TEXT}</p><p id="system">${TEXT}</p><p id="bold"><b>A melhor</b> página é <i>aquela</i> que some: fica só a voz de quem escreveu.</p><p id="long" style="font-family:'Marca Web'">${LONG}</p>`);
     });
     await new Promise((r) => server.listen(0, r));
     const base = `http://127.0.0.1:${server.address().port}/`;
@@ -96,6 +96,8 @@ body { margin: 0; padding: 90px 40px; background: ${p.get('back') || '#fff'}; co
     await js("$('#quote-format [data-format=square]').focus(); 0"); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'char', keyCode: '\r' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); await sleep(250); check('Enter on a format', await js("quoteCanvas.height === 1080 && $('#quote-sheet').classList.contains('show')")); await d.close();
     asked.length = 0; await d.create("document.getElementById('gone')"); check('a font the cache doesn’t have isn’t asked for: the card opens without a word', await js("quote.faces.length === 0 && $('#toast').textContent === ''") && !asked.length, asked); await d.close();
     await d.create("document.getElementById('bold')"); const bold = await d.look(); check('a click on a word in bold: the font of most of the passage', /^normal 400/.test(bold.font), bold.font); await d.close();
+    await d.create("document.getElementById('narrow')"); await d.pick('style', 'neutral'); const narrow = await d.look(), widths = await js("(() => { const cx = document.createElement('canvas').getContext('2d'), { font, text } = quote.card.lines[0]; return [font, font.replace(' condensed ', ' ')].map((f) => { cx.font = f; return Math.round(cx.measureText(text).width); }); })()"); await d.save('narrow');
+    check('narrow letters stay narrow, inside the card', narrow.faces === 1 && / condensed /.test(narrow.font) && widths[0] < widths[1] * .92 && good(narrow, 'square'), [narrow, widths]); await d.pick('style', 'site'); await d.close();
     /* a private window */
     const p = driver(await openPrivate(w)); await sleep(1200); await p.go(base); await p.create("document.getElementById('web')"); const l = await p.look();
     check('a private window has the font of its page too', l.faces === 1, l.font); await p.pick('style', 'wall'); await p.pick('format', 'tall');

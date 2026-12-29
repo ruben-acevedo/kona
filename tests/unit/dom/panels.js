@@ -248,7 +248,7 @@ module.exports = [
     try {
       settings.quoteCard={style:'neutral',format:'square'}; await openQuote('Hi',page); const first=on();
       await press('style','site'); await press('format','tall'); const chosen=[on(),saved()]; closeQuote();
-      await openQuote('Hi',{...page,font:async()=>({family:'Brand',weight:700,italic:true,files})}); const again=[on(),drawn().includes('italic 700')&&drawn().includes('Kona quote'),[...document.fonts].some(f=>/Kona quote/.test(f.family))]; closeQuote(); again.push([...document.fonts].some(f=>/Kona quote/.test(f.family)));
+      await openQuote('Hi',{...page,font:async()=>({family:'Brand',weight:700,italic:true,stretch:80,files})}); const again=[on(),drawn().includes('italic 700 condensed')&&drawn().includes('Kona quote'),[...document.fonts].some(f=>/Kona quote/.test(f.family))]; closeQuote(); again.push([...document.fonts].some(f=>/Kona quote/.test(f.family)));
       const fonts=[]; for (const font of [async()=>({family:'A "b"',weight:400,files:[{data:new Uint8Array([1,2]),weight:'x'}]}),async()=>null,async()=>{throw new Error('gone');}]) { await openQuote('Hi',{...page,font}); fonts.push(drawn().includes('A \\"b\\"'),drawn().includes('Inter')); closeQuote(); }
       library.private='kona-private-'+'0'.repeat(12); await openQuote('Hi',page); const start=on(); await press('style','neutral'); await press('format','square'); const priv=[start,on(),settings.quoteCard.style,saved().style]; closeQuote();
       return [first,chosen,again,fonts,priv];

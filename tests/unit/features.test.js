@@ -385,7 +385,7 @@ test('Identify font answers the family that draws the most letters, its weight a
 
 test('A quote card gets the files of the page’s web font from the cache, only those with letters of the text', async () => {
   const page = fontPage({'CSS.getPlatformFontsForNode':{fonts:[{familyName:'Brand',glyphCount:5,isCustomFont:true}]},
-    'Runtime.callFunctionOn':{result:{value:{weight:600,italic:true,size:17,family:'My Brand',asked:['Missing','My Brand']}}}}), {wc} = page, asked = [];
+    'Runtime.callFunctionOn':{result:{value:{weight:600,italic:true,stretch:75,size:17,family:'My Brand',asked:['Missing','My Brand']}}}}), {wc} = page, asked = [];
   const font = (fontFamily,src,unicodeRange='U+0-10FFFF',platformFontFamily='Brand') => ({fontFamily,src,unicodeRange,platformFontFamily,fontWeight:'100 900',fontStyle:'normal',fontStretch:'normal'});
   const told = [font('"My Brand"','https://cdn.test/latin','U+0-FF'),font('"My Brand"','https://cdn.test/greek','U+37?'),font('"My Brand"','https://cdn.test/gone','U+41, U+E9'),
     font('"My Brand"','blob:https://a.com/1'),font('"My Brand"','data:font/woff2;base64,AQI='),font('Other','https://cdn.test/other')];
@@ -397,7 +397,7 @@ test('A quote card gets the files of the page’s web font from the cache, only 
     r.end=()=>setImmediate(()=>{ if (options.url.endsWith('gone')) return r.emit('error',new Error('net::ERR_CACHE_MISS')); const res = Object.assign(new EventEmitter(),{statusCode:200}); r.emit('response',res); res.emit('data',Buffer.from('file')); res.emit('end'); }); return r; }};
   const { pageFont, covers } = load('main/features/page-font.js',{electron:{net},'./font-info':load('main/features/font-info.js')});
   const got = await pageFont(wc,{origin:'https://a.com',parent:null},5,10,'Hé');
-  assert.deepEqual([got.family,got.weight,got.italic,got.files.map(f=>f.data.toString('latin1'))],['Brand',600,true,['file','\x01\x02']]);
+  assert.deepEqual([got.family,got.weight,got.italic,got.stretch,got.files.map(f=>f.data.toString('latin1'))],['Brand',600,true,75,['file','\x01\x02']]);
   assert.deepEqual(asked,['latin','gone'].map(f=>['https://cdn.test/'+f,'only-if-cached','the session',{Origin:'https://a.com'}])); // never the network
   assert.equal(wc.debugger.events.listenerCount('message'),0);
   assert.deepEqual(['U+0-FF','U+4??','U+41, U+e9','U+100-1FF'].map(r=>covers(r,'é')),[true,false,true,false]);
