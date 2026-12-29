@@ -83,7 +83,7 @@ Track a product from the price tag in the address bar. Kona checks the page now 
 - **Identify color:** right click any point of a page, photos and videos included, and copy its color as HEX, RGB, HSL or OKLCH. A loupe finds the exact pixel, and selected text tells you if its contrast is good.
 - **Image info:** right click an image to see its real size, the size the page shows it at, its file size and its true format. Save it as PNG or JPG for the programs that don’t open WebP or AVIF.
 - **Style guide:** right click an empty area to see the colors and fonts the whole page uses, the most used first, next to the page itself. Copy any of them with a click, or all of them as CSS variables.
-- **Screenshots:** press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, then click any part of a page to copy it whole, even when it’s taller than the screen, or drag to copy an area.
+- **Screenshots:** press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, then click any part of a page to copy it whole, even when it’s taller than the screen, or drag to copy an area. Two buttons copy what is on the screen or the full page.
 - **Google Lens:** right click a photo to find out what’s in it, from a dog’s breed to a place or a painting.
 
 ## Stream in 4K

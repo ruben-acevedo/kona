@@ -1,4 +1,4 @@
-// "Take screenshot" (renderer/screenshot.js): finds the element under the mouse and copies it, or an area of the page, as an image.
+// "Take screenshot" (renderer/screenshot.js): finds the element under the mouse and copies it, an area, what is on the screen or the whole page, as an image.
 // The dark layer is drawn by Kona's window, not by the page, so it is never in the picture. Nothing is written to the disk.
 const { BrowserWindow, clipboard, ClipboardItem, nativeImage, screen } = require('electron');
 const { query, withPage, within, WAIT } = require('./font-info');
@@ -26,12 +26,16 @@ const PICK = String.raw`(x, y) => {
   try { return at(document).map(whole).find((e) => holds(e) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !empty(e)) || document.documentElement; } finally { for (const a of woken) a.cancel(); }
 }`;
 
+const ROOT = '() => document.documentElement';
+
 // Where it is, in the frame's pixels, without what the boxes around it cut: for the page itself, all of it. In an iframe, only what it shows.
 const BOX = String.raw`function () {
   const root = document.documentElement, all = document.scrollingElement || root, top = window === window.top, st = (e) => getComputedStyle(e);
   const cut = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])], of = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const view = [visualViewport.width * visualViewport.scale, visualViewport.height * visualViewport.scale]; // exact: the sizes below are rounded
-  const [wide, high] = [all.scrollWidth > all.clientWidth ? all.scrollWidth : view[0], all.scrollHeight > all.clientHeight ? all.scrollHeight : view[1]];
+  const flow = st(root).overflowX === 'visible' && document.body ? st(document.body).overflowX : st(root).overflowX; // the page's own, wherever it is set
+  // what a page keeps past its right edge and doesn't let anybody scroll to (a closed menu, often) isn't part of it
+  const [wide, high] = [/hidden|clip/.test(flow) ? view[0] + scrollX : all.scrollWidth > all.clientWidth ? all.scrollWidth : view[0], all.scrollHeight > all.clientHeight ? all.scrollHeight : view[1]];
   let box = top ? [-scrollX, -scrollY, wide - scrollX, high - scrollY] : [0, 0, innerWidth, innerHeight];
   if (this !== root) {
     box = cut(box, of(this));
@@ -156,8 +160,8 @@ function layerOf(wc) {
   return layer;
 }
 
-/** The element at a point of the view: its box in the page's pixels, and how the page is scrolled. */
-async function elementAt(wc, x, y, scale) {
+/** The element at a point of the view (with ROOT as `pick`, the page itself, whatever the point): its box in the page's pixels, and how the page is scrolled. */
+async function elementAt(wc, x, y, scale, pick = PICK) {
   const { command, join, kept } = await layerOf(wc).page, zoom = wc.getZoomFactor() || 1;
   let found = null;
   const answer = async (send, objectId, { outward, clips }) => {
@@ -168,7 +172,7 @@ async function elementAt(wc, x, y, scale) {
     found = { ...(found || value), box, zoom };
     return box;
   };
-  try { await query(command, join, null, x / zoom, y / zoom, answer, PICK); } catch (e) { kept.clear(); if (!found) throw e; } // an iframe that left or can't be read: itself
+  try { await query(command, join, null, x / zoom, y / zoom, answer, pick); } catch (e) { kept.clear(); if (!found) throw e; } // an iframe that left or can't be read: itself
   return found;
 }
 
@@ -208,15 +212,16 @@ async function drawn(layer, px, view, scale, zoom) {
   return { width: px.width, height: px.height, data };
 }
 
-/** Copies the element at a point (x, y) or an area ({ x, y, width, height } in screen pixels of the view). { cut: it was too long }, or null when it failed or the layer closed meanwhile. */
-async function capture(wc, { x, y, area, scale }) {
+/** Copies the element at a point (x, y), an area ({ x, y, width, height } in screen pixels of the view) or the page ('visible': what is on the screen; 'full': all that has loaded). { cut: it was too long }, or null when it failed or the layer closed meanwhile. */
+async function capture(wc, { x = 0, y = 0, area, page, scale }) {
   const layer = layerOf(wc);
   try {
     let picture, cut = false;
     const view = async (px) => crop(await soon(wc.capturePage()), px);
+    if (page === 'visible') area = { x: 0, y: 0, width: Infinity, height: Infinity };
     if (area) picture = await view(area);
     else {
-      const { box, scroll, view: size, zoom } = await soon(elementAt(wc, x, y, scale)), k = zoom * scale;
+      const { box, scroll, view: size, zoom } = await soon(elementAt(wc, x, y, scale, page ? ROOT : PICK)), k = zoom * scale;
       if (box[0] >= 0 && box[1] >= 0 && box[2] <= size[0] && box[3] <= size[1]) picture = await view(pixelsOf(box, k));
       else {
         const whole = pixelsOf(box.map((v, i) => v + scroll[i % 2]), k), px = limited(whole);

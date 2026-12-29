@@ -1275,13 +1275,16 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 #loupe > * { position: absolute; left: 0; top: 0; }
 .lp-lens { border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(0, 0, 0, .35), var(--shadow-lg); image-rendering: pixelated; pointer-events: none; }
 .lp-hex, .sh-size { padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: 0 0 0 0.5px var(--stroke), var(--shadow-lg); pointer-events: none; }
-/* "Take screenshot" (screenshot.js): the dark layer, the box left clear in it and its size */
+/* "Take screenshot" (screenshot.js): the dark layer, the box left clear in it, its size and the buttons for the page */
 #shot { position: fixed; z-index: 200; overflow: hidden; cursor: crosshair; outline: none; user-select: none; touch-action: none; background: rgba(0, 0, 0, .45); }
 #shot[hidden], #shot > [hidden] { display: none; }
 #shot.aimed { background: none; }
 #shot.busy { cursor: progress; }
 .sh-box { position: absolute; box-shadow: 0 0 0 2px var(--accent), 0 0 0 3px #fff, 0 0 0 200vmax rgba(0, 0, 0, .45); pointer-events: none; }
 .sh-size { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.sh-bar { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 999px; white-space: nowrap; cursor: default; color: var(--text); background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: 0 0 0 0.5px var(--stroke), var(--shadow-lg); } /* above where a notice shows: the last capture's may still be there */
+.sh-size:not([hidden]) + .sh-bar { opacity: 0; } /* out of the way of a drag; not hidden, as it may have the keyboard */
+#shot.busy .sh-bar { pointer-events: none; }
 #ctx-dict :focus-visible { outline-offset: -2px; } /* the view cuts what goes past its edge */
 .cf-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
 
@@ -1807,7 +1810,7 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
   #ctx-dict .cc-side:focus-visible { outline: 3px dashed Highlight; outline-offset: -3px; }
   .sg-drawn { forced-color-adjust: none; background: ButtonText; }
   .sg-font button, .sg-font button:hover { background: ButtonFace; } /* a mask gets no backing of its own, as a text does, and the page shows through the sidebar */
-  .lp-hex, .sh-size { border: 1px solid CanvasText; }
+  .lp-hex, .sh-size, .sh-bar { border: 1px solid CanvasText; }
   .lp-lens { outline: 3px solid CanvasText; }
   .scrim { background: transparent; }
 }
