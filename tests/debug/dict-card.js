@@ -119,11 +119,15 @@ const CONTRAST = (other) => `<!doctype html><meta charset="utf-8"><title>Contras
 <div id="card-scrim"><p id="under-card-scrim">Words inside a bordered card under a scrim</p><i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></div>
 <div id="card-bg"><p id="over-card-bg">Words inside a card with a behind-text ::before background</p></div>
 <div id="slot-host" style="background:#ffffff">Slotted words inside a web component</div>
+<div id="slot-scrim" style="position:relative">Slotted words under a bordered card scrim</div>
+<div id="shadow-direct" style="position:relative"></div>
 <p id="multi-partial" style="position:relative;width:240px">First line is covered on the right and second line is completely clear<i style="position:absolute;top:0;right:0;width:60px;height:22px;background:#123456"></i></p>
 <iframe name="cross" src="${other}incontrast" style="position:absolute;top:60px;left:700px;width:420px;height:200px;border:0"></iframe>
 <iframe name="turned" src="${other}incontrast" style="position:absolute;top:300px;left:700px;width:420px;height:200px;border:0;transform:rotate(180deg)"></iframe>
 <script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<span id="deep" style="background:#000;color:#0a7d3c">Words in a component</span>';
-document.querySelector('#slot-host').attachShadow({ mode: 'open' }).innerHTML = '<div style="background:#ffffff"><slot></slot></div>';</script>`;
+document.querySelector('#slot-host').attachShadow({ mode: 'open' }).innerHTML = '<div style="background:#ffffff"><slot></slot></div>';
+document.querySelector('#slot-scrim').attachShadow({ mode: 'open' }).innerHTML = '<style>.c{position:relative}.c::after{content:"";position:absolute;inset:0;border:1px solid #ccc;pointer-events:none}</style><div class="c"><div style="background:#ffffff"><slot></slot></div><i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></div>';
+document.querySelector('#shadow-direct').attachShadow({ mode: 'open' }).innerHTML = 'Direct shadow root text<i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i>';</script>`;
 const INCONTRAST = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:20px/60px Arial;color:#ffcc00}</style><span id="in">Words in a frame of another site</span>';
 const INNER = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:900 60px/80px Arial;color:#ffcc00}</style><span id="in">████</span>';
 /** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
@@ -704,6 +708,10 @@ app.whenReady().then(async () => {
       is('transparent parent ::after does not hide a scrim underneath it', await pairOf('#under-card-scrim'), ['Couldn’t measure the contrast of this text', '']);
       is('parent ::before with negative z-index behind the text does not block contrast', await pairOf('#over-card-bg'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
       is('slotted text inside a web component measures contrast', await pairOf('#slot-host'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
+      is('slotted text under a bordered card scrim is noticed', await pairOf('#slot-scrim'), ['Couldn’t measure the contrast of this text', '']);
+      const shadowDirect = await guest.executeJavaScript(`(() => { const el = document.querySelector('#shadow-direct'); el.scrollIntoView({ block: 'center' }); const t = el.shadowRoot.firstChild; getSelection().setBaseAndExtent(t, 0, t, t.length); const r = document.createRange(); r.selectNodeContents(t); const b = r.getClientRects()[0]; return { x: Math.round(b.x + 20), y: Math.round(b.y + b.height / 2) }; })()`);
+      await sleep(100); mouse(guest, shadowDirect.x, shadowDirect.y, 'right'); await sleep(450); await pickColor();
+      is('direct shadow root text under a scrim is noticed', await pairNow(), ['Couldn’t measure the contrast of this text', '']); await esc();
       const line2 = await guest.executeJavaScript(`(() => { const el = document.querySelector('#multi-partial'); el.scrollIntoView({ block: 'center' }); getSelection().selectAllChildren(el); const r = document.createRange(); r.selectNodeContents(el.firstChild); const b = r.getClientRects()[1]; return { x: Math.round(b.x + 40), y: Math.round(b.y + b.height / 2) }; })()`);
       await sleep(100); mouse(guest, line2.x, line2.y, 'right'); await sleep(450); await pickColor();
       is('multi-line with a layer over line 1 measures only the clear line', await pairNow(), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']); await esc();

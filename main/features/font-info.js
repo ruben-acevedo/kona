@@ -125,9 +125,12 @@ const INK = String.raw`function (x, y) {
   const pseudos = ['::before', '::after'];
   const pseudoSheets = { '::before': sheet('* { pointer-events: none !important; } *::before { pointer-events: auto !important; }'), '::after': sheet('* { pointer-events: none !important; } *::after { pointer-events: auto !important; }') };
   const allSheets = new Set([hit, ...Object.values(pseudoSheets)]);
-  const ancestors = new Set();
-  for (let p = el; p; p = p.assignedSlot || p.parentElement || p.getRootNode().host) ancestors.add(p);
-  const root = el.getRootNode(), totalW = seen.reduce((n, [l, , r]) => n + (r - l), 0), stepX = Math.max(12, totalW / 80);
+  const chain = [];
+  for (let p = el; p; p = p.assignedSlot || p.parentElement || p.getRootNode().host) chain.push(p);
+  const ancestors = new Set(chain);
+  let slot = this.assignedSlot;
+  while (slot?.assignedSlot) slot = slot.assignedSlot;
+  const root = (slot || this).getRootNode(), totalW = seen.reduce((n, [l, , r]) => n + (r - l), 0), stepX = Math.max(12, totalW / 80);
   const swap = (off, on) => { for (const r of sheetRoots) { r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => x !== off); if (on) r.adoptedStyleSheets.push(on); } };
   const visCache = new Map(), selfCache = new Map(), pseudoCache = { '::before': new Map(), '::after': new Map() };
   const isVisible = (e) => { if (!visCache.has(e)) visCache.set(e, visible(e)); return visCache.get(e); };
@@ -151,15 +154,14 @@ const INK = String.raw`function (x, y) {
       for (let px = x0 + stepX; px < x1; px += stepX) xs.push(px);
       if (x1 > x0) xs.push(x1);
       line: for (const py of ys) for (const px of xs) {
-        const stack = root.elementsFromPoint(px, py), hasEl = stack.includes(el);
+        const stack = root.elementsFromPoint(px, py), stopAt = chain.find((a) => stack.includes(a));
         for (const e of stack) {
-          if (e === el) {
-            for (const p of pseudos) if (hasPseudo(e, p, true)) pending[p].push([i, e, px, py]);
+          if (e === stopAt) {
+            if (isVisible(e)) for (const p of pseudos) if (hasPseudo(e, p, true)) pending[p].push([i, e, px, py]);
             break;
           }
           if (ancestors.has(e)) {
             if (isVisible(e)) for (const p of pseudos) if (hasPseudo(e, p, true)) pending[p].push([i, e, px, py]);
-            if (!hasEl) break;
             continue;
           }
           if (!isVisible(e)) continue;
