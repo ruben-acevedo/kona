@@ -33,10 +33,13 @@ const BOX = String.raw`function () {
   const root = document.documentElement, all = document.scrollingElement || root, top = window === window.top, st = (e) => getComputedStyle(e);
   const cut = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])], of = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const view = [visualViewport.width * visualViewport.scale, visualViewport.height * visualViewport.scale]; // exact: the sizes below are rounded
+  const { direction, writingMode } = st(document.body || root), left = writingMode === 'horizontal-tb' ? direction === 'rtl' : /-rl$/.test(writingMode);
+  const back = left ? Math.max(0, all.scrollWidth - all.clientWidth) : 0; // how far a page that goes to the left does so: its pixels are counted from there
   const flow = st(root).overflowX === 'visible' && document.body ? st(document.body).overflowX : st(root).overflowX; // the page's own, wherever it is set
-  // what a page keeps past its right edge and doesn't let anybody scroll to (a closed menu, often) isn't part of it
-  const [wide, high] = [/hidden|clip/.test(flow) ? view[0] + scrollX : all.scrollWidth > all.clientWidth ? all.scrollWidth : view[0], all.scrollHeight > all.clientHeight ? all.scrollHeight : view[1]];
-  let box = top ? [-scrollX, -scrollY, wide - scrollX, high - scrollY] : [0, 0, innerWidth, innerHeight];
+  // what a page keeps past its side edge and doesn't let anybody scroll to (a closed menu, often) isn't part of it
+  const held = /hidden|clip/.test(flow), wide = all.scrollWidth > all.clientWidth ? all.scrollWidth : view[0], high = all.scrollHeight > all.clientHeight ? all.scrollHeight : view[1];
+  const [start, end] = !held ? [-back, wide - back] : back ? [scrollX, view[0]] : [0, view[0] + scrollX];
+  let box = top ? [start - scrollX, -scrollY, end - scrollX, high - scrollY] : [0, 0, innerWidth, innerHeight];
   if (this !== root) {
     box = cut(box, of(this));
     let place = st(this).position;
@@ -48,7 +51,7 @@ const BOX = String.raw`function () {
       if (c.display !== 'inline' && c.overflow !== 'visible' && !(e === document.body && st(root).overflow === 'visible')) box = cut(box, of(e));
     }
   }
-  return { box, scroll: [scrollX, scrollY], view };
+  return { box, scroll: [scrollX, scrollY], from: [scrollX + back, scrollY], view };
 }`;
 
 // To draw a part out of view, Chromium draws the whole page, and that holds a long article for 9 seconds at each piece. So what is far
@@ -160,7 +163,7 @@ function layerOf(wc) {
   return layer;
 }
 
-/** The element at a point of the view (with ROOT as `pick`, the page itself, whatever the point): its box in the page's pixels, and how the page is scrolled. */
+/** The element at a point of the view (with ROOT as `pick`, the page itself, whatever the point): its box in the view, how the page is scrolled and where in the page's pixels the view starts. */
 async function elementAt(wc, x, y, scale, pick = PICK) {
   const { command, join, kept } = await layerOf(wc).page, zoom = wc.getZoomFactor() || 1;
   let found = null;
@@ -221,10 +224,10 @@ async function capture(wc, { x = 0, y = 0, area, page, scale }) {
     if (page === 'visible') area = { x: 0, y: 0, width: Infinity, height: Infinity };
     if (area) picture = await view(area);
     else {
-      const { box, scroll, view: size, zoom } = await soon(elementAt(wc, x, y, scale, page ? ROOT : PICK)), k = zoom * scale;
+      const { box, from, view: size, zoom } = await soon(elementAt(wc, x, y, scale, page ? ROOT : PICK)), k = zoom * scale;
       if (box[0] >= 0 && box[1] >= 0 && box[2] <= size[0] && box[3] <= size[1]) picture = await view(pixelsOf(box, k));
       else {
-        const whole = pixelsOf(box.map((v, i) => v + scroll[i % 2]), k), px = limited(whole);
+        const whole = pixelsOf(box.map((v, i) => v + from[i % 2]), k), px = limited(whole);
         cut = px.width < whole.width || px.height < whole.height;
         picture = await (layer.work = drawn(layer, px, size.map((v) => Math.round(v * k)), scale, zoom));
       }

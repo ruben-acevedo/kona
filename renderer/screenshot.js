@@ -134,7 +134,6 @@ shotEl.addEventListener('focusout', (e) => { if (!shot.busy && !shotEl.contains(
 addEventListener('resize', () => closeShot(true));
 for (const [button, page] of [[shotVisible, 'visible'], [shotFull, 'full']]) button.addEventListener('click', (e) => {
   if (shot.busy) return;
-  sfx.play('tick');
   drawShot(null);
   copyShot({ page });
   if (e.detail) guardSecondClick(e); // 0: the keyboard
@@ -148,7 +147,6 @@ shotEl.addEventListener('keydown', (e) => {
   else if (!shot.busy) {
     const buttons = [shotVisible, shotFull], i = buttons.indexOf(document.activeElement);
     buttons.at(e.shiftKey ? Math.max(i, 0) - 1 : (i + 1) % 2).focus();
-    sfx.play('tick');
   }
   e.preventDefault();
   e.stopPropagation();

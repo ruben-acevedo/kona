@@ -51,6 +51,8 @@ const TALL = `<!doctype html><meta charset="utf-8"><title>Tall</title><style>bod
 })();</script>`;
 // a menu kept past the right edge, that nobody can scroll to; taller than the screen but not too tall
 const ASIDE = '<!doctype html><title>Aside</title><style>body{margin:0;height:3000px;overflow-x:hidden;background:linear-gradient(#c00 0 1500px,#00c 1500px) no-repeat}#menu{position:absolute;left:100%;top:0;width:400px;height:300px;background:#0f0}</style><div id="menu"></div>';
+// right to left: the menu is kept past the left edge, where the page's pixels then start. Black on its left edge, orange on its right one
+const RTL = (more) => `<!doctype html><html dir="rtl"><title>Right to left</title><style>body{margin:0;height:3000px;background:#c00;${more}}i{position:absolute;top:0;width:50px;height:3000px;background:#000}#menu{right:100%;width:400px;background:#0f0}#tall{margin:0 auto;box-sizing:border-box;width:300px;height:2600px;border:6px solid #000;background:#06c}</style><i id="menu"></i><i style="left:0"></i><i style="right:0;background:#f80"></i><div id="tall"></div>`;
 const APP = '<!doctype html><title>Installed</title><link rel="manifest" href="/manifest.json"><style>body{margin:0;background:#246}</style>';
 
 let failed = 0;
@@ -63,7 +65,7 @@ app.whenReady().then(async () => {
     let other = '';
     const reply = (q, s) => {
       if (q.url === '/manifest.json') { s.setHeader('content-type', 'application/json'); s.end('{"name":"Shot test","start_url":"/app"}'); return; }
-      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/bars': BARS, '/tall': TALL, '/aside': ASIDE, '/app': APP }[q.url] || BLOCKS(other));
+      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/bars': BARS, '/tall': TALL, '/aside': ASIDE, '/rtl': RTL('overflow-x:hidden'), '/rtlwide': RTL(''), '/app': APP }[q.url] || BLOCKS(other));
     };
     const [one, two] = [http.createServer(reply), http.createServer(reply)];
     for (const s of [one, two]) await new Promise((r) => s.listen(0, '127.0.0.1', r));
@@ -164,9 +166,9 @@ app.whenReady().then(async () => {
       await js('focusAddress(); 0'); await sleep(200); check('the address taking the keyboard from a button closes the layer', !(await d.open())); d.keys(wc, 'Escape'); await sleep(200); await d.start();
       const v = await d.view(), [bx, by] = await js('(() => { const r = shotFull.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'), at = [bx - v.x, by - v.y];
       await d.hover(...at); await sleep(400); check('the mouse on a button marks no element', await js('shotBox.hidden'));
-      await d.page('window.__n = 0; addEventListener("mousedown", () => window.__n++); 0'); await d.mouse('mouseDown', ...at); await d.mouse('mouseUp', ...at); const m = await d.done();
+      await d.page('window.__n = 0; addEventListener("mousedown", () => window.__n++); 0'); await js('window.__sfxLog = []; 0'); await d.mouse('mouseDown', ...at); await d.mouse('mouseUp', ...at); const m = await d.done();
       check('a click on it copies the page, and doesn’t reach it', m && m.height === 16384 && await d.page('__n') === 0, m && [m.width, m.height]);
-      check('sounds: press, then copied', /tick,select$/.test(await js('__sounds.join()')), await js('__sounds.slice(-3).join()'));
+      check('sounds: one for the press, one for the copy', await js('__sfxLog.join()') === 'select,select', await js('__sfxLog.join()'));
       await d.empty(); await d.start(); await d.hover(300, 300); await d.mouse('mouseDown', 300, 300); await d.mouse('mouseMove', at[0], at[1] + 5); await sleep(60); const clear = await js('getComputedStyle(shotBar).opacity'); await d.mouse('mouseUp', at[0], at[1] + 5);
       const dragged = await d.done(); check('a drag that ends over the buttons is still an area, and they are out of its way', clear === '0' && dragged && Math.abs(dragged.height - (at[1] + 5 - 300) * k) <= 2, dragged && [clear, dragged.width, dragged.height]);
       await d.go(`${base}aside`); const inner = await d.page('[document.documentElement.clientWidth, 3000]');
@@ -175,6 +177,12 @@ app.whenReady().then(async () => {
       await d.start(); d.keys(wc, 'Tab'); await sleep(60); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' }); wc.sendInputEvent({ type: 'char', keyCode: 'Return' }); await sleep(900); const held = await d.open(); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' }); await d.done(); check('Enter held down doesn’t go on in the page: the layer closes when it is let go', held && !(await d.open()), [held, await d.open()]);
       await d.page('window.__n = 0; addEventListener("mousedown", () => window.__n++); 0'); await d.start(); const [vx, vy] = await js('(() => { const r = shotVisible.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'); await d.hover(vx - v.x, vy - v.y);
       for (let i = 0; i < 2; i++) { await d.mouse('mouseDown', vx - v.x, vy - v.y); await d.mouse('mouseUp', vx - v.x, vy - v.y); await sleep(i ? 0 : 250); } await d.done(); check('the second click of a double click on a button doesn’t reach the page', await d.page('__n') === 0, await d.page('__n')); await sleep(500);
+      for (const [path, name, extra] of [['rtl', 'its menu kept outside', 0], ['rtlwide', 'its menu, that can be scrolled to', 400]]) {
+        await d.go(`${base}${path}`); const wide = await d.page('document.documentElement.clientWidth') + extra, was = await place(), rtl = await press(2), y = 1500, e = Math.round(extra * k);
+        check(`“Full page” of a right-to-left page, with ${name}`, rtl && Math.abs(rtl.width - Math.round(wide * k)) <= 1 && near(rtl.px(e + 20, y), [0, 0, 0]) && near(rtl.px(-20, y), [255, 136, 0]) && near(rtl.px(e + 80, y), [204, 0, 0]) && (!e || near(rtl.px(20, y), [0, 255, 0])) && await place() === was, rtl && [rtl.width, wide, rtl.px(20, y), rtl.px(e + 20, y), rtl.px(-20, y)]);
+        await d.empty(); await d.start(); const tall = await d.click(...await d.at('#tall', true));
+        check(`   and a tall element of it (${path})`, tall && tall.width === Math.round(300 * k) && Math.abs(tall.height - 2600 * k) <= 1 && corners(tall) && near(tall.px(tall.width >> 1, y), [0, 102, 204]), tall && [tall.width, tall.height, tall.px(0, 0), tall.px(tall.width >> 1, y)]);
+      }
       await d.go(`${base}bare`); const short = await press(2), s = (await d.g.capturePage()).getSize(); check('“Full page” of one that fits: all of the view, and no notice of a cut', short && short.width === s.width && short.height === s.height && /copied/i.test(await d.toast()), short && [short.width, short.height, s, await d.toast()]);
     }
     if (process.env.KONA_QUICK) return;
