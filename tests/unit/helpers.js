@@ -15,8 +15,8 @@ function load(file, doubles = {}, globals = {}) {
     if (Object.hasOwn(doubles, id)) return doubles[id];
     // tldts-experimental is pure too: the public suffix list, no I/O
     if (['path', 'url', 'crypto', 'tldts-experimental'].includes(id)) return require(id);
-    // shared pure data (renderer/settings-schema.js) loads as is
-    if (id.endsWith('renderer/settings-schema.js')) return require(path.join(path.dirname(filename), id));
+    // shared pure data (renderer/settings-schema.js, a list in JSON) loads as is
+    if (id.endsWith('.json') || id.endsWith('renderer/settings-schema.js')) return require(path.join(path.dirname(filename), id));
     // the shared data store runs for real, on the same doubles (fs, electron) as the module under test
     if (id.endsWith('data/store') || id === './store') return load(path.relative(root, path.join(path.dirname(filename), id + '.js')), doubles, globals);
     throw new Error('Missing test double for ' + id);

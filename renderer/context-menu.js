@@ -122,14 +122,19 @@ function placeCard(stay) {
   return true;
 }
 /* The font page: the font drawn at the click, read only when "Identify font" is chosen (main/features/font-info.js).
-   The weight names are the fonts' own, in English in every language. */
+   The weight names are the fonts' own, in English in every language. The name is copied with a click, and all of it as
+   CSS. "Google Fonts" is there only for a font in the list Kona comes with: nothing is asked of Google before the click. */
 const WEIGHTS = { 100: 'Thin', 200: 'Extra Light', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Extra Bold', 900: 'Black' };
 const whyUrl = (section) => `${REPO_URL}/blob/main/docs/FONTS.md#${section}`;
 const failHtml = (text, section) => `<div class="cf-none"><span class="cf-fail">${escapeHtml(text)}</span><button class="cd-more" data-url="${whyUrl(section)}">${escapeHtml(tl('See why'))}</button></div>`;
 function fontHtml(f) {
   if (!f) return failHtml(tl('Couldn’t identify this font'), 'why-it-can-fail');
-  const cols = [[tl('Font'), f.name], [tl('Weight'), `${WEIGHTS[f.weight] || ''} ${f.weight}`.trim()], [tl('Size'), `${+f.size.toFixed(1)} px`]];
-  return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
+  const size = +f.size.toFixed(1), copyName = escapeHtml(tl('Copy {value}', { value: f.name }));
+  const css = `font-family: "${f.name.replace(/["\\]/g, '\\$&')}";\nfont-weight: ${f.weight};\nfont-size: ${size}px;`;
+  const cols = [[tl('Font'), `<button class="cf-name" data-copy="${escapeHtml(f.name)}" aria-label="${copyName}">${escapeHtml(f.name)}</button>`],
+    [tl('Weight'), escapeHtml(`${WEIGHTS[f.weight] || ''} ${f.weight}`.trim())], [tl('Size'), `${size} px`]];
+  return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <div class="cd-foot"><button class="cd-more" data-copy="${escapeHtml(css)}">${escapeHtml(tl('Copy as CSS'))}</button>${f.google ? `<button class="cd-more" data-url="https://fonts.google.com/specimen/${encodeURIComponent(f.google).replace(/%20/g, '+')}">Google Fonts</button>` : ''}</div>`;
 }
 /* The color page (main/features/color-info.js): what the clicked point shows on the screen, or the color of the selected
    text and its background, with their contrast. Each format is copied with a click. */
@@ -243,7 +248,7 @@ function hideDict() {
 dictEl.addEventListener('mouseover', (e) => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget)) sfx.play('tick'); });
 dictEl.addEventListener('click', (e) => {
   for (const p in tabEls) if (e.target === tabEls[p]) { chooseTab(p); return; }
-  const c = e.target.closest('.cc-copy');
+  const c = e.target.closest('[data-copy]');
   if (c) { sfx.play('select'); copyText(c.dataset.copy); return; }
   const s = e.target.closest('.cc-side');
   if (s) { chooseSide(s.dataset.side); return; }

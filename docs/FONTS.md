@@ -6,6 +6,10 @@ Select some text on a page, right click it and choose **Identify font**. A card 
 - **Weight:** the weight the site asked for. "Semibold 600" is a name and a number; a weight without a name of its own, like 650, shows only the number.
 - **Size:** the size the site gave the text, in pixels. Your zoom doesn't change it.
 
+Click the name to copy it, or **Copy as CSS** for all three as `font-family`, `font-weight` and `font-size`. The card stays open. The name is the one drawn on your screen ("Lato Black"); to load that font from Google Fonts, use the family's name from its page ("Lato").
+
+**Google Fonts** shows up when the font is there, and opens its page in a background tab. Kona knows it from a list that comes with the app, so nothing is asked of Google before you click. A font added there after your version of Kona came out has no button yet. A weight with a font of its own ("Lato Black") opens its family's page (Lato).
+
 ## How it works
 
 Kona asks Chromium, the engine that draws the page, which font it used for the text you clicked. It doesn't compare shapes or guess, so there is no "similar font" in the answer.

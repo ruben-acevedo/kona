@@ -56,10 +56,10 @@ const PICK = String.raw`(x, y, url) => {
 // What the site asked for; the name of a web font it loaded comes first, for a font file without a name
 const STYLE = String.raw`function () {
   const st = getComputedStyle(this.assignedSlot || this.parentElement || this.parentNode.host);
-  const bare = (f) => f.trim().replace(/^(["'])(.*)\1$/, '$2');
+  const bare = (f) => f.trim().replace(/^(["'])(.*)\1$/, '$2').replace(/\\(["\\])/g, '$1');
   const asked = (st.fontFamily.match(/"(?:[^"\\]|\\.)*"|[^,"]+/g) || []).map(bare).filter(Boolean);
   const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => bare(f.family).toLowerCase()));
-  return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0] };
+  return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0], asked };
 }`;
 
 // What the boxes around an element do to what it paints: { box, opacity, clipped, group }, or null when an effect changes
@@ -235,6 +235,18 @@ async function query(command, join, clicked, x, y, answer) {
   }
 }
 
+const STYLE_WORD = / (?:(?:Extra|Ultra|Semi|Demi)? ?(?:Light|Bold)|Thin|Hairline|Regular|Medium|Black|Heavy|\d+pt)$/i;
+/** The family of a font in Google Fonts, as it is spelled there (google-fonts.json, updated by scripts/google-fonts.js
+    before each release), or null. The files Google serves have the weight in their name ("Lato Black"): it goes, word by
+    word, until a family is found, so that "Archivo Black", which is one, stays whole; unless the site asked for
+    Archivo, whose weight 900 has that same name. */
+function onGoogle(name, asked = []) {
+  const find = (names, n) => names.find((f) => f.toLowerCase() === n.toLowerCase());
+  const whole = find(require('./google-fonts.json'), name), shorter = name.replace(STYLE_WORD, '');
+  if (shorter === name || (whole && (find(asked, name) || !find(asked, shorter)))) return whole || null;
+  return onGoogle(shorter, asked) || whole || null;
+}
+
 /** The font that draws a text node. */
 async function fontOf(send, objectId) {
   await send('DOM.enable');
@@ -250,7 +262,7 @@ async function fontOf(send, objectId) {
   const [drawn] = [...letters].sort((a, b) => b[1] - a[1])[0];
   const own = clean(drawn);
   const name = own && own !== NAMELESS ? own : clean(style.family);
-  return name ? { name, weight: style.weight, size: style.size } : null;
+  return name ? { name, weight: style.weight, size: style.size, google: onGoogle(name, style.asked) } : null;
 }
 
 /** The color and the place of a text node, in the page's pixels (INK). */
@@ -294,7 +306,7 @@ function oneAtATime() {
   return (wc, task) => { const next = Promise.resolve(last.get(wc)).then(task).catch(() => null); last.set(wc, next); return next; };
 }
 const inTurn = oneAtATime(); // or the first reading to end would disconnect both
-/** { name, weight, size } of the selected text at a point of the page (CSS pixels), in the frame clicked there, or null. */
+/** { name, weight, size, google } of the selected text at a point of the page (CSS pixels), in the frame clicked there, or null. */
 const fontAt = (wc, clicked, x, y) => inTurn(wc, () => read(wc, clicked, x, y, fontOf));
 /** { color, opacity, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
 const inkAt = (wc, clicked, x, y) => inTurn(wc, () => read(wc, clicked, x, y, inkOf));

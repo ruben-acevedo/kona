@@ -34,6 +34,16 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo;
     return [field,none,below,asked,named,stays,kept[0],plain,failed,why,closed,dropped];
   },[false,false,1,false,['<b>Inter</b>','Semibold 600','18 px'],true,'<b>Inter</b>',['Inter','650','13.3 px'],['Couldn’t identify this font'],['See why',SEE_WHY,1,true,false],null,null]],
+  ['The font page copies the name and the CSS without closing, and opens Google Fonts only for a font it has', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const read=async(font)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url}});defaults.ctxDo=font;runItem(ctx.items.findIndex(x=>x.label==='Identify font'));await tick();return [...pageEls.font.querySelectorAll('button')];};
+    const copy=(b)=>{b.click();return fixture.calls.findLast(c=>c[0]==='clipboardWrite')[1];};
+    const [name,css,...none]=await read({name:'A "B" \\ <i>C</i>',weight:650,size:13.333,google:null}), copied=[copy(name),copy(css)], stays=[ctx.open,$('#toast').textContent,none.length];
+    const here=active(), count=tabs.length, google=(await read({name:'open sans',weight:400,size:16,google:'Open Sans'}))[2], before=tabs.length-count; google.click();
+    const next=tabs[tabs.indexOf(here)+1], opened=[google.textContent,before,next.url,tabs.length-count,active()===here,ctx.open]; closeTab(next.id);
+    delete defaults.ctxDo;
+    return [copied,stays,opened];
+  },[['A "B" \\ <i>C</i>','font-family: "A \\"B\\" \\\\ <i>C</i>";\nfont-weight: 650;\nfont-size: 13.3px;'],[true,'Copied',0],['Google Fonts',0,'https://fonts.google.com/specimen/Open+Sans',1,true,false]]],
   ['Identify color is in every page menu but a field’s, reads once and copies without closing', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const open=async(params)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,...params}});await tick();return ctx.items.map(x=>x.label);};

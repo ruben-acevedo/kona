@@ -79,6 +79,7 @@ Track a product from the price tag in the address bar. Kona checks the page now 
 ## See more in every picture
 
 - **Live Text:** copy or select the text inside any image. Windows reads it on your computer; nothing is sent anywhere.
+- **Identify font:** right click selected text to see the font it’s really drawn with, its weight and size. Copy them as CSS, or open the font’s page if it’s on Google Fonts.
 - **Identify color:** right click any point of a page, photos and videos included, and copy its color as HEX, RGB, HSL or OKLCH. A loupe finds the exact pixel, and selected text tells you if its contrast is good.
 - **Google Lens:** right click a photo to find out what’s in it, from a dog’s breed to a place or a painting.
 
