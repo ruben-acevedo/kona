@@ -121,7 +121,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
-  wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
+  wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'+' \n'.repeat(3e4)+'x'.repeat(21000),dictionarySuggestions:Array(8).fill('word')});
   await new Promise(r=>setImmediate(r));
   assert.deepEqual([sent[0].params.x,sent[0].params.y],[30,48]); // Chromium's window point, minus where the page sits
   assert.equal(pageJs.length,0); // only a video or audio is kept
@@ -130,7 +130,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   for (const type of ['mouseMove','mouseWheel','mouseWheel']) wc.emit('input-event',{}, {type});
   assert.deepEqual(keys,['ctx:page','ctx:page','ctx:scroll']); // a scroll closes the open menu, once
   assert.match(pageJs[0],/kona\.ctxMedia[\s\S]*\)\(30, 48\)/);
-  assert.equal(sent[0].params.selectionText.length,2000);
+  assert.equal(sent[0].params.selectionText,'x \n\n'+'x'.repeat(19996));
   assert.equal(sent[0].params.dictionarySuggestions.length,5);
   await ipc.call('ctx:do',{},4,'copyImage',{x:1.6,y:3.2});
   assert.deepEqual(copied,[[2,3]]);

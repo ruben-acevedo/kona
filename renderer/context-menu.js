@@ -442,7 +442,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   const t = tabOfWebContents(id);
   if (!t?.wv) return;
   // a click on a highlighted passage (only asked of pages that have any)
-  const canNote = !library.isPrivate() && /^https?:/i.test(t.url || '');
+  const web = /^https?:/i.test(t.url || ''), canNote = !library.isPrivate() && web;
   const noteId = canNote && notes.forUrl(t.url).length ? await api.notes.at(id, p.x, p.y) : null;
   const r = t.wv.getBoundingClientRect();
   const doPage = (act, data = {}) => () => api.ctxDo(id, act, { x: p.x, y: p.y, ...data });
@@ -527,9 +527,13 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       { label: tl('Identify font'), keep: true, run: () => showRead('font') },
       identifyColor,
     ]);
-    if (canNote) sections.push([
-      { label: tl('Highlight'), key: 'Ctrl+Shift+H', run: () => highlightSelection(t) },
-      { label: tl('Add comment…'), run: () => highlightSelection(t, true) },
+    const passage = web && quoteText(p.selectionText), page = { title: t.title, url: t.url, cut: p.selectionText.length >= QUOTE.cut };
+    sections.push([
+      ...(canNote ? [
+        { label: tl('Highlight'), key: 'Ctrl+Shift+H', run: () => highlightSelection(t) },
+        { label: tl('Add comment…'), run: () => highlightSelection(t, true) },
+      ] : []),
+      ...(passage ? [{ label: tl('Create quote card'), run: () => openQuote(passage, page) }] : []),
     ]);
   }
   // the page itself: when the click wasn't on a link, image, video, text or field
@@ -572,7 +576,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
   closeNoteBar(); // it may have shown between the click and the menu
   newCard([...(selected ? ['font'] : []), ...(image ? ['image'] : []), ...(p.isEditable ? [] : ['color'])], (page, data) => doPage(page, data)(), r, { x: r.left + p.x, y: r.top + p.y });
-  const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+  const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|(?<=\p{L})[^\p{L}]+$/gu, '');
   if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, t.tr?.lang || '');
 });
 

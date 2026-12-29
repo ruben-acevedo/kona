@@ -84,6 +84,7 @@ Track a product from the price tag in the address bar. Kona checks the page now 
 - **Image info:** right click an image to see its real size, the size the page shows it at, its file size and its true format. Save it as PNG or JPG for the programs that don’t open WebP or AVIF.
 - **Style guide:** right click an empty area to see the colors and fonts the whole page uses, the most used first, next to the page itself. Copy any of them with a click, or all of them as CSS variables.
 - **Screenshots:** press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, then click any part of a page to copy it whole, even when it’s taller than the screen, or drag to copy an area. Two buttons copy what is on the screen or the full page. A thumbnail then lets you save the image or drag it to another program.
+- **Quote cards:** select a passage, right click it and choose “Create quote card” to turn it into an image, light or dark, with the page’s title and address. Copy it or save it as PNG.
 - **Google Lens:** right click a photo to find out what’s in it, from a dog’s breed to a place or a painting.
 
 ## Stream in 4K

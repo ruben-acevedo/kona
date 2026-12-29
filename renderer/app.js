@@ -1681,7 +1681,7 @@ function toggleSidebar(force) {
 // Clicking outside the sidebar closes it. Panels opened from it don't count as "outside".
 const sidebarStays = () => typeof sb !== 'undefined' && sb.view === 'guide'; // but the Style guide, that is looked at together with the page
 const leaveSidebar = () => { if (document.body.classList.contains('sidebar-open') && !sidebarStays()) toggleSidebar(false); };
-const SIDEBAR_INSIDE = '#note-bar, #note-card, #sidebar, #btn-sidebar, #import-sheet, #profile-pop, #profile-sheet, #ask-sheet, #ext-sheet, #confirm-sheet, #clear-sheet, #sites-sheet, #perm-sheet, #app-sheet, #print-sheet, #scrim, #toast';
+const SIDEBAR_INSIDE = '#note-bar, #note-card, #sidebar, #btn-sidebar, #import-sheet, #profile-pop, #profile-sheet, #ask-sheet, #ext-sheet, #confirm-sheet, #clear-sheet, #sites-sheet, #perm-sheet, #app-sheet, #print-sheet, #quote-sheet, #scrim, #toast';
 document.addEventListener('mousedown', (e) => {
   if (!e.target.closest(SIDEBAR_INSIDE)) leaveSidebar();
 }, true);

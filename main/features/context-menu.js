@@ -24,7 +24,7 @@ function pick(p) {
     srcURL: p.srcURL, mediaType: p.mediaType, hasImageContents: p.hasImageContents,
     mediaFlags: p.mediaFlags,
     pageURL: p.pageURL, frameURL: p.frameURL,
-    selectionText: (p.selectionText || '').slice(0, 2000),
+    selectionText: (p.selectionText || '').replace(/[^\S\n]+/g, ' ').replace(/\n\s*\n/g, '\n\n').slice(0, 20000), // the 400 characters of a quote card fit, even if each is an emoji made of many
     isEditable: p.isEditable, editFlags: p.editFlags,
     misspelledWord: p.misspelledWord, dictionarySuggestions: (p.dictionarySuggestions || []).slice(0, 5),
     inputFieldType: p.inputFieldType,
