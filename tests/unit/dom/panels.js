@@ -155,6 +155,24 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo;
     return [start,moved,edge,back,chosen,closed,first,second,clicked,nudged,afterDbl,penNudged,penTap,finger,held,turned,gone,failed,dropped];
   },[['#323C07',true,false,false,true],['#334607','#334607'],'#004607',['#FF0000',false,true,true,true],['#323B07',false,false,true,true,true,'#323B07',0],[false,false],'#323C07','#C96407','#1E2807','#5C5A07',[true,true,true,true],'#5C5A07','#1E2807','#283207',[true,true],false,[[true,false,false,false,0],[true,false,false,false,0],[true,false,false,false,0]],['Couldn’t read this pageSee why',false,true],false]],
+  ['The screenshot layer: a click takes the element, a drag takes an area whichever way it goes, and leaving takes nothing', async () => {
+    const tick=(ms=20)=>new Promise(r=>setTimeout(r,ms)), k=devicePixelRatio, asked=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='capture').map(c=>c[3]);
+    const t=newTab('https://page.test',false); $('#profile-sheet').classList.add('show'); shortcut('s',true); const start=[shotEl.hidden]; // under a window of Kona's own
+    t.pending=null; for(const e of $$('.sheet.show')) e.classList.remove('show'); activate(tabs.find(x=>x.url===START).id); shortcut('s',true); start.push(shotEl.hidden); activate(t.id); // and on the new tab
+    defaults.ctxDo={box:{x:10*k,y:20*k,width:30*k,height:40*k},scroll:'0,0'};
+    t.wv.getBoundingClientRect=()=>new DOMRect(0,50,800,600);
+    const at=(type,x,y)=>{const r=shotEl.getBoundingClientRect();shotEl.dispatchEvent(new PointerEvent(type,{clientX:r.left+x,clientY:r.top+y,button:type==='pointermove'?-1:0,bubbles:true}));};
+    const capture=shotEl.setPointerCapture; shotEl.setPointerCapture=()=>{}; // these pointers aren't real
+    const drag=async(a,b)=>{shortcut('s',true);at('pointerdown',...a);at('pointermove',...b);const size=shotSize.textContent;at('pointerup',...b);await tick();return [size===`${100*k} × ${50*k}`,...Object.values(asked().at(-1).area).map(v=>v/k),shotEl.hidden];};
+    shortcut('s',true); const open=[shotEl.hidden,document.activeElement===shotEl]; at('pointermove',15,25); await tick(80); const aimed=[shotBox.hidden,shotBox.style.left,shotBox.style.width,shotSize.hidden];
+    at('pointerdown',15,25); at('pointermove',18,26); at('pointerup',18,26); await tick(); const click=[asked().at(-1).x,asked().at(-1).y,asked().at(-1).area===undefined,shotEl.hidden,$('#toast').textContent];
+    const ways=[await drag([100,80],[200,130]),await drag([200,130],[100,80]),await drag([200,80],[100,130]),await drag([100,130],[200,80])];
+    const n=asked().length; shortcut('s',true); at('pointerdown',50,50); at('pointermove',90,90); shotEl.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); at('pointerup',90,90); await tick(); const escaped=[shotEl.hidden,asked().length-n];
+    defaults.ctxDo=null; shortcut('s',true); at('pointerdown',50,50); at('pointerup',50,50); await tick(); const failed=$('#toast').textContent;
+    let late; defaults.ctxDo=new Promise(r=>{late=r;}); shortcut('s',true); at('pointerdown',50,50); at('pointerup',50,50); $('#toast').textContent=''; newTab('https://other.test',false); late({cut:false}); await tick(); const left=[shotEl.hidden,$('#toast').textContent];
+    delete defaults.ctxDo; shotEl.setPointerCapture=capture;
+    return [start,open,aimed,click,ways,escaped,failed,left];
+  },[[true,true],[false,true],[false,'10px','30px',true],[15,25,true,true,'Screenshot copied'],[[true,100,80,100,50,true],[true,100,80,100,50,true],[true,100,80,100,50,true],[true,100,80,100,50,true]],[true,0],'Couldn’t capture this page',[true,'']]],
   ['The card adds a tab for the definition, ends on the last one chosen, and the highlight bar stays away', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const word=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:innerHeight-40,selectionText:'lava',pageURL:t.url}});await tick();};

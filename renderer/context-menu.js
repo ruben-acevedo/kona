@@ -193,8 +193,8 @@ function chooseSide(side) {
     if (el.matches('button')) el.setAttribute('aria-pressed', String(on)); else { el.hidden = !on; if (on) dictSay.textContent = el.innerText; }
   }
 }
-/** Its picture is of a page that is no longer there: another tab, or another address in the same one, that gets the keyboard back. */
-function leaveLoupe(sameTab = false) { if (!loupeEl.hidden || dict.aiming === dict.turn) closeMenu(!sameTab); }
+/** The loupe's picture, or the element a screenshot would take, is of a page that is no longer there: another tab, or another address in the same one, that gets the keyboard back. */
+function leavePage(sameTab = false) { closeShot(sameTab); if (!loupeEl.hidden || dict.aiming === dict.turn) closeMenu(!sameTab); }
 /** The loupe, over the page as it is now. The menu and the card wait out of sight; after a choice only the card comes back, at that point. */
 async function aim() {
   if (dict.aiming === dict.turn) return;
@@ -538,6 +538,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
     ], [
       { label: tl('Save page as…'), key: 'Ctrl+S', run: doPage('savePage') },
       { label: tl('Print…'), key: 'Ctrl+P', run: () => openPrint(t) },
+      { label: tl('Take screenshot'), key: 'Ctrl+Shift+S', run: () => takeScreenshot() },
       ...(t.reader?.available || t.reader?.active ? [{ label: tl(t.reader.active ? 'Hide Reader' : 'Show Reader'), key: 'Ctrl+Shift+R', run: () => toggleReader(t) }] : []),
       ...(typeof hideMenuItems === 'function' ? hideMenuItems(t) : []),
       ...translateMenuItems(t),

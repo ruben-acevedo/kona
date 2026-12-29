@@ -11,6 +11,7 @@ const { colorAt, stillOf } = require('./color-info');
 const { imageAt } = require('./image-info');
 const { saveImage } = require('./image-save');
 const { styleGuideOf } = require('./style-guide');
+const { outlineAt, capture, endCapture } = require('./screenshot');
 
 let askNext = () => {};
 const clicked = new WeakMap(); // page → its last right click: the frame (page or iframe), whether on selected text, and the address of its image or video; once "Image info" read it, also the picture to save
@@ -125,6 +126,9 @@ function registerContextMenu(opts) {
       case 'color': return colorAt(wc, clicked.get(wc) || {}, x, y);
       case 'still': return stillOf(wc, clicked.get(wc) || {});
       case 'styleGuide': return styleGuideOf(wc);
+      case 'shotAim': return outlineAt(wc, data);
+      case 'capture': return capture(wc, data);
+      case 'shotEnd': endCapture(wc); break;
       default: return false;
     }
     return true;

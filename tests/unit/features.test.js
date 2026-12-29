@@ -118,7 +118,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   const ipc = mockIpc(), sent = [], keys = [], copied = [], pageJs = [];
   const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',getZoomFactor:()=>1,executeJavaScript:async c=>pageJs.push(c),
     hostWebContents:{executeJavaScript:async()=>[0,52],send:(key,p)=>{keys.push(key);sent.push(p);}},copyImageAt:(...a)=>copied.push(a)});
-  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
   wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
@@ -329,7 +329,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   let answer = {canceled:false,filePath:'out.html'};
   const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
-    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{}});
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
   const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
   for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
@@ -368,7 +368,7 @@ function fontPage(answers = {}, attached = false, frame = {parent:null,url:'http
   const ipc = mockIpc(), wc = new EventEmitter(), font = load('main/features/font-info.js');
   Object.assign(wc,{getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font}),'./image-save':save,'./style-guide':{}});
+    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font}),'./image-save':save,'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,srcURL:'https://a.com/photo.png'});
   return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:(what='font',data={})=>ipc.call('ctx:do',{sender:'ui'},4,what,{x:10,y:20,...data})};
 }
@@ -632,7 +632,7 @@ function colorPage({scale = 1, frame = {parent:null}, selectionText = '', captur
   const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }},
     './font-info':{oneAtATime:load('main/features/font-info.js').oneAtATime,inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{},'./image-save':{},'./style-guide':{}});
+    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{},'./image-save':{},'./style-guide':{},'./screenshot':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
   return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y}),still:()=>ipc.call('ctx:do',{},4,'still',{x:1,y:2})};
 }

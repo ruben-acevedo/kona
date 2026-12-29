@@ -1005,4 +1005,9 @@
   "{n} fonts": "{n} fontes",
   "Copy all as CSS": "Copiar tudo como CSS",
   "Show all ({n})": "Mostrar todas ({n})",
+  "Take screenshot": "Capturar tela",
+  "Take screenshot: click an element or drag an area, Esc goes back": "Capturar tela: clique em um elemento ou arraste uma área, Esc volta",
+  "Screenshot copied": "Captura copiada",
+  "Couldn’t capture this page": "Não foi possível capturar esta página",
+  "Page too long: the image was cut": "Página longa demais: a imagem foi cortada",
 });

@@ -285,7 +285,7 @@ const settingsPage = {
       ['Alt+Z', /*i18n*/'Sidebar'], ['Alt+N', /*i18n*/'Highlights'], ['Ctrl+Shift+H', /*i18n*/'Highlight the selected text'], ['Ctrl+D', /*i18n*/'Add page to Favorites'], ['Ctrl+Shift+D', /*i18n*/'Save to Reading List'],
       ['Ctrl+H', /*i18n*/'History'], ['Ctrl+J', /*i18n*/'Downloads'], ['Ctrl+Shift+N', /*i18n*/'Private browsing'], ['Ctrl+,', /*i18n*/'Settings'], ['Alt+V', /*i18n*/'All tabs'],
       ['Ctrl+F', /*i18n*/'Find in page'], ['Ctrl+Shift+R', /*i18n*/'Reader'], ['F11', /*i18n*/'Full screen'], ['Ctrl+Shift+T', /*i18n*/'Reopen closed tab'], ['Ctrl+ / Ctrl−', /*i18n*/'Zoom in / out'], ['Ctrl+0', /*i18n*/'Reset zoom'],
-      ['Alt+← / Alt+→', /*i18n*/'Back / Forward'], ['Ctrl+P', /*i18n*/'Print'],
+      ['Alt+← / Alt+→', /*i18n*/'Back / Forward'], ['Ctrl+P', /*i18n*/'Print'], ['Ctrl+Shift+S', /*i18n*/'Take screenshot'],
     ];
     return this.section('sobre', /*i18n*/'About Kona',
       stRow('<img class="st-logo" src="../assets/icon.svg" alt="" />Kona', `${tl('Version')} ${escapeHtml(v.version || '—')} · Electron ${escapeHtml(v.electron || '—')} · Chromium ${escapeHtml(v.chrome || '—')}`, '') +

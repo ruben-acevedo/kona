@@ -34,6 +34,7 @@ After changing the code, run `npm run windows` again to copy the new version.
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Alt+Z or Ctrl+Shift+L | Sidebar |
 | Alt+V | Tab overview |
+| Ctrl+Shift+S | Take screenshot: click an element or drag an area of the page |
 | Ctrl+, | Settings |
 | Alt+C (new tab only) | Customize (theme, new tab background, sections) |
 | Ctrl+Shift+I | DevTools for the interface |
@@ -45,7 +46,7 @@ After changing the code, run `npm run windows` again to copy the new version.
   - `ipc.js` (messages accepted only from the interface), `i18n.js`, `session.js` (crash recovery), `updater.js`, `paths.js` (where `preload/`, `renderer/` and `assets/` are)
   - `security/`: `session-policy.js` (permissions, HTTPS first, cookies, site settings), `safe-browsing.js`
   - `data/`: `passwords.js`, `autofill.js` (addresses and cards), `importer.js` (from Chrome, Edge, Brave)
-  - `features/`: `apps.js` (PWAs), `color-info.js` (the color on screen at a click, the contrast of selected text, the loupe's picture), `context-menu.js`, `downloads.js`, `extensions.js`, `font-info.js` (the font drawn at a click, the color of selected text; `google-fonts.json` is the list of the fonts Google Fonts has), `image-info.js` (the size, weight and format of the clicked image), `image-save.js` (that image as PNG or JPG), `media.js`, `print.js`, `reader.js`, `screen-share.js`, `style-guide.js` (the colors a whole page declares and the fonts that draw it)
+  - `features/`: `apps.js` (PWAs), `color-info.js` (the color on screen at a click, the contrast of selected text, the loupe's picture), `context-menu.js`, `downloads.js`, `extensions.js`, `font-info.js` (the font drawn at a click, the color of selected text; `google-fonts.json` is the list of the fonts Google Fonts has), `image-info.js` (the size, weight and format of the clicked image), `image-save.js` (that image as PNG or JPG), `media.js`, `print.js`, `reader.js`, `screen-share.js`, `screenshot.js` (an element or an area of the page as an image), `style-guide.js` (the colors a whole page declares and the fonts that draw it)
 - `preload/`: scripts that run inside the interface and the web pages, not in Node
   - `preload.js`: safe bridge between the interface and the main process
   - `page-*.js`: preloads of every tab (Chrome compatibility, passwords, autofill, screen sharing, media), `extension-shims.js`, `reader-page.js` (injected by Reader), `style-guide-page.js` (injected by the Style guide)

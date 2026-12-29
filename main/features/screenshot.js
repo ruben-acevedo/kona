@@ -1,0 +1,209 @@
+// "Take screenshot" (renderer/screenshot.js): finds the element under the mouse and copies it, or an area of the page, as an image.
+// The dark layer is drawn by Kona's window, not by the page, so it is never in the picture. Nothing is written to the disk.
+const { BrowserWindow, clipboard, ClipboardItem, nativeImage, screen } = require('electron');
+const { query, withPage, within, WAIT } = require('./font-info');
+
+const LIMIT = 16384; // pixels a side, that a graphics card and the programs it is pasted in can hold
+const PATIENCE = 20000; // a heavy page may take seconds to draw a piece
+const MOST = 2 ** 26; // pixels in all (256 MB): a page as wide as a 4K screen still reaches the limit
+
+// The smallest element that can be seen at a point, in open shadow trees too. Not a layer with nothing in it, there only to
+// catch the mouse; nor one whose box is elsewhere (a card's link that covers it all). A drawing counts as a whole, not each of its lines.
+const PICK = String.raw`(x, y) => {
+  const at = (root) => root.elementsFromPoint(x, y).filter((e) => e.getRootNode() === root).flatMap((e) => (e.shadowRoot ? [...at(e.shadowRoot), e] : [e]));
+  const clear = (v) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(v);
+  const empty = (e) => {
+    const c = getComputedStyle(e);
+    return !e.shadowRoot && !e.childNodes.length && !e.matches('img, video, canvas, svg, iframe, frame, embed, object, input, textarea, select, hr, progress, meter, audio')
+      && clear(c.backgroundColor) && [c.backgroundImage, c.boxShadow, c.backdropFilter].every((v) => v === 'none') && !parseFloat(c.borderTopWidth + c.borderBottomWidth) && !parseFloat(c.borderLeftWidth)
+      && ['::before', '::after'].every((p) => getComputedStyle(e, p).content === 'none');
+  };
+  const holds = (e) => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const whole = (e) => { while (e.ownerSVGElement) e = e.ownerSVGElement; return e; };
+  return at(document).map(whole).find((e) => holds(e) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !empty(e)) || document.documentElement;
+}`;
+
+// Where it is, in the frame's pixels, without what the boxes around it cut: for the page itself, all of it. In an iframe, only what it shows.
+const BOX = String.raw`function () {
+  const root = document.documentElement, all = document.scrollingElement || root, top = window === window.top, st = (e) => getComputedStyle(e);
+  const cut = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])], of = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const view = [visualViewport.width * visualViewport.scale, visualViewport.height * visualViewport.scale]; // exact: the sizes below are rounded
+  const [wide, high] = [all.scrollWidth > all.clientWidth ? all.scrollWidth : view[0], all.scrollHeight > all.clientHeight ? all.scrollHeight : view[1]];
+  let box = top ? [-scrollX, -scrollY, wide - scrollX, high - scrollY] : [0, 0, innerWidth, innerHeight];
+  if (this !== root) {
+    box = cut(box, of(this));
+    let place = st(this).position;
+    for (let e = this; (e = e.assignedSlot || e.parentElement || e.getRootNode().host) && e !== root;) {
+      const c = st(e), moved = c.transform !== 'none' || c.filter !== 'none' || c.perspective !== 'none' || /paint|layout|strict|content/.test(c.contain);
+      if (place === 'fixed' ? !moved : place === 'absolute' && c.position === 'static' && !moved) continue; // it isn't laid out in this one
+      place = c.position;
+      if (c.display !== 'inline' && c.overflow !== 'visible' && !(e === document.body && st(root).overflow === 'visible')) box = cut(box, of(e));
+    }
+  }
+  return { box, scroll: [scrollX, scrollY], view };
+}`;
+
+// To draw a part out of view, Chromium draws the whole page, and that holds a long article for 9 seconds at each piece. So what is far
+// from the piece and out of view is hidden meanwhile, by an animation: no layout nor attribute changes. Without a piece, it all comes back.
+const ONLY = String.raw`(from, to) => {
+  for (const a of globalThis.konaAway || []) a.cancel();
+  const away = globalThis.konaAway = [], ROOM = 300; // shadows, and letters taller than their line
+  if (from === undefined) return;
+  const inside = (e) => (e instanceof SVGElement ? [] : [...(e.shadowRoot?.children || []), ...e.children]);
+  const reach = new Map(); // element → from where to where it and all inside it go
+  const measure = (e) => {
+    const r = e.getBoundingClientRect(), h = Math.max(r.height, e.scrollHeight);
+    let own = h ? [r.top + scrollY, r.top + scrollY + h] : [Infinity, -Infinity];
+    for (const c of inside(e)) { const [a, b] = measure(c); own = [Math.min(own[0], a), Math.max(own[1], b)]; }
+    reach.set(e, own);
+    return own;
+  };
+  const hide = (e) => {
+    const [a, b] = reach.get(e);
+    if (a > b) return;
+    const far = (start, end) => b < start - ROOM || a > end + ROOM;
+    // what has the keyboard would lose it; and it ends by itself, should Kona be gone by then
+    if (far(from, to) && far(scrollY, scrollY + innerHeight) && !e.contains(document.activeElement)) away.push(e.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: ${PATIENCE} }));
+    else for (const c of inside(e)) hide(c);
+  };
+  measure(document.body); for (const c of document.body.children) hide(c);
+}`;
+
+/** A box in whole screen pixels, as Chromium rounds the edges of what it paints. */
+function pixelsOf(box, scale) {
+  const [x, y, right, bottom] = box.map((v) => Math.round(v * scale));
+  return { x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) };
+}
+/** The same, no larger than an image may be. */
+function limited(px) {
+  const width = Math.min(px.width, LIMIT);
+  return { ...px, width, height: Math.min(px.height, LIMIT, Math.floor(MOST / width)) };
+}
+/** The pieces of it that fit in the view, that together make it whole. */
+function strips({ x, y, width, height }, [w, h]) {
+  const list = [];
+  for (let top = 0; top < height; top += h) for (let left = 0; left < width; left += w) list.push({ x: x + left, y: y + top, width: Math.min(w, width - left), height: Math.min(h, height - top) });
+  return list;
+}
+/** A part of a picture: { width, height, data (BGRA) }, or null outside of it. */
+function crop(shot, px) {
+  const size = shot.getSize(), x = Math.max(0, px.x), y = Math.max(0, px.y);
+  const width = Math.min(size.width, px.x + px.width) - x, height = Math.min(size.height, px.y + px.height) - y;
+  return width > 0 && height > 0 ? { width, height, data: shot.crop({ x, y, width, height }).toBitmap() } : null;
+}
+/** Colors come already multiplied by their alpha. */
+function onWhite(data) {
+  for (let i = 3; i < data.length; i += 4) {
+    const white = 255 - data[i];
+    if (!white) continue;
+    for (let k = i - 3; k < i; k++) data[k] = Math.min(255, data[k] + white);
+    data[i] = 255;
+  }
+  return data;
+}
+
+/** A page that doesn't answer isn't waited for. */
+function soon(answer, wait = WAIT) {
+  let timer;
+  return Promise.race([answer, new Promise((_ok, no) => { timer = setTimeout(no, wait, new Error('no answer')); })]).finally(() => clearTimeout(timer));
+}
+
+const layers = new WeakMap(); // page → its open layer: one connection to its debugger for as long as the mouse looks for an element
+function layerOf(wc) {
+  if (layers.has(wc)) return layers.get(wc);
+  const layer = { over: false, work: null }, kept = new Map(); // the session of each iframe in a process of its own and the world of each frame, that every question would make again
+  let done;
+  const closed = new Promise((ok) => { done = ok; });
+  layer.left = new Promise((ok) => { layer.end = () => { layer.over = true; layers.delete(wc); ok(); Promise.resolve(layer.work).catch(() => {}).then(done); }; }); // a page being drawn is put back first
+  layer.page = new Promise((ok, no) => {
+    withPage(wc, (command, join) => {
+      const once = async (key, make) => { if (!kept.has(key)) { const made = await make(); if (made) kept.set(key, made); return made; } return kept.get(key); };
+      ok({ kept, join: (id) => once(id, () => join(id)),
+        command: (method, params, session) => (method === 'Page.createIsolatedWorld' ? once(`${session} ${params.frameId}`, () => command(method, params, session)) : command(method, params, session)) });
+      return closed;
+    }, 0).then(() => no(new Error('not connected')));
+  });
+  layer.page.catch(() => {});
+  layers.set(wc, layer);
+  return layer;
+}
+
+/** The element at a point of the view: its box in the page's pixels, and how the page is scrolled. */
+async function elementAt(wc, x, y, scale) {
+  const { command, join, kept } = await layerOf(wc).page, zoom = wc.getZoomFactor() || 1;
+  let found = null;
+  const answer = async (send, objectId, { outward, clips }) => {
+    const { result: { value } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: BOX, returnByValue: true });
+    const [left, top] = outward([0, 0, 0, 0]).map((v) => Math.round(v * zoom * scale) / (zoom * scale) - v); // an iframe starts on a whole screen pixel
+    const [l, t, r, b] = outward(value.box), box = clips.reduce(within, [l + left, t + top, r + left, b + top]);
+    if (box[2] <= box[0] || box[3] <= box[1]) return null;
+    found = { ...(found || value), box, zoom };
+    return box;
+  };
+  try { await query(command, join, null, x / zoom, y / zoom, answer, PICK); } catch (e) { kept.clear(); if (!found) throw e; } // an iframe that left or can't be read: itself
+  return found;
+}
+
+/** For the layer: { box: { x, y, width, height } in screen pixels of the view, or null when the mouse isn't over it, scroll, at: the point }, or null.
+    Without a point (the mouse hasn't moved since the layer opened), where the mouse is over the view ({ left, top, width, height } in the window). */
+async function outlineAt(wc, { x, y, view, scale }) {
+  let over = true;
+  if (view) {
+    const mouse = screen.getCursorScreenPoint(), window = BrowserWindow.fromWebContents(wc.hostWebContents).getContentBounds();
+    x = mouse.x - window.x - view.left; y = mouse.y - window.y - view.top;
+    over = x >= 0 && y >= 0 && x < view.width && y < view.height;
+  }
+  const at = over ? { x, y } : { x: 0, y: 0 };
+  const found = await soon(elementAt(wc, at.x, at.y, scale)).catch(() => null);
+  return found && { box: over ? pixelsOf(found.box, found.zoom * scale) : null, scroll: found.scroll.join(), at };
+}
+
+/** A box of the page, wherever it's scrolled to, in pieces: Chromium can draw another part of a page without moving or resizing it,
+    but only as much as fits in the view (asked for more, it repeats that much). */
+async function drawn(layer, px, view, scale, zoom) {
+  const { command } = await layer.page, data = Buffer.alloc(px.width * px.height * 4);
+  const { frameTree: { frame: { id: frameId } } } = await soon(command('Page.getFrameTree'));
+  const { executionContextId: contextId } = await soon(command('Page.createIsolatedWorld', { frameId }));
+  const only = (piece, wait) => soon(command('Runtime.evaluate', { expression: `(${ONLY})(${piece.join()})`, contextId }), wait);
+  try {
+    for (const s of strips(px, view)) {
+      if (layer.over) return null;
+      await Promise.race([only([s.y, s.y + s.height].map((v) => v / scale / zoom), PATIENCE), layer.left]);
+      const clip = { x: s.x / scale, y: s.y / scale, width: s.width / scale, height: s.height / scale, scale: 1 };
+      const shot = await Promise.race([soon(command('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip }), PATIENCE), layer.left]);
+      if (!shot) return null;
+      const piece = crop(nativeImage.createFromBuffer(Buffer.from(shot.data, 'base64')), { x: 0, y: 0, width: s.width, height: s.height });
+      if (piece?.width !== s.width || piece.height !== s.height) throw new Error('a piece is missing');
+      for (let row = 0; row < s.height; row++) piece.data.copy(data, ((s.y - px.y + row) * px.width + s.x - px.x) * 4, row * s.width * 4, (row + 1) * s.width * 4);
+    }
+  } finally { await only([], WAIT).catch(() => {}); }
+  return { width: px.width, height: px.height, data };
+}
+
+/** Copies the element at a point (x, y) or an area ({ x, y, width, height } in screen pixels of the view). { cut: it was too long }, or null when it failed or the layer closed meanwhile. */
+async function capture(wc, { x, y, area, scale }) {
+  const layer = layerOf(wc);
+  try {
+    let picture, cut = false;
+    const view = async (px) => crop(await soon(wc.capturePage()), px);
+    if (area) picture = await view(area);
+    else {
+      const { box, scroll, view: size, zoom } = await soon(elementAt(wc, x, y, scale)), k = zoom * scale;
+      if (box[0] >= 0 && box[1] >= 0 && box[2] <= size[0] && box[3] <= size[1]) picture = await view(pixelsOf(box, k));
+      else {
+        const whole = pixelsOf(box.map((v, i) => v + scroll[i % 2]), k), px = limited(whole);
+        cut = px.width < whole.width || px.height < whole.height;
+        picture = await (layer.work = drawn(layer, px, size.map((v) => Math.round(v * k)), scale, zoom));
+      }
+    }
+    if (!picture) return null;
+    const png = nativeImage.createFromBitmap(onWhite(picture.data), { width: picture.width, height: picture.height }).toPNG();
+    await new Promise((r) => setTimeout(r, 50)); // making the PNG of a long page holds Kona: an Esc pressed meanwhile arrives now
+    if (layer.over) return null;
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+    return { cut };
+  } catch { return null; }
+}
+const endCapture = (wc) => { layers.get(wc)?.end(); };
+
+module.exports = { outlineAt, capture, endCapture, pixelsOf, limited, strips, crop, onWhite };
