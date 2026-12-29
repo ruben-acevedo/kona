@@ -1,5 +1,5 @@
 // The selected text at a right click: which font Chromium really drew it with ("Identify font"), and what its contrast
-// is measured from ("Identify color", color-info.js). And how a page is asked, for the clicked image too (image-info.js). Through the DevTools protocol (webContents.debugger). Connects, reads and always disconnects; works next to an open DevTools.
+// is measured from ("Identify color", color-info.js). And how a page is asked, for the clicked image (image-info.js) and the Style guide (style-guide.js) too. Through the DevTools protocol (webContents.debugger). Connects, reads and always disconnects; works next to an open DevTools.
 
 const WAIT = 3000; // a busy page, or one stopped at a breakpoint, never answers
 
@@ -278,7 +278,8 @@ async function inkOf(send, objectId, { point: [x, y], outward, clips }) {
   return { ...value, lines: value.lines.map((line) => clips.reduce(within, outward(line))).filter(([l, t, r, b]) => r > l && b > t) };
 }
 
-async function read(wc, clicked, x, y, answer, pick) {
+/** What a task tells of a page through its debugger, (command, join) => answer, or null after WAIT. */
+async function connected(wc, task) {
   const joined = [];
   let dbg, ours = false, timer;
   try {
@@ -294,7 +295,7 @@ async function read(wc, clicked, x, y, answer, pick) {
       return sessionId;
     };
     return await Promise.race([
-      query(command, join, clicked, x, y, answer, pick),
+      task(command, join),
       new Promise((done) => { timer = setTimeout(done, WAIT, null); }),
     ]);
   } catch { return null; } finally {
@@ -311,11 +312,13 @@ function oneAtATime() {
   return (wc, task) => { const next = Promise.resolve(last.get(wc)).then(task).catch(() => null); last.set(wc, next); return next; };
 }
 const inTurn = oneAtATime(); // or the first reading to end would disconnect both
+/** The same, after the page's other tasks. */
+const withPage = (wc, task) => inTurn(wc, () => connected(wc, task));
 /** What `answer` tells of what `pick` finds (the selected text, if not said) at a point of the page, or null (query). */
-const askPage = (wc, clicked, x, y, answer, pick = PICK) => inTurn(wc, () => read(wc, clicked, x, y, answer, pick));
+const askPage = (wc, clicked, x, y, answer, pick = PICK) => withPage(wc, (command, join) => query(command, join, clicked, x, y, answer, pick));
 /** { name, weight, size, google } of the selected text at a point of the page (CSS pixels), in the frame clicked there, or null. */
 const fontAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, fontOf);
 /** { color, opacity, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
 const inkAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, inkOf);
 
-module.exports = { fontAt, inkAt, askPage, withoutLoading, oneAtATime };
+module.exports = { fontAt, inkAt, askPage, withPage, withoutLoading, oneAtATime, WAIT };

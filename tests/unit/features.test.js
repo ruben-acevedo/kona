@@ -118,7 +118,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   const ipc = mockIpc(), sent = [], keys = [], copied = [], pageJs = [];
   const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',getZoomFactor:()=>1,executeJavaScript:async c=>pageJs.push(c),
     hostWebContents:{executeJavaScript:async()=>[0,52],send:(key,p)=>{keys.push(key);sent.push(p);}},copyImageAt:(...a)=>copied.push(a)});
-  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
   wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
@@ -329,7 +329,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   let answer = {canceled:false,filePath:'out.html'};
   const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
-    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{}});
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{},'./image-save':{},'./style-guide':{}});
   menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
   const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
   for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
@@ -368,7 +368,7 @@ function fontPage(answers = {}, attached = false, frame = {parent:null,url:'http
   const ipc = mockIpc(), wc = new EventEmitter(), font = load('main/features/font-info.js');
   Object.assign(wc,{getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font}),'./image-save':save});
+    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font}),'./image-save':save,'./style-guide':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,srcURL:'https://a.com/photo.png'});
   return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:(what='font',data={})=>ipc.call('ctx:do',{sender:'ui'},4,what,{x:10,y:20,...data})};
 }
@@ -630,7 +630,7 @@ function colorPage({scale = 1, frame = {parent:null}, selectionText = '', captur
   const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }},
     './font-info':{oneAtATime:load('main/features/font-info.js').oneAtATime,inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{},'./image-save':{}});
+    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{},'./image-save':{},'./style-guide':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
   return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y}),still:()=>ipc.call('ctx:do',{},4,'still',{x:1,y:2})};
 }
@@ -725,4 +725,71 @@ test('Identify color fails cleanly: nothing captured, a page that goes away, an 
   t.mock.timers.tick(3000);
   assert.equal(await answer,null);
   assert.ok(busy.log.includes('show K'));
+});
+
+/* ── The Style guide: the reading, frame by frame ── */
+/** frames: id → { url, steps: [[color, n]…][], inside: [ids], own (a process of its own), unreadable }; the first one is the page. */
+function guidePage(frames, { hang = '', attached = false, clock } = {}) {
+  const log = [], ids = Object.keys(frames), at = {};
+  const dbg = {isAttached:()=>attached,attach:()=>{ attached = true; log.push('attach'); },detach:()=>{ attached = false; log.push('detach'); },
+    sendCommand:async (m,p,s)=>{
+      if (!attached) throw new Error('detached');
+      if (m === 'Page.getFrameTree') return {frameTree:{frame:{id:ids[0],url:frames[ids[0]].url}}};
+      if (m === 'Target.getTargets') return {targetInfos:ids.filter(i=>frames[i].own).map(i=>({targetId:i,url:frames[i].url}))};
+      if (m === 'Target.attachToTarget') return {sessionId:'s-'+p.targetId};
+      if (m === 'Page.createIsolatedWorld') { log.push(s ? `${p.frameId} in ${s}` : p.frameId); if (frames[p.frameId].gone) throw new Error('No frame'); return {executionContextId:p.frameId}; }
+      if (m === 'Runtime.evaluate') return {result:frames[p.contextId].unreadable ? {type:'object'} : {objectId:p.contextId}};
+      if (m === 'DOM.describeNode') return {node:{frameId:p.objectId.slice(1),...(frames[p.objectId.slice(1)].own ? {} : {contentDocument:{documentURL:frames[p.objectId.slice(1)].url}})}};
+      const f = frames[p.objectId], value = p.arguments[0].value;
+      if (!p.returnByValue) { const i = f.inside?.[value]; return {result:i ? {objectId:'#'+i} : {type:'undefined'}}; }
+      const n = at[p.objectId] = (at[p.objectId] || 0) + 1; clock?.();
+      if (hang === p.objectId && n > 1) return new Promise(()=>{});
+      return {result:{value:{done:n >= f.steps.length,colors:f.steps[n-1],missed:!!f.missed}}};
+    }};
+  const wc = {debugger:dbg};
+  return {wc,log};
+}
+function guideFeature(globals = {}) {
+  const font = load('main/features/font-info.js',{},globals);
+  return load('main/features/style-guide.js',{'./font-info':font,'../security/session-policy':{siteKeyOf:url=>/^https?:/.test(url) ? new URL(url).hostname.split('.').slice(-2).join('.') : ''},
+    fs:{readFileSync:()=>'PAGE'},'../paths':{preload:f=>f}},globals).styleGuideOf;
+}
+
+test('The Style guide adds up the page and the iframes of its site, nested or in another process, and no other', async () => {
+  const red = [['rgb(255, 0, 0)',1]], page = guidePage({
+    top:{url:'https://www.a.com/',steps:[red,[['rgb(255, 0, 0)',2],['rgb(0, 0, 0)',1]]],inside:['same','other','blank','apart','away','left','data']},
+    same:{url:'https://b.a.com/',steps:[red],inside:['deep']}, deep:{url:'about:srcdoc',steps:[red]}, other:{url:'https://ads.com/',steps:[red]}, blank:{url:'',steps:[red]},
+    apart:{url:'https://c.a.com/',own:true,steps:[red],inside:['within']}, within:{url:'about:blank',steps:[red]}, away:{url:'https://ads.com/',own:true,steps:[red]},
+    left:{url:'https://a.com/',gone:true}, data:{url:'data:text/html,x',steps:[red]}});
+  assert.deepEqual(await guideFeature()(page.wc),{colors:[['rgb(255, 0, 0)',9],['rgb(0, 0, 0)',1]],partial:false});
+  assert.deepEqual(page.log,['attach','top','same','blank','apart in s-apart','left','data','deep','within in s-apart','detach']);
+});
+
+test('The Style guide trusts nothing a page says to be a color, and stops at a number of them', async () => {
+  const page = guidePage({top:{url:'https://a.com/',steps:[[['rgb(1, 2, 3)',1],['oklch(0.5 0.1 200 / 0.5)',1],['red;background:url(//x)',9],['rgb(1)"><img src=x>',9],['url(x)',9],['rgb('+'1'.repeat(500)+')',9]]]}});
+  assert.deepEqual((await guideFeature()(page.wc)).colors.map(([c])=>c),['rgb(1, 2, 3)','oklch(0.5 0.1 200 / 0.5)']);
+  const endless = await guideFeature()(guidePage({top:{url:'https://a.com/',steps:[Array.from({length:3000},(_,i)=>[`rgb(${i}, 0, 0)`,1])]}}).wc);
+  assert.deepEqual([endless.colors.length,endless.partial],[2000,true]);
+});
+
+test('The Style guide stops after 3 seconds with what it read, and tells it is partial', async () => {
+  let now = 0; const Clock = {now:()=>now}, steps = Array.from({length:50},(_,i)=>[[`rgb(${i}, 0, 0)`,1]]);
+  const slow = await guideFeature({Date:Clock})(guidePage({top:{url:'https://a.com/',steps}},{clock:()=>{ now += 500; }}).wc);
+  assert.deepEqual([slow.colors.length,slow.partial],[6,true]);
+  const odd = await guideFeature()(guidePage({top:{url:'https://a.com/',steps:[[['rgb(1, 1, 1)',1]]],missed:true}}).wc);
+  assert.deepEqual([odd.colors.length,odd.partial],[1,true]);
+  // a page that stops answering halfway, and one that never did
+  const quick = {setTimeout:(fn)=>setTimeout(fn,20),clearTimeout}, stuck = guidePage({top:{url:'https://a.com/',steps}},{hang:'top'});
+  assert.deepEqual(await guideFeature(quick)(stuck.wc),{colors:[['rgb(0, 0, 0)',1]],partial:true});
+  assert.equal(stuck.log.at(-1),'detach');
+});
+
+test('The Style guide of a page that can’t be read is no list at all, and a new reading ends the one before', async () => {
+  const of = guideFeature();
+  assert.equal(await of(guidePage({top:{url:'https://a.com/x.pdf',unreadable:true}}).wc),null);
+  assert.equal(await of(guidePage({top:{url:'https://a.com/',gone:true}}).wc),null);
+  const page = guidePage({top:{url:'https://a.com/',steps:Array(40).fill([['rgb(1, 1, 1)',1]])}}), first = of(page.wc), second = of(page.wc);
+  assert.equal(await first,null);
+  assert.equal((await second).partial,false);
+  assert.equal(page.log.filter(l=>l==='top').length,2);
 });

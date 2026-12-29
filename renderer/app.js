@@ -664,6 +664,13 @@ function ensureWebview(t) {
   // pinned tab: the main process opens links to other sites in a new tab
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
   for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leaveLoupe !== 'undefined') leaveLoupe(true); });
+  if (typeof guidePage !== 'undefined') { // the Style guide, when it's open
+    on('did-navigate', () => guidePage(t, { moved: true }));
+    on('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) guidePage(t, { moved: true }); }); // the error page is no did-navigate (-3: only stopped)
+    on('did-navigate-in-page', (e) => { if (e.isMainFrame) guidePage(t, { within: true }); });
+    on('dom-ready', () => guidePage(t));
+    on('did-stop-loading', () => guidePage(t, { ended: true }));
+  }
   on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); resampleBar(t); } });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
   wv.addEventListener('page-favicon-updated', (e) => {
@@ -744,7 +751,7 @@ function newTab(url = START, focus = true) {
   if (APP_MODE) { api?.apps.toBrowser(url === START ? '' : url); return active(); }
   const t = makeTab(url, { index: active()?.pinned ? tabs.length : tabs.indexOf(active()) + 1 });
   sfx.play('tabOpen');
-  if (document.body.classList.contains('sidebar-open')) toggleSidebar(false);
+  leaveSidebar();
   activate(t.id);
   // with the overview open, the new tab shows up there right away (and is selected)
   if (ovOpen()) { ovSel = tabs.indexOf(t); buildOverview(); }
@@ -1671,12 +1678,14 @@ function toggleSidebar(force) {
 }
 
 // Clicking outside the sidebar closes it. Panels opened from it don't count as "outside".
+const sidebarStays = () => typeof sb !== 'undefined' && sb.view === 'guide'; // but the Style guide, that is looked at together with the page
+const leaveSidebar = () => { if (document.body.classList.contains('sidebar-open') && !sidebarStays()) toggleSidebar(false); };
 const SIDEBAR_INSIDE = '#note-bar, #note-card, #sidebar, #btn-sidebar, #import-sheet, #profile-pop, #profile-sheet, #ask-sheet, #ext-sheet, #confirm-sheet, #clear-sheet, #sites-sheet, #perm-sheet, #app-sheet, #print-sheet, #scrim, #toast';
 document.addEventListener('mousedown', (e) => {
-  if (document.body.classList.contains('sidebar-open') && !e.target.closest(SIDEBAR_INSIDE)) toggleSidebar(false);
+  if (!e.target.closest(SIDEBAR_INSIDE)) leaveSidebar();
 }, true);
 document.addEventListener('focusin', (e) => {
-  if (e.target.tagName === 'WEBVIEW' && document.body.classList.contains('sidebar-open')) toggleSidebar(false);
+  if (e.target.tagName === 'WEBVIEW') leaveSidebar();
 });
 // Click inside a page (reported by the main process): also "outside the menu"
 /** Marks the tab at index i in the overview; with scroll, brings the card into view. */
@@ -1710,9 +1719,7 @@ function overviewKey(e) {
   return true;
 }
 
-api?.on('page:mousedown', () => {
-  if (document.body.classList.contains('sidebar-open')) toggleSidebar(false);
-});
+api?.on('page:mousedown', leaveSidebar);
 // A press on the empty bar (a window drag region: the DOM never sees it, the main process reports every press):
 // like any click outside, it closes menus and pop-ups, then the address leaves editing (after the menu, which gives the focus back)
 function inDragRegion(el) {
@@ -1827,7 +1834,7 @@ document.addEventListener('keydown', (e) => {
     if (closeProfileLayers()) return;
     if ($('#confirm-sheet').classList.contains('show')) answerConfirm(false);
     else if ($('#ext-sheet').classList.contains('show')) closeSheet('#ext-sheet');
-    else if (document.body.classList.contains('sidebar-open')) { if (!sidebarEscape()) toggleSidebar(false); }
+    else if (document.body.classList.contains('sidebar-open') && !ovOpen() && !$('#custom-pop').classList.contains('show')) { if (!sidebarEscape()) toggleSidebar(false); }
     else { closeOverview(); toggleCustomize(false); }
     return;
   }

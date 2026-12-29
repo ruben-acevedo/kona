@@ -1,9 +1,12 @@
 'use strict';
-// What "Identify color" works out: a color's formats, and the contrast of a text. Pure math, no DOM: also loaded by Node (tests/unit/colors.test.js).
+// What "Identify color" and the Style guide work out: a color's formats, the contrast of a text, and the order of a page's colors. Pure math, no DOM: also loaded by Node (tests/unit/colors.test.js).
 
 const colorNumber = (v, digits) => String(+v.toFixed(digits)); // no trailing zeros
 const colorLinear = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 const colorHue = (deg, digits) => colorNumber(+(((deg % 360) + 360) % 360).toFixed(digits) % 360, digits);
+
+/** "#RRGGBB", or "#RRGGBBAA" with an alpha below 255 as the fourth. */
+const colorHex = (channels) => `#${channels.filter((v, i) => i < 3 || v < 255).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
 /** { HEX, RGB, HSL, OKLCH } of an sRGB color given as [0-255, 0-255, 0-255]. */
 function colorFormats([r, g, b]) {
@@ -20,7 +23,7 @@ function colorFormats([r, g, b]) {
   const B = 0.0259040371 * L + 0.7827717662 * M - 0.808675766 * S;
   const chroma = colorNumber(Math.hypot(A, B), 4);
   return {
-    HEX: `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`.toUpperCase(),
+    HEX: colorHex([r, g, b]),
     RGB: `rgb(${r}, ${g}, ${b})`,
     HSL: `hsl(${colorHue(h, 1)}, ${colorNumber(s * 100, 1)}%, ${colorNumber(l * 100, 1)}%)`,
     OKLCH: `oklch(${colorNumber(light * 100, 2)}% ${chroma} ${chroma === '0' ? 0 : colorHue(Math.atan2(B, A) * 180 / Math.PI, 2)})`,
@@ -79,4 +82,15 @@ function textContrast(over, pixels, large) {
   return { text, back, ratio: Math.floor(ratio * 100) / 100, level, varies, try: near };
 }
 
-if (typeof module !== 'undefined') module.exports = { colorFormats, textContrast };
+/* ───────────── Style guide ───────────── */
+/** The HEX of each of a page's colors, the most used first. entries: [[CSS color, elements]…]; channels(css): [r, g, b, alpha], or null when it isn't a color. */
+function styleColors(entries, channels) {
+  const uses = new Map();
+  for (const [css, n] of entries) {
+    const c = channels(css);
+    if (c?.[3]) uses.set(colorHex(c), (uses.get(colorHex(c)) || 0) + n); // the same one may be written in several ways
+  }
+  return [...uses].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
+}
+
+if (typeof module !== 'undefined') module.exports = { colorFormats, textContrast, styleColors };

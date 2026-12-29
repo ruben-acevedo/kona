@@ -51,6 +51,7 @@ $('#safe-back').addEventListener('click', () => {
     // the bar shows again the page that is still open (not the dangerous address that was requested)
     t.url = cur;
     try { t.title = t.wv.getTitle() || hostOf(cur); } catch { t.title = hostOf(cur); }
+    if (typeof guidePage !== 'undefined') guidePage(t, { moved: true }); // the Style guide read nothing under the warning
   }
   sfx.play('close');
   render();
