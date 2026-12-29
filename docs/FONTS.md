@@ -71,12 +71,10 @@ These are the limits of WCAG 2, levels AA and AAA. Large text is 24 px, or 18.66
 
 - **The text's color is the one the site asked for,** because the edges of thin letters blend with what is behind them. A link may have another color while the pointer is on it, and that is the one you get. If it is see-through, you get the color it makes on that background.
 - **The background is the most common color behind the letters.** Kona takes the selected letters out for an instant to see it.
-- **Background varies** means it isn't even, like a photo or a gradient. The number is then the worst part's.
+- **Background varies** means the rating itself (Low, Good, Excellent) changes from one part of the background to another, like over a photo or a gradient. The number is always the worst part's.
 - **Try** shows up when the contrast is Low: the nearest color with the same hue that would be Good. Over an uneven background it only shows up if it would be Good everywhere. It doesn't show up on text the site fades, because the new color would be faded too.
 
-"Couldn't measure the contrast of this text" means no single color draws it, or something changes it on the way to your screen: letters filled with a gradient or a picture, a filter, a blend, a box faded together with its text, or words selected inside an image. You get the color of the point you clicked instead.
-
-A see-through layer the site puts over the text and lets the mouse go through isn't noticed: the number is the one without it.
+"Couldn't measure the contrast of this text" means no single color draws it, or something changes it on the way to your screen: letters filled with a gradient or a picture, a filter, a blend, a layer over the text, a box faded together with its text, or words selected inside an image. You get the color of the point you clicked instead.
 
 ## Why the color can fail
 

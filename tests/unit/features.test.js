@@ -470,9 +470,12 @@ test('Identify font never answers for another frame than the clicked one, and le
 /** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
 function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1, ink = {}, zoom = 1} = {}) {
   const log = [], ipc = mockIpc(), wc = new EventEmitter();
+  const win = {}, doc = {querySelectorAll:()=>[],adoptedStyleSheets:[],getAnimations:()=>[]};
+  class CSSStyleSheet { replaceSync(css) { this.css = css; } }
   Object.assign(wc,{id:4,mainFrame:{framesInSubtree:[]},getType:()=>'webview',getZoomFactor:()=>zoom,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}},
     insertCSS:async css=>{ log.push(/fill: transparent/.test(css) ? 'letters' : 'hide'); assert.match(css,/::selection/); return 'K'; }, removeInsertedCSS:async k=>{ log.push('show '+k); },
-    executeJavaScript:async code=>{ log.push(/requestAnimationFrame/.test(code) ? 'painted' : 'js'); },
+    executeJavaScript:async code=>{ let frames = 0; const raf = (fn) => setImmediate(() => { if (++frames === 2) log.push('painted'); fn(); });
+      return new Function('window','document','CSSStyleSheet','requestAnimationFrame',`return ${code}`)(win,doc,CSSStyleSheet,raf); },
     capturePage:async (r={x:0,y:0,width:101,height:60})=>{ log.push('capture'); if (capture) return capture(r);
       const w = Math.ceil(Math.min(r.width,101-r.x)*scale), h = Math.ceil(Math.min(r.height,60-r.y)*scale), px = [];
       for (let y=0;y<h;y++) for (let x=0;x<w;x++) px.push(...[7,r.y*scale+y,r.x*scale+x].map(v=>v*painted),alpha);
@@ -489,7 +492,7 @@ test('Identify color answers the pixel under the click, at any display scale, wi
   const page = colorPage();
   assert.deepEqual(await page.read(10,21),[10,21,7]);
   assert.equal(page.log.filter(l=>l==='capture').length,2); // the first may be of the frame before
-  assert.ok(page.log.includes('marks true') && page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.indexOf('marks true') < page.log.indexOf('capture'));
+  assert.ok(page.log.includes('painted') && page.log.includes('marks true') && page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.indexOf('marks true') < page.log.indexOf('capture'));
   assert.ok(page.log.indexOf('show K') > page.log.lastIndexOf('capture') && page.log.indexOf('marks false') > page.log.lastIndexOf('capture'));
   assert.deepEqual(await colorPage({scale:1.25}).read(10,20),[12,25,7]); // 12 of the screen is 9.6, which Chromium tells as 10
   assert.deepEqual(await colorPage({scale:1.5}).read(33,47),[49,70,7]);
@@ -539,7 +542,7 @@ test('The loupe gets the whole page as it is, without the selection', async () =
   const page = colorPage({selectionText:'x'}), got = await page.still();
   assert.deepEqual([got.width,got.height,got.data.length],[101,60,101*60*4]);
   assert.deepEqual([...got.data.subarray(4,8)],[7,0,1,255]);
-  assert.ok(page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.includes('show K'));
+  assert.ok(page.log.includes('painted') && page.log.indexOf('painted') < page.log.indexOf('capture') && page.log.includes('show K'));
   assert.equal(await colorPage({capture:()=>({isEmpty:()=>true})}).still(),null);
 });
 

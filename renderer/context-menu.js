@@ -301,6 +301,7 @@ function closeMenu(chosen = false) {
   ctx.open = false;
   menuEl.classList.remove('show');
   hideDict();
+  hideLoupeShield();
   const restore = ctx.restore;
   ctx.restore = null;
   if (!chosen) restore?.();
@@ -374,8 +375,8 @@ document.addEventListener('keydown', (e) => {
   openSelect(sel);
 }, true);
 // Closes on a click outside (in the UI or a page), on scroll, resize or when the window loses focus
-document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict, #loupe') && !(ctx.select && e.target.closest('select') === ctx.select)) closeMenu(); }, true);
-document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict, #loupe')) closeMenu(); }, { capture: true, passive: true });
+document.addEventListener('mousedown', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict, #loupe, #loupe-shield') && !(ctx.select && e.target.closest('select') === ctx.select)) closeMenu(); }, true);
+document.addEventListener('wheel', (e) => { if (ctx.open && !e.target.closest('#ctx-menu, #ctx-dict, #loupe, #loupe-shield')) closeMenu(); }, { capture: true, passive: true });
 addEventListener('resize', () => closeMenu());
 api?.on('page:mousedown', () => closeMenu());
 api?.on('ctx:scroll', () => closeMenu());

@@ -106,9 +106,30 @@ const CONTRAST = (other) => `<!doctype html><meta charset="utf-8"><title>Contras
 <div style="position:absolute;top:660px;left:700px;width:420px;height:40px;overflow:hidden;background:#000"><iframe name="cut" src="${other}incontrast" style="display:block;margin-top:-22px;width:420px;height:100px;border:0"></iframe></div>
 <style>#own::selection{background:lime!important;color:blue!important}</style><p id="own" style="color:#c81e1e">Words with selection colors</p>
 <p>Two <b id="part" style="color:#c00000;font-weight:400">red words</b> inside black ones</p><div id="host" style="margin-left:60px"></div>
+<p id="subtle" style="background:linear-gradient(90deg,#fff 55%,#f3f3f3 55%);color:#000;padding:6px 0">Words over white and light gray</p>
+<p id="edge" style="background:linear-gradient(90deg,#fff 55%,#f3f3f3 55%);color:#767676;padding:6px 0">Gray words that fail on the darker side</p>
+<p id="partial" style="position:relative">Words partly under a layer on the right<i style="position:absolute;top:0;right:0;bottom:0;width:80px;background:#123456"></i></p>
+<p id="ghost" style="position:relative">Words under a click-through layer<i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></p>
+<p id="hidden-scrim" style="position:relative">Words under a hidden scrim<i style="position:absolute;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none"></i></p>
+<style>#fade-own{position:relative}#fade-own::after{content:"";position:absolute;top:0;right:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,#123456);pointer-events:none}
+#accent-bar{position:relative;padding-left:14px}#accent-bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#123456}
+#card-scrim,#card-bg{position:relative;isolation:isolate}#card-scrim::after,#card-bg::after{content:"";position:absolute;inset:0;border:1px solid #ccc;pointer-events:none}#card-bg::before{content:"";position:absolute;inset:0;background:#ffffff;z-index:-1}</style>
+<p id="fade-own">Words with a fade pseudo-element on the right</p>
+<p id="accent-bar">Words with a side accent bar that never touches the letters</p>
+<div id="card-scrim"><p id="under-card-scrim">Words inside a bordered card under a scrim</p><i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></div>
+<div id="card-bg"><p id="over-card-bg">Words inside a card with a behind-text ::before background</p></div>
+<div id="slot-host" style="background:#ffffff">Slotted words inside a web component</div>
+<div id="slot-scrim" style="position:relative">Slotted words under a bordered card scrim</div>
+<div id="slot-span-scrim" style="position:relative"><span>Slotted span under a shadow overlay</span></div>
+<div id="shadow-direct" style="position:relative"></div>
+<p id="multi-partial" style="position:relative;width:240px">First line is covered on the right and second line is completely clear<i style="position:absolute;top:0;right:0;width:60px;height:22px;background:#123456"></i></p>
 <iframe name="cross" src="${other}incontrast" style="position:absolute;top:60px;left:700px;width:420px;height:200px;border:0"></iframe>
 <iframe name="turned" src="${other}incontrast" style="position:absolute;top:300px;left:700px;width:420px;height:200px;border:0;transform:rotate(180deg)"></iframe>
-<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<span id="deep" style="background:#000;color:#0a7d3c">Words in a component</span>';</script>`;
+<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<span id="deep" style="background:#000;color:#0a7d3c">Words in a component</span>';
+document.querySelector('#slot-host').attachShadow({ mode: 'open' }).innerHTML = '<div style="background:#ffffff"><slot></slot></div>';
+document.querySelector('#slot-scrim').attachShadow({ mode: 'open' }).innerHTML = '<style>.c{position:relative}.c::after{content:"";position:absolute;inset:0;border:1px solid #ccc;pointer-events:none}</style><div class="c"><div style="background:#ffffff"><slot></slot></div><i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></div>';
+document.querySelector('#slot-span-scrim').attachShadow({ mode: 'open' }).innerHTML = '<div style="position:relative;background:#ffffff"><slot></slot><i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></div>';
+document.querySelector('#shadow-direct').attachShadow({ mode: 'open' }).innerHTML = 'Direct shadow root text<i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i>';</script>`;
 const INCONTRAST = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:20px/60px Arial;color:#ffcc00}</style><span id="in">Words in a frame of another site</span>';
 const INNER = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:900 60px/80px Arial;color:#ffcc00}</style><span id="in">████</span>';
 /** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
@@ -626,6 +647,12 @@ app.whenReady().then(async () => {
       await aim(); await key('Right'); await key('Return'); await sleep(300); is('again from there, now with Enter', [(await shown())[0], await js('document.activeElement.dataset.copy')], ['#FF8800', '#FF8800']);
       await key('Tab'); await key('Return'); await sleep(500); check('and by keyboard alone', (await visible())[0]); await key('Escape'); await sleep(200); is('Esc goes back to that card', [await visible(), (await shown())[0]], [[false, false, true], '#FF8800']);
       await key('Escape'); await sleep(300); is('and another closes it, with the keyboard on the page', [await visible(), await js('document.activeElement.tagName')], [[false, false, false], 'WEBVIEW']);
+      // double click on the loupe over a link: chooses, keeps the card open, and never opens the link
+      const lk = await boxOf('#link'); await colorOf('#img', { keep: true }); await aim(); await point(lk.x + 100, lk.y + 40);
+      for (const clickCount of [1, 2]) { for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: Math.round(v.x + lk.x + 100), y: Math.round(v.y + lk.y + 40), button: 'left', clickCount }); await sleep(80); }
+      await sleep(500);
+      is('a double click on the loupe over a link keeps the card and stays on the page', [await visible(), (await shown())[0], guest.getURL()], [[false, false, true], '#0A7D3C', `${base}colors`]);
+      await esc();
       // the edges
       const inside = []; for (const [x, y] of [[1, 1], [v.w - 2, 1], [1, v.h - 3], [v.w - 2, v.h - 3], [v.w / 2, v.h / 2]]) {
         await colorOf('#link', { keep: true }); await aim(); await point(x, y); const label = await js('(() => { const r = loupeHex.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()'); if (inside.length === 3) await shot('loupe-corner');
@@ -659,7 +686,7 @@ app.whenReady().then(async () => {
     /* ───────────── Contrast ───────────── */
     /** What the card tells of a text: both colors, the line of the contrast, the suggestion. */
     const pairNow = () => js(`(() => { const p = pageEls.color, hexes = [...p.querySelectorAll('.cc-formats .cc-head .cc-copy')].map((b) => b.dataset.copy); return [...hexes, p.querySelector('.cc-contrast')?.innerText.replace(/\\s+/g, ' ').trim() || '', p.querySelector('.cc-try .cc-copy')?.dataset.copy || '']; })()`);
-    const pairOf = async (sel) => { let asked; const told = (_e, p) => { asked = [p.x, p.y, p.selectionText]; }; guest.once('context-menu', told); await rightClick(sel); await pickColor(); const got = await pairNow(); if (got.length < 4 && got[0] === '') console.log('R no contrast', sel, JSON.stringify([asked, await labels(), await shown(), await guest.executeJavaScript('`${getSelection()}`')])); await esc(); return got; };
+    const pairOf = async (sel) => { await guest.executeJavaScript(`(document.querySelector(${JSON.stringify(sel)}) || document.querySelector('#host')?.shadowRoot?.querySelector(${JSON.stringify(sel)}))?.scrollIntoView({ block: 'nearest' }); 0`); await sleep(80); let asked; const told = (_e, p) => { asked = [p.x, p.y, p.selectionText]; }; guest.once('context-menu', told); await rightClick(sel); await pickColor(); const got = await pairNow(); if (got.length < 4 && got[0] === '') console.log('R no contrast', sel, JSON.stringify([asked, await labels(), await shown(), await guest.executeJavaScript('`${getSelection()}`')])); await esc(); return got; };
     async function contrastPart() {
       const page = `${base}contrast`; await open(page); await sleep(1200);
       for (const [sel, name, want] of [['#best', 'Excellent', ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']], ['#good', 'Good', ['#767676', '#FFFFFF', 'Contrast 4.54 Good', '']], ['#low', 'Low, with a color that passes', ['#777777', '#FFFFFF', 'Contrast 4.47 Low', '#767676']],
@@ -668,10 +695,34 @@ app.whenReady().then(async () => {
       for (const sel of ['#alpha', '#faded', '#modern']) { const got = await pairOf(sel); check(`see-through: ${sel}`, /^#(7F7F7F|808080)$/.test(got[0]) && got[1] === '#FFFFFF' && /^Contrast (4|3\.9\d) Low$/.test(got[2]) && !!got[3] === (sel !== '#faded'), got); }
       const varies = await pairOf('#varies'); check('a background that varies: the worst part counts', varies[1] === '#FFFFFF' && /^Contrast (2\.[5-9]\d?|3(\.\d+)?|4\.[0-3]\d?) Low Background varies$/.test(varies[2]), varies);
       const torn = await pairOf('#torn'); check('and nothing is suggested when nothing passes', /^Contrast 1(\.\d+)? Low Background varies$/.test(torn[2]) && !torn[3], torn);
+      const subtle = await pairOf('#subtle'); check('white and #F3F3F3 with black text: worst ratio, no “Background varies”', subtle[1] === '#FFFFFF' && /^Contrast 18\.[6-9]\d Excellent$/.test(subtle[2]) && !subtle[3], subtle);
+      const edge = await pairOf('#edge'); check('white and #F3F3F3 when the rating changes: “Background varies”', edge[1] === '#FFFFFF' && /^Contrast 4\.0\d Low Background varies$/.test(edge[2]) && !!edge[3], edge);
+      // right click 3 px past the end of a selected line still measures its contrast
+      const pastEnd = await guest.executeJavaScript(`(() => { scrollTo(0, 0); const el = document.querySelector('#best'); getSelection().selectAllChildren(el); const r = document.createRange(); r.selectNodeContents(el.firstChild); const b = r.getClientRects()[0]; return { x: Math.round(b.right + 3), y: Math.round(b.top + b.height / 2) }; })()`);
+      await sleep(100); mouse(guest, pastEnd.x, pastEnd.y, 'right'); await sleep(450); await pickColor();
+      is('right click 3 px after the end of a selected line still measures contrast', await pairNow(), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']); await esc();
+      // layers over part of the text and pointer-events: none layers
+      is('layer over part of the line: can’t be measured, never counts as background', await pairOf('#partial'), ['Couldn’t measure the contrast of this text', '']);
+      is('click-through layer (pointer-events: none) is noticed', await pairOf('#ghost'), ['Couldn’t measure the contrast of this text', '']);
+      is('invisible scrim (opacity: 0) does not block contrast', await pairOf('#hidden-scrim'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
+      is('own ::after overlay on part of the line is noticed', await pairOf('#fade-own'), ['Couldn’t measure the contrast of this text', '']);
+      is('own ::before accent bar away from the text does not block contrast', await pairOf('#accent-bar'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
+      is('transparent parent ::after does not hide a scrim underneath it', await pairOf('#under-card-scrim'), ['Couldn’t measure the contrast of this text', '']);
+      is('parent ::before with negative z-index behind the text does not block contrast', await pairOf('#over-card-bg'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
+      is('slotted text inside a web component measures contrast', await pairOf('#slot-host'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
+      is('slotted text under a bordered card scrim is noticed', await pairOf('#slot-scrim'), ['Couldn’t measure the contrast of this text', '']);
+      is('slotted span under a shadow overlay is noticed', await pairOf('#slot-span-scrim span'), ['Couldn’t measure the contrast of this text', '']);
+      const shadowDirect = await guest.executeJavaScript(`(() => { const el = document.querySelector('#shadow-direct'); el.scrollIntoView({ block: 'center' }); const t = el.shadowRoot.firstChild; getSelection().setBaseAndExtent(t, 0, t, t.length); const r = document.createRange(); r.selectNodeContents(t); const b = r.getClientRects()[0]; return { x: Math.round(b.x + 20), y: Math.round(b.y + b.height / 2) }; })()`);
+      await sleep(100); mouse(guest, shadowDirect.x, shadowDirect.y, 'right'); await sleep(450); await pickColor();
+      is('direct shadow root text under a scrim is noticed', await pairNow(), ['Couldn’t measure the contrast of this text', '']); await esc();
+      const line2 = await guest.executeJavaScript(`(() => { const el = document.querySelector('#multi-partial'); el.scrollIntoView({ block: 'center' }); getSelection().selectAllChildren(el); const r = document.createRange(); r.selectNodeContents(el.firstChild); const b = r.getClientRects()[1]; return { x: Math.round(b.x + 40), y: Math.round(b.y + b.height / 2) }; })()`);
+      await sleep(100); mouse(guest, line2.x, line2.y, 'right'); await sleep(450); await pickColor();
+      is('multi-line with a layer over line 1 measures only the clear line', await pairNow(), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']); await esc();
       // the suggestion, measured again
       const again = []; for (const sel of ['#low', '#alpha', '#varies', '#deep']) { const [, , , better] = await pairOf(sel); if (!better) { again.push([sel, 'none']); continue; }
         await guest.executeJavaScript(`(() => { const e = document.querySelector('${sel}') || document.querySelector('#host').shadowRoot.querySelector('${sel}'); e.dataset.was = e.style.color; e.style.color = '${better}'; })()`); const now = await pairOf(sel); again.push([sel, now[0] === better, / Good/.test(now[2]), now[3]]);
         await guest.executeJavaScript(`(() => { const e = document.querySelector('${sel}') || document.querySelector('#host').shadowRoot.querySelector('${sel}'); e.style.color = e.dataset.was; })()`); }
+      await guest.executeJavaScript('scrollTo(0, 0); 0'); await sleep(200);
       is('the suggestion passes when measured again', again, ['#low', '#alpha', '#varies', '#deep'].map((s) => [s, true, true, '']));
       for (const [sel, name] of [['#plain', 'over a shape'], ['#under', 'partly under a clear shape']]) is(`SVG text ${name}`, await pairOf(sel), ['#FFCC00', '#123456', 'Contrast 8.41 Excellent', '']);
       for (const sel of ['#clip', '#group', '#boxed', '#label']) { const got = await pairOf(sel); is(`no number when it can’t be measured: ${sel}`, got, ['Couldn’t measure the contrast of this text', '']); }
