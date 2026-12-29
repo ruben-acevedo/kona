@@ -1,17 +1,18 @@
 'use strict';
 // "Take screenshot" (Ctrl+Shift+S, a page's right-click menu or ">"): a dark layer over the page. A click copies the element under
-// the mouse, whole even where it goes past the screen, and a drag copies an area. Read and copied by main/features/screenshot.js.
+// the mouse, whole even where it goes past the screen, a drag copies an area, and two buttons copy what is on the screen
+// or the whole page. Read and copied by main/features/screenshot.js.
 
 const DRAG = 5; // px the mouse may shake in a click
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ']);
 const shotEl = document.createElement('div');
 shotEl.id = 'shot'; shotEl.hidden = true; shotEl.tabIndex = -1; shotEl.setAttribute('role', 'application');
-shotEl.innerHTML = '<div class="sh-box" hidden></div><span class="sh-size" aria-hidden="true" hidden></span>';
+shotEl.innerHTML = '<div class="sh-box" hidden></div><span class="sh-size" aria-hidden="true" hidden></span><div class="sh-bar"><button class="btn-secondary"></button><button class="btn-secondary"></button></div>';
 document.body.append(shotEl);
-const [shotBox, shotSize] = shotEl.children;
+const [shotBox, shotSize, shotBar] = shotEl.children, [shotVisible, shotFull] = shotBar.children;
 // turn: changes when the layer closes, so late answers are dropped. mouse: where it is, in the page's view; from: where it was pressed;
-// area: what is being dragged, in screen pixels; busy: the image is on its way
-const shot = { turn: 0, id: 0, mouse: null, from: null, area: null, busy: false };
+// area: what is being dragged, in screen pixels; busy: the image is on its way; released: when Enter is let go
+const shot = { turn: 0, id: 0, mouse: null, from: null, area: null, busy: false, released: null };
 
 /** What a drag between two points marks, in whole screen pixels of a view of that size, whichever way it went. */
 function areaBetween(a, b, [width, height], scale) {
@@ -31,7 +32,8 @@ function takeScreenshot() {
   const r = t.wv.getBoundingClientRect();
   Object.assign(shotEl.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   Object.assign(shot, { id: t.wv.getWebContentsId(), mouse: null, from: null, area: null, busy: false });
-  shotEl.setAttribute('aria-label', tl('Take screenshot: click an element or drag an area, Esc goes back'));
+  shotEl.setAttribute('aria-label', tl('Take screenshot: click an element, drag an area or press Tab for the page buttons, Esc goes back'));
+  shotVisible.textContent = tl('Visible page'); shotFull.textContent = tl('Full page');
   shotEl.classList.remove('busy');
   drawShot(null);
   shotEl.hidden = false;
@@ -53,7 +55,7 @@ async function followMouse(turn) {
         if (scroll !== null && got.scroll !== scroll) { leaveShot(); return; }
         scroll = got.scroll;
       }
-      if (!shot.busy && !shot.area) drawShot(got ? got.box : null);
+      if (!shot.busy && !shot.area) drawShot(got && !onBar() ? got.box : null);
     }
     await new Promise((r) => setTimeout(r, 30));
   }
@@ -81,21 +83,25 @@ function closeShot(refocus = false) {
   if (refocus) active()?.wv?.focus();
 }
 function leaveShot() { closeShot(true); sfx.play('close'); }
-/** what: { x, y } of an element, or { area }. */
+/** what: { x, y } of an element, { area }, or { page }: 'visible' or 'full'. */
 async function copyShot(what) {
   const { turn, id } = shot;
   shot.busy = true;
   shotEl.classList.add('busy');
   const got = await api?.ctxDo(id, 'capture', { ...what, scale: devicePixelRatio }).catch(() => null);
+  await shot.released; // held down, it would go on in the page
   if (turn !== shot.turn) return;
-  closeShot(document.activeElement === shotEl); // a long page takes seconds: the person may be writing an address by now
+  closeShot(shotEl.contains(document.activeElement)); // a long page takes seconds: the person may be writing an address by now
   sfx.play(got ? 'select' : 'close');
   toast(!got ? tl('Couldn’t capture this page') : got.cut ? tl('Page too long: the image was cut') : tl('Screenshot copied'));
 }
 
+/** The mouse is on the buttons: it isn't looking for an element. */
+const onBar = () => !shot.from && shotBar.matches(':hover');
 const inShot = (e) => { const r = shotEl.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 shotEl.addEventListener('pointermove', (e) => {
   if (shot.busy) return;
+  if (onBar()) { shot.mouse = null; drawShot(null); return; }
   shot.mouse = inShot(e);
   if (!shot.from) return;
   if (!shot.area) {
@@ -107,7 +113,7 @@ shotEl.addEventListener('pointermove', (e) => {
 });
 shotEl.addEventListener('pointerleave', () => { if (!shot.from && !shot.busy) { shot.mouse = null; drawShot(null); } });
 shotEl.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || shot.busy) return;
+  if (e.button !== 0 || shot.busy || shotBar.contains(e.target)) return;
   shotEl.setPointerCapture(e.pointerId); // a drag goes on past the edges of the page
   shot.from = inShot(e);
 });
@@ -124,12 +130,24 @@ shotEl.addEventListener('pointercancel', () => { shot.from = shot.area = null; d
 shotEl.addEventListener('mousedown', (e) => e.preventDefault()); // keeps the keyboard
 shotEl.addEventListener('contextmenu', (e) => e.preventDefault());
 shotEl.addEventListener('wheel', () => { if (!shot.busy) leaveShot(); }, { passive: true });
-shotEl.addEventListener('blur', () => { if (!shot.busy) closeShot(); }); // another window or a shortcut took the keyboard
+shotEl.addEventListener('focusout', (e) => { if (!shot.busy && !shotEl.contains(e.relatedTarget)) closeShot(); }); // another window or a shortcut took the keyboard
 addEventListener('resize', () => closeShot(true));
+for (const [button, page] of [[shotVisible, 'visible'], [shotFull, 'full']]) button.addEventListener('click', (e) => {
+  if (shot.busy) return;
+  drawShot(null);
+  copyShot({ page });
+  if (e.detail) guardSecondClick(e); // 0: the keyboard
+});
 shotEl.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return; // the browser's own shortcuts
+  if (e.key === 'Enter' && !e.repeat) shot.released = new Promise((ok) => { for (const type of ['keyup', 'blur']) addEventListener(type, ok, { once: true }); });
+  if (e.key === ' ' && shotBar.contains(e.target)) return; // it presses the button
   if (e.key === 'Escape' || (SCROLL_KEYS.has(e.key) && !shot.busy)) leaveShot();
   else if (e.key !== 'Tab') return;
+  else if (!shot.busy) {
+    const buttons = [shotVisible, shotFull], i = buttons.indexOf(document.activeElement);
+    buttons.at(e.shiftKey ? Math.max(i, 0) - 1 : (i + 1) % 2).focus();
+  }
   e.preventDefault();
   e.stopPropagation();
 });

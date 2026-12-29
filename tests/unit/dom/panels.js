@@ -155,6 +155,25 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo;
     return [start,moved,edge,back,chosen,closed,first,second,clicked,nudged,afterDbl,penNudged,penTap,finger,held,turned,gone,failed,dropped];
   },[['#323C07',true,false,false,true],['#334607','#334607'],'#004607',['#FF0000',false,true,true,true],['#323B07',false,false,true,true,true,'#323B07',0],[false,false],'#323C07','#C96407','#1E2807','#5C5A07',[true,true,true,true],'#5C5A07','#1E2807','#283207',[true,true],false,[[true,false,false,false,0],[true,false,false,false,0],[true,false,false,false,0]],['Couldn’t read this pageSee why',false,true],false]],
+  ['The buttons of the screenshot layer: Tab goes around them, a press copies the visible or the full page, and leaving them closes it', async () => {
+    const tick=(ms=20)=>new Promise(r=>setTimeout(r,ms)), asked=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='capture').map(c=>c[3]);
+    const t=newTab('https://page.test',false); t.pending=null; for(const e of $$('.sheet.show')) e.classList.remove('show'); t.wv.getBoundingClientRect=()=>new DOMRect(0,50,800,600);
+    defaults.ctxDo={cut:false};
+    const key=(k,shiftKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:k,shiftKey,bubbles:true,cancelable:true})), at=()=>[shotEl,shotVisible,shotFull].indexOf(document.activeElement);
+    shortcut('s',true); const names=[shotVisible.textContent,shotFull.textContent], around=[at()];
+    for(const back of [false,false,false,true,true]){key('Tab',back);around.push(at());} const open=!shotEl.hidden;
+    const space=key(' ')&&!shotEl.hidden; // left for the button to be pressed with
+    shotVisible.click(); shotFull.click(); await tick(); const visible=[asked().at(-1).page,asked().length,shotEl.hidden]; // the second one comes while it is busy
+    defaults.ctxDo={cut:true}; shortcut('s',true); key('Tab',true); const last=at();
+    shotFull.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true})); const pressed=shot.from;
+    shotFull.click(); await tick(); const full=[asked().at(-1).page,shotEl.hidden,$('#toast').textContent];
+    shortcut('s',true); key('Tab'); key('Enter'); shotVisible.click(); await tick(); const held=[shotEl.hidden]; dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'})); await tick(); held.push(shotEl.hidden); // Enter held down stays out of the page
+    shortcut('s',true); key('Tab'); key('Escape'); const escaped=shotEl.hidden;
+    const out=(relatedTarget)=>{shotVisible.dispatchEvent(new FocusEvent('focusout',{relatedTarget,bubbles:true}));return shotEl.hidden;}; // this window has no focus to lose
+    shortcut('s',true); key('Tab'); const left=[out(shotFull),out(null)];
+    delete defaults.ctxDo;
+    return [names,around,open,space,visible,last,pressed,full,held,escaped,left];
+  },[['Visible page','Full page'],[0,1,2,1,2,1],true,true,['visible',1,true],2,null,['full',true,'Page too long: the image was cut'],[false,true],true,[false,true]]],
   ['The screenshot layer: a click takes the element, a drag takes an area whichever way it goes, and leaving takes nothing', async () => {
     const tick=(ms=20)=>new Promise(r=>setTimeout(r,ms)), k=devicePixelRatio, asked=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='capture').map(c=>c[3]);
     const t=newTab('https://page.test',false); $('#profile-sheet').classList.add('show'); shortcut('s',true); const start=[shotEl.hidden]; // under a window of Kona's own

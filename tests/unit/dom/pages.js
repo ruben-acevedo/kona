@@ -71,6 +71,15 @@ module.exports = [
   ['Chrome compatibility supplies app installation state and timing APIs', () =>
     [chrome.app.isInstalled,typeof chrome.csi().onloadT,typeof chrome.loadTimes().startLoadTime],
     [false,'number','number'], 'page-preload.js'],
+  ['The page hears no new size while a picture of it is made, and one that did change just after', async () => {
+    window.requestAnimationFrame = (fn) => setTimeout(fn, 0); // no frames in a headless window
+    let heard = 0; const tell = () => dispatchEvent(new Event('resize')), later = (ms) => new Promise((r) => setTimeout(r, ms)), said = [];
+    for (const t of [window, visualViewport]) t.addEventListener('resize', () => heard++);
+    tell(); said.push(heard);
+    konaDeaf(20000); tell(); konaDeaf(30); tell(); await later(150); said.push(heard); tell(); said.push(heard);
+    const { innerWidth } = window; konaDeaf(30); window.innerWidth = innerWidth + 1; tell(); said.push(heard); await later(150); said.push(heard);
+    return said;
+  }, [1, 1, 2, 2, 4], 'page-preload.js'],
   ['The Style guide counts each visible element once per color it declares', () => {
     const read = (html, setup) => { document.body.innerHTML = html; setup?.(document.body); const guide = __konaStyleGuide(); let all = {}, n = 0; for (let done = false; !done && n < 1e4; n++) { const r = guide.step(0.2); done = r.done; for (const [c, k] of r.colors) all[c] = (all[c] || 0) + k; } delete all['rgb(0, 0, 0)']; return [all, guide.frames.length]; };
     const one = (...a) => read(...a)[0];

@@ -1,6 +1,6 @@
 // "Take screenshot" with real keys and clicks, against local pages only: the image left in the clipboard, its size and its colors at known points.
 // The text in the clipboard is put back at the end. Pictures of the layer: tests/output-windows/screenshot/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).
-// KONA_SCALE=1.25 runs at another display scale. KONA_QUICK=1 stops after the page of odd elements.
+// KONA_SCALE=1.25 runs at another display scale. KONA_QUICK=1 stops after the odd elements and the whole page.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-screenshot-${process.pid}`);
 const { app, BrowserWindow, clipboard, ClipboardItem, nativeImage, screen, webContents } = require('electron');
@@ -38,19 +38,34 @@ const ODD = `<!doctype html><meta charset="utf-8"><title>Odd</title><style>body{
 const BARS = `<!doctype html><meta charset="utf-8"><title>Bars</title><style>body{margin:0;background:#fff}pre{margin:0 auto;width:500px;overflow:auto;background:#eee}pre i{display:block;width:900px;height:60px}#given{height:90px;padding:7px;border:3px solid #999}#fit{box-sizing:border-box;height:80px}
 #down{margin:0 auto;width:400px;height:90px;overflow:auto}#down i{display:block;height:300px}#mid{margin:0 auto;box-sizing:border-box;width:61%;height:2600px;border:6px solid #000;background:#06c}#side{overflow:auto;width:300px;height:200px;margin:50px auto}#side div{margin:0 auto;width:101px;height:400px;background:#f80}</style>
 <pre><i></i></pre><pre id="given"><i></i></pre><pre id="fit"><i></i></pre><div id="down"><i></i></div><div id="mid"><div id="side"><div></div></div></div>`;
+// taller than an image may be: each block has its number in its color; bars that stay in place, and videos that play
+const TALL = `<!doctype html><meta charset="utf-8"><title>Tall</title><style>body{margin:0}p{margin:0;height:100px}#top{position:fixed;top:0;left:0;right:0;height:40px;background:#0a0}#foot{position:fixed;bottom:0;left:0;right:0;height:20px;background:#00f}#stick{position:sticky;top:50px;height:30px;background:#a0a}video{position:absolute;left:100px;width:320px;height:180px}</style><div id="top"></div><div id="foot"></div><div id="stick"></div>
+<script>for (let n = 0; n < 300; n++) { const p = document.createElement('p'); p.style.background = 'rgb(' + (n % 16) * 16 + ',' + (n >> 4) * 12 + ',60)'; document.body.append(p); }
+(async () => {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 320; c.height = 180;
+  const t = setInterval(() => { g.fillStyle = '#fa0'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#000'; g.fillRect(Math.random() * 9, 0, 5, 5); }, 30);
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm;codecs=vp9' }), parts = []; rec.ondataavailable = (e) => parts.push(e.data);
+  rec.start(); await new Promise((ok) => setTimeout(ok, 1000)); rec.stop(); await new Promise((ok) => { rec.onstop = ok; }); clearInterval(t);
+  for (const y of [500, 9000]) { const v = document.createElement('video'); v.muted = v.loop = true; v.src = URL.createObjectURL(new Blob(parts)); v.style.top = y + 'px'; document.body.append(v); await v.play(); }
+  window.ready = true;
+})();</script>`;
+// a menu kept past the right edge, that nobody can scroll to; taller than the screen but not too tall
+const ASIDE = '<!doctype html><title>Aside</title><style>body{margin:0;height:3000px;overflow-x:hidden;background:linear-gradient(#c00 0 1500px,#00c 1500px) no-repeat}#menu{position:absolute;left:100%;top:0;width:400px;height:300px;background:#0f0}</style><div id="menu"></div>';
+// right to left: the menu is kept past the left edge, where the page's pixels then start. Black on its left edge, orange on its right one
+const RTL = (more, html = 'dir="rtl"', body = '', side = 'right') => `<!doctype html><html ${html}><title>Right to left</title><style>body{margin:0;height:3000px;background:#c00;${more}}i{position:absolute;top:0;width:50px;height:3000px;background:#000}#menu{${side}:100%;width:400px;background:#0f0}#tall{position:absolute;left:300px;top:0;box-sizing:border-box;width:300px;height:2600px;border:6px solid #000;background:#06c}</style><body ${body}><i id="menu"></i><i style="left:0"></i><i style="right:0;background:#f80"></i><div id="tall"></div>`;
 const APP = '<!doctype html><title>Installed</title><link rel="manifest" href="/manifest.json"><style>body{margin:0;background:#246}</style>';
 
 let failed = 0;
 const check = (name, ok, got = '') => { if (!ok) failed++; console.log(`R ${ok ? 'ok  ' : 'FAIL'} ${name}${ok && got === '' ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`); };
 
 app.whenReady().then(async () => {
-  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, 200000);
+  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, 280000);
   let before = null;
   try {
     let other = '';
     const reply = (q, s) => {
       if (q.url === '/manifest.json') { s.setHeader('content-type', 'application/json'); s.end('{"name":"Shot test","start_url":"/app"}'); return; }
-      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/bars': BARS, '/app': APP }[q.url] || BLOCKS(other));
+      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/bars': BARS, '/tall': TALL, '/aside': ASIDE, '/rtl': RTL('overflow-x:hidden'), '/rtlwide': RTL(''), '/vertical': RTL('', 'style="writing-mode:vertical-rl"'), '/contained': RTL('container-type:inline-size}html{overflow-x:hidden', '', 'dir="rtl"', 'left'), '/app': APP }[q.url] || BLOCKS(other));
     };
     const [one, two] = [http.createServer(reply), http.createServer(reply)];
     for (const s of [one, two]) await new Promise((r) => s.listen(0, '127.0.0.1', r));
@@ -123,6 +138,58 @@ app.whenReady().then(async () => {
       check('a tall one in the middle, in a page with scrollbars: where it was, and what it holds too', m && m.width === Math.round(right) - Math.round(left) && Math.abs(m.height - 2600 * k) <= 1 && corners(m) && [3, -4].every((x) => near(m.px(x, m.height >> 1), BLACK) && near(m.px(m.width >> 1, x), BLACK))
         && near(m.px(Math.ceil(from) + 1, y), [255, 136, 0]) && near(m.px(Math.floor(from) - 2, y), [0, 102, 204]) && near(m.px(Math.floor(to) - 2, y), [255, 136, 0]) && near(m.px(Math.ceil(to) + 1, y), [0, 102, 204]), m && [m.width, m.height, was, m.px(0, 0), m.px(-1, -1), m.px(m.width >> 1, 3), m.px(m.width >> 1, -4)]);
       fs.writeFileSync(path.join(OUT, 'bars.png'), m ? m.img.toPNG() : ''); await sleep(100); check('   and the page is as it was', await box() === was && await d.page('document.getAnimations().length') === 0, [was, await box()]);
+    }
+
+    /* the two buttons: what is on the screen, and the whole page */
+    await d.go(`${base}tall`); for (let i = 0; i < 80 && !(await d.page('window.ready')); i++) await sleep(100);
+    const place = () => d.page('[scrollX, scrollY, innerWidth, innerHeight, document.documentElement.scrollHeight].join()'), focused = () => js('[shotEl, shotVisible, shotFull].indexOf(document.activeElement)');
+    const press = async (tabs, key = 'Return') => { await d.empty(); await d.start(); for (let i = 0; i < tabs; i++) { d.keys(wc, 'Tab'); await sleep(60); } wc.sendInputEvent({ type: 'keyDown', keyCode: key }); wc.sendInputEvent({ type: 'char', keyCode: key }); wc.sendInputEvent({ type: 'keyUp', keyCode: key }); await sleep(30); return d.done(); };
+    /** From where to where a color goes down a column, in the page's pixels. */
+    const runs = (m, color, z) => { const out = []; let from = -1; for (let y = 0; y <= m.height; y++) { const on = y < m.height && near(m.px(20, y), color); if (on && from < 0) from = y; if (!on && from >= 0) { out.push([Math.round(from / z), Math.round(y / z)].join('-')); from = -1; } } return out.join(' '); };
+    const GREEN = [0, 170, 0], BLUE = [0, 0, 255], PURPLE = [170, 0, 170];
+    for (const zoom of [1, 1.5]) for (const y of [0, 5000]) {
+      const z = zoom * k, tag = `zoom ${zoom * 100}%, scrolled ${y}`; d.g.setZoomFactor(zoom); await sleep(400); await d.page(`scrollTo(0, ${y}); 0`); await sleep(400);
+      const was = await place(), high = Number(was.split(',')[3]), real = (await d.g.capturePage()).getSize();
+      const seen = await press(1), bars = seen && [runs(seen, GREEN, z), runs(seen, BLUE, z), runs(seen, PURPLE, z)];
+      check(`“Visible page”: what is on the screen, without Kona’s own (${tag})`, seen && seen.width === real.width && seen.height === real.height && bars[0] === '0-40' && Math.abs(bars[1].split('-')[0] - (high - 20)) <= 1 && bars[2] === '50-80' && /copied/i.test(await d.toast()), seen && [seen.width, seen.height, real, bars, await d.toast()]);
+      const t = Date.now(), m = await press(2, zoom === 1 ? 'Return' : 'Space'), took = Date.now() - t; let wrong = 0;
+      if (m) for (let n = 0, at = 90; n < 300 && at * z < m.height; n++, at += 100) { if (at > y + high - 21 && at < y + high) continue; if (!near(m.px(20, Math.round(at * z)), [(n % 16) * 16, (n >> 4) * 12, 60])) wrong++; }
+      const once = m && [runs(m, GREEN, z), runs(m, BLUE, z), runs(m, PURPLE, z)];
+      check(`“Full page”: cut at the limit, and says so (${tag})`, m && m.height === 16384 && /too long/.test(await d.toast()), m && `${m.width} × ${m.height} in ${took} ms · ${await d.toast()}`);
+      check(`   each block and video in its place, the bars once (${tag})`, m && !wrong && once[0] === `${y}-${y + 40}` && once[1].split(' ').length === 1 && Math.abs(once[1].split('-')[1] - (y + high)) <= 1 && once[2] === `${y + 50}-${y + 80}` && [500, 9000].every((v) => near(m.px(Math.round(250 * z), Math.round((v + 90) * z)), [255, 170, 0], 9)), [wrong, once]);
+      check(`   and the page is where and as it was (${tag})`, await place() === was && await d.page('document.getAnimations().length') === 0, [was, await place()]);
+      if (zoom === 1 && y) fs.writeFileSync(path.join(OUT, 'full.png'), m ? m.img.toPNG() : '');
+    }
+    d.g.setZoomFactor(1); await d.page('scrollTo(0, 0); 0'); await sleep(400); {
+      const bar = () => d.page('innerWidth - document.documentElement.clientWidth'), had = await bar();
+      for (const wait of [300, 900]) { await d.empty(); await d.start(); await js('shotFull.click(); 0'); await sleep(wait); const busy = await js('shot.busy'); d.keys(wc, 'Escape'); await sleep(1500); check(`Esc ${wait} ms into “Full page”: nothing copied, and the page has its scrollbar`, busy && !(await d.image()) && had > 0 && await bar() === had, [busy, had, await bar()]); }
+      await d.page('window.__r = 0; for (const t of [window, visualViewport]) t.addEventListener("resize", () => window.__r++); 0'); const quiet = await press(2); await sleep(600);
+      check('the page isn’t told of a new size: an open menu would close', quiet && await d.page('__r') === 0, await d.page('__r'));
+      const [ww, wh] = w.getSize(), max = w.isMaximized(); w.unmaximize(); w.setSize(1000, 700); await sleep(600); check('   and afterwards it is, when there is one', await d.page('__r') > 0, await d.page('__r'));
+      await d.page('window.__r = 0; window.__w = 0; addEventListener("resize", () => window.__w = innerWidth); 0'); await d.start(); await js('shotFull.click(); 0'); await sleep(400); const mid = await js('shot.busy'); w.setSize(900, 700); await sleep(2500); check('   also when it comes in the middle of a copy', mid && !(await d.open()) && await d.page('__w === innerWidth'), await d.page('[__r, __w, innerWidth]')); w.setSize(ww, wh); if (max) w.maximize(); await sleep(600);
+      await d.empty(); await d.start(); const order = [await focused()]; for (const back of [[], [], [], ['shift'], ['shift']]) { d.keys(wc, 'Tab', back); await sleep(60); order.push(await focused()); }
+      check('Tab goes around the buttons, and Shift+Tab back', order.join() === '0,1,2,1,2,1' && await d.open(), order); fs.writeFileSync(path.join(OUT, 'buttons.png'), (await wc.capturePage()).toPNG());
+      await js('focusAddress(); 0'); await sleep(200); check('the address taking the keyboard from a button closes the layer', !(await d.open())); d.keys(wc, 'Escape'); await sleep(200); await d.start();
+      const v = await d.view(), [bx, by] = await js('(() => { const r = shotFull.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'), at = [bx - v.x, by - v.y];
+      await d.hover(...at); await sleep(400); check('the mouse on a button marks no element', await js('shotBox.hidden'));
+      await d.page('window.__n = 0; addEventListener("mousedown", () => window.__n++); 0'); await js('window.__sfxLog = []; 0'); await d.mouse('mouseDown', ...at); await d.mouse('mouseUp', ...at); const m = await d.done();
+      check('a click on it copies the page, and doesn’t reach it', m && m.height === 16384 && await d.page('__n') === 0, m && [m.width, m.height]);
+      check('sounds: one for the press, one for the copy', await js('__sfxLog.join()') === 'select,select', await js('__sfxLog.join()'));
+      await d.empty(); await d.start(); await d.hover(300, 300); await d.mouse('mouseDown', 300, 300); await d.mouse('mouseMove', at[0], at[1] + 5); await sleep(60); const clear = await js('getComputedStyle(shotBar).opacity'); await d.mouse('mouseUp', at[0], at[1] + 5);
+      const dragged = await d.done(); check('a drag that ends over the buttons is still an area, and they are out of its way', clear === '0' && dragged && Math.abs(dragged.height - (at[1] + 5 - 300) * k) <= 2, dragged && [clear, dragged.width, dragged.height]);
+      await d.go(`${base}aside`); const inner = await d.page('[document.documentElement.clientWidth, 3000]');
+      const all = await press(2); check('“Full page” past the screen, but not too long: all of it, without the menu kept outside, and no notice of a cut', all && all.width === Math.round(inner[0] * k) && all.height === Math.round(3000 * k) && near(all.px(-1, 5), [204, 0, 0]) && near(all.px(-1, -1), [0, 0, 204]) && /copied/i.test(await d.toast()), all && [all.width, all.height, inner, all.px(-1, 5), all.px(-1, -1), await d.toast()]);
+      await d.page("document.documentElement.style.overflow = 'hidden'; 0"); await sleep(200); const still = (await d.g.capturePage()).toBitmap(), seen = await press(1); check('“Visible page” is the page to the last pixel, nothing of Kona’s over it', seen && seen.img.toBitmap().equals(still), seen && [seen.width, seen.height]);
+      await d.start(); d.keys(wc, 'Tab'); await sleep(60); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' }); wc.sendInputEvent({ type: 'char', keyCode: 'Return' }); await sleep(900); const held = await d.open(); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' }); await d.done(); check('Enter held down doesn’t go on in the page: the layer closes when it is let go', held && !(await d.open()), [held, await d.open()]);
+      await d.page('window.__n = 0; addEventListener("mousedown", () => window.__n++); 0'); await d.start(); const [vx, vy] = await js('(() => { const r = shotVisible.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'); await d.hover(vx - v.x, vy - v.y);
+      for (let i = 0; i < 2; i++) { await d.mouse('mouseDown', vx - v.x, vy - v.y); await d.mouse('mouseUp', vx - v.x, vy - v.y); await sleep(i ? 0 : 250); } await d.done(); check('the second click of a double click on a button doesn’t reach the page', await d.page('__n') === 0, await d.page('__n')); await sleep(500);
+      for (const [path, name, extra] of [['rtl', 'its menu kept outside', 0], ['rtlwide', 'its menu, that can be scrolled to', 400], ['vertical', 'its lines from top to bottom', 400], ['contained', 'only its text that way', 0]]) {
+        await d.go(`${base}${path}`); const wide = await d.page('document.documentElement.clientWidth') + extra, was = await place(), rtl = await press(2), y = 1500, e = Math.round(extra * k);
+        check(`“Full page” of a right-to-left page, with ${name}`, rtl && Math.abs(rtl.width - Math.round(wide * k)) <= 1 && near(rtl.px(e + 20, y), [0, 0, 0]) && near(rtl.px(-20, y), [255, 136, 0]) && near(rtl.px(e + 80, y), [204, 0, 0]) && (!e || near(rtl.px(20, y), [0, 255, 0])) && await place() === was, rtl && [rtl.width, wide, rtl.px(20, y), rtl.px(e + 20, y), rtl.px(-20, y)]);
+        await d.empty(); await d.start(); const tall = await d.click(...await d.at('#tall', true));
+        check(`   and a tall element of it (${path})`, tall && tall.width === Math.round(300 * k) && Math.abs(tall.height - 2600 * k) <= 1 && corners(tall) && near(tall.px(tall.width >> 1, y), [0, 102, 204]), tall && [tall.width, tall.height, tall.px(0, 0), tall.px(tall.width >> 1, y)]);
+      }
+      await d.go(`${base}bare`); const short = await press(2), s = (await d.g.capturePage()).getSize(); check('“Full page” of one that fits: all of the view, and no notice of a cut', short && short.width === s.width && short.height === s.height && /copied/i.test(await d.toast()), short && [short.width, short.height, s, await d.toast()]);
     }
     if (process.env.KONA_QUICK) return;
     await d.go(base);
