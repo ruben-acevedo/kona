@@ -161,6 +161,8 @@ contextBridge.exposeInMainWorld('kona', {
   shotSave: () => ipcRenderer.invoke('shot:save'),
   shotDrag: () => ipcRenderer.invoke('shot:drag'),
   shotForget: () => ipcRenderer.send('shot:forget'),
+  quoteCopy: (png) => ipcRenderer.invoke('quote:copy', png),
+  quoteSave: (png, url) => ipcRenderer.invoke('quote:save', png, url),
   pickFolder: () => ipcRenderer.invoke('dialog:folder'),
   appInfo: () => ipcRenderer.invoke('app:info'),
   appLicenses: () => ipcRenderer.invoke('app:licenses'),

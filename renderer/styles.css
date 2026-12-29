@@ -1495,6 +1495,20 @@ body.win-fullscreen #winctl { display: none; }
 .tab .popupind:hover { background: var(--glass-hover); }
 .tab.editing .popupind { display: none; }
 
+/* ───────────── Quote card ───────────── */
+#quote-sheet .sheet-head { align-items: center; }
+#quote-canvas { flex: none; max-width: calc(100% - 44px); max-height: calc(min(640px, 82vh) - 150px); margin: 2px auto 18px; border-radius: 12px; box-shadow: 0 0 0 0.5px var(--stroke), 0 2px 10px rgba(0, 0, 0, .14); }
+#quote-canvas[hidden], #quote-foot[hidden] { display: none; }
+#quote-long { margin: 0; padding: 4px 22px 24px; font-size: 13.5px; line-height: 1.5; }
+#quote-tone { min-width: 150px; }
+/* the card in its real pixels, where Chromium breaks the lines; the canvas draws them (quote-card.js) */
+#quote-lay { position: fixed; left: 0; top: 0; z-index: -1; visibility: hidden; pointer-events: none; box-sizing: border-box; width: 1080px; height: 1080px; padding: 88px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; }
+#quote-lay p { margin: 0; white-space: pre-line; unicode-bidi: plaintext; text-align: start; }
+#quote-lay .ql-text { line-height: 1.28; letter-spacing: -.012em; text-wrap: pretty; }
+#quote-lay :is(.ql-text.cut, .ql-title, .ql-host) { overflow-wrap: anywhere; }
+#quote-lay :is(.ql-title, .ql-host) { font-size: 30px; font-weight: 500; line-height: 1.35; }
+#quote-lay .ql-title { font-weight: 650; }
+
 /* ───────────── Screen sharing ───────────── */
 /* the top stays fixed (grows and shrinks downward only): the Entire screen / Window / Kona tab selector doesn't leave
    from under the mouse when the grid changes height */

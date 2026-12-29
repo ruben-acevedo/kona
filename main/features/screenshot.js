@@ -253,13 +253,15 @@ async function capture(wc, { x = 0, y = 0, area, page, scale }) {
     const image = nativeImage.createFromBitmap(onWhite(picture.data), { width: picture.width, height: picture.height }), png = image.toPNG();
     await new Promise((r) => setTimeout(r, 50)); // making the PNG of a long page holds Kona: an Esc pressed meanwhile arrives now
     if (layer.over) return null;
-    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+    await copyPng(png);
     const thumb = thumbOf(image), { width, height } = thumb.getSize(), small = Math.min(1, 120 / width);
     keep(wc.hostWebContents, { png, name: fileNameOf(wc.getURL(), new Date()), icon: thumb.resize({ width: Math.round(width * small), height: Math.max(1, Math.round(height * small)) }) }); // a line keeps a pixel: with none, it can't be dragged
     return { cut, thumb: thumb.toDataURL() };
   } catch { return null; }
 }
 const endCapture = (wc) => { layers.get(wc)?.end(); };
+
+const copyPng = (png) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
 
 /** A small picture of it, sharp at twice its size on the screen; of a long one, its start. */
 function thumbOf(image) {
@@ -290,8 +292,7 @@ function keep(ui, shot) {
   kept.get(ui).shot = shot;
 }
 /** As the person wants downloads. true: saved; false: it failed; null: the person gave up. */
-async function saveShot(ui, { dir, ask }) {
-  const shot = kept.get(ui)?.shot;
+async function saveShot(ui, shot, { dir, ask }) {
   if (!shot) return false;
   let file = uniquePath(dir, shot.name);
   if (ask) {
@@ -317,9 +318,12 @@ function dragShot(ui) {
 function registerScreenshot({ downloadsFor }) {
   app.whenReady().then(() => remove(dragDir())); // Kona didn't get to close; one opened over another never gets here
   app.on('will-quit', () => { try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch { /* in use */ } });
-  handleUi('shot:save', (e) => saveShot(e.sender, downloadsFor(e.sender)));
+  handleUi('shot:save', (e) => saveShot(e.sender, kept.get(e.sender)?.shot, downloadsFor(e.sender)));
   handleUi('shot:drag', (e) => dragShot(e.sender));
   onUi('shot:forget', (e) => { const own = kept.get(e.sender); if (own) own.shot = null; });
+  // a quote card (renderer/quote-card.js), drawn by Kona's window
+  handleUi('quote:copy', (_e, png) => copyPng(png).then(() => true, () => false));
+  handleUi('quote:save', (e, png, url) => saveShot(e.sender, { png, name: fileNameOf(url, new Date()) }, downloadsFor(e.sender)));
 }
 
 module.exports = { outlineAt, capture, endCapture, registerScreenshot, pixelsOf, limited, strips, crop, onWhite, fileNameOf };

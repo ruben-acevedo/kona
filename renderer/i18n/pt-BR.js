@@ -1013,4 +1013,11 @@
   "Screenshot: save it, or drag it to another program": "Captura: salve ou arraste para outro programa",
   "Couldn’t capture this page": "Não foi possível capturar esta página",
   "Page too long: the image was cut": "Página longa demais: a imagem foi cortada",
+  "Create quote card": "Criar cartão de citação",
+  "Quote card": "Cartão de citação",
+  "Quote card: {text}": "Cartão de citação: {text}",
+  "This passage is too long for a card. Select a shorter one, with up to 400 characters.": "Este trecho é longo demais para um cartão. Selecione um menor, com até 400 caracteres.",
+  "Image copied": "Imagem copiada",
+  "Couldn’t copy this image": "Não foi possível copiar esta imagem",
+  "This passage has too many lines for a card. Select a shorter one.": "Este trecho tem linhas demais para um cartão. Selecione um menor.",
 });

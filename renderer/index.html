@@ -211,6 +211,21 @@
 
   <!-- Extensions -->
   <div id="scrim" class="scrim"></div>
+  <!-- Quote card (quote-card.js): the first, so that what a page asks meanwhile shows over it -->
+  <section id="quote-sheet" class="sheet" role="dialog" aria-labelledby="quote-title">
+    <header class="sheet-head">
+      <h2 id="quote-title">Quote card</h2>
+      <button class="tb small" id="quote-close" data-icon="x" title="Close"></button>
+    </header>
+    <canvas id="quote-canvas" role="img"></canvas>
+    <p id="quote-long"></p>
+    <footer class="sheet-foot" id="quote-foot">
+      <div class="seg mini" id="quote-tone" role="group" aria-label="Color"><button data-tone="light">Light</button><button data-tone="dark">Dark</button></div>
+      <span class="spacer"></span>
+      <button class="btn-secondary" id="quote-save">Save</button>
+      <button class="btn-primary" id="quote-copy">Copy</button>
+    </footer>
+  </section>
   <section id="ext-sheet" class="sheet" role="dialog" aria-label="Extensions">
     <header class="sheet-head">
       <div>
@@ -549,6 +564,7 @@
   <script src="context-menu.js"></script>
   <script src="loupe.js"></script>
   <script src="screenshot.js"></script>
+  <script src="quote-card.js"></script>
   <script src="style-guide.js"></script>
   <script src="windows.js"></script>
   <script src="media-ui.js"></script>
