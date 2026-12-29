@@ -56,6 +56,7 @@ window.sweep = (root = document.body, passes = 2, force = false) => {
   const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
   for (let pass = 0; pass < passes; pass++) {
     for (const el of [...root.querySelectorAll('button, [data-act], [role=button], [role=menuitem], [role=tab], summary, input, select, textarea, li, .row, .item')]) {
+      if (force && tabs.length > 40) library.openSnapshot(null); // controls of the toolbar open a tab each: hundreds of them made every click slower
       if (!el.isConnected || el.disabled || (!force && !reachable(el))) continue;
       try {
         if (el.matches('input[type=file]')) continue;
