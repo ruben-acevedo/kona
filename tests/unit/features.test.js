@@ -557,7 +557,7 @@ test('Image info works out an SVG without a size by its viewBox, and leaves its 
   assert.equal(await told('GIF89a'),null);
   // a file made to hold the search: Kona's windows would stop meanwhile
   const began = performance.now();
-  for (const bait of ['<!--','<svg ']) await told('<svg viewBox="0 0 24 12"></svg>'.replace(/^/,bait.repeat(50000)));
+  for (const bait of ['<!--','<svg ']) await told(bait.repeat(1e5)+'<svg ');
   assert.ok(performance.now()-began < 2000);
   assert.equal((await imageFile('<svg>',{real:null,part:null}).read('image')).shown,null);
 });
