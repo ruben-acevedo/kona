@@ -54,7 +54,10 @@ const ONLY = String.raw`(from, to) => {
   // a page that animates everything, with a delay, would only show it again after that
   // shortcut: not in closed shadow trees, that can't be read from here; when one leaves holes in a picture, go through them with the DOM domain
   const roots = globalThis.konaRoots ||= [document];
-  for (const root of roots) for (const t of root.getAnimations()) if (t.transitionProperty === 'visibility') t.finish();
+  for (let round = 0, late = true; late && round < 100; round++) { // one inside another only starts when the outer one ends
+    late = false;
+    for (const root of roots) for (const t of root.getAnimations()) if (t.transitionProperty === 'visibility') { t.finish(); late = true; }
+  }
   roots.length = 1;
   const away = globalThis.konaAway = [], ROOM = 300; // shadows, and letters taller than their line
   if (from === undefined) return;

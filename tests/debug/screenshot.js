@@ -27,12 +27,12 @@ const INNER = '<!doctype html><style>body{margin:0;height:900px;background:#eee}
 const BARE = '<!doctype html><title>Bare</title><style>body{height:300px}</style>'; // paints nothing: see-through in a capture
 const LONG = '<!doctype html><title>Long</title><style>body{margin:0;height:40000px;background:#345}</style>';
 const HEAVY = `<!doctype html><meta charset="utf-8"><title>Heavy</title><style>body{margin:0;background:#fff}p{position:relative;margin:0;height:100px;overflow:hidden}p:nth-child(odd){background:#cde}i{opacity:.9}</style>${Array.from({ length: 160 }, (_, n) => `<p id="p${n}">${`<a href="#">${n} link</a> <i>text</i> `.repeat(60)}</p>`).join('')}`;
-const ODD = `<!doctype html><meta charset="utf-8"><title>Odd</title><style>body{margin:0;background:#fff}body > *{position:absolute;box-sizing:border-box}section{position:relative;width:200px;height:100px}
+const ODD = `<!doctype html><meta charset="utf-8"><title>Odd</title><style>body{margin:0;background:#fff}body > *{position:absolute;box-sizing:border-box}section{position:relative;width:250px;height:100px}
 #cutter{left:0;top:0;width:500px;height:100px;overflow:hidden;transform:translateX(0)}dialog{box-sizing:border-box;width:306px;height:206px;border:6px solid #000;padding:0;background:#a0c}dialog::backdrop{background:none}
 #line{left:20px;top:120px;width:300px;height:40px;border-bottom:6px solid #000}#place{left:20px;top:200px}#mover{width:200px;height:100px;translate:0 10px;overflow:hidden}#wide{position:absolute;width:500px;height:300px;background:#0aa}
 #off{left:360px;top:120px;width:200px;height:40px;border:6px solid #000;background:#777;pointer-events:none}#menu{position:fixed;display:none;left:600px;top:10px;width:150px;height:2000px;border:6px solid #000;background:linear-gradient(#f00 0 1000px,#00f 1000px)}
-#late{left:20px;top:calc(100vh + 100px);width:300px;height:4000px;background:#fff}#late p,#late span{position:absolute;top:0;margin:0;width:100px;height:100px}#late p{background:#c00;transition:all .05s var(--late)}#late span{left:100px}</style>
-<div id="cutter"><dialog></dialog></div><div id="line"></div><div id="place"><div id="mover"><div id="wide"></div></div></div><button id="off" disabled></button><div id="menu"></div><div id="late">${Array.from({ length: 40 }, (_, n) => `<section style="--late:${(n % 8 + 1) * 40}ms"><p></p><span></span></section>`).join('')}</div>
+#late{left:20px;top:calc(100vh + 100px);width:300px;height:4000px;background:#fff}#late p,#late span{position:absolute;top:0;margin:0;width:100px;height:100px}#late p{background:#c00;transition:all .05s var(--late)}#late span{left:100px}#late div{position:absolute;left:200px;top:0;width:50px;height:100px;transition:all .05s var(--late)}#late div div{left:0}#late div div div{background:#080}</style>
+<div id="cutter"><dialog></dialog></div><div id="line"></div><div id="place"><div id="mover"><div id="wide"></div></div></div><button id="off" disabled></button><div id="menu"></div><div id="late">${Array.from({ length: 40 }, (_, n) => `<section style="--late:${(n % 8 + 1) * 40}ms"><p></p><span></span><div><div><div></div></div></div></section>`).join('')}</div>
 <script>for (const e of document.querySelectorAll('span')) e.attachShadow({ mode: 'open' }).innerHTML = '<div style="height:100px;background:#00c;transition:all .05s var(--late)"></div>';</script>`;
 const APP = '<!doctype html><title>Installed</title><link rel="manifest" href="/manifest.json"><style>body{margin:0;background:#246}</style>';
 
@@ -112,7 +112,7 @@ app.whenReady().then(async () => {
     await d.page("document.querySelector('#menu').style.display = 'block'; 0"); await odd('a fixed one taller than the screen', '#menu', [150, 2000], (m) => corners(m) && near(m.px(m.width >> 1, Math.round(500 * k)), [255, 0, 0]) && near(m.px(m.width >> 1, -Math.round(300 * k)), [0, 0, 255]), await d.at('#menu', true)); await d.page("document.querySelector('#menu').style.display = 'none'; 0");
     await d.page('scrollTo(0, innerHeight); 0'); await sleep(300); const [lx, ly] = await d.at('#late', true);
     const rows = (m, x) => Array.from({ length: 40 }, (_, n) => m.px(Math.round(x * k), Math.round((n * 100 + 50) * k)));
-    await odd('one whose parts come back late, without holes, in shadow trees too', '#late', [300, 4000], (m) => rows(m, 50).every((c) => near(c, [204, 0, 0])) && rows(m, 150).every((c) => near(c, [0, 0, 204])), [lx + 250, ly + 30]);
+    await odd('one whose parts come back late, without holes, in shadow trees and one inside another too', '#late', [300, 4000], (m) => rows(m, 50).every((c) => near(c, [204, 0, 0])) && rows(m, 150).every((c) => near(c, [0, 0, 204])) && rows(m, 225).every((c) => near(c, [0, 136, 0])), [lx + 265, ly + 30]);
     if (process.env.KONA_QUICK) return;
     await d.go(base);
 
