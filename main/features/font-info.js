@@ -128,9 +128,9 @@ const INK = String.raw`function (x, y) {
   const chain = [];
   for (let p = el; p; p = p.assignedSlot || p.parentElement || p.getRootNode().host) chain.push(p);
   const ancestors = new Set(chain);
-  let slot = this.assignedSlot;
-  while (slot?.assignedSlot) slot = slot.assignedSlot;
-  const root = (slot || this).getRootNode(), totalW = seen.reduce((n, [l, , r]) => n + (r - l), 0), stepX = Math.max(12, totalW / 80);
+  let root = this.getRootNode();
+  for (let p = this; p; p = p.assignedSlot || p.parentElement) if (p.assignedSlot) root = p.assignedSlot.getRootNode();
+  const totalW = seen.reduce((n, [l, , r]) => n + (r - l), 0), stepX = Math.max(12, totalW / 80);
   const swap = (off, on) => { for (const r of sheetRoots) { r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => x !== off); if (on) r.adoptedStyleSheets.push(on); } };
   const visCache = new Map(), selfCache = new Map(), pseudoCache = { '::before': new Map(), '::after': new Map() };
   const isVisible = (e) => { if (!visCache.has(e)) visCache.set(e, visible(e)); return visCache.get(e); };
