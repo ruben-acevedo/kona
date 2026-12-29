@@ -52,7 +52,7 @@ const TALL = `<!doctype html><meta charset="utf-8"><title>Tall</title><style>bod
 // a menu kept past the right edge, that nobody can scroll to; taller than the screen but not too tall
 const ASIDE = '<!doctype html><title>Aside</title><style>body{margin:0;height:3000px;overflow-x:hidden;background:linear-gradient(#c00 0 1500px,#00c 1500px) no-repeat}#menu{position:absolute;left:100%;top:0;width:400px;height:300px;background:#0f0}</style><div id="menu"></div>';
 // right to left: the menu is kept past the left edge, where the page's pixels then start. Black on its left edge, orange on its right one
-const RTL = (more) => `<!doctype html><html dir="rtl"><title>Right to left</title><style>body{margin:0;height:3000px;background:#c00;${more}}i{position:absolute;top:0;width:50px;height:3000px;background:#000}#menu{right:100%;width:400px;background:#0f0}#tall{margin:0 auto;box-sizing:border-box;width:300px;height:2600px;border:6px solid #000;background:#06c}</style><i id="menu"></i><i style="left:0"></i><i style="right:0;background:#f80"></i><div id="tall"></div>`;
+const RTL = (more, html = 'dir="rtl"', body = '', side = 'right') => `<!doctype html><html ${html}><title>Right to left</title><style>body{margin:0;height:3000px;background:#c00;${more}}i{position:absolute;top:0;width:50px;height:3000px;background:#000}#menu{${side}:100%;width:400px;background:#0f0}#tall{position:absolute;left:300px;top:0;box-sizing:border-box;width:300px;height:2600px;border:6px solid #000;background:#06c}</style><body ${body}><i id="menu"></i><i style="left:0"></i><i style="right:0;background:#f80"></i><div id="tall"></div>`;
 const APP = '<!doctype html><title>Installed</title><link rel="manifest" href="/manifest.json"><style>body{margin:0;background:#246}</style>';
 
 let failed = 0;
@@ -65,7 +65,7 @@ app.whenReady().then(async () => {
     let other = '';
     const reply = (q, s) => {
       if (q.url === '/manifest.json') { s.setHeader('content-type', 'application/json'); s.end('{"name":"Shot test","start_url":"/app"}'); return; }
-      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/bars': BARS, '/tall': TALL, '/aside': ASIDE, '/rtl': RTL('overflow-x:hidden'), '/rtlwide': RTL(''), '/app': APP }[q.url] || BLOCKS(other));
+      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/bars': BARS, '/tall': TALL, '/aside': ASIDE, '/rtl': RTL('overflow-x:hidden'), '/rtlwide': RTL(''), '/vertical': RTL('', 'style="writing-mode:vertical-rl"'), '/contained': RTL('container-type:inline-size}html{overflow-x:hidden', '', 'dir="rtl"', 'left'), '/app': APP }[q.url] || BLOCKS(other));
     };
     const [one, two] = [http.createServer(reply), http.createServer(reply)];
     for (const s of [one, two]) await new Promise((r) => s.listen(0, '127.0.0.1', r));
@@ -177,7 +177,7 @@ app.whenReady().then(async () => {
       await d.start(); d.keys(wc, 'Tab'); await sleep(60); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' }); wc.sendInputEvent({ type: 'char', keyCode: 'Return' }); await sleep(900); const held = await d.open(); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' }); await d.done(); check('Enter held down doesn’t go on in the page: the layer closes when it is let go', held && !(await d.open()), [held, await d.open()]);
       await d.page('window.__n = 0; addEventListener("mousedown", () => window.__n++); 0'); await d.start(); const [vx, vy] = await js('(() => { const r = shotVisible.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'); await d.hover(vx - v.x, vy - v.y);
       for (let i = 0; i < 2; i++) { await d.mouse('mouseDown', vx - v.x, vy - v.y); await d.mouse('mouseUp', vx - v.x, vy - v.y); await sleep(i ? 0 : 250); } await d.done(); check('the second click of a double click on a button doesn’t reach the page', await d.page('__n') === 0, await d.page('__n')); await sleep(500);
-      for (const [path, name, extra] of [['rtl', 'its menu kept outside', 0], ['rtlwide', 'its menu, that can be scrolled to', 400]]) {
+      for (const [path, name, extra] of [['rtl', 'its menu kept outside', 0], ['rtlwide', 'its menu, that can be scrolled to', 400], ['vertical', 'its lines from top to bottom', 400], ['contained', 'only its text that way', 0]]) {
         await d.go(`${base}${path}`); const wide = await d.page('document.documentElement.clientWidth') + extra, was = await place(), rtl = await press(2), y = 1500, e = Math.round(extra * k);
         check(`“Full page” of a right-to-left page, with ${name}`, rtl && Math.abs(rtl.width - Math.round(wide * k)) <= 1 && near(rtl.px(e + 20, y), [0, 0, 0]) && near(rtl.px(-20, y), [255, 136, 0]) && near(rtl.px(e + 80, y), [204, 0, 0]) && (!e || near(rtl.px(20, y), [0, 255, 0])) && await place() === was, rtl && [rtl.width, wide, rtl.px(20, y), rtl.px(e + 20, y), rtl.px(-20, y)]);
         await d.empty(); await d.start(); const tall = await d.click(...await d.at('#tall', true));

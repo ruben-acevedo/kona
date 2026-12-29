@@ -29,12 +29,11 @@ const PICK = String.raw`(x, y) => {
 const ROOT = '() => document.documentElement';
 
 // Where it is, in the frame's pixels, without what the boxes around it cut: for the page itself, all of it. In an iframe, only what it shows.
-const BOX = String.raw`function () {
+const BOX = String.raw`function (pageX) {
   const root = document.documentElement, all = document.scrollingElement || root, top = window === window.top, st = (e) => getComputedStyle(e);
   const cut = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])], of = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const view = [visualViewport.width * visualViewport.scale, visualViewport.height * visualViewport.scale]; // exact: the sizes below are rounded
-  const { direction, writingMode } = st(document.body || root), left = writingMode === 'horizontal-tb' ? direction === 'rtl' : /-rl$/.test(writingMode);
-  const back = left ? Math.max(0, all.scrollWidth - all.clientWidth) : 0; // how far a page that goes to the left does so: its pixels are counted from there
+  const back = pageX - scrollX >= 1 ? all.scrollWidth - all.clientWidth : 0; // how far a page that goes to the left does so: its pixels (pageX) are counted from there
   const flow = st(root).overflowX === 'visible' && document.body ? st(document.body).overflowX : st(root).overflowX; // the page's own, wherever it is set
   // what a page keeps past its side edge and doesn't let anybody scroll to (a closed menu, often) isn't part of it
   const held = /hidden|clip/.test(flow), wide = all.scrollWidth > all.clientWidth ? all.scrollWidth : view[0], high = all.scrollHeight > all.clientHeight ? all.scrollHeight : view[1];
@@ -166,9 +165,10 @@ function layerOf(wc) {
 /** The element at a point of the view (with ROOT as `pick`, the page itself, whatever the point): its box in the view, how the page is scrolled and where in the page's pixels the view starts. */
 async function elementAt(wc, x, y, scale, pick = PICK) {
   const { command, join, kept } = await layerOf(wc).page, zoom = wc.getZoomFactor() || 1;
+  const { cssLayoutViewport: { pageX } } = await command('Page.getLayoutMetrics');
   let found = null;
   const answer = async (send, objectId, { outward, clips }) => {
-    const { result: { value } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: BOX, returnByValue: true });
+    const { result: { value } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: BOX, arguments: [{ value: pageX }], returnByValue: true });
     const [left, top] = outward([0, 0, 0, 0]).map((v) => Math.round(v * zoom * scale) / (zoom * scale) - v); // an iframe starts on a whole screen pixel
     const [l, t, r, b] = outward(value.box), box = clips.reduce(within, [l + left, t + top, r + left, b + top]);
     if (box[2] <= box[0] || box[3] <= box[1]) return null;
