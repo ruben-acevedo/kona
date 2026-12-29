@@ -5,6 +5,7 @@ const { query, withPage, within, WAIT } = require('./font-info');
 
 const LIMIT = 16384; // pixels a side, that a graphics card and the programs it is pasted in can hold
 const PATIENCE = 20000; // a heavy page may take seconds to draw a piece
+const PRELOADS = 999; // the isolated world Electron runs them in
 const MOST = 2 ** 26; // pixels in all (256 MB): a page as wide as a 4K screen still reaches the limit
 
 // The smallest element that can be seen at a point, in open shadow trees too. Not a layer with nothing in it, there only to
@@ -195,23 +196,32 @@ async function outlineAt(wc, { x, y, view, scale }) {
 
 /** A box of the page, wherever it's scrolled to, in pieces: Chromium can draw another part of a page without moving or resizing it,
     but only as much as fits in the view (asked for more, it repeats that much). */
-async function drawn(layer, px, view, scale, zoom) {
+async function drawn(wc, layer, px, view, scale, zoom) {
   const { command } = await layer.page, data = Buffer.alloc(px.width * px.height * 4);
   const { frameTree: { frame: { id: frameId } } } = await soon(command('Page.getFrameTree'));
   const { executionContextId: contextId } = await soon(command('Page.createIsolatedWorld', { frameId }));
-  const only = (piece, wait) => soon(command('Runtime.evaluate', { expression: `(${ONLY})(${piece.join()})`, contextId }), wait);
+  const only = async (piece, wait) => {
+    // Chromium tells the page of a new size at each piece, and an open menu would close: it isn't let to hear it (preload/page-preload.js)
+    await soon(wc.executeJavaScriptInIsolatedWorld(PRELOADS, [{ code: `konaDeaf(${piece.length ? PATIENCE : 200})` }])).catch(() => {});
+    return soon(command('Runtime.evaluate', { expression: `(${ONLY})(${piece.join()})`, contextId }), wait);
+  };
+  let shooting = null;
   try {
     for (const s of strips(px, view)) {
       if (layer.over) return null;
       await Promise.race([only([s.y, s.y + s.height].map((v) => v / scale / zoom), PATIENCE), layer.left]);
       const clip = { x: s.x / scale, y: s.y / scale, width: s.width / scale, height: s.height / scale, scale: 1 };
-      const shot = await Promise.race([soon(command('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip }), PATIENCE), layer.left]);
+      shooting = soon(command('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip }), PATIENCE);
+      const shot = await Promise.race([shooting, layer.left]);
       if (!shot) return null;
       const piece = crop(nativeImage.createFromBuffer(Buffer.from(shot.data, 'base64')), { x: 0, y: 0, width: s.width, height: s.height });
       if (piece?.width !== s.width || piece.height !== s.height) throw new Error('a piece is missing');
       for (let row = 0; row < s.height; row++) piece.data.copy(data, ((s.y - px.y + row) * px.width + s.x - px.x) * 4, row * s.width * 4, (row + 1) * s.width * 4);
     }
-  } finally { await only([], WAIT).catch(() => {}); }
+  } finally {
+    await shooting?.catch(() => {}); // left halfway, the tab would never get its scrollbars back
+    await only([], WAIT).catch(() => {});
+  }
   return { width: px.width, height: px.height, data };
 }
 
@@ -229,7 +239,7 @@ async function capture(wc, { x = 0, y = 0, area, page, scale }) {
       else {
         const whole = pixelsOf(box.map((v, i) => v + from[i % 2]), k), px = limited(whole);
         cut = px.width < whole.width || px.height < whole.height;
-        picture = await (layer.work = drawn(layer, px, size.map((v) => Math.round(v * k)), scale, zoom));
+        picture = await (layer.work = drawn(wc, layer, px, size.map((v) => Math.round(v * k)), scale, zoom));
       }
     }
     if (!picture) return null;

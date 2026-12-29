@@ -161,6 +161,12 @@ app.whenReady().then(async () => {
       if (zoom === 1 && y) fs.writeFileSync(path.join(OUT, 'full.png'), m ? m.img.toPNG() : '');
     }
     d.g.setZoomFactor(1); await d.page('scrollTo(0, 0); 0'); await sleep(400); {
+      const bar = () => d.page('innerWidth - document.documentElement.clientWidth'), had = await bar();
+      for (const wait of [300, 900]) { await d.empty(); await d.start(); await js('shotFull.click(); 0'); await sleep(wait); const busy = await js('shot.busy'); d.keys(wc, 'Escape'); await sleep(1500); check(`Esc ${wait} ms into “Full page”: nothing copied, and the page has its scrollbar`, busy && !(await d.image()) && had > 0 && await bar() === had, [busy, had, await bar()]); }
+      await d.page('window.__r = 0; for (const t of [window, visualViewport]) t.addEventListener("resize", () => window.__r++); 0'); const quiet = await press(2); await sleep(600);
+      check('the page isn’t told of a new size: an open menu would close', quiet && await d.page('__r') === 0, await d.page('__r'));
+      const [ww, wh] = w.getSize(), max = w.isMaximized(); w.unmaximize(); w.setSize(1000, 700); await sleep(600); check('   and afterwards it is, when there is one', await d.page('__r') > 0, await d.page('__r'));
+      await d.page('window.__r = 0; window.__w = 0; addEventListener("resize", () => window.__w = innerWidth); 0'); await d.start(); await js('shotFull.click(); 0'); await sleep(400); const mid = await js('shot.busy'); w.setSize(900, 700); await sleep(2500); check('   also when it comes in the middle of a copy', mid && !(await d.open()) && await d.page('__w === innerWidth'), await d.page('[__r, __w, innerWidth]')); w.setSize(ww, wh); if (max) w.maximize(); await sleep(600);
       await d.empty(); await d.start(); const order = [await focused()]; for (const back of [[], [], [], ['shift'], ['shift']]) { d.keys(wc, 'Tab', back); await sleep(60); order.push(await focused()); }
       check('Tab goes around the buttons, and Shift+Tab back', order.join() === '0,1,2,1,2,1' && await d.open(), order); fs.writeFileSync(path.join(OUT, 'buttons.png'), (await wc.capturePage()).toPNG());
       await js('focusAddress(); 0'); await sleep(200); check('the address taking the keyboard from a button closes the layer', !(await d.open())); d.keys(wc, 'Escape'); await sleep(200); await d.start();

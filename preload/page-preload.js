@@ -125,3 +125,21 @@ contextBridge.executeInMainWorld({
     });
   },
 });
+
+// While "Take screenshot" draws a part of the page out of view, Chromium tells the page of a new size at each piece, and an open menu
+// would close. Here because listeners are called in the order they were added: the page's own come later. For `wait` ms from the last call.
+if (process.isMainFrame) {
+  const both = [window, visualViewport], size = () => [innerWidth, innerHeight, devicePixelRatio].join();
+  let kept = null, turn = 0;
+  for (const t of both) t.addEventListener('resize', (e) => { if (kept) e.stopImmediatePropagation(); });
+  globalThis.konaDeaf = (wait) => {
+    kept ||= size();
+    const mine = ++turn;
+    setTimeout(() => requestAnimationFrame(() => { // a page out of view hears nothing until it is seen again
+      if (mine !== turn) return;
+      const changed = kept !== size();
+      kept = null;
+      if (changed) for (const t of both) t.dispatchEvent(new Event('resize'));
+    }), wait);
+  };
+}
