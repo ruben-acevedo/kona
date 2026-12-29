@@ -3,48 +3,92 @@
 // reach of the site's scripts. Counts the colors the site declares for the text, backgrounds, borders and icons of what
 // can be seen: each element counts once per color. Reads a few milliseconds at a time (step), so the page goes on working.
 globalThis.__konaStyleGuide = () => {
-  // a PDF, a picture or a plain text opened on its own, and Chromium's error page: those colors are the browser's
-  if (!/html|xml/.test(document.contentType) || location.protocol === 'chrome-error:') return null;
+  // a PDF, a picture, a feed or a plain text opened on its own, and Chromium's error page: those colors are the browser's
+  if (!/html/.test(document.contentType) || location.protocol === 'chrome-error:') return null;
   const INNER_SVG = new Set(['defs', 'symbol', 'clipPath', 'mask', 'marker', 'pattern', 'linearGradient', 'radialGradient', 'filter']); // only drawn where something uses them
   const SHAPES = 'path, rect, circle, ellipse, line, polygon, polyline';
   const NO_PSEUDO = new Set(['img', 'input', 'textarea', 'select', 'video', 'audio', 'canvas', 'iframe', 'embed', 'object', 'br', 'svg']);
   const NO_TEXT = /^(checkbox|radio|range|color|file|image|hidden)$/;
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
-  const rtl = getComputedStyle(document.documentElement).direction === 'rtl';
+  const NATIVE = /^rgb\((118, 118, 118|133, 133, 133|255, 255, 255|239, 239, 239|59, 59, 59|107, 107, 107)\)$/; // the borders and backgrounds Chromium gives a field or a button, light and dark
   const lists = [document.querySelectorAll('*')]; // the document's elements, then those of each open shadow root found
-  const gone = new WeakSet(); // not drawn, and nothing inside them is
+  const places = new WeakMap(); // element → what placeOf found
   const frames = []; // the iframes that can be seen
   let at = 0, counts = new Map();
 
+  /** The color with an opacity declared apart (fill-opacity) in it. */
+  const faded = (color, opacity) => {
+    if (!(opacity < 1)) return color;
+    const [, name, body, alpha = 1] = color.match(/^(rgb)a?\((.*?, .*?, [^,]*?)(?:, ([\d.e-]+))?\)$/) || color.match(/^(\w+)\((.*?)(?: \/ ([\d.e-]+))?\)$/) || [];
+    return !name ? color : name === 'rgb' ? `rgba(${body}, ${alpha * opacity})` : `${name}(${body} / ${alpha * opacity})`;
+  };
+  /** Squashed to nothing by a transform, as an underline waiting for the mouse. */
+  const flat = (st) => { if (/(^| )0( |$)/.test(st.scale)) return true; if (st.transform === 'none') return false; const m = new DOMMatrix(st.transform); return m.is2D && !(m.a * m.d - m.b * m.c); };
+  /** Whether an element is not drawn, nor anything in it (gone), and how far back the scrolls around it go (x, y): what is
+      above the window may be a scroll away, of the page or of a part of it. Follows where things are drawn: through slots. */
+  const placeOf = (e) => {
+    if (places.has(e)) return places.get(e);
+    const root = e.getRootNode(), up = e.assignedSlot || e.parentElement || root.host, around = up && placeOf(up);
+    const place = { gone: true, x: 0, y: 0 };
+    places.set(e, place);
+    if (around?.gone || INNER_SVG.has(e.localName) || e.localName.startsWith('kona-')) return place;
+    const st = getComputedStyle(e);
+    if (st.display !== 'contents') {
+      if (!e.checkVisibility({ opacityProperty: true }) || flat(st)) return place;
+      const { width, height } = e.getBoundingClientRect();
+      if (!isPage(e) && st.overflow !== 'visible' && ((width <= 1 && height <= 1) || width < 1 || height < 1)) return place; // a closed accordion, or words only for screen readers
+    }
+    place.gone = false;
+    if (around && st.position !== 'fixed') {
+      const ups = getComputedStyle(up); // these two start at their end, and scroll back from there
+      place.x = around.x + up.scrollLeft + (ups.direction === 'rtl' ? up.scrollWidth - up.clientWidth : 0);
+      place.y = around.y + up.scrollTop + (ups.flexDirection === 'column-reverse' ? up.scrollHeight - up.clientHeight : 0);
+    }
+    return place;
+  };
+  const isPage = (e) => e === document.documentElement || e === document.body;
+
   const colorsOf = (own) => {
     const add = (c) => { if (/^(rgb|color|lab|lch|okl)/.test(c) && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(c)) own.add(c); };
+    /** A fill or a stroke; of a gradient, the color of each stop. */
+    const ink = (value, opacity, e) => {
+      const id = value.match(/^url\("[^"]*#([^"]+)"\)/)?.[1];
+      if (!id) { add(faded(value, opacity)); return; }
+      let from = e.getRootNode().getElementById(id);
+      for (let i = 0; i < 5 && from && !from.querySelector('stop'); i++) from = e.getRootNode().getElementById((from.href?.baseVal || '').split('#')[1] || ''); // one gradient may take the stops of another
+      for (const stop of from?.matches('linearGradient, radialGradient') ? from.querySelectorAll('stop') : []) { const st = getComputedStyle(stop); add(faded(st.stopColor, st.stopOpacity * opacity)); }
+    };
     return {
       add,
-      box(st) {
-        add(st.backgroundColor);
+      /** native: a field or a button the site gave no border of its own, so what is Chromium's in it is left out. */
+      box(st, native = false) {
+        if (!native || !NATIVE.test(st.backgroundColor)) add(st.backgroundColor);
         // of a gradient, each of its colors; never what a picture's address may have written in it
         if (st.backgroundImage.includes('gradient(')) for (const [c] of st.backgroundImage.replace(/url\("(?:[^"\\]|\\.)*"\)/g, '').matchAll(/\b(?:rgba?|color|lab|lch|oklab|oklch)\([^()]*\)/g)) add(c);
-        for (const s of SIDES) if (parseFloat(st[`border${s}Width`]) && !/none|hidden/.test(st[`border${s}Style`])) add(st[`border${s}Color`]);
+        if (!native) for (const s of SIDES) if (parseFloat(st[`border${s}Width`]) && !/none|hidden/.test(st[`border${s}Style`])) add(st[`border${s}Color`]);
       },
-      shape(st, fill = st.fill, stroke = st.stroke) {
-        if (st.fillOpacity !== '0') add(fill);
-        if (st.strokeOpacity !== '0' && parseFloat(st.strokeWidth)) add(stroke);
+      shape(e, st, of = (name) => st[name]) {
+        ink(of('fill'), of('fill-opacity'), e);
+        if (parseFloat(st.strokeWidth)) ink(of('stroke'), of('stroke-opacity'), e);
       },
     };
   };
-  /** What a <use> paints a shape of its symbol with: the symbol's own color, or the one the <use> hands down. (shortcut: the
-      symbol's colors are looked for in its attributes, not in the site's stylesheets, until a site paints its icons that way) */
+  /** What a <use> paints a shape of its symbol with: the symbol's own color, or the one the <use> hands down. A
+      stylesheet's color shows in the symbol by not being the one around it. (shortcut: one that is the same as around it can't be
+      told from none, until a site's icons come out black for it) */
   const handed = (shape, symbol, name, st) => {
     for (let n = shape; n; n = n === symbol ? null : n.parentElement) {
       const own = n.style?.[name] || n.getAttribute(name);
       if (own && own !== 'inherit') return /^currentcolor$/i.test(own) ? st.color : getComputedStyle(n)[name];
+      const here = getComputedStyle(n);
+      if (n.parentElement && here[name] !== getComputedStyle(n.parentElement)[name]) return here[name] === here.color ? st.color : here[name]; // the symbol's text color: it said currentColor
     }
     return st[name];
   };
   const useOf = (e, st, paint) => {
     const [file, id] = (e.href.baseVal || '').split('#'), symbol = !file && id && e.getRootNode().getElementById(id);
     if (!symbol) { if (file && st.fill !== 'rgb(0, 0, 0)') paint.add(st.fill); return; } // in a file apart it can't be looked at: black is only what fill is when nobody sets it
-    for (const shape of [...(symbol.matches(SHAPES) ? [symbol] : []), ...symbol.querySelectorAll(SHAPES)]) paint.shape(getComputedStyle(shape), handed(shape, symbol, 'fill', st), handed(shape, symbol, 'stroke', st));
+    for (const shape of [...(symbol.matches(SHAPES) ? [symbol] : []), ...symbol.querySelectorAll(SHAPES)]) paint.shape(shape, getComputedStyle(shape), (name) => handed(shape, symbol, name, st));
   };
   /** The style of what an element writes itself, or null: a text in a component is drawn where its slot is. */
   const writes = (e, st) => {
@@ -54,29 +98,31 @@ globalThis.__konaStyleGuide = () => {
     return null;
   };
 
+  /** Whether a ::before or ::after takes any room that way; one within the line has no size to tell (auto), only its text. */
+  const thick = (ps, size, ...sides) => ps[size] === 'auto' || [ps[size], ...sides.flatMap((s) => [ps[`padding${s}`], ps[`border${s}Width`]])].some((v) => parseFloat(v) > 0);
+
   const visit = (e) => {
-    if (gone.has(e.parentElement) || INNER_SVG.has(e.localName) || e.localName.startsWith('kona-')) { gone.add(e); return; }
+    const place = placeOf(e);
+    if (place.gone) return;
     const st = getComputedStyle(e), boxless = st.display === 'contents';
-    if (!boxless && !e.checkVisibility({ opacityProperty: true })) { gone.add(e); return; }
     if (e.shadowRoot) lists.push(e.shadowRoot.querySelectorAll('*'));
-    const page = e === document.documentElement || e === document.body, { width, height, right, bottom } = e.getBoundingClientRect();
+    const page = isPage(e), { width, height, right, bottom } = e.getBoundingClientRect();
     const speck = width <= 1 && height <= 1;
-    if (!boxless && !page && st.overflow !== 'visible' && (speck || width < 1 || height < 1)) { gone.add(e); return; } // a closed accordion, or words only for screen readers
     if (st.visibility !== 'visible') return; // what is inside may say otherwise
-    if (!boxless && !page && (bottom + scrollY <= 0 || (!rtl && right + scrollX <= 0))) return; // kept out of the page, where no scroll goes
+    if (!boxless && !page && (bottom + place.y <= 0 || right + place.x <= 0)) return; // kept out of the page, where no scroll goes
     const own = new Set(), paint = colorsOf(own), shape = e instanceof SVGElement && e.localName !== 'svg' && e.localName !== 'foreignObject';
     const text = parseFloat(st.fontSize) && writes(e, st);
     if (shape) {
       if (e.localName === 'use') useOf(e, st, paint);
-      else if (text || ((width || height) && e.matches(SHAPES))) paint.shape(st);
+      else if (text || ((width || height) && e.matches(SHAPES))) paint.shape(e, st);
     } else {
       if (text) paint.add(text.webkitTextFillColor);
-      if (page || (!boxless && !speck)) paint.box(st);
+      if (page || (!boxless && !speck && width && height)) paint.box(st, st.appearance !== 'none' && e.matches('input, textarea, select, button') && (/inset|outset/.test(st.borderTopStyle) || NATIVE.test(st.borderTopColor)));
       if (!NO_PSEUDO.has(e.localName)) for (const p of ['::before', '::after']) {
         const ps = getComputedStyle(e, p);
-        if (/^(none|normal)$/.test(ps.content) || ps.display === 'none' || ps.visibility !== 'visible' || ps.opacity === '0') continue;
+        if (/^(none|normal)$/.test(ps.content) || ps.display === 'none' || ps.visibility !== 'visible' || ps.opacity === '0' || flat(ps)) continue;
         if (/"[^"]*[^\s"][^"]*"|counter|attr/.test(ps.content)) paint.add(ps.webkitTextFillColor); // the icons of an icon font are written here
-        paint.box(ps);
+        if (thick(ps, 'width', 'Left', 'Right') && thick(ps, 'height', 'Top', 'Bottom')) paint.box(ps);
       }
       if (/^i?frame$/.test(e.localName) && !speck) frames.push(e);
     }

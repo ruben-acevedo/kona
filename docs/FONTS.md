@@ -128,12 +128,12 @@ Right click an empty area of a page and choose **Style guide**, or type **>** an
 
 These are the colors **the site declares**, not the ones on your screen (for those, use [Identify color](#identify-color)):
 
-- **What counts:** the text, backgrounds, borders and icons of everything you could see by scrolling the page, including parts that are components, and iframes of the same site. The colors of a gradient count too.
+- **What counts:** the text, backgrounds, borders and icons of everything you could see by scrolling the page, including parts that are components, and iframes of the same site. The colors of a gradient count too. Fields and buttons the site left as the browser draws them don't add its grays.
 - **What doesn't:** colors inside photos and videos, shadows, hidden parts (a closed menu, for example), and iframes of other sites, like ads.
 - **The order** is by how many elements use each color, not by how much room it takes: the page's background is one element.
 - Colors that are almost the same are kept apart. A see-through color has 8 digits, and the last two are how solid it is.
 
-The Style guide stays open while you use the page and the tabs, and follows them: another tab or another address is read again. If the same page changed, click **Refresh**. Close it with the sidebar button, Alt+Z or Esc.
+The Style guide stays open while you use the page and the tabs, and follows them: another tab or another address is read again. If the same page changed, click **Refresh**. Close it with the sidebar button or Alt+Z; Esc goes back to the sidebar, and once more closes it.
 
 It happens on your computer, also in private windows and without internet. Nothing about the page is sent anywhere, and nothing is read until you open it.
 
@@ -141,7 +141,7 @@ It happens on your computer, also in private windows and without internet. Nothi
 
 "Couldn't read this page" means Kona got no colors from it. It happens with:
 
-- **PDFs, pictures and text files** opened on their own. Their colors are the browser's, not a site's.
+- **PDFs, pictures, feeds and text files** opened on their own, and the source code of a page. Their colors are the browser's, not a site's.
 - **A page that didn't open,** or one Kona blocked as dangerous.
 - **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Click **Refresh** when it has finished loading.
 
@@ -150,5 +150,5 @@ It happens on your computer, also in private windows and without internet. Nothi
 Some colors never show up:
 
 - **Closed components.** Some sites build parts of the page that are closed to outside scripts.
-- **Some icons.** One kept in a file apart only counts by the color the page gives it, and a picture (PNG, or an SVG used as an image) counts as a photo.
+- **Some icons.** One kept in a file apart only counts by the color the page gives it, a few drawn once and reused may count as black, and a picture (PNG, or an SVG used as an image) counts as a photo.
 - **What isn't there yet.** Parts a site only loads as you scroll count after they load: scroll, then click **Refresh**.

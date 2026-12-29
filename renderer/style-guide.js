@@ -8,7 +8,7 @@ const GUIDE_FIRST = 24, GUIDE_SETTLE = 500; // colors before "Show all"; ms a pa
 // colors: null until they arrive, false when the page can't be read. due: still loading, to be read again once it ends
 const guide = { tab: null, wv: null, url: '', turn: 0, colors: null, partial: false, all: false, busy: false, due: false, html: '' };
 const guideOpen = () => sidebarOpen() && sb.view === 'guide' && !document.body.classList.contains('warming');
-const guideUrl = (t) => (t.url || '').split('#')[0];
+const guideShut = (t) => t.blocked || /^view-source:/.test(t.url); // nothing of a site to read in it
 const guideSay = document.createElement('div');
 guideSay.className = 'sr-only'; guideSay.setAttribute('aria-live', 'polite');
 document.body.append(guideSay);
@@ -20,11 +20,12 @@ function cssChannels(css) {
   return [...colorOver(see ? `${see[1]}${see[2]})` : css, 1, [0, 0, 0]), see ? Math.round(see[3] * 255) : 255];
 }
 
-async function readGuide({ keep = false, wait = 0 } = {}) {
+/** keep: the colors stay until the new ones arrive. quiet: told to a screen reader only if they are others. */
+async function readGuide({ keep = false, quiet = false, wait = 0 } = {}) {
   const t = active(), turn = ++guide.turn;
-  Object.assign(guide, { tab: t, wv: t.wv, url: guideUrl(t), busy: !!t.wv && !t.blocked });
+  Object.assign(guide, { tab: t, wv: t.wv, url: t.url, busy: !!t.wv && !guideShut(t) });
   if (!keep) Object.assign(guide, { colors: null, partial: false, all: false, due: true });
-  guideSay.textContent = '';
+  if (!quiet) guideSay.textContent = '';
   if (wait) await new Promise((r) => setTimeout(r, wait));
   if (turn !== guide.turn || !guide.busy) return;
   let id;
@@ -49,11 +50,11 @@ function guidePage(t, { moved = false, ended = false } = {}) {
 function guideHtml() {
   const t = guide.tab, message = (say, body) => `<div id="sg" data-say="${escapeHtml(say)}">${body}</div>`;
   if (!t.wv) { const title = tl('No page open'); return message(title, empty('palette', escapeHtml(title), escapeHtml(tl('Open a site to see the colors it uses.')))); }
-  if (t.blocked || (guide.colors === false && !t.loading)) {
+  if (guideShut(t) || (guide.colors === false && !t.loading && !guide.busy)) {
     const title = tl('Couldn’t read this page');
     return message(title, empty('palette', escapeHtml(title), `<button class="btn-link" data-act="guide-why">${escapeHtml(tl('See why'))}</button>`));
   }
-  if (!guide.colors || (!guide.colors.length && t.loading)) return message('', `<p class="sb-more">${escapeHtml(tl('Reading…'))}</p>`);
+  if (!guide.colors || (!guide.colors.length && (t.loading || guide.busy))) return message('', `<p class="sb-more">${escapeHtml(tl('Reading…'))}</p>`);
   const n = guide.colors.length, warn = guide.partial ? tl('Kona couldn’t read the whole page: some colors may be missing.') : '';
   const note = warn && `<p class="sg-note">${escapeHtml(warn)}</p>`;
   if (!n) { const title = tl('No colors found'); return message(`${title}. ${warn}`, note + empty('palette', escapeHtml(title), escapeHtml(tl('This page shows no text, backgrounds, borders or icons yet.')))); }
@@ -63,13 +64,15 @@ function guideHtml() {
 }
 /** Draws the view, and reads first when another page is in front. The sidebar repaints all the time: the same is left alone. */
 function drawGuide() {
-  const t = active(), url = guideUrl(t);
+  const t = active(), same = guide.tab === t && guide.wv === t.wv;
   if (!guideOpen()) return;
-  if (guide.tab !== t || guide.wv !== t.wv || guide.url !== url) readGuide({ wait: guide.tab === t && guide.wv === t.wv ? GUIDE_SETTLE : 0 });
+  if (!same) readGuide();
+  else if (guide.url !== t.url) {
+    const within = (guide.url || '').split('#')[0] === (t.url || '').split('#')[0]; // another part of the page, or a whole other screen of an app
+    readGuide({ keep: within, quiet: within, wait: GUIDE_SETTLE });
+  }
   const html = guideHtml(), list = $('#sb-list');
-  if (html === guide.html && $('#sg', list)) return;
-  guide.html = html;
-  list.innerHTML = html;
+  if (html !== guide.html || !$('#sg', list)) { guide.html = html; list.innerHTML = html; }
   const { say } = $('#sg', list).dataset;
   if (!guide.busy && guideSay.textContent !== say) guideSay.textContent = say; // once per reading
 }

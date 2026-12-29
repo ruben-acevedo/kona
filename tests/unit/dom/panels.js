@@ -197,16 +197,18 @@ module.exports = [
     defaults.ctxDo=say('rgb(2, 2, 2)'); activate(two.id); await tick(60); const other=now(); late(say('rgb(1, 1, 1)')); await tick(); const dropped=now();
     activate(start.id); await tick(60); const blank=[now(),guideSay.textContent]; activate(one.id); defaults.ctxDo=say('rgb(1, 1, 1)'); await tick(60); const back=now();
     for (const leave of [()=>fixture.emit('page:mousedown'),()=>$('#toolbar').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))]) leave(); const stays=sidebarOpen();
-    let n=reads(); go(one,'did-navigate-in-page',{url:'https://one.test/#part',isMainFrame:true}); await tick(700); const hash=reads()-n;
+    let n=reads(); go(one,'did-navigate-in-page',{url:'https://one.test/#part',isMainFrame:true}); await tick(); const kept=now(); await tick(660); const hash=[kept,reads()-n];
     defaults.ctxDo=say('rgb(3, 3, 3)'); go(one,'did-navigate-in-page',{url:'https://one.test/next',isMainFrame:true}); await tick(); const pushed=now(); await tick(600); const arrived=now();
     defaults.ctxDo=say(); go(one,'did-start-loading'); go(one,'did-navigate',{url:'https://one.test/next'}); await tick(700); const loading=now();
     defaults.ctxDo=say('rgb(4, 4, 4)'); go(one,'dom-ready'); await tick(); const early=now(); defaults.ctxDo=say('rgb(5, 5, 5)'); go(one,'did-stop-loading'); await tick(); const ended=now();
     n=reads(); go(one,'did-start-loading'); go(one,'did-stop-loading'); await tick(); const adverts=reads()-n; // an iframe that loads later
     defaults.ctxDo=say('rgb(6, 6, 6)'); $('[data-act=guide-refresh]').click(); const busy=!!$('.sg-colors.busy'); await tick(); const fresh=now();
     toggleSidebar(false); await tick(); n=reads(); activate(two.id); await tick(60); const closed=reads()-n; toggleSidebar(true); await tick(60); const reopened=reads()-n;
+    const tab=newTab(); await tick(60); const opened=[sidebarOpen(),now().startsWith('No page open')]; await openOverview(); const over=ovOpen(); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); const esc=[over,ovOpen(),sidebarOpen(),sb.view]; closeTab(tab.id); activate(one.id);
+    defaults.ctxDo=null; openSidebarView('guide'); await tick(60); one.loading=false; let told=0; const ears=new MutationObserver(()=>{told+=guideSay.textContent==='Couldn’t read this page';}); ears.observe(guideSay,{childList:true}); $('[data-act=guide-refresh]').click(); const retry=now(); await tick(60); ears.disconnect(); const failed=[retry,now(),told];
     openSidebarView('history'); fixture.emit('page:mousedown'); const others=sidebarOpen(); delete defaults.ctxDo;
-    return [waiting,other,dropped,blank,back,stays,hash,pushed,arrived,loading,early,ended,adverts,busy,fresh,closed,reopened,others];
-  },['Reading…','#020202','#020202',['No page open Open a site to see the colors it uses.','No page open'],'#010101',true,0,'Reading…','#030303','Reading…','#040404','#050505',0,true,'#060606',0,1,false]],
+    return [waiting,other,dropped,blank,back,stays,hash,pushed,arrived,loading,early,ended,adverts,busy,fresh,closed,reopened,opened,esc,failed,others];
+  },['Reading…','#020202','#020202',['No page open Open a site to see the colors it uses.','No page open'],'#010101',true,['#010101',1],'Reading…','#030303','Reading…','#040404','#050505',0,true,'#060606',0,1,[true,true],[true,false,true,'guide'],['Reading…','Couldn’t read this page See why',1],false]],
   ['The Style guide says when the reading is partial, empty or impossible, and draws nothing a site writes', async () => {
     const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://page.test',false); activate(t.id); t.loading=false; await tick();
     const read=async(answer)=>{defaults.ctxDo=answer;openSidebarView('guide');await tick();return $('#sg').innerText.replace(/\s+/g,' ').trim();}, PART='Kona couldn’t read the whole page: some colors may be missing.';
