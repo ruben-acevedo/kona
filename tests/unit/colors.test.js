@@ -37,6 +37,13 @@ test('The background is its most common color; where it varies, the worst part c
   const noisy = Uint8Array.from([...Array(5).fill([...flat(255, 255, 255)]).flat(), 0, 0, 0]); // one stray pixel in 251
   const plain = textContrast(() => [0, 0, 0], noisy, false);
   assert.deepEqual([plain.back, plain.varies, plain.ratio], [[255, 255, 255], false, 21]);
+  // exact 0.5% boundary on short words: 1 stray in 200 and 2 in 400 are trimmed alike by steps and sized
+  const oneIn200 = Uint8Array.from([...Array(199).fill([255, 255, 255]).flat(), 0, 0, 0]);
+  const twoIn400 = Uint8Array.from([...Array(398).fill([255, 255, 255]).flat(), 0, 0, 0, 0, 0, 0]);
+  for (const sample of [oneIn200, twoIn400]) {
+    const c = textContrast(() => [0, 0, 0], sample, false);
+    assert.deepEqual([c.back, c.varies, c.ratio, c.level], [[255, 255, 255], false, 21, 'Excellent']);
+  }
   const halves = Uint8Array.from([...flat(255, 255, 255), ...flat(255, 255, 255), ...flat(0, 0, 0)]);
   const both = textContrast(() => [119, 119, 119], halves, false);
   assert.deepEqual([both.back, both.varies, both.ratio, both.level], [[255, 255, 255], true, 4.47, 'Low']);

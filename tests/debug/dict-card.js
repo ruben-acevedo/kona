@@ -111,12 +111,19 @@ const CONTRAST = (other) => `<!doctype html><meta charset="utf-8"><title>Contras
 <p id="partial" style="position:relative">Words partly under a layer on the right<i style="position:absolute;top:0;right:0;bottom:0;width:80px;background:#123456"></i></p>
 <p id="ghost" style="position:relative">Words under a click-through layer<i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></p>
 <p id="hidden-scrim" style="position:relative">Words under a hidden scrim<i style="position:absolute;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none"></i></p>
-<style>#fade-own{position:relative}#fade-own::after{content:"";position:absolute;top:0;right:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,#123456);pointer-events:none}</style>
+<style>#fade-own{position:relative}#fade-own::after{content:"";position:absolute;top:0;right:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,#123456);pointer-events:none}
+#accent-bar{position:relative;padding-left:14px}#accent-bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#123456}
+#card-scrim,#card-bg{position:relative;isolation:isolate}#card-scrim::after,#card-bg::after{content:"";position:absolute;inset:0;border:1px solid #ccc;pointer-events:none}#card-bg::before{content:"";position:absolute;inset:0;background:#ffffff;z-index:-1}</style>
 <p id="fade-own">Words with a fade pseudo-element on the right</p>
+<p id="accent-bar">Words with a side accent bar that never touches the letters</p>
+<div id="card-scrim"><p id="under-card-scrim">Words inside a bordered card under a scrim</p><i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i></div>
+<div id="card-bg"><p id="over-card-bg">Words inside a card with a behind-text ::before background</p></div>
+<div id="slot-host" style="background:#ffffff">Slotted words inside a web component</div>
 <p id="multi-partial" style="position:relative;width:240px">First line is covered on the right and second line is completely clear<i style="position:absolute;top:0;right:0;width:60px;height:22px;background:#123456"></i></p>
 <iframe name="cross" src="${other}incontrast" style="position:absolute;top:60px;left:700px;width:420px;height:200px;border:0"></iframe>
 <iframe name="turned" src="${other}incontrast" style="position:absolute;top:300px;left:700px;width:420px;height:200px;border:0;transform:rotate(180deg)"></iframe>
-<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<span id="deep" style="background:#000;color:#0a7d3c">Words in a component</span>';</script>`;
+<script>document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<span id="deep" style="background:#000;color:#0a7d3c">Words in a component</span>';
+document.querySelector('#slot-host').attachShadow({ mode: 'open' }).innerHTML = '<div style="background:#ffffff"><slot></slot></div>';</script>`;
 const INCONTRAST = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:20px/60px Arial;color:#ffcc00}</style><span id="in">Words in a frame of another site</span>';
 const INNER = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:900 60px/80px Arial;color:#ffcc00}</style><span id="in">████</span>';
 /** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
@@ -693,6 +700,10 @@ app.whenReady().then(async () => {
       is('click-through layer (pointer-events: none) is noticed', await pairOf('#ghost'), ['Couldn’t measure the contrast of this text', '']);
       is('invisible scrim (opacity: 0) does not block contrast', await pairOf('#hidden-scrim'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
       is('own ::after overlay on part of the line is noticed', await pairOf('#fade-own'), ['Couldn’t measure the contrast of this text', '']);
+      is('own ::before accent bar away from the text does not block contrast', await pairOf('#accent-bar'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
+      is('transparent parent ::after does not hide a scrim underneath it', await pairOf('#under-card-scrim'), ['Couldn’t measure the contrast of this text', '']);
+      is('parent ::before with negative z-index behind the text does not block contrast', await pairOf('#over-card-bg'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
+      is('slotted text inside a web component measures contrast', await pairOf('#slot-host'), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']);
       const line2 = await guest.executeJavaScript(`(() => { const el = document.querySelector('#multi-partial'); el.scrollIntoView({ block: 'center' }); getSelection().selectAllChildren(el); const r = document.createRange(); r.selectNodeContents(el.firstChild); const b = r.getClientRects()[1]; return { x: Math.round(b.x + 40), y: Math.round(b.y + b.height / 2) }; })()`);
       await sleep(100); mouse(guest, line2.x, line2.y, 'right'); await sleep(450); await pickColor();
       is('multi-line with a layer over line 1 measures only the clear line', await pairNow(), ['#000000', '#FFFFFF', 'Contrast 21 Excellent', '']); await esc();

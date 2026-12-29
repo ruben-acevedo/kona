@@ -122,38 +122,62 @@ const INK = String.raw`function (x, y) {
   // not where something else is painted over any part of a line, pointer-events: none layers included
   const sheetRoots = (${ALL_ROOTS})(), sheet = (css) => { const s = new CSSStyleSheet(); s.replaceSync(css); return s; };
   const hit = sheet('*, *::before, *::after { pointer-events: auto !important; }');
+  const pseudos = ['::before', '::after'];
   const pseudoSheets = { '::before': sheet('* { pointer-events: none !important; } *::before { pointer-events: auto !important; }'), '::after': sheet('* { pointer-events: none !important; } *::after { pointer-events: auto !important; }') };
   const allSheets = new Set([hit, ...Object.values(pseudoSheets)]);
-  const root = this.getRootNode(), totalW = seen.reduce((n, [l, , r]) => n + (r - l), 0), stepX = Math.max(12, totalW / 80);
+  const ancestors = new Set();
+  for (let p = el; p; p = p.assignedSlot || p.parentElement || p.getRootNode().host) ancestors.add(p);
+  const root = el.getRootNode(), totalW = seen.reduce((n, [l, , r]) => n + (r - l), 0), stepX = Math.max(12, totalW / 80);
   const swap = (off, on) => { for (const r of sheetRoots) { r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => x !== off); if (on) r.adoptedStyleSheets.push(on); } };
-  const pseudoAt = (e, px, py, own) => ['::before', '::after'].some((p) => {
-    if (!paints(e, p) || (own && parseInt(getComputedStyle(e, p).zIndex, 10) < 0)) return false;
-    swap(hit, pseudoSheets[p]);
-    const over = root.elementsFromPoint(px, py).includes(e);
-    swap(pseudoSheets[p], hit);
-    return over;
-  });
-  const coveredAt = (px, py) => {
-    for (const e of root.elementsFromPoint(px, py)) {
-      if (e === el) return pseudoAt(e, px, py, true);
-      if (e.contains(el)) return visible(e) && pseudoAt(e, px, py, false);
-      if (!visible(e)) continue;
-      if (paintsSelf(e) || pseudoAt(e, px, py, false)) return true;
-    }
-    return false;
+  const visCache = new Map(), selfCache = new Map(), pseudoCache = { '::before': new Map(), '::after': new Map() };
+  const isVisible = (e) => { if (!visCache.has(e)) visCache.set(e, visible(e)); return visCache.get(e); };
+  const isSelf = (e) => { if (!selfCache.has(e)) selfCache.set(e, paintsSelf(e)); return selfCache.get(e); };
+  const hasPseudo = (e, p, own) => {
+    const m = pseudoCache[p];
+    let v = m.get(e);
+    if (v === undefined) { v = paints(e, p) ? (parseInt(getComputedStyle(e, p).zIndex, 10) < 0 ? 1 : 3) : 0; m.set(e, v); }
+    return (v & (own ? 2 : 1)) !== 0;
   };
+  const covered = new Array(seen.length).fill(false), pending = { '::before': [], '::after': [] };
   let lines;
   swap(null, hit);
   try {
-    lines = seen.filter(([l, t, r, b]) => {
+    for (let i = 0; i < seen.length; i++) {
+      const [l, t, r, b] = seen[i];
       const x0 = Math.min(l + 1, (l + r) / 2), x1 = Math.max(r - 1, (l + r) / 2);
       const y0 = Math.min(t + 1, (t + b) / 2), y1 = Math.max(b - 1, (t + b) / 2);
       const ys = y1 - y0 > 2 ? (seen.length <= 10 ? [y0, (t + b) / 2, y1] : [y0, y1]) : [(t + b) / 2];
       const xs = [x0];
       for (let px = x0 + stepX; px < x1; px += stepX) xs.push(px);
       if (x1 > x0) xs.push(x1);
-      return !ys.some((py) => xs.some((px) => coveredAt(px, py)));
-    });
+      line: for (const py of ys) for (const px of xs) {
+        const stack = root.elementsFromPoint(px, py), hasEl = stack.includes(el);
+        for (const e of stack) {
+          if (e === el) {
+            for (const p of pseudos) if (hasPseudo(e, p, true)) pending[p].push([i, e, px, py]);
+            break;
+          }
+          if (ancestors.has(e)) {
+            if (isVisible(e)) for (const p of pseudos) if (hasPseudo(e, p, true)) pending[p].push([i, e, px, py]);
+            if (!hasEl) break;
+            continue;
+          }
+          if (!isVisible(e)) continue;
+          if (isSelf(e)) { covered[i] = true; break line; }
+          for (const p of pseudos) if (hasPseudo(e, p, false)) pending[p].push([i, e, px, py]);
+        }
+      }
+    }
+    // at most one stylesheet pass per pseudo-element across all sampled points
+    let active = hit;
+    for (const p of pseudos) {
+      const list = pending[p].filter(([i]) => !covered[i]);
+      if (!list.length) continue;
+      swap(active, pseudoSheets[p]);
+      active = pseudoSheets[p];
+      for (const [i, e, px, py] of list) if (!covered[i] && root.elementsFromPoint(px, py).includes(e)) covered[i] = true;
+    }
+    lines = seen.filter((_, i) => !covered[i]);
   } finally { for (const r of sheetRoots) r.adoptedStyleSheets = r.adoptedStyleSheets.filter((x) => !allSheets.has(x)); }
   // a shadow is drawn under the selection, whose own colors don't reach it: away for as long as a reading may take (SHOW, in color-info.js, brings it back sooner)
   if (st.textShadow !== 'none') el.animate([{ textShadow: 'none' }, { textShadow: 'none' }], { duration: ${WAIT}, id: 'kona.plain' });
