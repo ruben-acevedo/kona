@@ -633,6 +633,8 @@ app.whenReady().then(async () => {
       await clickImage('#back'); is('a background isn’t an image', (await labels()).includes('Image info'), false); await esc();
       is('a broken image', await imageOf('#broken'), ['Couldn’t read this image']);
       check('nothing was downloaded again', hits === before, asked.slice(before)); check('and every connection was closed', tidy(), spy);
+      await guest.executeJavaScript(`new Promise((r) => { const e = document.querySelector('#sizeless-svg'); e.style.objectFit = 'contain'; e.onload = () => r(0); e.src = '/i/sizeless.svg?view#v'; })`); await sleep(200);
+      is('an SVG opened by a part of it: no size on page', await imageOf('#sizeless-svg'), { 'File size': weigh('sizeless.svg'), Format: 'SVG' });
       await guest.executeJavaScript(`document.querySelector('#half image').setAttribute('href', '/i/jpg?half'); 0`); await sleep(400);
       is('still arriving: no file size', await imageOf('#half'), { 'Size on page': '60 × 60 px', Format: 'JPG' });
       finish(); await sleep(400); is('and once it arrived', await imageOf('#half'), info(REAL, '60 × 40', weigh('jpg'), 'JPG'));

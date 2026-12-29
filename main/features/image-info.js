@@ -42,7 +42,8 @@ function formatOf(file) {
 }
 
 /** [width, height] of the viewBox of an SVG file that has no size of its own, or [] when what it fills of its box can't be told by it. */
-function proportions(file) {
+function proportions(file, url) {
+  if (url.includes('#')) return []; // it may open a <view> of the file, with other proportions
   const start = file.toString('latin1', 0, 16384).replace(/<!--.*?(-->|$)/gs, ''); // a hostile file would hold these searches for seconds if read whole
   const [root] = /<(\w+:)?svg(\s("[^"]*"|'[^']*'|[^>"'])*)?>/i.exec(start) || [''];
   const value = (name) => new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, 's').exec(root)?.[2].trim();
@@ -61,7 +62,7 @@ async function imageOf(send, objectId, { frameId }) {
   ]);
   const file = got && Buffer.from(got.content, got.base64Encoded ? 'base64' : 'utf8');
   const format = file ? formatOf(file) : null;
-  const measured = await ask(MEASURE, url, button ? file?.toString('base64') : '', format === 'SVG' ? proportions(file) : null);
+  const measured = await ask(MEASURE, url, button ? file?.toString('base64') : '', format === 'SVG' ? proportions(file, url) : null);
   if (!measured || (!measured.real && !file?.length)) return null;
   const quad = box?.model.content;
   const side = (i, part) => Math.round(Math.hypot(quad[i + 2] - quad[i], quad[i + 3] - quad[i + 1]) * part); // turned or scaled by the page too

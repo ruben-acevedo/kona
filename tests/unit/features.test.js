@@ -549,11 +549,12 @@ test('Image info measures the image as drawn, turned or not, and downloads nothi
 });
 
 test('Image info works out an SVG without a size by its viewBox, and leaves its size on the page out when that is not enough', async () => {
-  const told = async (root) => { const page = imageFile(root,{real:null}); await page.read('image'); return page.log.filter(l=>l[0]==='Runtime.callFunctionOn').at(-1)[1].arguments[2].value; };
+  const told = async (root, address) => { const page = imageFile(root,{real:null},{},fontPage,address); await page.read('image'); return page.log.filter(l=>l[0]==='Runtime.callFunctionOn').at(-1)[1].arguments[2].value; };
   for (const root of ['<svg viewBox="0 0 24 12">','<svg width="100%" height="100%" viewBox="0,0,24,12">','<!-- <svg width="9"> --><svg style="enable-background:new;stroke-width:2" viewBox=\'0 0 24 12\'>'])
     assert.deepEqual(await told(root),[24,12],root);
   for (const root of ['<svg>','<svg width="64" viewBox="0 0 24 12">','<svg style="font-family:\'Arial\';height:9px" viewBox="0 0 24 12">','<svg preserveAspectRatio="none" viewBox="0 0 24 12">','<svg viewBox="0 0 0 0">'])
     assert.deepEqual(await told(root),[],root);
+  assert.deepEqual(await told('<svg viewBox="0 0 24 12">',PHOTO+'#view'),[]); // a view may have others
   assert.equal(await told('GIF89a'),null);
   // a file made to hold the search: Kona's windows would stop meanwhile
   const began = performance.now();
