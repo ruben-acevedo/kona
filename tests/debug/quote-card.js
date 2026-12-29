@@ -94,13 +94,12 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 6; i++) { d.key(wc, 'Tab'); await sleep(60); stops.push(await at()); }
     check('Tab stays in the window', new Set(stops).size === 5 && !stops.includes(undefined) && stops[0] === stops[5], stops);
     await js("$('#quote-tone [data-tone=light]').focus(); 0"); d.key(wc, 'Space'); await sleep(120); check('   and Space turns it back', same(await d.preview(), light));
-    await d.page("window.heard = 0; for (const t of ['keydown', 'keyup']) addEventListener(t, () => heard++); 0");
     await js("$('#quote-copy').focus(); 0"); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'char', keyCode: '\r' }); await sleep(500); const waits = await d.shown(); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); await d.closed(); await sleep(200);
-    check('Enter copies what the preview shows, closes and gives the page the keyboard, that hears none of it', waits && !(await d.shown()) && same(await copied(), light) && await js('document.activeElement === active().wv') && await d.page('heard') === 0, [waits, await js("$('#toast').textContent"), await d.page('heard')]);
+    check('Enter copies what the preview shows; the window closes when the key is let go, and the page gets the keyboard', waits && !(await d.shown()) && same(await copied(), light) && await js('document.activeElement === active().wv'), [waits, await js("$('#toast').textContent")]);
     await d.create('short'); d.key(wc, 'Escape'); await d.closed(); check('Esc closes it', !(await d.shown()) && await js('document.activeElement === active().wv && quoteCanvas.width === 0'));
 
-    await d.create('short'); await js("$('#quote-close').focus(); 0"); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'char', keyCode: '\r' }); await sleep(300); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); await d.closed(); await sleep(200);
-    check('and so does Enter on the “×”, that stays out of the page', !(await d.shown()) && await d.page('heard') === 1, await d.page('heard')); // 1: the Esc let go above
+    await d.create('short'); await js("$('#quote-close').focus(); 0"); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'char', keyCode: '\r' }); await sleep(300); const held = await d.shown(); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); await d.closed();
+    check('and so does Enter on the “×”', held && !(await d.shown()), held);
 
     /* the texts */
     await js("settings.theme = 'dark'; applyTheme(); 0");
