@@ -49,7 +49,7 @@ function linesOf(el) {
 /** Japanese and Chinese share letters that each draws its own way: without this, one text would mix two fonts. */
 const quoteLang = (text) => (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? 'ja' : '');
 
-/** Where each line of a card goes: { size, lines: [{ text, drawn, x, y, width, rtl, font, spacing, lang, quote }], sheet: the box around them }, or null when it has too many lines.
+/** Where each line of a card goes: { size, lines: [{ text, drawn, x, y, width, rtl, font, stretch, spacing, lang, quote }], sheet: the box around them }, or null when it has too many lines.
     font: { family (as in CSS), weight, italic, stretch (a keyword) } of the passage. */
 function layQuote({ text, title, host, font, style = 'neutral', format = 'square' }) {
   const box = document.createElement('div');
@@ -73,10 +73,10 @@ function layQuote({ text, title, host, font, style = 'neutral', format = 'square
     box.style.top = `${Math.round((QUOTE.heights[format] - box.offsetHeight) / 2)}px`;
     const cx = document.createElement('canvas').getContext('2d');
     const part = (el) => {
-      const { fontStyle, fontWeight, fontSize, fontFamily, letterSpacing } = getComputedStyle(el), face = `${fontStyle} ${fontWeight} ${(el === q && font?.stretch) || 'normal'} ${fontSize} ${fontFamily}`;
+      const { fontStyle, fontWeight, fontSize, fontFamily, letterSpacing } = getComputedStyle(el), face = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
       cx.font = face;
       const { fontBoundingBoxAscent: ascent } = cx.measureText('x');
-      return linesOf(el).map(({ top, ...line }) => ({ ...line, y: top + ascent, font: face, spacing: letterSpacing === 'normal' ? '0px' : letterSpacing, lang: el.lang, quote: el === q }));
+      return linesOf(el).map(({ top, ...line }) => ({ ...line, y: top + ascent, font: face, spacing: letterSpacing === 'normal' ? '0px' : letterSpacing, lang: el.lang, stretch: (el === q && font?.stretch) || 'normal', quote: el === q }));
     };
     const { x, y, width, height } = box.getBoundingClientRect();
     return { size, lines: [q, name, site].flatMap(part), sheet: { x, y, width, height } };
@@ -102,6 +102,7 @@ async function quoteWall() {
 const inTime = (ms, task) => Promise.race([task, new Promise((_, late) => { setTimeout(late, ms, new Error('late')); })]);
 
 // The widths of letters a canvas takes: by name, never in %
+// shortcut: a width between two names is drawn as the nearest, until canvas takes a %
 const WIDTHS = { 'ultra-condensed': 50, 'extra-condensed': 62.5, condensed: 75, 'semi-condensed': 87.5, normal: 100, 'semi-expanded': 112.5, expanded: 125, 'extra-expanded': 150, 'ultra-expanded': 200 };
 const widthName = (stretch = 100) => Object.keys(WIDTHS).reduce((best, name) => (Math.abs(WIDTHS[name] - stretch) < Math.abs(WIDTHS[best] - stretch) ? name : best), 'normal');
 
@@ -150,8 +151,8 @@ async function drawQuote() {
     ink = own;
   }
   cx.fillStyle = ink; cx.textAlign = 'left';
-  for (const { drawn, x, y, rtl, font, spacing, lang } of card.lines) {
-    Object.assign(cx, { font, letterSpacing: spacing, direction: rtl ? 'rtl' : 'ltr', lang });
+  for (const { drawn, x, y, rtl, font, stretch, spacing, lang } of card.lines) {
+    Object.assign(cx, { lang, font, fontStretch: stretch, letterSpacing: spacing, direction: rtl ? 'rtl' : 'ltr' }); // in this order: a new lang or font puts the width back to normal
     cx.fillText(drawn, x, y);
   }
   for (const key of ['style', 'format', 'tone']) for (const b of $(`#quote-${key}`).children) b.setAttribute('aria-pressed', String(b.classList.toggle('on', b.dataset[key] === look[key])));

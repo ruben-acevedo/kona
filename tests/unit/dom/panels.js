@@ -248,12 +248,21 @@ module.exports = [
     try {
       settings.quoteCard={style:'neutral',format:'square'}; await openQuote('Hi',page); const first=on();
       await press('style','site'); await press('format','tall'); const chosen=[on(),saved()]; closeQuote();
-      await openQuote('Hi',{...page,font:async()=>({family:'Brand',weight:700,italic:true,stretch:80,files})}); const again=[on(),drawn().includes('italic 700 condensed')&&drawn().includes('Kona quote'),[...document.fonts].some(f=>/Kona quote/.test(f.family))]; closeQuote(); again.push([...document.fonts].some(f=>/Kona quote/.test(f.family)));
+      await openQuote('Hi',{...page,font:async()=>({family:'Brand',weight:700,italic:true,stretch:80,files})}); const again=[on(),drawn().includes('italic 700')&&drawn().includes('Kona quote'),[...document.fonts].some(f=>/Kona quote/.test(f.family))]; closeQuote(); again.push([...document.fonts].some(f=>/Kona quote/.test(f.family)));
       const fonts=[]; for (const font of [async()=>({family:'A "b"',weight:400,files:[{data:new Uint8Array([1,2]),weight:'x'}]}),async()=>null,async()=>{throw new Error('gone');}]) { await openQuote('Hi',{...page,font}); fonts.push(drawn().includes('A \\"b\\"'),drawn().includes('Inter')); closeQuote(); }
       library.private='kona-private-'+'0'.repeat(12); await openQuote('Hi',page); const start=on(); await press('style','neutral'); await press('format','square'); const priv=[start,on(),settings.quoteCard.style,saved().style]; closeQuote();
       return [first,chosen,again,fonts,priv];
     } finally { library.private=null; closeQuote(); settings.quoteCard=was; saveSettings(); }
   },['neutral,square,'+'dark',['site,tall',{style:'site',format:'tall'}],['site,tall',true,true,false],[true,true,false,true,false,true],['site,tall','neutral,square,dark','site','site']]],
+  ['A quote card draws narrow letters as wide as it measured them, from the first line on', async () => {
+    const was=settings.quoteCard, inter=new Uint8Array(await (await fetch('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')).arrayBuffer());
+    const files=[['900','condensed'],['100','normal']].map(([weight,stretch])=>({data:inter,weight,style:'normal',stretch,unicodeRange:'U+0-FF'})); // two widths told apart by their weight
+    try {
+      settings.quoteCard={style:'neutral',format:'square'}; await openQuote('mmmmmmmm\nmmmmmmmm',{title:'T',url:'https://x.test/',font:async()=>({family:'Brand',weight:400,italic:false,stretch:80,files})});
+      const cx=quoteCanvas.getContext('2d'), [r]=cx.getImageData(0,0,1,1).data;
+      return quote.card.lines.filter(l=>l.quote).map(l=>{const d=cx.getImageData(0,Math.round(l.y)-8,1080,1).data;let right=0;for(let x=0;x<1080;x++)if(Math.abs(d[x*4]-r)>100)right=x;return Math.abs(l.x+l.width-right)<20;});
+    } finally { closeQuote(); settings.quoteCard=was; saveSettings(); }
+  },[true,true]],
   ['The thumbnail of a screenshot: it stays while in use, saves with a press, starts a drag, and the next capture takes its place', async () => {
     const later=setTimeout, never=clearTimeout, wait=(ms=20)=>new Promise(r=>later(r,ms)), n=(name)=>fixture.calls.filter(c=>c[0]===name).length, shown=()=>!thumbEl.hidden;
     const t=newTab('https://page.test',false); t.pending=null; for(const e of $$('.sheet.show')) e.classList.remove('show'); t.wv.getBoundingClientRect=()=>new DOMRect(0,50,800,600);

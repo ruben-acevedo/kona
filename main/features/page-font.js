@@ -52,7 +52,7 @@ const readFont = async (send, objectId) => {
     clicked at a point of the page (CSS pixels), or null. files: only those with letters of `text`; none for a font of the computer. */
 async function pageFont(wc, clicked, x, y, text) {
   const loaded = new Map(), origin = clicked?.origin;
-  const hear = (_e, method, params) => { const f = method === 'CSS.fontsUpdated' && params.font; if (f) loaded.set([f.fontFamily, f.src, f.fontWeight, f.fontStyle, f.unicodeRange].join('|'), f); };
+  const hear = (_e, method, params) => { const f = method === 'CSS.fontsUpdated' && params.font; if (f) loaded.set([f.fontFamily, f.src, f.fontWeight, f.fontStyle, f.fontStretch, f.unicodeRange].join('|'), f); };
   wc.debugger.on('message', hear); // Chromium tells every web font of the page as the reading starts
   let got;
   try { got = await askPage(wc, clicked, x, y, readFont); } finally { wc.debugger.off('message', hear); }
