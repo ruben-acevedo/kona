@@ -43,7 +43,7 @@ module.exports = [
     const next=tabs[tabs.indexOf(here)+1], opened=[google.textContent,before,next.url,tabs.length-count,active()===here,ctx.open]; closeTab(next.id);
     delete defaults.ctxDo;
     return [copied,stays,opened];
-  },[['A "B" \\ <i>C</i>','font-family: "A \\"B\\" \\\\ <i>C</i>";\nfont-weight: 650;\nfont-size: 13.3px;'],[true,'Copied',0],['Google Fonts',0,'https://fonts.google.com/specimen/Open+Sans',1,true,false]]],
+  },[['A "B" \\ <i>C</i>','font-family: "A \\"B\\" \\\\ \\3c i>C\\3c /i>";\nfont-weight: 650;\nfont-size: 13.3px;'],[true,'Copied',0],['Google Fonts',0,'https://fonts.google.com/specimen/Open+Sans',1,true,false]]],
   ['Identify color is in every page menu but a field’s, reads once and copies without closing', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const open=async(params)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,...params}});await tick();return ctx.items.map(x=>x.label);};
@@ -191,7 +191,7 @@ module.exports = [
   ['The Style guide follows the tab and the page in front, drops late answers, and stays open while the page is used', async () => {
     window.requestAnimationFrame=fn=>setTimeout(()=>fn(performance.now()),0); // no frames in a headless window
     const tick=(ms=40)=>new Promise(r=>setTimeout(r,ms)), one=newTab('https://one.test/',false), two=newTab('https://two.test',false), start=newTab(); activate(one.id); await tick();
-    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='styleGuide').length, now=()=>$('#sg').innerText.replace(/\s+/g,' ').trim(), go=(t,type,props={})=>t.wv.dispatchEvent(Object.assign(new Event(type),props));
+    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='styleGuide').length, now=()=>$('#sg').innerText.replace(/\s+/g,' ').trim().replace(/^Colors /,''), go=(t,type,props={})=>t.wv.dispatchEvent(Object.assign(new Event(type),props));
     const say=(...colors)=>({colors:colors.map(c=>[c,1]),partial:false});
     let late; defaults.ctxDo=new Promise(r=>{late=r;}); openSidebarView('guide'); await tick(); const waiting=now();
     defaults.ctxDo=say('rgb(2, 2, 2)'); activate(two.id); await tick(60); const other=now(); late(say('rgb(1, 1, 1)')); await tick(); const dropped=now();
@@ -202,17 +202,17 @@ module.exports = [
     defaults.ctxDo=say(); go(one,'did-start-loading'); go(one,'did-navigate',{url:'https://one.test/next'}); await tick(700); const loading=now();
     defaults.ctxDo=say('rgb(4, 4, 4)'); go(one,'dom-ready'); await tick(); const early=now(); defaults.ctxDo=say('rgb(5, 5, 5)'); go(one,'did-stop-loading'); await tick(); const ended=now();
     n=reads(); go(one,'did-start-loading'); go(one,'did-stop-loading'); await tick(); const adverts=reads()-n; // an iframe that loads later
-    defaults.ctxDo=say('rgb(6, 6, 6)'); $('[data-act=guide-refresh]').click(); const busy=!!$('.sg-colors.busy'); await tick(); const fresh=now();
+    defaults.ctxDo=say('rgb(6, 6, 6)'); $('[data-act=guide-refresh]').click(); const busy=!!$('.sg-all.busy'); await tick(); const fresh=now();
     toggleSidebar(false); await tick(); n=reads(); activate(two.id); await tick(60); const closed=reads()-n; toggleSidebar(true); await tick(60); const reopened=reads()-n;
     const tab=newTab(); await tick(60); const opened=[sidebarOpen(),now().startsWith('No page open')]; await openOverview(); const over=ovOpen(); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); const esc=[over,ovOpen(),sidebarOpen(),sb.view]; closeTab(tab.id); activate(one.id);
     defaults.ctxDo=null; openSidebarView('guide'); await tick(60); one.loading=false; let told=0; const ears=new MutationObserver(()=>{told+=guideSay.textContent==='Couldn’t read this page';}); ears.observe(guideSay,{childList:true}); $('[data-act=guide-refresh]').click(); const retry=now(); await tick(60); ears.disconnect(); const failed=[retry,now(),told];
     openSidebarView('history'); fixture.emit('page:mousedown'); const others=sidebarOpen(); delete defaults.ctxDo;
     return [waiting,other,dropped,blank,back,stays,hash,pushed,arrived,loading,early,ended,adverts,busy,fresh,closed,reopened,opened,esc,failed,others];
-  },['Reading…','#020202','#020202',['No page open Open a site to see the colors it uses.','No page open'],'#010101',true,['#010101',1],'#010101','#030303','Reading…','#040404','#050505',0,true,'#060606',0,1,[true,true],[true,false,true,'guide'],['Reading…','Couldn’t read this page See why',1],false]],
+  },['Reading…','#020202','#020202',['No page open Open a site to see the colors and fonts it uses.','No page open'],'#010101',true,['#010101',1],'#010101','#030303','Reading…','#040404','#050505',0,true,'#060606',0,1,[true,true],[true,false,true,'guide'],['Reading…','Couldn’t read this page See why',1],false]],
   ['The Style guide keeps its colors while a page rewrites its address, or another one is on its way, and comes back after a warning', async () => {
     window.requestAnimationFrame=fn=>setTimeout(()=>fn(performance.now()),0);
     const tick=(ms=40)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://one.test/',false); activate(t.id); await tick(); t.loading=false;
-    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='styleGuide').length, now=()=>$('#sg').innerText.replace(/\s+/g,' ').trim(), go=(type,props={})=>t.wv.dispatchEvent(Object.assign(new Event(type),props));
+    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='styleGuide').length, now=()=>$('#sg').innerText.replace(/\s+/g,' ').trim().replace(/^Colors /,''), go=(type,props={})=>t.wv.dispatchEvent(Object.assign(new Event(type),props));
     const say=(n)=>({colors:Array.from({length:n},(_,i)=>[`rgb(${i}, 0, 0)`,1]),partial:false}), many=()=>$$('#sg .sg-color').length;
     defaults.ctxDo=say(30); openSidebarView('guide'); await tick(); $('[data-act=guide-all]').click(); let n=reads(), least=many();
     defaults.ctxDo=say(31); for (let i=0;i<24;i++) { go('did-navigate-in-page',{url:'https://one.test/at/'+i,isMainFrame:true}); await tick(100); least=Math.min(least,many()); }
@@ -230,12 +230,24 @@ module.exports = [
   },[[30,31,1],2,0,[31,0],[2,0],'Couldn’t read this page See why',3,[4,false],'Couldn’t read this page See why','Couldn’t read this page See why']],
   ['The Style guide says when the reading is partial, empty or impossible, and draws nothing a site writes', async () => {
     const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://page.test',false); activate(t.id); t.loading=false; await tick();
-    const read=async(answer)=>{defaults.ctxDo=answer;openSidebarView('guide');await tick();return $('#sg').innerText.replace(/\s+/g,' ').trim();}, PART='Kona couldn’t read the whole page: some colors may be missing.';
+    const read=async(answer)=>{defaults.ctxDo=answer;openSidebarView('guide');await tick();return $('#sg').innerText.replace(/\s+/g,' ').trim().replace(/Colors (?=#)/,'');}, PART='Kona couldn’t read the whole page: some colors or fonts may be missing.';
     const partial=await read({colors:[['rgb(1, 2, 3)',1]],partial:true}), heard=guideSay.textContent;
     const none=await read({colors:[],partial:false}), failed=await read(null), count=tabs.length; $('[data-act=guide-why]').click(); const why=tabs.find(x=>x.url.includes('FONTS.md'))?.url, front=active()===t;
     const hostile=await read({colors:[['rgb(1, 2, 3)"><img src=x>',9],['rgb(4, 5, 6)',1]],partial:false}); toggleSidebar(false); delete defaults.ctxDo;
     return [partial===`${PART} #010203`,heard===`1 color. ${PART}`,none,failed,why,front,hostile,document.querySelectorAll('#sb-list img').length];
-  },[true,true,'No colors found This page shows no text, backgrounds, borders or icons yet.','Couldn’t read this page See why',SEE_WHY_GUIDE,true,'#040506',0]],
+  },[true,true,'No colors or fonts found This page shows no text, backgrounds, borders or icons yet.','Couldn’t read this page See why',SEE_WHY_GUIDE,true,'#040506',0]],
+  ['The Style guide lists the fonts, each in itself or in Kona’s font, and copies one or everything as CSS', async () => {
+    const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://page.test',false), css=()=>$('[data-act=guide-css]'), clip=()=>fixture.calls.findLast(c=>c[0]==='clipboardWrite')[1]; activate(t.id); t.loading=false; await tick();
+    const bad='"><img src=x>\\', png='data:image/png;base64,AAAA';
+    let late; defaults.ctxDo=new Promise(r=>{late=r;}); openSidebarView('guide'); await tick(); const early=css().hidden;
+    late({colors:Array.from({length:30},(_,i)=>[`rgb(${i}, 0, 0)`,60-i]),fonts:[{name:'Inter',weights:[400,650,700],sizes:[13.3,16],picture:png},{name:bad,weights:[400],sizes:[12],picture:null}],partial:false}); await tick();
+    const rows=[...$$('#sg .sg-font')], drawn=rows.map(r=>!!$('.sg-drawn',r)), text=rows.map(r=>r.innerText.replace(/\s+/g,' ').trim()), label=$('button',rows[0]).getAttribute('aria-label'), said=guideSay.textContent.trim(), heads=[...$$('#sg [role=heading]')].map(h=>h.textContent);
+    $('button',rows[1]).click(); const one=clip(); css().click(); const all=clip().split('\n'), sheet=new CSSStyleSheet(); sheet.replaceSync(clip()); const st=sheet.cssRules[0].style;
+    const valid=[sheet.cssRules.length,st.length,st.getPropertyValue('--color-30'),CSS.supports('font-family',st.getPropertyValue('--font-2'))];
+    defaults.ctxDo={colors:[],fonts:[{name:'Inter',weights:[400],sizes:[16],picture:null}],partial:false}; $('[data-act=guide-refresh]').click(); await tick(); const alone=[[...$$('#sg [role=heading]')].map(h=>h.textContent),guideSay.textContent.trim(),css().hidden];
+    defaults.ctxDo=null; $('[data-act=guide-refresh]').click(); await tick(); const gone=css().hidden, images=$$('#sb-list img').length; toggleSidebar(false); delete defaults.ctxDo;
+    return [early,heads,drawn,text,label,said,one===bad,[all.length,all[1],all[31]],valid,alone,gone,images];
+  },[true,['Colors','Fonts'],[true,false],['Regular 400 · 650 · Bold 700 13.3 · 16 px','"><img src=x>\\ Regular 400 12 px'],'Copy Inter','30 colors, 2 fonts.',true,[34,'  --color-1: #000000;','  --font-1: "Inter";'],[1,32,'#1D0000',true],[['Fonts'],'1 font.',false],true,0]],
   ['Overview keyboard navigation activates the selected tab and returns focus to the page', async () => {
     const first=active();
     newTab('https://example.test',false);

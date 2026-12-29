@@ -45,7 +45,7 @@ After changing the code, run `npm run windows` again to copy the new version.
   - `ipc.js` (messages accepted only from the interface), `i18n.js`, `session.js` (crash recovery), `updater.js`, `paths.js` (where `preload/`, `renderer/` and `assets/` are)
   - `security/`: `session-policy.js` (permissions, HTTPS first, cookies, site settings), `safe-browsing.js`
   - `data/`: `passwords.js`, `autofill.js` (addresses and cards), `importer.js` (from Chrome, Edge, Brave)
-  - `features/`: `apps.js` (PWAs), `color-info.js` (the color on screen at a click, the contrast of selected text, the loupe's picture), `context-menu.js`, `downloads.js`, `extensions.js`, `font-info.js` (the font drawn at a click, the color of selected text; `google-fonts.json` is the list of the fonts Google Fonts has), `image-info.js` (the size, weight and format of the clicked image), `image-save.js` (that image as PNG or JPG), `media.js`, `print.js`, `reader.js`, `screen-share.js`, `style-guide.js` (the colors a whole page declares)
+  - `features/`: `apps.js` (PWAs), `color-info.js` (the color on screen at a click, the contrast of selected text, the loupe's picture), `context-menu.js`, `downloads.js`, `extensions.js`, `font-info.js` (the font drawn at a click, the color of selected text; `google-fonts.json` is the list of the fonts Google Fonts has), `image-info.js` (the size, weight and format of the clicked image), `image-save.js` (that image as PNG or JPG), `media.js`, `print.js`, `reader.js`, `screen-share.js`, `style-guide.js` (the colors a whole page declares and the fonts that draw it)
 - `preload/`: scripts that run inside the interface and the web pages, not in Node
   - `preload.js`: safe bridge between the interface and the main process
   - `page-*.js`: preloads of every tab (Chrome compatibility, passwords, autofill, screen sharing, media), `extension-shims.js`, `reader-page.js` (injected by Reader), `style-guide-page.js` (injected by the Style guide)
@@ -70,7 +70,7 @@ Kona always opens maximized. Restoring goes back to 1360×860. With a single tab
 - **Favorites** (Ctrl+D or the star in the bar): also shown on the new tab.
 - **Reading List** (Ctrl+Shift+D).
 - **History** (Ctrl+H): grouped by day, with search and clearing by period.
-- **Style guide** (a page's right-click menu, or “>” in the address bar; no row of its own): the page's colors. It stays open while the page is used.
+- **Style guide** (a page's right-click menu, or “>” in the address bar; no row of its own): the page's colors and fonts. It stays open while the page is used.
 
 ## Settings (Ctrl+, or the gear in the sidebar)
 

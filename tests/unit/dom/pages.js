@@ -112,6 +112,38 @@ module.exports = [
     stops: { 'rgb(255, 0, 0)': 1, 'rgba(0, 255, 0, 0.5)': 1 }, sheet: { 'rgb(255, 0, 0)': 1, 'rgb(0, 255, 0)': 1 }, native: { 'rgb(1, 2, 3)': 1, 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1 },
     shadow: { 'rgb(255, 0, 0)': 1, 'rgb(0, 0, 255)': 1 }, kona: {}, frames: 1, page: { 'rgb(255, 0, 0)': 1 },
   }, 'style-guide-page.js'],
+  ['The Style guide writes a sample of each style and alphabet, with the elements, weight and sizes that use it', () => {
+    const read = (html, setup) => { document.body.innerHTML = html; setup?.(); const guide = __konaStyleGuide(); while (!guide.step(50).done); const faces = guide.faces(); const all = faces.map((f, i) => [guide.sample(i).data, f.n, f.weight, f.sizes.join()]); const left = document.querySelectorAll('html > div').length; guide.tidy(); return [all, left, document.querySelectorAll('html > div').length]; };
+    const one = (...a) => read(...a)[0];
+    document.body.style.font = '16px Arial';
+    const got = {
+      groups: read('<p>One</p><p style="font-size:20.04px">Longer</p><p style="font-weight:700">Bold</p><p style="font-family:Georgia">Other</p><p style="font-style:italic">Slanted</p><p> </p><p style="display:none">Hidden</p><p style="font-size:0">None</p>'),
+      alphabets: one('<p>Words</p><p>日本語 A</p><p>かな</p><p>Привет, a</p><p>1 234</p><p>Olá é ê</p><p>—</p>'),
+      fields: one('<input value="typed" style="font:700 15px Arial"><input type="password" value="secret" style="font:14px Georgia"><input placeholder="hint" style="font:13px Verdana"><select style="font:12px Tahoma"><option>picked</select>'),
+      pseudo: one('<style>.i::before{content:"\\e001";font:900 18px Icons}.e::before{content:""}</style><i class="i"></i><i class="e"></i>').map(([t, ...r]) => [t.codePointAt().toString(16), ...r]),
+      shadow: one('<div id="h"></div>', () => { document.querySelector('#h').attachShadow({ mode: 'open' }).innerHTML = '<p style="font:600 17px Georgia">in</p>'; }),
+      langs: (() => { document.documentElement.lang = 'ja'; document.body.innerHTML = '<p>Hello</p><p lang="ko">Hello</p><div id="h"></div>'; document.querySelector('#h').attachShadow({ mode: 'open' }).innerHTML = '<p>漢字</p>'; const guide = __konaStyleGuide(); while (!guide.step(50).done); const out = guide.faces().map((_, i) => [guide.sample(i).data, guide.sample(i).parentElement.lang]); guide.tidy(); document.documentElement.removeAttribute('lang'); return out; })(),
+      drawn: one('<style>.a::before{content:"\\e001" / "Star";font-family:Icons}.b::before{content:url("data:,x");font-family:Foo}.c::before{counter-increment:n;content:counter(n) ".";font-family:Nums}</style><i class="a"></i><i class="b"></i><i class="c"></i><video style="font-family:Foo">Not supported</video>').map(([t]) => t.replace('\ue001', 'icon')),
+      mixed: one('<p>Hello<br>日本語<br>again</p>'),
+      quotes: one('<style>.q::before{content:open-quote;font-family:Brand}.q::after{content:no-close-quote;font-family:Foo}.g::before{quotes:"«" "»";content:open-quote;font-family:Other}.n::before{quotes:none;content:open-quote;font-family:Foo}</style><i class="q"></i><i class="g"></i><i class="n"></i>').map(([t]) => t),
+      cap: one('<style>.d::first-letter{font:700 40px Georgia}</style><p class="d">Once upon</p><p>Plain</p>'),
+    };
+    const all = (html) => { document.body.innerHTML = html; const guide = __konaStyleGuide(); let missed = false; for (let r = {}; !r.done;) { r = guide.step(50); missed ||= r.missed; } const faces = guide.faces(); return { guide, faces, missed }; };
+    const spaces = all('<style>input::first-letter{font-size:40px}</style><input value="   ">'); got.spaces = spaces.missed; spaces.guide.tidy();
+    const shared = all('<p>Price<br>100<br>\u2014</p><p>Price<br>100<br>\u2014</p><p>Alone</p>'); got.shared = [shared.faces.map((f) => f.n), shared.guide.mixed()]; shared.guide.tidy();
+    const starred = all('<style>*::first-letter{font-size:200px}</style><p>x</p>'), range = document.createRange(); range.selectNode(starred.guide.sample(starred.faces.findIndex((f) => f.sizes[0] === 16))); got.starred = range.getBoundingClientRect().height < 40; starred.guide.tidy();
+    const narrow = all('<p style="font-stretch:75%">narrow</p><p>normal</p>'); got.narrow = narrow.faces.map((f) => f.normal); narrow.guide.tidy();
+    const trap = all('<style>@font-face{font-family:Trap;src:url(/trap)}</style><p>text</p>'); got.trap = [trap.guide.rename([0, 'Trap'])]; trap.guide.sample(0); document.body.getBoundingClientRect(); got.trap.push([...document.fonts].map((f) => f.status).join()); trap.guide.tidy();
+    document.body.innerHTML = '<p style="font:700 20px Arial">a</p>'; const guide = __konaStyleGuide(); while (!guide.step(50).done); guide.faces();
+    got.renamed = guide.rename([0, 'Arial']).data; got.picture = /^data:image\/png;base64,.{200,}$/.test(guide.draw(0)); guide.tidy(); document.body.style.font = '';
+    return got;
+  }, {
+    groups: [[['Longer', 2, 400, '16,20'], ['Bold', 1, 700, '16'], ['Other', 1, 400, '16'], ['Slanted', 1, 400, '16']], 1, 0],
+    alphabets: [['Olá é ê', 2, 400, '16'], ['日本語 A', 2, 400, '16'], ['Привет, a', 1, 400, '16'], ['1 234', 1, 400, '16'], ['—', 1, 400, '16']],
+    fields: [['typed', 1, 700, '15'], ['•', 1, 400, '14'], ['hint', 1, 400, '13'], ['picked', 1, 400, '12']],
+    pseudo: [['e001', 1, 900, '18']], shadow: [['in', 1, 600, '17']], renamed: 'Arial', picture: true, quotes: ['“', '«'], spaces: false, shared: [[3, 2, 2], [[[0, 1, 2], 2]]], starred: true, narrow: [false, true], trap: [null, 'unloaded'],
+    langs: [['Hello', 'ja'], ['Hello', 'ko'], ['漢字', 'ja']], drawn: ['icon', '1.'], mixed: [['Hello', 1, 400, '16'], ['日本語', 1, 400, '16']], cap: [['Once upon', 2, 400, '16'], ['O', 1, 700, '40']],
+  }, 'style-guide-page.js'],
   ['The Style guide leaves out what only the browser colors, and keeps what the site chose for a field', () => {
     const read = (html, setup) => { document.body.innerHTML = html; const guide = __konaStyleGuide(), all = {}; let missed = false; for (let done = false, n = 0; !done; n++) { const r = guide.step(setup ? 0.01 : 50); done = r.done; missed ||= r.missed; for (const [c, k] of r.colors) all[c] = (all[c] || 0) + k; if (setup && all['rgb(255, 0, 0)']) { setup(); setup = () => {}; } } return setup || missed ? [all, missed] : all; };
     const bare = '<input placeholder="a"><input type="submit"><textarea placeholder="b"></textarea><select><option>a</select><select multiple><option>a<option selected>b</select><button>b</button><input type="color"><input type="range"><input type="checkbox"><input type="radio">', off = bare.replace(/<(input|textarea|select|button)/g, '<$1 disabled');

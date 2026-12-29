@@ -36,7 +36,7 @@ The item isn't in the menu at all when no text is selected, or inside a field yo
 Sites ask for a list of fonts, and you get what was really drawn:
 
 - **The font isn't there.** If the first one isn't on your computer, or didn't load, Chromium moves on to the next. The same page can give another answer on another computer.
-- **The site renamed it.** A site can load Inter and call it "Brand". Kona shows the name written inside the font file: Inter. If the file has no name, you see the site's own.
+- **The site renamed it.** A site can load Inter and call it "Brand". Kona shows the name written inside the font file: Inter. If the file has no name, or only a dot or a copyright notice, as some foundries leave it, you see the site's own.
 - **The weight has its own font.** Some families keep a weight in a separate font, so light text in Segoe UI shows up as "Segoe UI Light".
 
 The weight is always the one the site asked for, even when the font doesn't have it and Chromium draws the closest one.
@@ -124,7 +124,11 @@ The item is only in the menu of images. A picture a site puts in the background 
 
 # Style guide
 
-Right click an empty area of a page and choose **Style guide**, or type **>** and "Style guide" in the address bar. The sidebar lists the colors the whole page uses, from the most used to the least. Click one to copy its HEX. The first 24 are shown; **Show all** brings the rest.
+Right click an empty area of a page and choose **Style guide**, or type **>** and "Style guide" in the address bar. The sidebar lists the colors and the fonts the whole page uses, from the most used to the least. Click a color to copy its HEX, or a font to copy its name. The first 24 colors are shown; **Show all** brings the rest.
+
+**Copy all as CSS** copies every color and font as numbered variables (`--color-1`, `--font-1`), also the colors "Show all" would bring.
+
+## Colors in the Style guide
 
 These are the colors **the site declares**, not the ones on your screen (for those, use [Identify color](#identify-color)):
 
@@ -133,21 +137,34 @@ These are the colors **the site declares**, not the ones on your screen (for tho
 - **The order** is by how many elements use each color, not by how much room it takes: the page's background is one element.
 - Colors that are almost the same are kept apart. A see-through color has 8 digits, and the last two are how solid it is.
 
+## Fonts in the Style guide
+
+These are the fonts **really drawn**, as in [Identify font](#identify-font), with the weights the site asks for and the sizes it gives, in pixels.
+
+- **Each name is written in its own font.** A font that doesn't have those letters, like one of icons, that would need a download to write them, or that the page only uses condensed or expanded, has its name in Kona's font.
+- **What counts** is the same text as for the colors, and the icons a site writes with a font.
+- **The order** is by how many elements use each font. If a piece of text mixes fonts, the one that draws the most characters counts.
+- Kona asks once per style and alphabet, not once per element, so a font that only draws a stray character may not be listed. In an element with more than 20 separate pieces of text, it looks at the first 20.
+
+To do it, Kona adds an invisible element to the page for an instant, and takes it away.
+
+## While the Style guide is open
+
 The Style guide stays open while you use the page and the tabs, and follows them: another tab or another address is read again. If the same page changed, click **Refresh**. Close it with the sidebar button or Alt+Z; Esc goes back to the sidebar, and once more closes it.
 
 It happens on your computer, also in private windows and without internet. Nothing about the page is sent anywhere, and nothing is read until you open it.
 
 ## Why the Style guide can fail
 
-"Couldn't read this page" means Kona got no colors from it. It happens with:
+"Couldn't read this page" means Kona got nothing from it. It happens with:
 
-- **PDFs, pictures, feeds and text files** opened on their own, and the source code of a page. Their colors are the browser's, not a site's.
+- **PDFs, pictures, feeds and text files** opened on their own, and the source code of a page. Their colors and fonts are the browser's, not a site's.
 - **A page that didn't open,** or one Kona blocked as dangerous.
 - **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Click **Refresh** when it has finished loading.
 
-"Kona couldn't read the whole page" shows up with the list when a very big page takes more than 3 seconds, uses more than 2,000 colors, or has a part Kona can't look at: you get what was read until then.
+"Kona couldn't read the whole page" shows up with the list when a very big page takes more than 3 seconds, uses more than 2,000 colors or 100 fonts, or has a part Kona can't look at: you get what was read until then.
 
-Some colors never show up:
+Some colors and fonts never show up:
 
 - **Closed components.** Some sites build parts of the page that are closed to outside scripts.
 - **Some icons.** One kept in a file apart only counts by the color the page gives it, a few drawn once and reused may count as black, and a picture (PNG, or an SVG used as an image) counts as a photo.
