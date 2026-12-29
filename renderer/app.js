@@ -646,6 +646,7 @@ function ensureWebview(t) {
   on('leave-html-full-screen', () => document.body.classList.remove('page-fullscreen'));
   // site zoom (or the default) and find in page (renderer/page-tools.js, loaded after this file)
   on('dom-ready', () => { if (typeof applyHidden === 'function') applyHidden(t); setTimeout(() => revealPage(t), 120); if (typeof applyZoom === 'function') applyZoom(t); else if (settings.zoom !== 1) wv.setZoomFactor(settings.zoom); });
+  on('dom-ready', () => { if (typeof detectPrice === 'function') detectPrice(t); }); // before the page can move without loading (READ in main/features/price-watch.js)
   on('did-finish-load', () => { if (typeof checkApp === 'function') checkApp(t); });
   on('ipc-message', (e) => { if (e.channel === 'tint') onPageTint(t, e.args[0]); }); // preload/page-tint.js
   if (typeof findBar !== 'undefined') findBar.watch(t, wv);

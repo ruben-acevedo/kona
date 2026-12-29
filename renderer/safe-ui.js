@@ -52,6 +52,7 @@ $('#safe-back').addEventListener('click', () => {
     t.url = cur;
     try { t.title = t.wv.getTitle() || hostOf(cur); } catch { t.title = hostOf(cur); }
     if (typeof guidePage !== 'undefined') guidePage(t, { moved: true }); // the Style guide read nothing under the warning
+    if (typeof detectPrice === 'function') detectPrice(t); // forgotten when the dangerous address was asked for
   }
   sfx.play('close');
   render();

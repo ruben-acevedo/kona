@@ -103,6 +103,19 @@ app.whenReady().then(async () => {
     const left = [await none(w1, '#blank'), await js(w1, 'settings.priceWatch[0].price'), await js(w1, '__toasts')];
     check('data left behind by the last product: not offered, no false drop', left[0] && left[1] === 500 && !left[2].length, left);
     await js(w1, 'settings.priceWatch = []; 0');
+    await page.executeJavaScript("history.pushState(0, '', '/product'); document.title = 'Blender'; 0", true); await sleep(3500);
+    await page.executeJavaScript("history.pushState(0, '', '/product?size=2'); 0", true); await sleep(3500);
+    const size = await pageMenu(w1, '#blank'); await close(w1);
+    check('another size of the same product, with the same data: still offered', size.includes('Track price · €80.00'), size);
+    await page.executeJavaScript("history.replaceState(0, '', '/product/blender'); 0", true); await sleep(3500);
+    const tidy = await pageMenu(w1, '#blank'); await close(w1);
+    check('nor is it lost when the page tidies its own address', tidy.includes('Track price · €80.00'), tidy);
+    await js(w1, `navigate(active(), '${base}/news'); 0`); await sleep(1500);
+    await js(w1, `settings.priceWatch = [{ url: '${base}/other', title: 'Other', currency: 'EUR', start: 500, price: 500, low: 500, since: 0, checked: 0 }]; __toasts.length = 0; 0`);
+    await page.executeJavaScript(`{ const s = document.createElement('script'); s.type = 'application/ld+json'; s.textContent = '{"@type":"Product","name":"Late","offers":{"price":"9","priceCurrency":"EUR"}}'; document.head.append(s); setTimeout(() => history.pushState(0, '', '/other'), 200); } 0`, true); await sleep(4200);
+    const late = [await none(w1, 'article'), await js(w1, 'settings.priceWatch[0].price'), await js(w1, '__toasts')];
+    check('nor when that data had come after the last read', late[0] && late[1] === 500 && !late[2].length, late);
+    await js(w1, 'settings.priceWatch = []; 0');
     // an address typed over a product, while it loads and when it becomes a download
     await js(w1, `navigate(active(), '${base}/product'); 0`); await sleep(1800);
     const offered = (got) => got.some((x) => x.includes('Track price')), at = { x: 30, y: 60 };

@@ -205,26 +205,27 @@ module.exports = [
   }, { unread: false, places: [true, true, true, true, false], before: ['menuitemcheckbox', 'false'], on: [1, true, true, true], after: ['menuitemcheckbox', 'true'], off: [0, false], waited: 0, alertsOff: false, moved: [false, true], early: 0, color: true, gone: [0, false, true], again: true, same: true }],
   ['A price read is never taken for another page’s: an address still loading, a download, a store slow to change its data', async () => {
     settings.priceWatch = []; settings.priceAlerts = true;
-    const t = newTab('https://shop.test/a', false); activate(t.id); t.title = 'A';
+    const t = newTab('https://shop.test/a', false); activate(t.id);
     const real = defaults['price.detect'], A = { price: 199.9, currency: 'BRL', title: 'A' }, B = { price: 450, currency: 'BRL', title: 'B' };
-    defaults['price.detect'] = A;
-    const go = (url, title) => { t.wv.getURL = () => url; t.wv.dispatchEvent(Object.assign(new Event('did-navigate-in-page'), { url, isMainFrame: true })); t.title = title; };
-    const offered = () => priceMenuItems(t).map((i) => i.label);
-    const track = (url, price) => { settings.priceWatch = [{ url, title: url, currency: 'BRL', start: price, price, low: price, since: 0, checked: 0 }]; };
+    const give = (data) => { defaults['price.detect'] = data; };
+    const go = (url) => { t.wv.getURL = () => url; t.wv.dispatchEvent(Object.assign(new Event('did-navigate-in-page'), { url, isMainFrame: true })); };
+    const offered = () => priceMenuItems(t).map((i) => i.label), seen = () => settings.priceWatch[0].price;
+    const track = (url, title) => { settings.priceWatch = [{ url, title, currency: 'BRL', start: 500, price: 500, low: 500, since: 0, checked: 0 }]; };
     try {
-      await detectPrice(t); const first = offered();
+      give(A); await detectPrice(t); const first = offered();
       navigate(t, 'https://slow.test/file'); const loading = [offered(), tabEl(t).querySelector('.pricebtn').hidden];
       t.wv.getURL = () => 'https://shop.test/a'; await detectPrice(t); const download = offered(); // the address became a download: the old page stayed
-      t.url = 'https://shop.test/a'; t.title = 'A'; await detectPrice(t);
-      track('https://shop.test/b', 500); go('https://shop.test/b', 'B'); setTimeout(() => { defaults['price.detect'] = B; }, 1400);
-      await detectPrice(t); const slow = [offered(), settings.priceWatch[0].price];
-      track('https://shop.test/c', 500); go('https://shop.test/c', 'C'); await detectPrice(t); const never = [offered(), settings.priceWatch[0].price];
-      defaults['price.detect'] = A; go('https://shop.test/a', 'A'); await detectPrice(t);
-      track('https://shop.test/a?size=2', 500); go('https://shop.test/a?size=2', 'A'); await detectPrice(t); const size = [offered(), settings.priceWatch[0].price];
-      const keys = ['reference=1', 'tagged=1', 'ref=1', 'ref_=1', 'tag=x', 'psc=1', 'th=1', 'utm_source=x'].map((q) => new URL(priceKey(`https://shop.test/p?${q}`)).search);
-      return { first, loading, download, slow, never, size, keys };
-    } finally { defaults['price.detect'] = real; settings.priceWatch = []; }
-  }, { first: ['Track price · R$199.90'], loading: [[], true], download: [], slow: [['Track price · R$450.00'], 450], never: [[], 500], size: [['Track price · R$199.90'], 500], keys: ['?reference=1', '?tagged=1', '', '', '', '', '', ''] }],
+      fixture.emit('safe:blocked', { wcId: t.wv.getWebContentsId(), url: 'https://bad.test/', threat: 'phishing' }); $('#safe-back').click(); await new Promise((r) => setTimeout(r, 50)); const safe = offered();
+      track('https://shop.test/b', 'B'); go('https://shop.test/b'); give({ ...A, kept: true, other: true }); setTimeout(give, 1400, B);
+      await detectPrice(t); const slow = [offered(), seen()];
+      track('https://shop.test/c', 'C'); go('https://shop.test/c'); give({ ...B, kept: true, other: true }); await detectPrice(t); const never = [offered(), seen()];
+      track('https://shop.test/c?size=2', 'C'); go('https://shop.test/c?size=2'); give({ ...B, kept: true, other: false }); await detectPrice(t); const size = [offered(), seen()];
+      track('https://shop.test/d', 'D'); go('https://shop.test/d'); give(A); await detectPrice(t); const unnamed = seen();
+      go('https://shop.test/e'); const early = detectPrice(t); await new Promise((r) => setTimeout(r, 50)); go('https://shop.test/a'); go('https://shop.test/e'); await early; const back = offered();
+      const keys = ['reference=1', 'tagged=1', 'ref=1', 'ref_=1', 'ref_src=1', 'refRID=1', 'tag=x', 'psc=1', 'th=1', 'utm_source=x'].map((q) => new URL(priceKey(`https://shop.test/p?${q}`)).search).join();
+      return { first, loading, download, safe, slow, never, size, unnamed, back, keys };
+    } finally { give(real); settings.priceWatch = []; }
+  }, { first: ['Track price · R$199.90'], loading: [[], true], download: [], safe: ['Track price · R$199.90'], slow: [['Track price · R$450.00'], 450], never: [[], 500], size: [['Track price · R$450.00'], 500], unnamed: 500, back: [], keys: '?reference=1,?tagged=1,,,,,,,,' }],
   ['No price tag on internal pages, in private windows or with the alerts off', async () => {
     const t = newTab('https://shop.test/x', false); activate(t.id);
     const b = () => $('#tabs .active .pricebtn').hidden;

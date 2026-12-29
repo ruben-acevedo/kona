@@ -88,25 +88,46 @@ function piecesFromHtml(html) {
 }
 const decode = (v) => v.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
-// What the open page publishes (read in an isolated world: the page's own scripts can't change the answer)
+// What the open page publishes (read in an isolated world: the page's own scripts can't change the answer), and what it
+// published when it left the address the data came from: a store that opens products without loading replaces it late, or never
 const READ = `(() => {
-  const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].slice(0, 30).map((s) => s.textContent);
-  const meta = {};
-  for (const el of document.querySelectorAll('meta[content], [itemprop][content]')) {
-    const key = (el.getAttribute('property') || el.getAttribute('name') || '').toLowerCase();
-    if (key && !(key in meta)) meta[key] = el.getAttribute('content');
-    const ip = el.getAttribute('itemprop');
-    if (ip && !(('itemprop:' + ip) in meta)) meta['itemprop:' + ip] = el.getAttribute('content');
+  const read = () => {
+    const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].slice(0, 30).map((s) => s.textContent);
+    const meta = {};
+    for (const el of document.querySelectorAll('meta[content], [itemprop][content]')) {
+      const key = (el.getAttribute('property') || el.getAttribute('name') || '').toLowerCase();
+      if (key && !(key in meta)) meta[key] = el.getAttribute('content');
+      const ip = el.getAttribute('itemprop');
+      if (ip && !(('itemprop:' + ip) in meta)) meta['itemprop:' + ip] = el.getAttribute('content');
+    }
+    return { ld, meta, title: document.title, path: location.pathname };
+  };
+  const data = (p) => JSON.stringify([p.ld, ['og:title', 'product:price:amount', 'og:price:amount', 'itemprop:price'].map((k) => p.meta[k])]);
+  if (!globalThis.konaPrice) {
+    const kept = globalThis.konaPrice = {};
+    globalThis.navigation?.addEventListener('navigate', (e) => { // before the address changes
+      const now = read();
+      if (!kept.page || data(kept.page) !== data(now)) kept.page = now;
+      if (e.navigationType === 'replace' && now.path === kept.page.path) kept.page.path = new URL(e.destination.url).pathname; // the same page tidying its address
+    });
   }
-  return { ld, meta };
+  return { ...read(), before: globalThis.konaPrice.page };
 })()`;
+
+/** The price of the open page. `kept`: the same data as before the address changed; `other`: and the page isn't the one it came from. */
+function parseOpen(now) {
+  const got = parsePrice(now), was = got && now.before && parsePrice(now.before);
+  if (!was || was.price !== got.price || was.title !== got.title || was.currency !== got.currency) return got;
+  const name = (p) => String(p.title || '').replace(/^\(\d+\+?\)\s*/, ''); // "(1) Blender": a counter
+  return { ...got, kept: true, other: now.path !== now.before.path || name(now) !== name(now.before) };
+}
 
 function registerPriceWatch({ partitionFor }) {
   const tab = (id) => { const wc = webContents.fromId(Number(id)); return wc && !wc.isDestroyed() && wc.getType() === 'webview' ? wc : null; };
   handleUi('price:detect', async (_e, id) => {
     const wc = tab(id);
     if (!wc || !/^https?:/i.test(wc.getURL())) return null;
-    try { return parsePrice(await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: READ }])); } catch { return null; }
+    try { return parseOpen(await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: READ }])); } catch { return null; }
   });
   /** Background check of a tracked page: a normal visit through the profile's session, HTML only. */
   handleUi('price:check', async (e, url) => {
@@ -135,4 +156,4 @@ function registerPriceWatch({ partitionFor }) {
   });
 }
 
-module.exports = { registerPriceWatch, parsePrice, piecesFromHtml, toNumber };
+module.exports = { registerPriceWatch, parsePrice, parseOpen, piecesFromHtml, toNumber };
