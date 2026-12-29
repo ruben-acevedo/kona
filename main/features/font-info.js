@@ -59,7 +59,7 @@ const STYLE = String.raw`function () {
   const bare = (f) => f.trim().replace(/^(["'])(.*)\1$/, '$2').replace(/\\(["\\])/g, '$1');
   const asked = (st.fontFamily.match(/"(?:[^"\\]|\\.)*"|[^,"]+/g) || []).map(bare).filter(Boolean);
   const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => bare(f.family).toLowerCase()));
-  return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0] };
+  return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0], asked };
 }`;
 
 // What the boxes around an element do to what it paints: { box, opacity, clipped, group }, or null when an effect changes
@@ -240,10 +240,11 @@ const STYLE_WORD = / (?:(?:Extra|Ultra|Semi|Demi)? ?(?:Light|Bold)|Thin|Hairline
     before each release), or null. The files Google serves have the weight in their name ("Lato Black"): it goes, word by
     word, until a family is found, so that "Archivo Black", which is one, stays whole; unless the site asked for
     Archivo, whose weight 900 has that same name. */
-function onGoogle(name, asked = '') {
-  if (name.replace(STYLE_WORD, '').toLowerCase() === asked.toLowerCase()) name = asked;
-  const found = require('./google-fonts.json').find((f) => f.toLowerCase() === name.toLowerCase());
-  return found || (STYLE_WORD.test(name) ? onGoogle(name.replace(STYLE_WORD, '')) : null);
+function onGoogle(name, asked = []) {
+  const find = (names, n) => names.find((f) => f.toLowerCase() === n.toLowerCase());
+  const whole = find(require('./google-fonts.json'), name), shorter = name.replace(STYLE_WORD, '');
+  if (shorter === name || (whole && (find(asked, name) || !find(asked, shorter)))) return whole || null;
+  return onGoogle(shorter, asked) || whole || null;
 }
 
 /** The font that draws a text node. */
@@ -261,7 +262,7 @@ async function fontOf(send, objectId) {
   const [drawn] = [...letters].sort((a, b) => b[1] - a[1])[0];
   const own = clean(drawn);
   const name = own && own !== NAMELESS ? own : clean(style.family);
-  return name ? { name, weight: style.weight, size: style.size, google: onGoogle(name, style.family) } : null;
+  return name ? { name, weight: style.weight, size: style.size, google: onGoogle(name, style.asked) } : null;
 }
 
 /** The color and the place of a text node, in the page's pixels (INK). */
