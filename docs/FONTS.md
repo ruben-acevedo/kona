@@ -90,3 +90,27 @@ These are the limits of WCAG 2, levels AA and AAA. Large text is 24 px, or 18.66
 - **Selected text in a frame with its scripts turned off.** Some sites embed parts that way, and Kona can't take the selection's tint out of them.
 
 **Protected video** (Netflix, Prime Video and others) is different: Windows may give Kona a black image instead of the picture, and Kona has no way to know. If a color comes out black on one of those, that is why.
+
+# Image info
+
+Right click an image and choose **Image info**. The card shows:
+
+- **Real size:** the pixels of the file. If the site offers the image in several resolutions, it's the one your browser chose.
+- **Size on page:** the size the site shows it at, in pixels. Your zoom doesn't change it, and empty space the site leaves around the image doesn't count.
+- **File size:** the weight of the image file.
+- **Format:** the format of the file you received, whatever its address says. A `photo.png` that is really a WebP shows up as WebP.
+
+What Kona can't know isn't in the card. An SVG without a size of its own, or too big to draw at its size, has no real size, for example, and an image still loading has no real size or file size yet.
+
+Kona reads the copy the page already has. It doesn't download the image again, and nothing about it is sent anywhere, also in private windows. It only happens when you ask.
+
+The item is only in the menu of images. A picture a site puts in the background of something else, through its CSS, isn't one.
+
+## Why the image can fail
+
+"Couldn't read this image" means Kona found no image to tell about. It happens with:
+
+- **An image that didn't load.** The site shows a broken image, or hasn't loaded it yet.
+- **An image that is gone.** The page changed or removed it after you opened the menu, as galleries do. Right click it again.
+- **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Try again when it has finished loading.
+- **Closed components.** Some sites build parts of the page that are closed to outside scripts. Kona can't reach the images in them.

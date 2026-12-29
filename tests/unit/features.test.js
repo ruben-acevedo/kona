@@ -118,7 +118,7 @@ test('Context menu brings the point into the page, truncates selection and sugge
   const ipc = mockIpc(), sent = [], keys = [], copied = [], pageJs = [];
   const wc = Object.assign(new EventEmitter(),{id:4,getType:()=>'webview',getZoomFactor:()=>1,executeJavaScript:async c=>pageJs.push(c),
     hostWebContents:{executeJavaScript:async()=>[0,52],send:(key,p)=>{keys.push(key);sent.push(p);}},copyImageAt:(...a)=>copied.push(a)});
-  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{}});
+  const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{}});
   menu.registerContextMenu({});
   menu.watchPage(wc);
   wc.emit('context-menu',{}, {x:30,y:100,selectionText:'x'.repeat(2100),dictionarySuggestions:Array(8).fill('word')});
@@ -329,7 +329,7 @@ test('Context menu runs every page action, ignores bad data and edits the UI fie
   let answer = {canceled:false,filePath:'out.html'};
   const dialog = {showSaveDialog:async (_w,o)=>{calls.push('title:'+o.defaultPath);return answer;}};
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:id=>id===4?wc:{getType:()=>'window'}},dialog,clipboard:{readText:async()=>'x'.repeat(9000),writeText:t=>calls.push('clip:'+t.length)}},
-    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{}});
+    '../ipc':ipc,'../i18n':{tl:s=>s},'./extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':{},'./image-info':{}});
   menu.registerContextMenu({askNextDownload:u=>calls.push('ask:'+u),win:()=>null});
   const act = (a, d) => ipc.call('ctx:do',{},4,a,d);
   for (const a of ['undo','copy','selectAll','pastePlain']) await act(a);
@@ -365,12 +365,12 @@ function fontPage(answers = {}, attached = false, frame = {parent:null,url:'http
     attach:()=>{ if (attached) throw new Error('already attached'); attached = true; log.push('attach'); },
     detach:()=>{ if (!attached) throw new Error('not attached'); attached = false; log.push('detach'); },
     sendCommand:async (m,p,s)=>{ if (!attached) throw new Error('detached'); log.push(s ? [m,p,s] : [m,p]); return typeof all[m]==='function' ? all[m](p,s) : all[m] || {}; }};
-  const ipc = mockIpc(), wc = new EventEmitter();
+  const ipc = mockIpc(), wc = new EventEmitter(), font = load('main/features/font-info.js');
   Object.assign(wc,{getType:()=>'webview',getZoomFactor:()=>2,debugger:dbg,hostWebContents:{executeJavaScript:async()=>[0,0],send:()=>{}}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':load('main/features/font-info.js'),'./color-info':{}});
-  menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame});
-  return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:()=>ipc.call('ctx:do',{},4,'font',{x:10,y:20})};
+    './extensions':{contextItems:()=>[]},'./font-info':font,'./color-info':{},'./image-info':load('main/features/image-info.js',{'./font-info':font})});
+  menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,srcURL:'https://a.com/photo.png'});
+  return {log,wc,connections:()=>log.filter(l=>typeof l==='string').join(' '),read:(what='font')=>ipc.call('ctx:do',{},4,what,{x:10,y:20})};
 }
 
 test('Identify font answers the family that draws the most letters, its weight and size, and disconnects', async () => {
@@ -505,6 +505,64 @@ test('Identify font never answers for another frame than the clicked one, and le
   assert.deepEqual(taken.log.at(-1),['Target.detachFromTarget',{sessionId:'S'}]);
 });
 
+/* ── "Image info": the clicked image, through the same debugger ── */
+/** What Kona tells of an image 100 × 50 on the page whose file has these bytes. */
+const PHOTO = 'https://a.com/photo.png';
+const imageFile = (bytes, value = {}, answers = {}, page = fontPage, address = PHOTO) => page({
+  'Runtime.callFunctionOn':(p)=>({result:{value:p.arguments?.length ? value && {real:[400,200],part:[1,1],...value} : p.arguments ? [address,false] : [0,0,999,999]}}),
+  'Page.getResourceTree':tree(page===fontPage ? 'F' : 'K'),
+  'DOM.getBoxModel':{model:{content:[0,0,100,0,100,50,0,50]}},'Page.getResourceContent':{base64Encoded:true,content:Buffer.from(bytes,'latin1').toString('base64')},...answers});
+const tree = (id, contentSize = 9) => ({frameTree:{frame:{id:'top'},resources:[],childFrames:[{frame:{id},resources:[{url:PHOTO,contentSize}]}]}});
+
+test('Image info tells the format by the bytes received, whatever the address says', async () => {
+  const format = async (bytes) => (await imageFile(bytes).read('image')).format;
+  assert.deepEqual(await imageFile('RIFF\x10\0\0\0WEBPVP8 ').read('image'),{real:[400,200],shown:[100,50],bytes:16,format:'WebP'});
+  for (const [bytes, name] of [['\x89PNG\r\n\x1a\n','PNG'],['\xff\xd8\xff\xe0','JPG'],['GIF89a','GIF'],['\0\0\0\x1cftypavif','AVIF'],['\0\0\0\x1cftypmif1\0\0\0\0mif1avif','AVIF'],
+    ['BM\x46\0','BMP'],['\0\0\x01\0\x01\0','ICO'],['<?xml version="1.0"?><!-- a --><svg xmlns="x">','SVG'],['something else',null]]) assert.equal(await format(bytes),name);
+  assert.equal((await imageFile('GIF89a',{},{},fontPage,PHOTO+'#part').read('image')).bytes,6); // the file is the same, whatever part is asked for
+  // an SVG comes as text
+  const accents = await imageFile('',{},{'Page.getResourceContent':{base64Encoded:false,content:'<svg>é</svg>'}}).read('image');
+  assert.deepEqual([accents.bytes,accents.format],[13,'SVG']);
+});
+
+test('Image info leaves out what it could not learn, and answers nothing without an image', async () => {
+  const uncached = {'Page.getResourceContent':()=>{ throw new Error('Resource was not cached'); }};
+  assert.deepEqual(await imageFile('',{},uncached).read('image'),{real:[400,200],shown:[100,50],bytes:null,format:null});
+  assert.deepEqual(await imageFile('GIF89a',{real:null}).read('image'),{real:null,shown:[100,50],bytes:6,format:'GIF'});
+  assert.equal((await imageFile('GIF89a',{},{'Page.getResourceTree':tree('F',0)}).read('image')).bytes,null); // still arriving
+  assert.equal((await imageFile('GIF89a',{},{'DOM.getBoxModel':()=>{ throw new Error('Could not compute box model.'); }}).read('image')).shown,null);
+  assert.equal(await imageFile('',{real:null},uncached).read('image'),null); // a broken image
+  assert.equal(await imageFile('GIF89a',null).read('image'),null); // the element has another image by now
+  const none = imageFile('GIF89a',{},{'Runtime.evaluate':{result:{subtype:'null'}}});
+  assert.equal(await none.read('image'),null);
+  assert.equal(none.connections(),'attach detach');
+});
+
+test('Image info measures the image as drawn, turned or not, and downloads nothing', async () => {
+  const turned = await imageFile('GIF89a',{part:[1,.5]},{'DOM.getBoxModel':{model:{content:[0,0,0,100,-50,100,-50,0]}}}).read('image');
+  assert.deepEqual(turned.shown,[100,25]);
+  const page = imageFile('GIF89a',{},{},iframePage);
+  assert.equal((await page.read('image')).format,'GIF');
+  const asked = page.log.filter(l=>/^(Network|Page\.(enable|getResource))/.test(l[0]));
+  assert.deepEqual(asked.map(l=>[l[0],l[1]?.urls?.length,l[2]]),[['Network.enable',undefined,'S'],['Network.setBlockedURLs',1,'S'],['Page.enable',undefined,'S'],['Page.getResourceTree',undefined,'S'],['Page.getResourceContent',undefined,'S'],['Network.setBlockedURLs',0,'S']]);
+  assert.deepEqual(asked[4][1],{frameId:'K',url:PHOTO});
+});
+
+test('Image info works out an SVG without a size by its viewBox, and leaves its size on the page out when that is not enough', async () => {
+  const told = async (root, address) => { const page = imageFile(root,{real:null},{},fontPage,address); await page.read('image'); return page.log.filter(l=>l[0]==='Runtime.callFunctionOn').at(-1)[1].arguments[2].value; };
+  for (const root of ['<svg viewBox="0 0 24 12">','<svg width="100%" height="100%" viewBox="0,0,24,12">','<!-- <svg width="9"> --><svg style="enable-background:new;stroke-width:2" viewBox=\'0 0 24 12\'>'])
+    assert.deepEqual(await told(root),[24,12],root);
+  for (const root of ['<svg>','<svg width="64" viewBox="0 0 24 12">','<svg style="font-family:\'Arial\';height:9px" viewBox="0 0 24 12">','<svg preserveAspectRatio="none" viewBox="0 0 24 12">','<svg viewBox="0 0 0 0">'])
+    assert.deepEqual(await told(root),[],root);
+  assert.deepEqual(await told('<svg viewBox="0 0 24 12">',PHOTO+'#view'),[]); // a view may have others
+  assert.equal(await told('GIF89a'),null);
+  // a file made to hold the search: Kona's windows would stop meanwhile
+  const began = performance.now();
+  for (const bait of ['<!--','<svg ']) await told(bait.repeat(1e5)+'<svg ');
+  assert.ok(performance.now()-began < 2000);
+  assert.equal((await imageFile('<svg>',{real:null,part:null}).read('image')).shown,null);
+});
+
 /* ── "Identify color": the pixel at the click, from a capture of the page ── */
 /** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
 function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1, ink = {}, zoom = 1} = {}) {
@@ -522,7 +580,7 @@ function colorPage({scale = 1, frame = {parent:null}, selectionText = '', captur
   const color = load('main/features/color-info.js',{electron:{BrowserWindow:{fromWebContents:()=>({getBounds:()=>({})})},screen:{getDisplayMatching:()=>({scaleFactor:scale})}},'./notes':{hideMarks:async (_wc,on)=>{ log.push('marks '+on); }},
     './font-info':{oneAtATime:load('main/features/font-info.js').oneAtATime,inkAt:async (_wc,_f,x,y)=>{ log.push(`ink ${x},${y}`); return ink; }}});
   const menu = load('main/features/context-menu.js',{electron:{webContents:{fromId:()=>wc}},'../ipc':ipc,'../i18n':{tl:s=>s},
-    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color});
+    './extensions':{contextItems:()=>[]},'./font-info':{},'./color-info':color,'./image-info':{}});
   menu.registerContextMenu({}); menu.watchPage(wc); wc.emit('context-menu',{},{x:10,y:20,frame,selectionText});
   return {log,wc,read:(x,y)=>ipc.call('ctx:do',{},4,'color',{x,y}),still:()=>ipc.call('ctx:do',{},4,'still',{x:1,y:2})};
 }

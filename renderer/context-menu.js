@@ -11,10 +11,10 @@ const menuEl = $('#ctx-menu');
    Its definition page (like Kindle's dictionary) comes on its own, on a right click on 1 to 3 selected words (never on
    a plain selection): their meaning (Wiktionary) or, for a name, the Wikipedia summary. Nothing shows when nothing is
    found; off with the address bar's answers (and in private windows).
-   The others come when asked for: the font ("Identify font") and the color ("Identify color"). With more than one there
+   The others come when asked for: the font ("Identify font"), the image ("Image info") and the color ("Identify color"). With more than one there
    are tabs, and ←/→ switch. Tab goes from the menu into the card and around. A color chosen with the loupe
    (loupe.js) shows in the card alone, next to its point: the menu was about another one. */
-const PAGES = { def: 'Definition', font: 'Font', color: 'Color' };
+const PAGES = { def: 'Definition', font: 'Font', image: 'Image', color: 'Color' };
 const dictEl = document.createElement('div');
 dictEl.id = 'ctx-dict';
 dictEl.innerHTML = `<div class="cd-view">${Object.keys(PAGES).map((p) => `<div class="cd-page" id="cd-${p}" role="tabpanel" aria-labelledby="cd-tab-${p}"></div>`).join('')}</div>
@@ -26,7 +26,7 @@ document.body.append(dictEl, dictSay);
 const byPage = (prefix) => Object.fromEntries(Object.keys(PAGES).map((p) => [p, $(prefix + p)]));
 const pageEls = byPage('#cd-'), tabEls = byPage('#cd-tab-'), viewEl = $('.cd-view', dictEl), tabsEl = $('.cd-tabs', dictEl);
 // turn: changes when the menu closes, so late answers are dropped. page: the one chosen. side: where the card is.
-// pages: those that apply to the click, in the tabs' order. read(what): asks for the font, the color or the loupe's still picture; aiming: the turn that waits for that picture; asked: the
+// pages: those that apply to the click, in the tabs' order. read(what): asks for the font, the image, the color or the loupe's still picture; aiming: the turn that waits for that picture; asked: the
 // questions already made, once per menu. view: where the page is in the window; click: the point clicked, or chosen with the loupe
 const dict = { cache: new Map(), turn: 0, page: 'def', pages: [], side: '', read: null, aiming: null, asked: {}, view: null, click: null };
 const lookable = (q) => q.length >= 2 && q.length <= 40 && q.split(' ').length <= 3 && /^\p{L}[\p{L}\p{M}'’\- ]*$/u.test(q);
@@ -136,6 +136,13 @@ function fontHtml(f) {
   return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <div class="cd-foot"><button class="cd-more" data-copy="${escapeHtml(css)}">${escapeHtml(tl('Copy as CSS'))}</button>${f.google ? `<button class="cd-more" data-url="https://fonts.google.com/specimen/${encodeURIComponent(f.google).replace(/%20/g, '+')}">Google Fonts</button>` : ''}</div>`;
 }
+/* The image page (main/features/image-info.js): what the file is and how big it is on the page. What isn't known isn't there. */
+function imageHtml(m) {
+  if (!m) return failHtml(tl('Couldn’t read this image'), 'why-the-image-can-fail');
+  const size = (s) => s && `${s[0]} × ${s[1]} px`;
+  const rows = [[tl('Real size'), size(m.real)], [tl('Size on page'), size(m.shown)], [tl('File size'), m.bytes && fmtBytes(m.bytes)], [tl('Format'), m.format]];
+  return `<dl class="cf-cols ci-cols">${rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+}
 /* The color page (main/features/color-info.js): what the clicked point shows on the screen, or the color of the selected
    text and its background, with their contrast. Each format is copied with a click. */
 const copyHtml = (value, name = '') => `<button class="cc-copy" data-copy="${value}" aria-label="${escapeHtml(tl('Copy {value}', { value }))}">${name && `<span class="cc-name">${name}</span>`}<span class="cc-value">${value}</span></button>`;
@@ -203,7 +210,7 @@ async function aim() {
   });
 }
 /** A page that is read only when chosen, in the menu or by its tab. */
-const READ_HTML = { font: fontHtml, color: colorHtml };
+const READ_HTML = { font: fontHtml, image: imageHtml, color: colorHtml };
 function showRead(page) {
   dict.page = page;
   const turn = dict.turn;
@@ -448,7 +455,8 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       ] : []),
     ]);
   }
-  if (p.mediaType === 'image' && p.srcURL) {
+  const image = p.mediaType === 'image', imageInfo = { label: tl('Image info'), keep: true, run: () => showRead('image') };
+  if (image && p.srcURL) {
     const web = /^https?:/i.test(p.srcURL);
     sections.push([
       ...(web ? [{ label: tl('Open image in new tab'), run: () => openInBackground(p.srcURL) }] : []),
@@ -460,8 +468,9 @@ api?.on('ctx:page', async ({ id, params: p }) => {
         { label: tl('Select text in image'), run: () => liveText(id, p, 'select') },
       ] : []),
       ...(web ? [{ label: tl('Search image with Google'), run: () => openInBackground(`https://lens.google.com/uploadbyurl?url=${encodeURIComponent(p.srcURL)}`) }] : []),
+      imageInfo,
     ]);
-  }
+  } else if (image) sections.push([imageInfo]); // an address too long for Chromium to tell
   if ((p.mediaType === 'video' || p.mediaType === 'audio') && p.srcURL !== undefined) {
     const f = p.mediaFlags || {};
     const kind = p.mediaType === 'video' ? 'video' : 'audio';
@@ -542,7 +551,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   const items = sections.flatMap((s) => ['-', ...s]);
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
   closeNoteBar(); // it may have shown between the click and the menu
-  newCard(selected ? ['font', 'color'] : ['color'], (page) => doPage(page)(), r, { x: r.left + p.x, y: r.top + p.y });
+  newCard([...(selected ? ['font'] : []), ...(image ? ['image'] : []), ...(p.isEditable ? [] : ['color'])], (page) => doPage(page)(), r, { x: r.left + p.x, y: r.top + p.y });
   const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
   if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, t.tr?.lang || '');
 });

@@ -1,6 +1,6 @@
 'use strict';
 // the sections on failures of the page "See why" opens, by the anchor GitHub gives its heading
-const [SEE_WHY, SEE_WHY_COLOR] = [...require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').matchAll(/^## (.*\bfail\b.*)$/gm)]
+const [SEE_WHY, SEE_WHY_COLOR, SEE_WHY_IMAGE] = [...require('node:fs').readFileSync(require.resolve('../../../docs/FONTS.md'), 'utf8').matchAll(/^## (.*\bfail\b.*)$/gm)]
   .map(([, heading]) => `https://github.com/ruben-acevedo/kona/blob/main/docs/FONTS.md#${heading.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')}`);
 module.exports = [
   ['Page menus show actions appropriate to the clicked content and dispatch spelling replacements', async () => {
@@ -61,6 +61,20 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo;
     return [has,below,once,unread,withText,alone,values,copied.join()===values.join(),stays,again,failed];
   },[[1,1,1,1,0],1,1,0,['Font','Color'],[],['#663399','rgb(102, 51, 153)','hsl(270, 50%, 40%)','oklch(44.03% 0.1603 303.37)'],true,[true,true,'Copied'],0,['Couldn’t read this page',SEE_WHY_COLOR]]],
+  ['Image info is in the menu of an image only, and shows what is known of it next to the color', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
+    const open=async(params)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,mediaType:'image',srcURL:t.url,...params}});await tick();return ctx.items.filter(x=>x.label==='Image info').length;};
+    const read=async(answer)=>{defaults.ctxDo=answer;runItem(ctx.items.findIndex(x=>x.label==='Image info'));await tick();return [...pageEls.image.querySelectorAll('dl > div')].map(d=>[...d.children].map(x=>x.textContent).join(': '));};
+    const tabsNow=()=>tabsEl.hidden?[]:Object.values(tabEls).filter(b=>!b.hidden).map(b=>b.textContent);
+    const has=[]; for(const p of [{mediaType:'none'},{mediaType:'video'},{mediaType:'canvas'},{linkURL:'https://x.test'},{srcURL:''}]) has.push(await open(p));
+    await open(); const all=await read({real:[1920,1080],shown:[640,360],bytes:151552,format:'WebP'}), beside=tabsNow(), stays=ctx.open, heard=dictSay.textContent.includes('1920 × 1080');
+    await open(); const some=await read({real:null,shown:[24,24],bytes:null,format:'SVG'});
+    await open(); await read(null); const failed=[pageEls.image.querySelector('.cf-fail').textContent,pageEls.image.querySelector('.cd-more').dataset.url];
+    await open({selectionText:'a long selected sentence of text'}); await read(null); const selected=tabsNow();
+    await open({isEditable:true}); await read(null); const editable=tabsNow();
+    closeMenu(); delete defaults.ctxDo;
+    return [has,all,beside,stays,heard,some,failed,selected,editable];
+  },[[0,0,0,1,1],['Real size: 1920 × 1080 px','Size on page: 640 × 360 px','File size: 148 KB','Format: WebP'],['Image','Color'],true,true,['Size on page: 24 × 24 px','Format: SVG'],['Couldn’t read this image',SEE_WHY_IMAGE],['Font','Image','Color'],[]]],
   ['The keyboard goes from the menu into the card and back, and reaches everything in it', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const open=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url}});await tick();};
