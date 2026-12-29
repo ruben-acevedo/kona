@@ -10,7 +10,7 @@ const quote = { turn: 0, card: null, url: '', busy: false }; // turn: changes wh
 const graphemes = (text) => [...new Intl.Segmenter().segment(text)];
 
 /** Invisible marks that would reorder the letters go away, runs of spaces become one, and paragraphs stay apart by one empty line. */
-const quoteText = (raw) => raw.replace(/\r\n?/g, '\n').replace(/[[\u00ad\u202a-\u202e\u2066-\u2069\p{Cc}]--\s]/gv, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/^[\s\u200b]+|[\s\u200b]+$/g, '');
+const quoteText = (raw) => raw.replace(/\r\n?/g, '\n').replace(/[[\u00ad\u202a-\u202e\u2066-\u2069\p{Cc}]--\s]/gv, '').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/^[\s\u200b]+|(?<![\s\u200b])[\s\u200b]+$/g, ''); // (?<!): a page's thousands of invisible letters would hold Kona otherwise
 
 /** The title of a page; '' when it has none and Chromium gives its address instead. */
 function quoteTitle({ title, url }) {
@@ -137,7 +137,7 @@ $('#quote-copy').addEventListener('click', () => takeQuote((png) => api.quoteCop
 }));
 $('#quote-save').addEventListener('click', () => { const { url } = quote; takeQuote((png) => api.quoteSave(png, url), tellSaved); });
 $('#quote-tone').addEventListener('click', (e) => { const b = e.target.closest('[data-tone]'); if (b && quote.card) drawQuote(b.dataset.tone); });
-$('#quote-close').addEventListener('click', closeQuote);
+$('#quote-close').addEventListener('click', async () => { await shot.released; closeQuote(); });
 const onTop = () => quoteSheet.classList.contains('show') && sheets().length === 1; // else the keys are for the window over it
 $('#scrim').addEventListener('click', () => { if (onTop()) closeQuote(); });
 document.addEventListener('keydown', (e) => {

@@ -99,6 +99,9 @@ app.whenReady().then(async () => {
     check('Enter copies what the preview shows, closes and gives the page the keyboard, that hears none of it', waits && !(await d.shown()) && same(await copied(), light) && await js('document.activeElement === active().wv') && await d.page('heard') === 0, [waits, await js("$('#toast').textContent"), await d.page('heard')]);
     await d.create('short'); d.key(wc, 'Escape'); await d.closed(); check('Esc closes it', !(await d.shown()) && await js('document.activeElement === active().wv && quoteCanvas.width === 0'));
 
+    await d.create('short'); await js("$('#quote-close').focus(); 0"); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }); wc.sendInputEvent({ type: 'char', keyCode: '\r' }); await sleep(300); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' }); await d.closed(); await sleep(200);
+    check('and so does Enter on the “×”, that stays out of the page', !(await d.shown()) && await d.page('heard') === 1, await d.page('heard')); // 1: the Esc let go above
+
     /* the texts */
     await js("settings.theme = 'dark'; applyTheme(); 0");
     const sizes = {};

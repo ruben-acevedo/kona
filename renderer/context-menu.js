@@ -576,7 +576,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
   closeNoteBar(); // it may have shown between the click and the menu
   newCard([...(selected ? ['font'] : []), ...(image ? ['image'] : []), ...(p.isEditable ? [] : ['color'])], (page, data) => doPage(page, data)(), r, { x: r.left + p.x, y: r.top + p.y });
-  const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+  const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|(?<=\p{L})[^\p{L}]+$/gu, '');
   if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, t.tr?.lang || '');
 });
 

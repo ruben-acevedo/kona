@@ -178,8 +178,9 @@ module.exports = [
     const clean=['  a \t b\u00a0 c  ','one\r\n\r\n \n\n two\nthree  \n','so\u00adft\u0007','\u200b \n '].map(quoteText);
     const wait=()=>new Promise(r=>setTimeout(r,20)), said=async(text,cut=false)=>{await openQuote(quoteText(text),{title:'T',url:'https://x.test/',cut});const got=quoteCanvas.hidden?$('#quote-long').textContent.match(/too long|too many lines/)[0]:'card';closeQuote();await wait();return got;};
     const got=[]; for(const x of ['a'.repeat(400),'a'.repeat(401),'👩🏽‍❤️‍💋‍👨🏽'.repeat(200),'verse\n\n'.repeat(13),'a\n'.repeat(60)]) got.push(await said(x));
-    return [clean,got,await said('a',true)];
-  },[['a b c','one\n\ntwo\nthree','soft',''],['card','too long','card','card','too many lines'],'too long']],
+    const from=performance.now(); quoteText('x'+'\u200b'.repeat(19990)+'x'); const quick=performance.now()-from<60;
+    return [clean,got,await said('a',true),quick];
+  },[['a b c','one\n\ntwo\nthree','soft',''],['card','too long','card','card','too many lines'],'too long',true]],
   ['A line of a quote card keeps the punctuation at its ends on the side it has in its paragraph', () => {
     const text='He said القراءة سفر، بلا عجلة، كما قال أحدهم، في كتاب قديم، عن السفر، والقراءة، والحياة and left.', {lines}=layQuote({text,title:'T',host:'x.test'}), marks=lines.filter(l=>l.quote).map(l=>[l.drawn.startsWith('\u061c'),/[\u200e\u061c]$/.exec(l.drawn)?.[0],l.rtl]);
     return [marks.length>2,marks[0],marks[1],marks.at(-1)[1],lines.at(-1).drawn];
@@ -210,9 +211,10 @@ module.exports = [
       await pick({selectionText:'a'.repeat(500)}); const long=[open(),quoteCanvas.hidden,$('#quote-foot').hidden,!$('#quote-long').hidden,document.activeElement===$('#quote-close')];
       $('#perm-sheet').classList.add('show'); document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); long.push(open()); $('#perm-sheet').classList.remove('show'); // what is over it goes first
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); long.push(open(),quoteCanvas.width);
-      return [place,none,priv,shown,[...new Set([first,other].map(c=>c.join()))].sort(),before.join()!==after.join(),failed,copied,again,gaveUp,saved,long];
+      await pick({}); const enter=(type)=>$('#quote-close').dispatchEvent(new KeyboardEvent(type,{key:'Enter',bubbles:true,cancelable:true})); enter('keydown'); $('#quote-close').click(); await wait(); const held=[open()]; enter('keyup'); await wait(); held.push(open());
+      return [held,place,none,priv,shown,[...new Set([first,other].map(c=>c.join()))].sort(),before.join()!==after.join(),failed,copied,again,gaveUp,saved,long];
     } finally { delete defaults.quoteCopy; delete defaults.quoteSave; closeQuote(); }
-  },['Add comment…',[false,false,false],[false,true],[true,true,1080,1080,'Quote card: A passage\n\nof text'],['22,22,24,255','255,255,255,255'],true,[true,'Couldn’t copy this image'],[false,'Image copied',1080,1080],true,true,[false,'https://www.page.test/a'],[true,true,true,true,true,true,false,0]]],
+  },[[true,false],'Add comment…',[false,false,false],[false,true],[true,true,1080,1080,'Quote card: A passage\n\nof text'],['22,22,24,255','255,255,255,255'],true,[true,'Couldn’t copy this image'],[false,'Image copied',1080,1080],true,true,[false,'https://www.page.test/a'],[true,true,true,true,true,true,false,0]]],
   ['The thumbnail of a screenshot: it stays while in use, saves with a press, starts a drag, and the next capture takes its place', async () => {
     const later=setTimeout, never=clearTimeout, wait=(ms=20)=>new Promise(r=>later(r,ms)), n=(name)=>fixture.calls.filter(c=>c[0]===name).length, shown=()=>!thumbEl.hidden;
     const t=newTab('https://page.test',false); t.pending=null; for(const e of $$('.sheet.show')) e.classList.remove('show'); t.wv.getBoundingClientRect=()=>new DOMRect(0,50,800,600);
