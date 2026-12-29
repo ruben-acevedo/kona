@@ -177,6 +177,55 @@ module.exports = [
     await sleep(0);
     return [...shown, ...saved, notified, after, again, rows.includes('Fixture blender') && rows.includes('↓'), settings.priceWatch.length, b.classList.contains('on')];
   }, [false, false, 1, 'https://shop.test/blender', 'Fixture blender', 'BRL', 199.9, true, [['Price dropped', 'https://shop.test/blender']], [149.9, 149.9, 199.9], 0, true, 0, false]],
+  ['The page menu tracks the price already read, anywhere but in fields, and never the price of a page that is gone', async () => {
+    settings.priceWatch = []; settings.priceAlerts = true;
+    const t = newTab('https://shop.test/blender?utm_source=x', false); activate(t.id);
+    const twin = newTab('https://shop.test/blender', false); await detectPrice(twin); activate(t.id);
+    const id = t.wv.getWebContentsId(), label = 'Track price · R$199.90';
+    const find = (params = {}) => { closeMenu(); fixture.emit('ctx:page', { id, params: { x: 5, y: 6, selectionText: '', pageURL: t.url, ...params } }); return ctx.items.findIndex((i) => i.label === label); };
+    const has = (params) => find(params) >= 0;
+    const row = () => { const el = $(`#ctx-i${find()}`); return [el.getAttribute('role'), el.getAttribute('aria-checked')]; };
+    const go = (type, url) => { t.wv.getURL = () => url; t.wv.dispatchEvent(Object.assign(new Event(type), { url, isMainFrame: true })); };
+    const unread = has(); await detectPrice(t);
+    const asked = fixture.calls.filter((c) => c[0] === 'price.detect').length;
+    const places = [has(), has({ mediaType: 'image', srcURL: t.url }), has({ selectionText: 'a long text' }), has({ linkURL: t.url }), has({ isEditable: true })];
+    const before = row(); runItem(find()); await Promise.resolve();
+    const on = [settings.priceWatch.length, tabEl(t).querySelector('.pricebtn').classList.contains('on'), tabEl(twin).querySelector('.pricebtn').classList.contains('on'), $('#toast').textContent.includes('notified')];
+    const after = row(); runItem(find()); await Promise.resolve();
+    const off = [settings.priceWatch.length, tabEl(t).querySelector('.pricebtn').classList.contains('on')];
+    const waited = fixture.calls.filter((c) => c[0] === 'price.detect').length - asked;
+    settings.priceAlerts = false; const alertsOff = has(); settings.priceAlerts = true;
+    go('did-navigate-in-page', 'https://shop.test/blender?color=red#top'); const moved = [has(), tabEl(t).querySelector('.pricebtn').hidden]; const reads = fixture.calls.filter((c) => c[0] === 'price.detect').length;
+    const reading = detectPrice(t); await new Promise((r) => setTimeout(r, 100)); const early = fixture.calls.filter((c) => c[0] === 'price.detect').length - reads; await reading; const color = has();
+    const late = find(); go('did-navigate', 'https://shop.test/other'); runItem(late); await Promise.resolve();
+    const gone = [settings.priceWatch.length, has(), tabEl(t).querySelector('.pricebtn').hidden];
+    await detectPrice(t); const again = has(); go('did-navigate-in-page', 'https://shop.test/other?utm_source=y#top'); const same = has();
+    closeMenu(); closeTab(twin.id);
+    return { unread, places, before, on, after, off, waited, alertsOff, moved, early, color, gone, again, same };
+  }, { unread: false, places: [true, true, true, true, false], before: ['menuitemcheckbox', 'false'], on: [1, true, true, true], after: ['menuitemcheckbox', 'true'], off: [0, false], waited: 0, alertsOff: false, moved: [false, true], early: 0, color: true, gone: [0, false, true], again: true, same: true }],
+  ['A price read is never taken for another page’s: an address still loading, a download, a store slow to change its data', async () => {
+    settings.priceWatch = []; settings.priceAlerts = true;
+    const t = newTab('https://shop.test/a', false); activate(t.id);
+    const real = defaults['price.detect'], A = { price: 199.9, currency: 'BRL', title: 'A' }, B = { price: 450, currency: 'BRL', title: 'B' };
+    const give = (data) => { defaults['price.detect'] = data; };
+    const go = (url) => { t.wv.getURL = () => url; t.wv.dispatchEvent(Object.assign(new Event('did-navigate-in-page'), { url, isMainFrame: true })); };
+    const offered = () => priceMenuItems(t).map((i) => i.label), seen = () => settings.priceWatch[0].price;
+    const track = (url, title) => { settings.priceWatch = [{ url, title, currency: 'BRL', start: 500, price: 500, low: 500, since: 0, checked: 0 }]; };
+    try {
+      give(A); await detectPrice(t); const first = offered();
+      navigate(t, 'https://slow.test/file'); const loading = [offered(), tabEl(t).querySelector('.pricebtn').hidden];
+      t.wv.getURL = () => 'https://shop.test/a'; await detectPrice(t); const download = offered(); // the address became a download: the old page stayed
+      fixture.emit('safe:blocked', { wcId: t.wv.getWebContentsId(), url: 'https://bad.test/', threat: 'phishing' }); $('#safe-back').click(); await new Promise((r) => setTimeout(r, 50)); const safe = offered();
+      track('https://shop.test/b', 'B'); go('https://shop.test/b'); give({ ...A, kept: true, other: true }); setTimeout(give, 1400, B);
+      await detectPrice(t); const slow = [offered(), seen()];
+      track('https://shop.test/c', 'C'); go('https://shop.test/c'); give({ ...B, kept: true, other: true }); await detectPrice(t); const never = [offered(), seen()];
+      track('https://shop.test/c?size=2', 'C'); go('https://shop.test/c?size=2'); give({ ...B, kept: true, other: false }); await detectPrice(t); const size = [offered(), seen()];
+      track('https://shop.test/d', 'D'); go('https://shop.test/d'); give(A); await detectPrice(t); const unnamed = seen();
+      go('https://shop.test/e'); const early = detectPrice(t); await new Promise((r) => setTimeout(r, 50)); go('https://shop.test/a'); go('https://shop.test/e'); await early; const back = offered();
+      const keys = ['reference=1', 'tagged=1', 'ref=1', 'ref_=1', 'ref_src=1', 'refRID=1', 'tag=x', 'psc=1', 'th=1', 'utm_source=x'].map((q) => new URL(priceKey(`https://shop.test/p?${q}`)).search).join();
+      return { first, loading, download, safe, slow, never, size, unnamed, back, keys };
+    } finally { give(real); settings.priceWatch = []; }
+  }, { first: ['Track price · R$199.90'], loading: [[], true], download: [], safe: ['Track price · R$199.90'], slow: [['Track price · R$450.00'], 450], never: [[], 500], size: [['Track price · R$450.00'], 500], unnamed: 500, back: [], keys: '?reference=1,?tagged=1,,,,,,,,' }],
   ['No price tag on internal pages, in private windows or with the alerts off', async () => {
     const t = newTab('https://shop.test/x', false); activate(t.id);
     const b = () => $('#tabs .active .pricebtn').hidden;

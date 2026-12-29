@@ -125,7 +125,7 @@ const sfx = (() => {
      cards, select lists and checkboxes. Text fields don't tick on hover
      (hovering chooses nothing): they play "select" on entering and "key" on typing. */
   const CONTROL = [
-    'button:not(:disabled)', 'select:not(:disabled)', '[role="menuitem"]:not([aria-disabled="true"])', '[role="option"]', '[role="switch"]',
+    'button:not(:disabled)', 'select:not(:disabled)', '[role^="menuitem"]:not([aria-disabled="true"])', '[role="option"]', '[role="switch"]',
     '.tab:not(.active)', '#toolbar .addr', '.sb-item', '.sb-tab', '.sb-row', '.fav-item', '.ov-card', '.pf-row',
     '.share-item', '.pop-item', '.ext-pop-row', '.om-row', '.pw-opt',
     'label:has(> input:is([type="checkbox"], [type="radio"]))', 'label:has(> :is(select, input:is([type="checkbox"], [type="radio"])):not(:disabled))',

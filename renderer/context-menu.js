@@ -307,7 +307,7 @@ function showMenu(items, x, y, restore = null, minWidth = 0) {
   ctx.restore = restore;
   menuEl.innerHTML = list.map((it, i) => (it === '-'
     ? '<div class="ctx-sep" role="separator"></div>'
-    : `<div class="ctx-item${it.disabled ? ' disabled' : ''}${it.bold ? ' bold' : ''}" role="menuitem" id="ctx-i${i}" data-i="${i}"${it.disabled ? ' aria-disabled="true"' : ''}>
+    : `<div class="ctx-item${it.disabled ? ' disabled' : ''}${it.bold ? ' bold' : ''}" ${it.checked === undefined ? 'role="menuitem"' : `role="${it.role || 'menuitemcheckbox'}" aria-checked="${!!it.checked}"`} id="ctx-i${i}" data-i="${i}"${it.disabled ? ' aria-disabled="true"' : ''}>
         <span class="ctx-check">${it.checked ? icon('check') : ''}</span>
         <span class="ctx-label">${escapeHtml(it.label)}</span>
         ${it.key ? `<span class="ctx-key">${escapeHtml(it.key)}</span>` : ''}
@@ -382,7 +382,7 @@ menuEl.addEventListener('keydown', (e) => {
 /* <select>: its list opens as this glass menu, not the system's opaque one */
 function openSelect(sel) {
   const r = sel.getBoundingClientRect();
-  showMenu([...sel.options].map((o) => ({ label: o.text, checked: o.selected, disabled: o.disabled, run: () => {
+  showMenu([...sel.options].map((o) => ({ label: o.text, checked: o.selected, role: 'menuitemradio', disabled: o.disabled, run: () => {
     sel.focus();
     if (o.selected) return;
     sel.value = o.value;
@@ -498,7 +498,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       { label: f.isMuted ? tl('Unmute') : tl('Mute'), run: doPage('media', { what: 'mute' }), disabled: f.hasAudio === false },
       { label: tl('Loop'), checked: !!f.isLooping, run: doPage('media', { what: 'loop' }) },
       { label: tl('Show controls'), checked: !!f.isControlsVisible, run: doPage('media', { what: 'controls' }), disabled: f.canToggleControls === false },
-      ...(kind === 'video' ? [{ label: tl('Picture in picture'), checked: false, run: doPage('media', { what: 'pip' }), disabled: f.canShowPictureInPicture === false }] : []),
+      ...(kind === 'video' ? [{ label: tl('Picture in picture'), run: doPage('media', { what: 'pip' }), disabled: f.canShowPictureInPicture === false }] : []),
     ]);
     if (web) {
       sections.push([
@@ -555,6 +555,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       ...(APP_MODE ? [] : [{ label: tl('Style guide'), run: () => openSidebarView('guide') }]), // an app window has no sidebar
     ]);
   }
+  if (!p.isEditable) sections.push(priceMenuItems(t));
   if (noteId) sections.unshift([
     { label: tl('Edit comment…'), run: () => openNoteCard(t, noteId) },
     { label: tl('Remove highlight'), run: () => removeNote(noteId) },

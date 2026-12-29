@@ -1,9 +1,8 @@
 // 0.5.10 (ideas from Safari), on Windows with the real mouse and keyboard: answers and card in the address bar,
 // Ctrl+arrows, the magnifier, dragging the lock, holding +, selecting tabs and dragging them to another window
-// (with the gap and the arrival), hiding items, the price tag and picture in picture snapping to the edges.
+// (with the gap and the arrival), hiding items and picture in picture snapping to the edges.
 const os = require('os'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-safari-${process.pid}`);
-let price = 100;
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -12,7 +11,6 @@ const server = http.createServer((req, res) => {
   if (u.pathname === '/v1/search') return json({ results: [{ name: 'Lisbon', country: 'Portugal', latitude: 38.7, longitude: -9.1 }] });
   if (u.pathname === '/v1/forecast') return json({ current: { temperature_2m: 21, apparent_temperature: 20, weather_code: 0, wind_speed_10m: 10, is_day: 1 }, daily: { temperature_2m_max: [24], temperature_2m_min: [16] } });
   res.writeHead(200, { 'Content-Type': 'text/html' });
-  if (u.pathname === '/product') return res.end(`<title>Blender</title><script type="application/ld+json">{"@type":"Product","name":"Test blender","offers":{"price":"${price}","priceCurrency":"EUR"}}</script><h1>Blender</h1>`);
   if (u.pathname === '/news') return res.end(`<title>News</title><body style="margin:0;font:18px sans-serif">
     <div id="ad" style="position:absolute;left:40px;top:40px;width:300px;height:120px;background:#f60">AD</div>
     <aside class="promo" style="position:absolute;left:40px;top:220px;width:300px;height:80px;background:#06f">PROMO</aside>
@@ -221,25 +219,6 @@ app.whenReady().then(async () => {
     check('still hidden after a reload, the rest still there', (await shown('#ad')) === 'none' && (await shown('article')) !== 'none' && (await shown('.promo')) !== 'none');
     await js(w1, 'showHiddenItems(); 0'); await sleep(1500);
     check('"Show hidden items" brings them all back', (await shown('#ad')) !== 'none');
-
-    /* ── D12: price tag ── */
-    await js(w1, `navigate(active(), '${base}/product'); 0`); await sleep(1800);
-    await js(w1, "window.__toasts = []; { const real = toast; toast = (...a) => { __toasts.push(a[0]); return real(...a); }; } 0");
-    const tag = await at(w1, '#tabs .active .pricebtn');
-    check('a product page shows the price tag', !!tag && !(await js(w1, "document.querySelector('#tabs .active .pricebtn').hidden")));
-    if (tag) {
-      await click(tag); await sleep(400);
-      const items = await js(w1, "[...document.querySelectorAll('#ctx-menu .ctx-item')].map((e) => e.textContent.trim())");
-      check('the tag menu shows the price', items.some((t) => t.includes('100')), items);
-      await shot(w1, 'price-menu');
-      const it = await js(w1, "(() => { const el = [...document.querySelectorAll('#ctx-menu .ctx-item')].find((e) => e.textContent.includes('Notify me')); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
-      const c = w1.getContentBounds(); await click({ x: c.x + it.x, y: c.y + it.y }); await sleep(400);
-      check('tracking it keeps the product', (await js(w1, 'settings.priceWatch.length')) === 1 && (await js(w1, "document.querySelector('#tabs .active .pricebtn').classList.contains('on')")), await js(w1, "[settings.priceWatch.length, document.querySelector('#tabs .active .pricebtn').className, __toasts, priceChecking]"));
-      price = 80;
-      await js(w1, 'settings.priceWatch[0].checked = 0; checkPrices(); 0'); await sleep(2500);
-      check('a background check finds the lower price', (await js(w1, 'settings.priceWatch[0].price')) === 80, await js(w1, 'settings.priceWatch[0]'));
-      check('and tells it', (await js(w1, '__toasts')).some((x) => x.startsWith('Price dropped')), await js(w1, '[__toasts, priceChecking]'));
-    }
 
     /* ── D11: picture in picture snaps to the edges ── */
     const lines = []; pip.onPipLine((l) => lines.push(l));

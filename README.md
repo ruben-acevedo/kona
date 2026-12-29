@@ -66,7 +66,7 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
 
 ## Buy at the right time
 
-Track a product from the price tag in the address bar. Kona checks the page now and then and lets you know when it gets cheaper. Your tracked prices live in the sidebar.
+Right click a product page and choose **Track price**, or use the price tag in the address bar. Kona checks the page now and then and lets you know when it gets cheaper. Your tracked prices live in the sidebar.
 
 ## The best way to read the web
 

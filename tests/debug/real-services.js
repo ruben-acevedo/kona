@@ -4,7 +4,7 @@
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-real-${process.pid}`);
 require('../../main/main.js');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, webContents } = require('electron');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`); };
@@ -51,6 +51,12 @@ app.whenReady().then(async () => {
     let tag = false;
     for (let i = 0; i < 30 && !tag; i++) { await sleep(1000); tag = await js("!!document.querySelector('#tabs .active .pricebtn:not([hidden])')"); }
     check('price tag on a real product page (IKEA)', tag);
+    const page = webContents.fromId(await js('active().wv.getWebContentsId()'));
+    for (const type of ['mouseDown', 'mouseUp']) page.sendInputEvent({ type, x: 300, y: 300, button: 'right', clickCount: 1 });
+    await sleep(800);
+    const track = await js("[...document.querySelectorAll('#ctx-menu.show .ctx-label')].map((e) => e.textContent).find((x) => x.startsWith('Track price'))");
+    check('and “Track price” in its right-click menu', /\d/.test(track || ''), track);
+    await js('closeMenu(); 0');
     await shot('price');
   } catch (e) { check('script', false, e.stack); }
   const fail = results.filter((x) => !x).length;

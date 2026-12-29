@@ -227,6 +227,19 @@ test('Prices are read from a fetched page HTML, entities and odd attribute quote
   assert.deepEqual(mod.piecesFromHtml(null), { ld: [], meta: {} });
 });
 
+test('Data kept from before the address changed: the same page (another size) or another one', () => {
+  const { mod } = priceMain();
+  const page = (name, price, title, path) => ({ ld: [JSON.stringify({ '@type': 'Product', name, offers: { price, priceCurrency: 'EUR' } })], meta: {}, title, path });
+  const flags = (now, before) => { const r = mod.parseOpen({ ...now, before }); return [!!r.kept, !!r.other]; };
+  const a = page('A', 10, 'A', '/a');
+  assert.deepEqual(flags(a), [false, false]);
+  assert.deepEqual(flags(page('B', 10, 'B', '/b'), a), [false, false]);
+  assert.deepEqual(flags(page('A', 10, '(1) A', '/a'), a), [true, false]);
+  assert.deepEqual(flags(page('A', 10, 'B', '/a'), a), [true, true]);
+  assert.deepEqual(flags(page('A', 10, 'A', '/b'), a), [true, true]);
+  assert.equal(mod.parseOpen({ ld: [], meta: {}, before: a }), null);
+});
+
 test('The open page price, background checks through the profile only, and the drop notification', async () => {
   const pieces = { ld: [JSON.stringify({ '@type': 'Product', name: 'Kettle', offers: { price: 40, priceCurrency: 'EUR' } })], meta: {} };
   const a = priceMain({ pieces });

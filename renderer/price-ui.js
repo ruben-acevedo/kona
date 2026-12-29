@@ -1,13 +1,16 @@
 'use strict';
 // Price drop alerts (D12): on a product page with a published price, a tag shows up in the address bar;
-// "Notify me when the price drops" keeps the product in settings.priceWatch. The primary window checks the
-// tracked pages every few hours (main/features/price-watch.js reads the price) and tells when one gets cheaper:
-// a Windows notification and a toast. Visiting the page also updates its price.
+// its "Notify me when the price drops", or "Track price" in the page's right-click menu, keeps the product
+// in settings.priceWatch. The primary window checks the tracked pages every few hours
+// (main/features/price-watch.js reads the price) and tells when one gets cheaper: a Windows notification
+// and a toast. Visiting the page also updates its price.
 
 const PRICE_MAX = 50; // tracked products
 const PRICE_EVERY = 6 * 3600e3; // each product is checked at most every 6 h
+const PRICE_REDRAW = 1000; // a store that changes page without loading has this long to replace the last product's data,
+const PRICE_DOUBT = 3000; // and up to this long while the data is still the last product's
 const priceWc = (t) => { try { return t?.wv?.getWebContentsId() ?? -1; } catch { return -1; } };
-const priceKey = (url) => { try { const u = new URL(url); u.hash = ''; for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref|tag|psc|th$)/i.test(k)) u.searchParams.delete(k); return u.href; } catch { return url; } };
+const priceKey = (url) => { try { const u = new URL(url); u.hash = ''; for (const k of [...u.searchParams.keys()]) if (/^(utm_|(fbclid|gclid|ref(_|_src|_url|errer|rid)?|tag|psc|th)$)/i.test(k)) u.searchParams.delete(k); return u.href; } catch { return url; } };
 const watchList = () => (Array.isArray(settings.priceWatch) ? settings.priceWatch : []);
 const watched = (url) => watchList().find((w) => w.url === priceKey(url));
 function fmtPrice(n, currency) {
@@ -16,16 +19,30 @@ function fmtPrice(n, currency) {
 
 /** After a page loads: is it a product with a price? (only the active tab's tag shows) */
 async function detectPrice(t) {
-  t.product = null;
-  if (!t.wv || !/^https?:/i.test(t.url) || library.isPrivate() || settings.priceAlerts === false) { paintPriceBtn(t); return; }
-  const url = t.url;
-  const got = await api?.price?.detect(priceWc(t)).catch?.(() => null);
-  if (t.url !== url) return;
-  t.product = got && Number.isFinite(got.price) ? got : null;
+  if (!t.wv || !/^https?:/i.test(t.url) || library.isPrivate() || settings.priceAlerts === false) { forgetPrice(t); return; }
+  const url = t.url, moved = t.movedAt || 0, gone = () => t.url !== url || !t.wv || (t.movedAt || 0) !== moved;
+  let got, wait = moved + PRICE_REDRAW - Date.now();
+  do {
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    if (gone()) return;
+    got = await api?.price?.detect(priceWc(t)).catch?.(() => null);
+    if (gone()) return;
+    wait = PRICE_REDRAW;
+  } while (got?.kept && Date.now() < moved + PRICE_DOUBT);
+  // data that came from another page is not this one's; from this same page, it's another size or color
+  t.product = got && Number.isFinite(got.price) && !got.other && pageIs(t, url) ? got : null;
   paintPriceBtn(t);
-  // a visit to a tracked product updates its price (and tells, if it dropped)
+  // a visit to a tracked product updates its price (and tells, if it dropped); without loading, only if the data names it
   const w = t.product && watched(url);
-  if (w) priceSeen(w, t.product.price, false);
+  if (w && !got.kept && (!moved || got.title === w.title)) priceSeen(w, got.price, false);
+}
+/** Is the page on screen the one of the tab's address? Not when the address turned into a download or was stopped. */
+function pageIs(t, url) { try { return priceKey(t.wv.getURL()) === priceKey(url); } catch { return false; } }
+/** The tab went to another page: the price read is no longer its own. `within`: without loading, so the last product's data may linger. */
+function forgetPrice(t, within = false) {
+  t.movedAt = within ? Date.now() : 0;
+  t.product = null;
+  paintPriceBtn(t);
 }
 function paintPriceBtn(t) {
   const el = typeof tabEl === 'function' && tabEl(t);
@@ -51,7 +68,7 @@ function togglePriceWatch(t) {
     toast(tl('You’ll be notified when the price drops'));
   }
   saveSettings();
-  paintPriceBtn(t);
+  tabs.forEach(paintPriceBtn); // the same product may be open in another tab
   priceListsChanged();
   sfx.play('select');
 }
@@ -68,6 +85,13 @@ function unwatchPrice(url) {
   priceListsChanged();
   toast(tl('Stopped tracking the price'));
   sfx.play('close');
+}
+/** "Track price" in the page's right-click menu, with the price read when the page loaded (context-menu.js). */
+function priceMenuItems(t) {
+  if (!t.product || settings.priceAlerts === false) return [];
+  const url = priceKey(t.url);
+  return [{ label: tl('Track price · {price}', { price: fmtPrice(t.product.price, t.product.currency) }), checked: !!watched(t.url),
+    run: () => { if (priceKey(t.url) === url) togglePriceWatch(t); } }]; // not another page's price, if it changed under the open menu
 }
 function priceMenu(t, anchor) {
   if (!t.product) return;
@@ -126,6 +150,6 @@ function priceSettingsRows() {
     ? list.map((w) => `<div class="st-keep-row st-price-row"><span class="st-keep-host"><b>${escapeHtml(w.title)}</b><small>${escapeHtml(hostOf(w.url))} · ${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` <em>↓ ${escapeHtml(fmtPrice(w.start, w.currency))}</em>` : ''}</small></span>
         <button class="sb-act" data-do="price-open" data-url="${escapeHtml(w.url)}" title="${tl('Open')}">${icon('external')}</button>
         <button class="sb-act" data-do="price-remove" data-url="${escapeHtml(w.url)}" title="${tl('Remove')}" aria-label="${tl('Remove')} ${escapeHtml(w.title)}">${icon('x')}</button></div>`).join('')
-    : `<p class="st-empty">${tl('No products yet. On a product page, click the tag in the address bar.')}</p>`;
+    : `<p class="st-empty">${tl('No products yet. On a product page, right-click and choose Track price, or click the tag in the address bar.')}</p>`;
   return `<div class="st-keep-list">${rows}</div>`;
 }

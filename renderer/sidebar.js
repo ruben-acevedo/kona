@@ -181,7 +181,7 @@ function renderSubNow() {
         <div class="sb-row-text"><b>${escapeHtml(w.title)}</b><span>${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` · ↓ ${escapeHtml(fmtPrice(w.start, w.currency))}` : ''} · ${escapeHtml(hostOf(w.url))}</span></div>
         <span class="sb-acts"><button class="sb-act" data-act="remove-price" title="${tl('Stop tracking')}">${icon('x')}</button></span>
       </div>`).join('')
-      : empty('tag', tl('No tracked prices'), tl('On a product page, click the tag in the address bar to be notified when the price drops.'));
+      : empty('tag', tl('No tracked prices'), tl('On a product page, right-click and choose Track price, or click the tag in the address bar, to be notified when the price drops.'));
   } else if (sb.view === 'history') {
     renderHistory(list);
   } else if (sb.view === 'downloads') {
