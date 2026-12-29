@@ -125,6 +125,8 @@ module.exports = [
       grayed: read('<button disabled style="border:0;background:none;color:#aaa">a</button><button disabled style="border:0;background:none;color:#808080"><b>b</b></button><input disabled value="c" style="border:0;background:none;color:#aaa">'),
       // the grays of Windows, that this test may not run on
       windows: read('<style>button{background:rgb(240,240,240)}select{color:rgb(109,109,109)}</style><button>a</button><select multiple disabled><option>a</select>'),
+      offOption: ['light', 'dark'].map((s) => scheme(s, '<select multiple style="color:red"><option disabled>a</select><select multiple style="color:red"><optgroup disabled><option>b</optgroup></select>')),
+      offChosen: read('<select multiple style="color:red"><option disabled style="color:#aaa">a</select>'),
       chosen: read('<style>option{color:red!important;background:lime!important}</style><select multiple><option selected>a</select>'),
       thin: read('<hr style="border:0;border-top:.8px solid red;width:50px">'),
       line: read('<svg width="20" height="20"><line stroke="red" x2="9" y2="5"/><path stroke="lime" d="M0 5h9"/></svg><svg width="0" height="0"><symbol id="l"><line stroke="blue" x2="9" y2="5"/></symbol></svg><svg width="20" height="20"><use href="#l"/></svg>'),
@@ -134,7 +136,7 @@ module.exports = [
   }, {
     light: { 'rgb(0, 0, 0)': 5 }, dark: { 'rgb(255, 255, 255)': 6 }, off: {}, offDark: {},
     white: { 'rgb(255, 255, 255)': 2, 'rgb(1, 2, 3)': 1, 'rgb(255, 0, 0)': 1 }, under: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1, 'rgb(1, 2, 3)': 1 },
-    tint: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1 }, hint: { 'rgb(0, 0, 255)': 1 }, thin: { 'rgb(255, 0, 0)': 1 }, windows: { 'rgb(0, 0, 0)': 1 }, chosen: { 'rgb(0, 0, 0)': 1, 'rgb(255, 0, 0)': 1, 'rgb(0, 255, 0)': 1 }, grayed: { 'rgb(170, 170, 170)': 2, 'rgb(128, 128, 128)': 1 },
+    tint: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1 }, hint: { 'rgb(0, 0, 255)': 1 }, thin: { 'rgb(255, 0, 0)': 1 }, windows: { 'rgb(0, 0, 0)': 1 }, offOption: [{}, {}], offChosen: { 'rgb(170, 170, 170)': 1 }, chosen: { 'rgb(0, 0, 0)': 1, 'rgb(255, 0, 0)': 1, 'rgb(0, 255, 0)': 1 }, grayed: { 'rgb(170, 170, 170)': 2, 'rgb(128, 128, 128)': 1 },
     line: { 'rgb(255, 0, 0)': 1, 'rgb(0, 255, 0)': 1, 'rgb(0, 0, 255)': 1 }, moved: { 'rgb(255, 0, 0)': 300 }, form: [{ 'rgb(0, 0, 255)': 1, 'rgb(0, 255, 0)': 1 }, true],
   }, 'style-guide-page.js'],
 ];

@@ -101,12 +101,12 @@ globalThis.__konaStyleGuide = () => {
   /** Whether a text is of a disabled field or button, in the gray Chromium gives it. */
   const off = (e, color) => {
     if (!/^rgb\((84|109|128|170), \1, \1\)$|, 0\.3\)$/.test(color)) return false;
-    const field = e.closest('button:disabled, input:disabled, textarea:disabled, select:disabled');
+    const field = e.closest('button:disabled, input:disabled, textarea:disabled, select:disabled, option:disabled, optgroup:disabled');
     if (!field) return false;
     if (field.matches('button, [type=submit], [type=reset], [type=button]')) return color === 'rgba(16, 16, 16, 0.3)' || color === 'rgba(255, 255, 255, 0.3)';
     const own = getComputedStyle(field).colorScheme, scheme = own === 'normal' ? document.querySelector('meta[name="color-scheme"]')?.content || '' : own;
     if (/dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches)) return color === 'rgb(170, 170, 170)';
-    return field.localName === 'select' ? color === 'rgb(128, 128, 128)' || color === 'rgb(109, 109, 109)' : color === 'rgb(84, 84, 84)';
+    return /^(select|option|optgroup)$/.test(field.localName) ? color === 'rgb(128, 128, 128)' || color === 'rgb(109, 109, 109)' : color === 'rgb(84, 84, 84)';
   };
   const hint = (e) => { const st = getComputedStyle(e, '::placeholder'); return st.webkitTextFillColor === NATIVE_HINT ? null : st; };
   /** The style of what an element writes itself, or null: a text in a component is drawn where its slot is. */
