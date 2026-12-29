@@ -99,6 +99,7 @@ async function copyShot(what, byKey = false) {
   toast(!got ? tl('Couldn’t capture this page') : got.cut ? tl('Page too long: the image was cut') : tl('Screenshot copied'));
 }
 
+function watchRelease() { shot.released = new Promise((ok) => { for (const type of ['keyup', 'blur']) addEventListener(type, ok, { once: true }); }); }
 /** The mouse is on the buttons: it isn't looking for an element. */
 const onBar = () => !shot.from && shotBar.matches(':hover');
 const inShot = (e) => { const r = shotEl.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -143,7 +144,7 @@ for (const [button, page] of [[shotVisible, 'visible'], [shotFull, 'full']]) but
 });
 shotEl.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return; // the browser's own shortcuts
-  if (e.key === 'Enter' && !e.repeat) shot.released = new Promise((ok) => { for (const type of ['keyup', 'blur']) addEventListener(type, ok, { once: true }); });
+  if (e.key === 'Enter' && !e.repeat) watchRelease();
   if (e.key === ' ' && shotBar.contains(e.target)) return; // it presses the button
   if (e.key === 'Escape' || (SCROLL_KEYS.has(e.key) && !shot.busy)) leaveShot();
   else if (e.key !== 'Tab') return;
@@ -191,6 +192,7 @@ for (const type of ['pointerenter', 'pointermove']) thumbEl.addEventListener(typ
 thumbEl.addEventListener('pointerleave', () => { thumb.over = false; armThumb(); });
 thumbEl.addEventListener('focusout', armThumb);
 thumbEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { if (e.repeat) e.preventDefault(); else watchRelease(); return; } // held down, it saves once
   if (e.key !== 'Escape') return;
   e.preventDefault(); e.stopPropagation();
   closeThumb(); sfx.play('close');
@@ -201,6 +203,7 @@ thumbSave.addEventListener('click', async () => {
   const { turn } = thumb;
   thumb.busy = true;
   const saved = await api?.shotSave().catch(() => false);
+  await shot.released; // as above: the page gets the keyboard next
   if (turn === thumb.turn) { // else another picture took its place meanwhile
     thumb.busy = false;
     if (saved) closeThumb(); else armThumb();

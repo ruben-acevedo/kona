@@ -188,12 +188,13 @@ module.exports = [
       await shoot(); const next=[await shoot(),shown()];
       defaults.shotDrag=true; defaults.shotSave=null; thumbSave.click(); await wait(); const gaveUp=shown(); defaults.shotSave=false; thumbSave.click(); await wait(); const failed=[shown(),$('#toast').textContent];
       let saved; defaults.shotSave=new Promise(r=>{saved=r;}); const asked=n('shotSave'); thumbSave.click(); thumbSave.click(); pass(); const saving=[shown(),n('shotSave')-asked]; saved(true); await wait(); saving.push(shown(),$('#toast').textContent);
+      defaults.shotSave=true; await shoot(0); const enter=(repeat)=>thumbSave.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat,bubbles:true,cancelable:true})), held=[enter(false),enter(true)]; thumbSave.click(); await wait(); held.push(shown(),document.activeElement===thumbSave); dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'})); await wait(); held.push(shown()); // Enter held down stays out of the page
       let slow; defaults.shotSave=new Promise(r=>{slow=r;}); await shoot(); thumbSave.click(); await shoot(); const kept=n('shotForget'); slow(true); await wait(); const slowly=[shown(),n('shotForget')-kept]; // the one before was still being written
       const down=new MouseEvent('mousedown',{bubbles:true,cancelable:true}); thumbSave.dispatchEvent(down); slowly.push(down.defaultPrevented);
       await shoot(); const drag=new DragEvent('dragstart',{bubbles:true,cancelable:true}); point('pointerenter'); thumbImg.dispatchEvent(drag); await wait(); const dragged=[drag.defaultPrevented,n('shotDrag'),shown()]; pass(); dragged.push(shown());
-      return [first,over,focus,next,gaveUp,failed,saving,slowly,dragged];
+      return [first,over,focus,next,gaveUp,failed,saving,held,slowly,dragged];
     } finally { window.setTimeout=later; window.clearTimeout=never; closeThumb(); delete defaults.ctxDo; delete defaults.shotSave; delete defaults.shotDrag; }
-  },[[true,false,true,'Save',false,1],[true,true,false],[true,true,false],[false,true],true,[true,'Couldn’t save this image'],[true,1,false,'Image saved'],[true,0,true],[true,1,true,false]]],
+  },[[true,false,true,'Save',false,1],[true,true,false],[true,true,false],[false,true],true,[true,'Couldn’t save this image'],[true,1,false,'Image saved'],[true,false,true,true,false],[true,0,true],[true,1,true,false]]],
   ['The screenshot layer: a click takes the element, a drag takes an area whichever way it goes, and leaving takes nothing', async () => {
     const tick=(ms=20)=>new Promise(r=>setTimeout(r,ms)), k=devicePixelRatio, asked=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='capture').map(c=>c[3]);
     const t=newTab('https://page.test',false); $('#profile-sheet').classList.add('show'); shortcut('s',true); const start=[shotEl.hidden]; // under a window of Kona's own
