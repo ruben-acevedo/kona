@@ -34,6 +34,10 @@ const ODD = `<!doctype html><meta charset="utf-8"><title>Odd</title><style>body{
 #late{left:20px;top:calc(100vh + 100px);width:300px;height:4000px;background:#fff}#late p,#late span{position:absolute;top:0;margin:0;width:100px;height:100px}#late p{background:#c00;transition:all .05s var(--late)}#late span{left:100px}#late div{position:absolute;left:200px;top:0;width:50px;height:100px;transition:all .05s var(--late)}#late div div{left:0}#late div div div{background:#080}</style>
 <div id="cutter"><dialog></dialog></div><div id="line"></div><div id="place"><div id="mover"><div id="wide"></div></div></div><button id="off" disabled></button><div id="menu"></div><div id="late">${Array.from({ length: 40 }, (_, n) => `<section style="--late:${(n % 8 + 1) * 40}ms"><p></p><span></span><div><div><div></div></div></div></section>`).join('')}</div>
 <script>for (const e of document.querySelectorAll('span')) e.attachShadow({ mode: 'open' }).innerHTML = '<div style="height:100px;background:#00c;transition:all .05s var(--late)"></div>';</script>`;
+// scrollbars take room: in the page, in a box of its own height and in one of a given height
+const BARS = `<!doctype html><meta charset="utf-8"><title>Bars</title><style>body{margin:0;background:#fff}pre{margin:0 auto;width:500px;overflow:auto;background:#eee}pre i{display:block;width:900px;height:60px}#given{height:90px;padding:7px;border:3px solid #999}#fit{box-sizing:border-box;height:80px}
+#down{margin:0 auto;width:400px;height:90px;overflow:auto}#down i{display:block;height:300px}#mid{margin:0 auto;box-sizing:border-box;width:61%;height:2600px;border:6px solid #000;background:#06c}#side{overflow:auto;width:300px;height:200px;margin:50px auto}#side div{margin:0 auto;width:101px;height:400px;background:#f80}</style>
+<pre><i></i></pre><pre id="given"><i></i></pre><pre id="fit"><i></i></pre><div id="down"><i></i></div><div id="mid"><div id="side"><div></div></div></div>`;
 const APP = '<!doctype html><title>Installed</title><link rel="manifest" href="/manifest.json"><style>body{margin:0;background:#246}</style>';
 
 let failed = 0;
@@ -46,7 +50,7 @@ app.whenReady().then(async () => {
     let other = '';
     const reply = (q, s) => {
       if (q.url === '/manifest.json') { s.setHeader('content-type', 'application/json'); s.end('{"name":"Shot test","start_url":"/app"}'); return; }
-      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/app': APP }[q.url] || BLOCKS(other));
+      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/bars': BARS, '/app': APP }[q.url] || BLOCKS(other));
     };
     const [one, two] = [http.createServer(reply), http.createServer(reply)];
     for (const s of [one, two]) await new Promise((r) => s.listen(0, '127.0.0.1', r));
@@ -113,6 +117,13 @@ app.whenReady().then(async () => {
     await d.page('scrollTo(0, innerHeight); 0'); await sleep(300); const [lx, ly] = await d.at('#late', true);
     const rows = (m, x) => Array.from({ length: 40 }, (_, n) => m.px(Math.round(x * k), Math.round((n * 100 + 50) * k)));
     await odd('one whose parts come back late, without holes, in shadow trees and one inside another too', '#late', [300, 4000], (m) => rows(m, 50).every((c) => near(c, [204, 0, 0])) && rows(m, 150).every((c) => near(c, [0, 0, 204])) && rows(m, 225).every((c) => near(c, [0, 136, 0])), [lx + 265, ly + 30]);
+    await d.go(`${base}bars`); {
+      const box = () => d.page("(() => { const r = document.querySelector('#mid').getBoundingClientRect(), s = document.querySelector('#side div').getBoundingClientRect(); return [r.left, r.right, s.left - r.left, s.right - r.left].join(); })()");
+      const was = await box(), [left, right, from, to] = was.split(',').map((v) => v * k); await d.empty(); await d.start(); const m = await d.click(...await d.at('#mid', true)), y = Math.round(150 * k);
+      check('a tall one in the middle, in a page with scrollbars: where it was, and what it holds too', m && m.width === Math.round(right) - Math.round(left) && Math.abs(m.height - 2600 * k) <= 1 && corners(m) && [3, -4].every((x) => near(m.px(x, m.height >> 1), BLACK) && near(m.px(m.width >> 1, x), BLACK))
+        && near(m.px(Math.ceil(from) + 1, y), [255, 136, 0]) && near(m.px(Math.floor(from) - 2, y), [0, 102, 204]) && near(m.px(Math.floor(to) - 2, y), [255, 136, 0]) && near(m.px(Math.ceil(to) + 1, y), [0, 102, 204]), m && [m.width, m.height, was, m.px(0, 0), m.px(-1, -1), m.px(m.width >> 1, 3), m.px(m.width >> 1, -4)]);
+      fs.writeFileSync(path.join(OUT, 'bars.png'), m ? m.img.toPNG() : ''); await sleep(100); check('   and the page is as it was', await box() === was && await d.page('document.getAnimations().length') === 0, [was, await box()]);
+    }
     if (process.env.KONA_QUICK) return;
     await d.go(base);
 

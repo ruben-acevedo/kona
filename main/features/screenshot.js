@@ -49,6 +49,7 @@ const BOX = String.raw`function () {
 
 // To draw a part out of view, Chromium draws the whole page, and that holds a long article for 9 seconds at each piece. So what is far
 // from the piece and out of view is hidden meanwhile, by an animation: no layout nor attribute changes. Without a piece, it all comes back.
+// It also hides every scrollbar, and what they leave free would move the page: their room is kept.
 const ONLY = String.raw`(from, to) => {
   for (const a of globalThis.konaAway || []) a.cancel();
   // a page that animates everything, with a delay, would only show it again after that
@@ -61,10 +62,20 @@ const ONLY = String.raw`(from, to) => {
   roots.length = 1;
   const away = globalThis.konaAway = [], ROOM = 300; // shadows, and letters taller than their line
   if (from === undefined) return;
+  const all = document.scrollingElement || document.documentElement, bars = innerWidth - all.clientWidth > 1 ? [[document.documentElement, { scrollbarGutter: 'stable' }]] : [];
+  const bar = (e) => {
+    const wide = e.offsetWidth - e.clientWidth, high = e.offsetHeight - e.clientHeight;
+    if (e === all || !e.clientWidth || !(wide > 1 || high > 1)) return;
+    const c = getComputedStyle(e), sum = (...names) => names.reduce((n, name) => n + parseFloat(c[name]), 0);
+    if (wide - sum('borderLeftWidth', 'borderRightWidth') > 1) bars.push([e, { scrollbarGutter: 'stable' }]);
+    const under = high - sum('borderTopWidth', 'borderBottomWidth');
+    if (under > 1) bars.push([e, { height: sum('height') + (c.boxSizing === 'border-box' ? 0 : under) + 'px' }]); // no gutter is kept for this one
+  };
   const inside = (e) => (e instanceof SVGElement ? [] : [...(e.shadowRoot?.children || []), ...e.children]);
   const reach = new Map(); // element → from where to where it and all inside it go
   const measure = (e) => {
     if (e.shadowRoot) roots.push(e.shadowRoot);
+    bar(e);
     const r = e.getBoundingClientRect(), h = Math.max(r.height, e.scrollHeight);
     let own = h ? [r.top + scrollY, r.top + scrollY + h] : [Infinity, -Infinity];
     for (const c of inside(e)) { const [a, b] = measure(c); own = [Math.min(own[0], a), Math.max(own[1], b)]; }
@@ -80,6 +91,7 @@ const ONLY = String.raw`(from, to) => {
     else for (const c of inside(e)) hide(c);
   };
   measure(document.body); for (const c of document.body.children) hide(c);
+  for (const [e, kept] of bars) away.push(e.animate([kept, kept], { duration: ${PATIENCE} }));
 }`;
 
 /** A box in whole screen pixels, as Chromium rounds the edges of what it paints. */
