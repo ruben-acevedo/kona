@@ -1799,6 +1799,7 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
   .cc-side[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   #ctx-dict .cc-side:focus-visible { outline: 3px dashed Highlight; outline-offset: -3px; }
   .sg-drawn { forced-color-adjust: none; background: ButtonText; }
+  .sg-font button, .sg-font button:hover { background: ButtonFace; } /* a mask gets no backing of its own, as a text does, and the page shows through the sidebar */
   .lp-hex { border: 1px solid CanvasText; }
   .lp-lens { outline: 3px solid CanvasText; }
   .scrim { background: transparent; }
