@@ -7,9 +7,10 @@
 
 const PRICE_MAX = 50; // tracked products
 const PRICE_EVERY = 6 * 3600e3; // each product is checked at most every 6 h
-const PRICE_REDRAW = 1000; // a store that changes page without loading has this long to replace the last product's data
+const PRICE_REDRAW = 1000; // a store that changes page without loading has this long to replace the last product's data,
+const PRICE_DOUBT = 3000; // and up to this long while the data is still the last product's
 const priceWc = (t) => { try { return t?.wv?.getWebContentsId() ?? -1; } catch { return -1; } };
-const priceKey = (url) => { try { const u = new URL(url); u.hash = ''; for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref|tag|psc|th$)/i.test(k)) u.searchParams.delete(k); return u.href; } catch { return url; } };
+const priceKey = (url) => { try { const u = new URL(url); u.hash = ''; for (const k of [...u.searchParams.keys()]) if (/^(utm_|(fbclid|gclid|ref_?|tag|psc|th)$)/i.test(k)) u.searchParams.delete(k); return u.href; } catch { return url; } };
 const watchList = () => (Array.isArray(settings.priceWatch) ? settings.priceWatch : []);
 const watched = (url) => watchList().find((w) => w.url === priceKey(url));
 function fmtPrice(n, currency) {
@@ -19,18 +20,35 @@ function fmtPrice(n, currency) {
 /** After a page loads: is it a product with a price? (only the active tab's tag shows) */
 async function detectPrice(t) {
   if (!t.wv || !/^https?:/i.test(t.url) || library.isPrivate() || settings.priceAlerts === false) { forgetPrice(t); return; }
-  const url = t.url, wait = (t.movedAt || 0) + PRICE_REDRAW - Date.now();
-  if (wait > 0) { await new Promise((r) => setTimeout(r, wait)); if (t.url !== url || !t.wv) return; }
-  const got = await api?.price?.detect(priceWc(t)).catch?.(() => null);
-  if (t.url !== url) return;
-  t.product = got && Number.isFinite(got.price) ? got : null;
+  const url = t.url, moved = t.movedAt || 0, last = t.lastProduct;
+  let got, same, wait = moved + PRICE_REDRAW - Date.now();
+  do {
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    if (t.url !== url || !t.wv) return;
+    got = await api?.price?.detect(priceWc(t)).catch?.(() => null);
+    if (t.url !== url || !t.wv) return;
+    same = !!(got && last && got.price === last.price && got.title === last.title && got.currency === last.currency);
+    wait = PRICE_REDRAW;
+  } while (same && Date.now() < moved + PRICE_DOUBT);
+  // still the last product's data: another size or color of it if the tab's title is the same, else data the store left behind
+  const own = got && Number.isFinite(got.price) && pageIs(t, url) && !(same && t.title !== last.page);
+  t.product = own ? { ...got, page: t.title } : null;
+  if (!same) t.lastProduct = null;
   paintPriceBtn(t);
+  if (same) return; // in doubt: it never tells a drop
   // a visit to a tracked product updates its price (and tells, if it dropped)
   const w = t.product && watched(url);
   if (w) priceSeen(w, t.product.price, false);
 }
-/** The tab went to another page: the price read is no longer its own. */
-function forgetPrice(t) { t.product = null; paintPriceBtn(t); }
+/** Is the page on screen the one of the tab's address? Not when the address turned into a download or was stopped. */
+function pageIs(t, url) { try { return priceKey(t.wv.getURL()) === priceKey(url); } catch { return false; } }
+/** The tab went to another page: the price read is no longer its own. `within`: without loading, so the last product's data may linger. */
+function forgetPrice(t, within = false) {
+  t.lastProduct = within ? t.product || t.lastProduct : null;
+  t.movedAt = within ? Date.now() : 0;
+  t.product = null;
+  paintPriceBtn(t);
+}
 function paintPriceBtn(t) {
   const el = typeof tabEl === 'function' && tabEl(t);
   const b = el && $('.pricebtn', el);

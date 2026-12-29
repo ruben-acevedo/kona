@@ -677,7 +677,7 @@ function ensureWebview(t) {
   }
   on('did-navigate-in-page', (e) => {
     if (!e.isMainFrame) return;
-    if (typeof forgetPrice === 'function' && priceKey(e.url) !== priceKey(t.url)) { forgetPrice(t); t.movedAt = Date.now(); } // read again by did-stop-loading, which comes here too
+    if (typeof forgetPrice === 'function' && priceKey(e.url) !== priceKey(t.url)) forgetPrice(t, true); // read again by did-stop-loading, which comes here too
     t.url = viewSource(e.url); sync(); render(); resampleBar(t);
   });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
@@ -701,6 +701,7 @@ function navigate(t, url) {
   discardParked(t);
   t.blocked = null; // another address: the dangerous-site warning goes away
   if (t.url === START) { t.fromStart = true; holdPage(t); }
+  if (typeof forgetPrice === 'function') forgetPrice(t); // the page still showing isn't this address's
   t.url = url;
   t.title = hostOf(url);
   t.favicon = null;

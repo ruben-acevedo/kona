@@ -11,6 +11,8 @@ const OUT = path.join(__dirname, '..', 'output-windows', 'price-tag'); fs.mkdirS
 
 let price = 100;
 const server = http.createServer((req, res) => {
+  if (req.url === '/slow') return void setTimeout(() => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>Slow</title>'); }, 2500);
+  if (req.url === '/file') { res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="kona-price-tag.bin"' }); return res.end('x'); }
   res.writeHead(200, { 'Content-Type': 'text/html' });
   if (req.url === '/product') return res.end(`<title>Blender</title><script type="application/ld+json">{"@type":"Product","name":"Test blender","offers":{"price":"${price}","priceCurrency":"EUR"}}</script><h1>Blender</h1><p id="text">A blender for the kitchen</p>
     <p><img id="photo" width="200" height="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='120'%3E%3Crect width='200' height='120' fill='teal'/%3E%3C/svg%3E"></p><p><input id="field" value="1"></p><div id="blank" style="height:120px"></div>`);
@@ -44,9 +46,9 @@ app.whenReady().then(async () => {
     check('and tells it', (await js(w1, '__toasts')).some((x) => x.startsWith('Price dropped')), await js(w1, '__toasts'));
 
     /* the same in the page's right-click menu */
-    const pageMenu = async (w, sel) => {
+    const pageMenu = async (w, sel, at) => { // `at`: a point already measured, since executeJavaScript waits for a loading page
       const page = webContents.fromId(await js(w, 'active().wv.getWebContentsId()'));
-      const p = await page.executeJavaScript(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: Math.round(r.x + Math.min(r.width / 2, 30)), y: Math.round(r.y + r.height / 2) }; })()`);
+      const p = at || await page.executeJavaScript(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: Math.round(r.x + Math.min(r.width / 2, 30)), y: Math.round(r.y + r.height / 2) }; })()`);
       for (const type of ['mouseDown', 'mouseUp']) page.sendInputEvent({ type, ...p, button: 'right', clickCount: 1 });
       await sleep(500);
       return js(w, items);
@@ -94,6 +96,24 @@ app.whenReady().then(async () => {
     check('the next product opened without loading: its own price, never the last one’s', between && next.includes('Track price · €35.00'), next);
     await open('/home', {}); await sleep(1700);
     check('and nothing once the store goes to a page with no product', await none(w1, '#blank'));
+    // a store slow to change its data, or that never does: no other product's price, no false drop
+    await js(w1, `settings.priceWatch = []; navigate(active(), '${base}/product'); 0`); await sleep(1800);
+    await js(w1, `settings.priceWatch = [{ url: '${base}/other', title: 'Other', currency: 'EUR', start: 500, price: 500, low: 500, since: 0, checked: 0 }]; __toasts.length = 0; 0`);
+    await page.executeJavaScript("history.pushState(0, '', '/other'); document.title = 'Other blender'; 0", true); await sleep(4000);
+    const left = [await none(w1, '#blank'), await js(w1, 'settings.priceWatch[0].price'), await js(w1, '__toasts')];
+    check('data left behind by the last product: not offered, no false drop', left[0] && left[1] === 500 && !left[2].length, left);
+    await js(w1, 'settings.priceWatch = []; 0');
+    // an address typed over a product, while it loads and when it becomes a download
+    await js(w1, `navigate(active(), '${base}/product'); 0`); await sleep(1800);
+    const offered = (got) => got.some((x) => x.includes('Track price')), at = { x: 30, y: 60 };
+    const before = await pageMenu(w1, '', at); await close(w1);
+    await js(w1, `navigate(active(), '${base}/slow'); 0`); await sleep(500);
+    const loading = await pageMenu(w1, '', at); await close(w1);
+    check('not offered while another address loads over the product', offered(before) && loading.length && !offered(loading), loading); await sleep(2800);
+    await js(w1, `navigate(active(), '${base}/product'); 0`); await sleep(1800);
+    require('electron').session.fromPartition('persist:kona').once('will-download', (e) => e.preventDefault());
+    await js(w1, `navigate(active(), '${base}/file'); 0`); await sleep(1800);
+    check('nor when the address becomes a download and the product stays', await none(w1, '#blank'));
     const priv = await openPrivate(w1); await sleep(1200);
     await js(priv, `settings.sounds = false; navigate(active(), '${base}/product'); 0`); await sleep(1800);
     check('not offered in a private window', await none(priv, '#blank'));
