@@ -151,8 +151,11 @@ async function saveImage(as) {
   const saving = dict.read('saveImage', { as });
   closeMenu(true);
   sfx.play('select');
-  const saved = await saving.catch(() => false);
-  if (saved === null) return; // given up
+  tellSaved(await saving.catch(() => false));
+}
+/** saved: true, false (it failed) or null (given up). */
+function tellSaved(saved) {
+  if (saved === null) return;
   sfx.play(saved ? 'select' : 'close');
   toast(tl(saved ? 'Image saved' : 'Couldn’t save this image'));
 }

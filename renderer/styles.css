@@ -1285,6 +1285,11 @@ body.infobar-on #infobar { display: flex; animation: fade .3s var(--ease) both; 
 .sh-bar { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 999px; white-space: nowrap; cursor: default; color: var(--text); background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: 0 0 0 0.5px var(--stroke), var(--shadow-lg); } /* above where a notice shows: the last capture's may still be there */
 .sh-size:not([hidden]) + .sh-bar { opacity: 0; } /* out of the way of a drag; not hidden, as it may have the keyboard */
 #shot.busy .sh-bar { pointer-events: none; }
+/* its thumbnail, in the corner */
+#shot-thumb { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 120px; padding: 8px; border-radius: 14px; user-select: none; color: var(--text); background: var(--panel); backdrop-filter: var(--panel-blur); box-shadow: 0 0 0 0.5px var(--stroke), var(--shadow-lg); animation: rise .3s var(--ease); }
+#shot-thumb[hidden] { display: none; }
+#shot-thumb img { max-width: 220px; max-height: 160px; border-radius: 7px; box-shadow: 0 0 0 0.5px var(--stroke); cursor: grab; }
+#shot-thumb button { align-self: stretch; justify-content: center; }
 #ctx-dict :focus-visible { outline-offset: -2px; } /* the view cuts what goes past its edge */
 .cf-none { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
 
@@ -1810,7 +1815,7 @@ body.sidebar-open #sidebar { visibility: visible; transition-delay: 0s; }
   #ctx-dict .cc-side:focus-visible { outline: 3px dashed Highlight; outline-offset: -3px; }
   .sg-drawn { forced-color-adjust: none; background: ButtonText; }
   .sg-font button, .sg-font button:hover { background: ButtonFace; } /* a mask gets no backing of its own, as a text does, and the page shows through the sidebar */
-  .lp-hex, .sh-size, .sh-bar { border: 1px solid CanvasText; }
+  .lp-hex, .sh-size, .sh-bar, #shot-thumb { border: 1px solid CanvasText; }
   .lp-lens { outline: 3px solid CanvasText; }
   .scrim { background: transparent; }
 }

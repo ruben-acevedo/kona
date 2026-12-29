@@ -1,6 +1,13 @@
 // "Take screenshot" (renderer/screenshot.js): finds the element under the mouse and copies it, an area, what is on the screen or the whole page, as an image.
-// The dark layer is drawn by Kona's window, not by the page, so it is never in the picture. Nothing is written to the disk.
-const { BrowserWindow, clipboard, ClipboardItem, nativeImage, screen } = require('electron');
+// The dark layer is drawn by Kona's window, not by the page, so it is never in the picture. Nothing is written to the disk until the person saves the thumbnail or drags it out.
+const { app, BrowserWindow, clipboard, ClipboardItem, dialog, nativeImage, screen } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { randomUUID } = require('crypto');
+const { domainToUnicode } = require('url');
+const { onUi, handleUi } = require('../ipc');
+const { uniquePath } = require('./downloads');
+const { writeWhole } = require('./image-save');
 const { query, withPage, within, WAIT } = require('./font-info');
 
 const LIMIT = 16384; // pixels a side, that a graphics card and the programs it is pasted in can hold
@@ -243,13 +250,76 @@ async function capture(wc, { x = 0, y = 0, area, page, scale }) {
       }
     }
     if (!picture) return null;
-    const png = nativeImage.createFromBitmap(onWhite(picture.data), { width: picture.width, height: picture.height }).toPNG();
+    const image = nativeImage.createFromBitmap(onWhite(picture.data), { width: picture.width, height: picture.height }), png = image.toPNG();
     await new Promise((r) => setTimeout(r, 50)); // making the PNG of a long page holds Kona: an Esc pressed meanwhile arrives now
     if (layer.over) return null;
     await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
-    return { cut };
+    const thumb = thumbOf(image), { width, height } = thumb.getSize(), small = Math.min(1, 120 / width);
+    keep(wc.hostWebContents, { png, name: fileNameOf(wc.getURL(), new Date()), icon: thumb.resize({ width: Math.round(width * small), height: Math.max(1, Math.round(height * small)) }) }); // a line keeps a pixel: with none, it can't be dragged
+    return { cut, thumb: thumb.toDataURL() };
   } catch { return null; }
 }
 const endCapture = (wc) => { layers.get(wc)?.end(); };
 
-module.exports = { outlineAt, capture, endCapture, pixelsOf, limited, strips, crop, onWhite };
+/** A small picture of it, sharp at twice its size on the screen; of a long one, its start. */
+function thumbOf(image) {
+  const { width, height } = image.getSize(), w = Math.min(width, Math.max(height * 3, 440)), h = Math.min(height, Math.max(width, 320));
+  const part = image.crop({ x: 0, y: 0, width: w, height: h });
+  return w > 440 ? part.resize({ width: 440 }) : part;
+}
+/** "example.com 2026-12-29 17.05.33.png" */
+function fileNameOf(url, when) {
+  let host = '';
+  try { host = domainToUnicode(new URL(url).hostname); } catch { /* no address */ }
+  host = host.replace(/^www\./, '').replace(/[\\/:*?"<>|%[\]\p{C}]+/gu, ' ').trim().slice(0, 120)
+    .replace(/^(con|prn|aux|nul|com\d|lpt\d)\./i, '$1_'); // Windows takes these for devices
+  return `${host || 'Screenshot'} ${when.toLocaleString('sv').replaceAll(':', '.')}.png`;
+}
+
+/* ───────────── The thumbnail: saved or dragged out ───────────── */
+const DRAG_LIFE = 10 * 60000; // the program it was dropped in may read the file only when a message is sent
+const kept = new WeakMap(); // window → { shot: { png, name, icon } while its thumbnail shows, folders: of the files dragged out of it }
+const dragDir = () => path.join(app.getPath('userData'), 'Screenshot-drag');
+const remove = (folder) => fs.rm(folder, { recursive: true, force: true }, () => {}); // in use: gone when Kona closes, or the next time it opens
+function keep(ui, shot) {
+  if (!kept.has(ui)) {
+    const folders = new Set();
+    kept.set(ui, { folders });
+    ui.once('destroyed', () => folders.forEach(remove));
+  }
+  kept.get(ui).shot = shot;
+}
+/** As the person wants downloads. true: saved; false: it failed; null: the person gave up. */
+async function saveShot(ui, { dir, ask }) {
+  const shot = kept.get(ui)?.shot;
+  if (!shot) return false;
+  let file = uniquePath(dir, shot.name);
+  if (ask) {
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(ui), { defaultPath: file, filters: [{ name: 'PNG', extensions: ['png'] }] });
+    if (r.canceled || !r.filePath) return null;
+    file = r.filePath;
+  }
+  try { await writeWhole(file, shot.png); return true; } catch { return false; }
+}
+/** Windows only drags files that exist: one is made now, and doesn't stay. On Windows it returns when the drag ends. */
+function dragShot(ui) {
+  const { shot, folders } = kept.get(ui) || {};
+  if (!shot) return false;
+  const folder = path.join(dragDir(), randomUUID()), file = path.join(folder, shot.name);
+  folders.add(folder);
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(file, shot.png);
+    ui.startDrag({ file, icon: shot.icon });
+    return true;
+  } catch { return false; } finally { setTimeout(() => { folders.delete(folder); remove(folder); }, DRAG_LIFE); }
+}
+function registerScreenshot({ downloadsFor }) {
+  app.whenReady().then(() => remove(dragDir())); // Kona didn't get to close; one opened over another never gets here
+  app.on('will-quit', () => { try { fs.rmSync(dragDir(), { recursive: true, force: true }); } catch { /* in use */ } });
+  handleUi('shot:save', (e) => saveShot(e.sender, downloadsFor(e.sender)));
+  handleUi('shot:drag', (e) => dragShot(e.sender));
+  onUi('shot:forget', (e) => { const own = kept.get(e.sender); if (own) own.shot = null; });
+}
+
+module.exports = { outlineAt, capture, endCapture, registerScreenshot, pixelsOf, limited, strips, crop, onWhite, fileNameOf };

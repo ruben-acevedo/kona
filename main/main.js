@@ -11,6 +11,7 @@ const { registerImporter } = require('./data/importer');
 const { isProfilePartition: isPartition, partitionFileName, readJSON, writeJSON } = require('./data/store');
 const { registerDownloads, dropDownloads } = require('./features/downloads');
 const { registerContextMenu, watchPage } = require('./features/context-menu');
+const { registerScreenshot } = require('./features/screenshot');
 const extensionsApi = require('./features/extensions');
 const { registerPasswords, forgetProfile: forgetPasswords } = require('./data/passwords');
 const { registerAutofill, importAddresses, forgetProfile: forgetAutofill } = require('./data/autofill');
@@ -623,6 +624,9 @@ extensionsApi.registerExtensions({ win: focusedWin, winFor, winOfPartition });
 
 // Context menu (right click): actions on pages and on UI fields
 registerContextMenu({ win: focusedWin, askNextDownload: (url) => policy.askNext(url) });
+
+// What is left of a screenshot: saving it and dragging it out
+registerScreenshot({ downloadsFor: (wc) => policy.downloadsFor(partitionFor(wc)) });
 
 // Import from another browser: everything goes into the profile in use
 registerImporter(handleUi, {

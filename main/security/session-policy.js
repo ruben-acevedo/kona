@@ -154,6 +154,12 @@ function createPolicy(ctx) {
   const prefsFor = (partition) => prefsByPartition.get(ctx.isPrivate(partition) ? ctx.parentOf(partition) : partition)
     || prefsByPartition.get('persist:kona') || DEFAULT_PREFS;
 
+  /** Where the person wants downloads: { dir, ask (each time) }. */
+  function downloadsFor(partition) {
+    const { downloadDir, downloadAsk } = prefsFor(partition);
+    return { dir: downloadDir && fs.existsSync(downloadDir) ? downloadDir : app.getPath('downloads'), ask: !!downloadAsk };
+  }
+
   // Per-site settings. In private windows, what is changed there only applies to that session
   // (kept here in memory, on top of the profile's) and goes away when it closes.
   const privateRules = new Map(); // private partition → { site: { js, popups, cookies } }
@@ -358,13 +364,13 @@ function createPolicy(ctx) {
         return;
       }
       const askThis = item.getURLChain().some((u) => askUrls.delete(u));
-      const dir = p.downloadDir && fs.existsSync(p.downloadDir) ? p.downloadDir : app.getPath('downloads');
+      const { dir, ask } = downloadsFor(partition);
       // a file that can run programs, or that came unencrypted: kept aside until the
       // person chooses "Keep" (then it goes to the folder) or "Discard" (see downloads.js)
       const danger = downloads.riskOf(item.getFilename(), item.getURLChain());
       if (danger) item.setSavePath(downloads.holdingPath(item.getFilename()));
-      else if (!p.downloadAsk && !askThis) item.setSavePath(downloads.uniquePath(dir, item.getFilename()));
-      downloads.track(item, { partition, priv: ctx.isPrivate(partition), danger, finalDir: dir, ask: !!(p.downloadAsk || askThis) });
+      else if (!ask && !askThis) item.setSavePath(downloads.uniquePath(dir, item.getFilename()));
+      downloads.track(item, { partition, priv: ctx.isPrivate(partition), danger, finalDir: dir, ask: ask || askThis });
     });
   }
 
@@ -500,7 +506,7 @@ function createPolicy(ctx) {
   /** Deleted profile: its settings leave site-prefs.json. */
   function forgetPrefs(partition) { if (prefsByPartition.delete(partition)) savePrefs(); }
 
-  return { install, prefsFor, askNext, ruleForContents, keepAliveReason, forgetPrefs };
+  return { install, prefsFor, downloadsFor, askNext, ruleForContents, keepAliveReason, forgetPrefs };
 }
 
 module.exports = { createPolicy, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };

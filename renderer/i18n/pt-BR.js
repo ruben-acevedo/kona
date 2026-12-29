@@ -1010,6 +1010,7 @@
   "Visible page": "Parte visível",
   "Full page": "Página inteira",
   "Screenshot copied": "Captura copiada",
+  "Screenshot: save it, or drag it to another program": "Captura: salve ou arraste para outro programa",
   "Couldn’t capture this page": "Não foi possível capturar esta página",
   "Page too long: the image was cut": "Página longa demais: a imagem foi cortada",
 });

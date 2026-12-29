@@ -53,8 +53,13 @@ async function saveImage(sender, picture, as) {
   if (!picture || !Object.hasOwn(TYPES, as)) return false;
   const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(sender), { defaultPath: `${nameOf(picture.url)}.${as}`, filters: [{ name: as.toUpperCase(), extensions: as === 'jpg' ? ['jpg', 'jpeg'] : ['png'] }] });
   if (r.canceled || !r.filePath) return null;
-  const half = path.join(path.dirname(r.filePath), `${randomUUID()}.part`); // without the name chosen, that may be as long as a name can be; a full disk leaves neither half a picture nor the file it would replace broken
-  try { await writeFile(half, await convert(picture, as)); await rename(half, r.filePath); return true; } catch { await rm(half, { force: true }).catch(() => {}); return false; }
+  try { await writeWhole(r.filePath, await convert(picture, as)); return true; } catch { return false; }
 }
 
-module.exports = { saveImage };
+/** Writes a file at once: a full disk leaves neither half of it nor the one it would replace broken. */
+async function writeWhole(file, data) {
+  const half = path.join(path.dirname(file), `${randomUUID()}.part`); // without the name chosen, that may be as long as a name can be
+  try { await writeFile(half, data); await rename(half, file); } catch (e) { await rm(half, { force: true }).catch(() => {}); throw e; }
+}
+
+module.exports = { saveImage, writeWhole };
