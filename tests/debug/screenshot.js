@@ -1,6 +1,6 @@
 // "Take screenshot" with real keys and clicks, against local pages only: the image left in the clipboard, its size and its colors at known points.
 // The text in the clipboard is put back at the end. Pictures of the layer: tests/output-windows/screenshot/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).
-// KONA_SCALE=1.25 runs at another display scale.
+// KONA_SCALE=1.25 runs at another display scale. KONA_QUICK=1 stops after the page of odd elements.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-screenshot-${process.pid}`);
 const { app, BrowserWindow, clipboard, ClipboardItem, nativeImage, screen, webContents } = require('electron');
@@ -27,6 +27,13 @@ const INNER = '<!doctype html><style>body{margin:0;height:900px;background:#eee}
 const BARE = '<!doctype html><title>Bare</title><style>body{height:300px}</style>'; // paints nothing: see-through in a capture
 const LONG = '<!doctype html><title>Long</title><style>body{margin:0;height:40000px;background:#345}</style>';
 const HEAVY = `<!doctype html><meta charset="utf-8"><title>Heavy</title><style>body{margin:0;background:#fff}p{position:relative;margin:0;height:100px;overflow:hidden}p:nth-child(odd){background:#cde}i{opacity:.9}</style>${Array.from({ length: 160 }, (_, n) => `<p id="p${n}">${`<a href="#">${n} link</a> <i>text</i> `.repeat(60)}</p>`).join('')}`;
+const ODD = `<!doctype html><meta charset="utf-8"><title>Odd</title><style>body{margin:0;background:#fff}body > *{position:absolute;box-sizing:border-box}section{position:relative;width:200px;height:100px}
+#cutter{left:0;top:0;width:500px;height:100px;overflow:hidden;transform:translateX(0)}dialog{box-sizing:border-box;width:306px;height:206px;border:6px solid #000;padding:0;background:#a0c}dialog::backdrop{background:none}
+#line{left:20px;top:120px;width:300px;height:40px;border-bottom:6px solid #000}#place{left:20px;top:200px}#mover{width:200px;height:100px;translate:0 10px;overflow:hidden}#wide{position:absolute;width:500px;height:300px;background:#0aa}
+#off{left:360px;top:120px;width:200px;height:40px;border:6px solid #000;background:#777;pointer-events:none}#menu{position:fixed;display:none;left:600px;top:10px;width:150px;height:2000px;border:6px solid #000;background:linear-gradient(#f00 0 1000px,#00f 1000px)}
+#late{left:20px;top:calc(100vh + 100px);width:300px;height:4000px;background:#fff}#late p,#late span{position:absolute;top:0;margin:0;width:100px;height:100px}#late p{background:#c00;transition:all .05s var(--late)}#late span{left:100px}</style>
+<div id="cutter"><dialog></dialog></div><div id="line"></div><div id="place"><div id="mover"><div id="wide"></div></div></div><button id="off" disabled></button><div id="menu"></div><div id="late">${Array.from({ length: 40 }, (_, n) => `<section style="--late:${(n % 8 + 1) * 40}ms"><p></p><span></span></section>`).join('')}</div>
+<script>for (const e of document.querySelectorAll('span')) e.attachShadow({ mode: 'open' }).innerHTML = '<div style="height:100px;background:#00c;transition:all .05s var(--late)"></div>';</script>`;
 const APP = '<!doctype html><title>Installed</title><link rel="manifest" href="/manifest.json"><style>body{margin:0;background:#246}</style>';
 
 let failed = 0;
@@ -39,7 +46,7 @@ app.whenReady().then(async () => {
     let other = '';
     const reply = (q, s) => {
       if (q.url === '/manifest.json') { s.setHeader('content-type', 'application/json'); s.end('{"name":"Shot test","start_url":"/app"}'); return; }
-      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/app': APP }[q.url] || BLOCKS(other));
+      s.setHeader('content-type', 'text/html'); s.end({ '/inner': INNER, '/bare': BARE, '/long': LONG, '/heavy': HEAVY, '/odd': ODD, '/app': APP }[q.url] || BLOCKS(other));
     };
     const [one, two] = [http.createServer(reply), http.createServer(reply)];
     for (const s of [one, two]) await new Promise((r) => s.listen(0, '127.0.0.1', r));
@@ -92,6 +99,22 @@ app.whenReady().then(async () => {
     const { k, w: vw, h: vh } = await d.view();
     const files = () => [os.tmpdir(), app.getPath('downloads'), app.getPath('userData')].flatMap((f) => fs.readdirSync(f).filter((n) => /\.(png|jpe?g|tmp|part|bmp)$/i.test(n)).map((n) => path.join(f, n)));
     const filesBefore = files();
+
+    /* what is drawn over the page, cut, disabled or slow to come back */
+    await d.go(`${base}odd`);
+    const odd = async (name, sel, want, ok, point) => { await d.empty(); await d.start(); const m = await d.click(...(point || await d.at(sel))); check(name, m && Math.abs(m.width - want[0] * k) <= 1 && Math.abs(m.height - want[1] * k) <= 1 && ok(m), m ? [m.width, m.height, m.px(0, 0), m.px(m.width >> 1, m.height >> 1)] : await d.toast()); };
+    await d.page("document.querySelector('dialog').showModal(); 0"); await sleep(200);
+    await odd('a dialog over the page, whole, though its parent is smaller', 'dialog', [306, 206], corners); await d.page("document.querySelector('dialog').close(); 0"); await sleep(200);
+    await odd('an empty element with only a line under it', '#line', [300, 40], (m) => near(m.px(9, -2), BLACK) && near(m.px(9, 2), [255, 255, 255]));
+    await odd('one cut by a parent moved with “translate”', '#mover', [200, 100], (m) => near(m.px(-2, -2), [0, 170, 170]));
+    await odd('a disabled button the mouse goes through', '#off', [200, 40], corners);
+    check('   that is left as it was', await d.page("getComputedStyle(document.querySelector('#off')).pointerEvents + document.querySelector('#off').getAnimations().length") === 'none0');
+    await d.page("document.querySelector('#menu').style.display = 'block'; 0"); await odd('a fixed one taller than the screen', '#menu', [150, 2000], (m) => corners(m) && near(m.px(m.width >> 1, Math.round(500 * k)), [255, 0, 0]) && near(m.px(m.width >> 1, -Math.round(300 * k)), [0, 0, 255]), await d.at('#menu', true)); await d.page("document.querySelector('#menu').style.display = 'none'; 0");
+    await d.page('scrollTo(0, innerHeight); 0'); await sleep(300); const [lx, ly] = await d.at('#late', true);
+    const rows = (m, x) => Array.from({ length: 40 }, (_, n) => m.px(Math.round(x * k), Math.round((n * 100 + 50) * k)));
+    await odd('one whose parts come back late, without holes, in shadow trees too', '#late', [300, 4000], (m) => rows(m, 50).every((c) => near(c, [204, 0, 0])) && rows(m, 150).every((c) => near(c, [0, 0, 204])), [lx + 250, ly + 30]);
+    if (process.env.KONA_QUICK) return;
+    await d.go(base);
 
     /* the three ways in */
     await d.empty(); await d.start(); check('Ctrl+Shift+S with the keyboard in the page opens the layer', await d.open());

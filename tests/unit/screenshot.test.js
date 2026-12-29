@@ -23,6 +23,7 @@ test('A box larger than the view is covered by strips no larger than it, without
   assert.deepEqual(strips({ x: 5, y: 300, width: 80, height: 250 }, [100, 100]),
     [{ x: 5, y: 300, width: 80, height: 100 }, { x: 5, y: 400, width: 80, height: 100 }, { x: 5, y: 500, width: 80, height: 50 }]);
   assert.deepEqual(strips({ x: 0, y: 0, width: 150, height: 100 }, [100, 100]), [{ x: 0, y: 0, width: 100, height: 100 }, { x: 100, y: 0, width: 50, height: 100 }]);
+  for (const view of [[0, 0], [1, 1], [NaN, NaN]]) assert.throws(() => strips({ x: 0, y: 0, width: 150, height: 100 }, view), /no view/); // a page that lies about its size
 });
 
 /** A picture whose every pixel tells its place: B = x, G = y. */

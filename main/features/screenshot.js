@@ -9,18 +9,21 @@ const MOST = 2 ** 26; // pixels in all (256 MB): a page as wide as a 4K screen s
 
 // The smallest element that can be seen at a point, in open shadow trees too. Not a layer with nothing in it, there only to
 // catch the mouse; nor one whose box is elsewhere (a card's link that covers it all). A drawing counts as a whole, not each of its lines.
+// Buttons and links the mouse goes through (a disabled one, often) count too: an animation lets it stop at them meanwhile, no attribute changes.
 const PICK = String.raw`(x, y) => {
-  const at = (root) => root.elementsFromPoint(x, y).filter((e) => e.getRootNode() === root).flatMap((e) => (e.shadowRoot ? [...at(e.shadowRoot), e] : [e]));
+  const holds = (e) => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const woken = [], wake = (e) => { if (holds(e) && getComputedStyle(e).pointerEvents === 'none') woken.push(e.animate([{ pointerEvents: 'auto' }, { pointerEvents: 'auto' }], 1000)); };
+  const under = (root) => { root.querySelectorAll('button, a, input, select, textarea').forEach(wake); return root.elementsFromPoint(x, y); };
+  const at = (root) => under(root).filter((e) => e.getRootNode() === root).flatMap((e) => (e.shadowRoot ? [...at(e.shadowRoot), e] : [e]));
   const clear = (v) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(v);
   const empty = (e) => {
     const c = getComputedStyle(e);
     return !e.shadowRoot && !e.childNodes.length && !e.matches('img, video, canvas, svg, iframe, frame, embed, object, input, textarea, select, hr, progress, meter, audio')
-      && clear(c.backgroundColor) && [c.backgroundImage, c.boxShadow, c.backdropFilter].every((v) => v === 'none') && !parseFloat(c.borderTopWidth + c.borderBottomWidth) && !parseFloat(c.borderLeftWidth)
+      && clear(c.backgroundColor) && [c.backgroundImage, c.boxShadow, c.backdropFilter].every((v) => v === 'none') && ['Top', 'Right', 'Bottom', 'Left'].every((s) => !parseFloat(c['border' + s + 'Width']))
       && ['::before', '::after'].every((p) => getComputedStyle(e, p).content === 'none');
   };
-  const holds = (e) => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
   const whole = (e) => { while (e.ownerSVGElement) e = e.ownerSVGElement; return e; };
-  return at(document).map(whole).find((e) => holds(e) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !empty(e)) || document.documentElement;
+  try { return at(document).map(whole).find((e) => holds(e) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !empty(e)) || document.documentElement; } finally { for (const a of woken) a.cancel(); }
 }`;
 
 // Where it is, in the frame's pixels, without what the boxes around it cut: for the page itself, all of it. In an iframe, only what it shows.
@@ -33,8 +36,9 @@ const BOX = String.raw`function () {
   if (this !== root) {
     box = cut(box, of(this));
     let place = st(this).position;
-    for (let e = this; (e = e.assignedSlot || e.parentElement || e.getRootNode().host) && e !== root;) {
-      const c = st(e), moved = c.transform !== 'none' || c.filter !== 'none' || c.perspective !== 'none' || /paint|layout|strict|content/.test(c.contain);
+    const above = (e) => e.matches(':modal, :popover-open, :fullscreen'); // drawn over the whole page: nothing around cuts it
+    for (let e = this; !above(e) && (e = e.assignedSlot || e.parentElement || e.getRootNode().host) && e !== root;) {
+      const c = st(e), moved = ['transform', 'translate', 'rotate', 'scale', 'filter', 'backdropFilter', 'perspective'].some((p) => c[p] !== 'none') || /transform|translate|rotate|scale|filter|perspective/.test(c.willChange) || /paint|layout|strict|content/.test(c.contain);
       if (place === 'fixed' ? !moved : place === 'absolute' && c.position === 'static' && !moved) continue; // it isn't laid out in this one
       place = c.position;
       if (c.display !== 'inline' && c.overflow !== 'visible' && !(e === document.body && st(root).overflow === 'visible')) box = cut(box, of(e));
@@ -47,11 +51,17 @@ const BOX = String.raw`function () {
 // from the piece and out of view is hidden meanwhile, by an animation: no layout nor attribute changes. Without a piece, it all comes back.
 const ONLY = String.raw`(from, to) => {
   for (const a of globalThis.konaAway || []) a.cancel();
+  // a page that animates everything, with a delay, would only show it again after that
+  // shortcut: not in closed shadow trees, that can't be read from here; when one leaves holes in a picture, go through them with the DOM domain
+  const roots = globalThis.konaRoots ||= [document];
+  for (const root of roots) for (const t of root.getAnimations()) if (t.transitionProperty === 'visibility') t.finish();
+  roots.length = 1;
   const away = globalThis.konaAway = [], ROOM = 300; // shadows, and letters taller than their line
   if (from === undefined) return;
   const inside = (e) => (e instanceof SVGElement ? [] : [...(e.shadowRoot?.children || []), ...e.children]);
   const reach = new Map(); // element → from where to where it and all inside it go
   const measure = (e) => {
+    if (e.shadowRoot) roots.push(e.shadowRoot);
     const r = e.getBoundingClientRect(), h = Math.max(r.height, e.scrollHeight);
     let own = h ? [r.top + scrollY, r.top + scrollY + h] : [Infinity, -Infinity];
     for (const c of inside(e)) { const [a, b] = measure(c); own = [Math.min(own[0], a), Math.max(own[1], b)]; }
@@ -81,6 +91,7 @@ function limited(px) {
 }
 /** The pieces of it that fit in the view, that together make it whole. */
 function strips({ x, y, width, height }, [w, h]) {
+  if (!(width * height <= 1000 * w * h)) throw new Error('no view to draw it in'); // the page tells its size: with none, this would never end
   const list = [];
   for (let top = 0; top < height; top += h) for (let left = 0; left < width; left += w) list.push({ x: x + left, y: y + top, width: Math.min(w, width - left), height: Math.min(h, height - top) });
   return list;

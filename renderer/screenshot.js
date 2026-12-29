@@ -113,6 +113,7 @@ shotEl.addEventListener('pointerdown', (e) => {
 });
 shotEl.addEventListener('pointerup', (e) => {
   const { from, area } = shot;
+  if (e.button !== 0 && from) { shot.from = shot.area = null; drawShot(null); return; } // the left one was let go while another was down
   if (e.button !== 0 || !from || shot.busy) return;
   shot.from = null;
   if (!area) { copyShot(from); guardSecondClick(e); return; }
