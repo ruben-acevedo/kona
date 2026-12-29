@@ -54,13 +54,15 @@ const PICK = String.raw`(x, y, url) => {
   }
   return best;
 }`;
+/** A font's name without its CSS quotes and escapes. STYLE takes it into the page: nothing from outside it. */
+const unquoted = (f) => f.trim().replace(/^(["'])(.*)\1$/, '$2').replace(/\\(["\\])/g, '$1');
 // What the site asked for; the name of a web font it loaded comes first, for a font file without a name
 const STYLE = String.raw`function () {
   const st = getComputedStyle(this.assignedSlot || this.parentElement || this.parentNode.host);
-  const bare = (f) => f.trim().replace(/^(["'])(.*)\1$/, '$2').replace(/\\(["\\])/g, '$1');
+  const bare = ${unquoted};
   const asked = (st.fontFamily.match(/"(?:[^"\\]|\\.)*"|[^,"]+/g) || []).map(bare).filter(Boolean);
   const loaded = new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => bare(f.family).toLowerCase()));
-  return { weight: +st.fontWeight, size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0], asked };
+  return { weight: +st.fontWeight, italic: st.fontStyle !== 'normal', stretch: parseFloat(st.fontStretch), size: parseFloat(st.fontSize), family: asked.find((f) => loaded.has(f.toLowerCase())) || asked[0], asked };
 }`;
 
 // What the boxes around an element do to what it paints: { box, opacity, clipped, group }, or null when an effect changes
@@ -269,8 +271,8 @@ async function startFonts(send) {
   await send('DOM.getDocument', { depth: 0 }); // node ids only exist after it
 }
 
-/** The font that draws a text node. */
-async function drawnFont(send, objectId) {
+/** What the site asked for a text node (STYLE), the name of the font that draws most of it, and whether that is a web font; or null. */
+async function drawnBy(send, objectId) {
   const { nodeId } = await send('DOM.requestNode', { objectId });
   const { result: { value: style } } = await send('Runtime.callFunctionOn', { objectId, functionDeclaration: STYLE, returnByValue: true });
   const { fonts } = await send('CSS.getPlatformFontsForNode', { nodeId });
@@ -278,6 +280,13 @@ async function drawnFont(send, objectId) {
   const letters = new Map(); // a web font split into files comes once per file
   for (const f of fonts) letters.set(f.familyName, (letters.get(f.familyName) || 0) + f.glyphCount);
   const [drawn] = [...letters].sort((a, b) => b[1] - a[1])[0];
+  return { style, drawn, web: fonts.some((f) => f.familyName === drawn && f.isCustomFont) };
+}
+
+/** The font that draws a text node. */
+async function drawnFont(send, objectId) {
+  const { style, drawn } = await drawnBy(send, objectId) || {};
+  if (!style) return null;
   const own = clean(drawn);
   const name = !nameless(own) ? own : clean(style.family);
   return name ? { name, weight: style.weight, size: style.size, google: onGoogle(name, style.asked) } : null;
@@ -337,4 +346,4 @@ const fontAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, fontOf);
 /** { color, opacity, size, weight, lines } of that text, {} when the point isn't on it, or null when its color can't be told. */
 const inkAt = (wc, clicked, x, y) => askPage(wc, clicked, x, y, inkOf);
 
-module.exports = { fontAt, inkAt, askPage, query, withPage, within, startFonts, drawnFont, withoutLoading, oneAtATime, WAIT };
+module.exports = { fontAt, inkAt, askPage, query, withPage, within, startFonts, drawnFont, drawnBy, unquoted, withoutLoading, oneAtATime, WAIT };

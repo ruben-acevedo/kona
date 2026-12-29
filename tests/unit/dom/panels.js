@@ -215,6 +215,54 @@ module.exports = [
       return [held,place,none,priv,shown,[...new Set([first,other].map(c=>c.join()))].sort(),before.join()!==after.join(),failed,copied,again,gaveUp,saved,long];
     } finally { delete defaults.quoteCopy; delete defaults.quoteSave; closeQuote(); }
   },[[true,false],'Add comment…',[false,false,false],[false,true],[true,true,1080,1080,'Quote card: A passage\n\nof text'],['22,22,24,255','255,255,255,255'],true,[true,'Couldn’t copy this image'],[false,'Image copied',1080,1080],true,true,[false,'https://www.page.test/a'],[true,true,true,true,true,true,false,0]]],
+  ['A quote card in every style and format: letters above 4.5:1 inside the margins, on any site and photo', async () => {
+    const wait=(ms=30)=>new Promise(r=>setTimeout(r,ms)), was={...settings}, lum=(c)=>lightOf(c), page={title:'A title',url:'https://x.test/a'};
+    const flat=(c)=>{const e=document.createElement('canvas');e.width=e.height=8;const x=e.getContext('2d');x.fillStyle=c;x.fillRect(0,0,8,8);return e.toDataURL();};
+    const pick=async(key,value)=>{$(`#quote-${key} [data-${key}=${value}]`).click();for(let i=0;i<40;i++){await wait();if($(`#quote-${key} [data-${key}=${value}]`).ariaPressed==='true')return;}};
+    /* what is behind the letters, between them and the edge of their box, against the letters */
+    const look=()=>{const cx=quoteCanvas.getContext('2d'),{width:w,height:h}=quoteCanvas,s=quote.card.sheet,at=(x,y)=>[...cx.getImageData(x,y,1,1).data].slice(0,3),ink=[1,3,5].map(i=>parseInt(cx.fillStyle.slice(i,i+2),16));
+      const backs=[at(s.x+50,s.y+s.height/2),at(s.x+s.width-50,s.y+50),at(s.x+50,s.y+s.height-20)]; return {size:`${w}x${h}`,ratio:Math.min(...backs.map(b=>ratioOf(lum(b),lum(ink)))),inside:quote.card.lines.every(l=>l.x>=s.x+60&&l.x+l.width<=s.x+s.width-60&&l.y>s.y+60&&l.y<s.y+s.height-20)};};
+    const got=[], sizes=new Set();
+    try {
+      for (const color of ['#ffffff','#000000','#f6e7c1','#12324a','#e4572e','#777777','#767676']) { await openQuote('A passage to share.',{...page,color}); await pick('style','site'); for (const f of ['square','tall']) { await pick('format',f); const l=look(); got.push(l.ratio>=4.5&&l.inside); sizes.add(l.size); } closeQuote(); }
+      settings.wallpaper='image';
+      for (const [photo,tone] of [['#fff','dark'],['#000','dark'],['#fff','light'],['#000','light'],['#00f','light'],['#ff0','dark']]) { Object.assign(settings,{customImage:flat(photo),customImageTone:tone}); await openQuote('A passage to share. '.repeat(20).slice(0,400),{...page}); await pick('style','wall'); for (const f of ['square','tall']) { await pick('format',f); const l=look(); got.push(l.ratio>=4.5&&l.inside); } closeQuote(); }
+      Object.assign(settings,{customImage:'data:image/png;base64,broken',customImageTone:isDark?'light':'dark'}); await openQuote('Short.',page); await pick('style','wall'); const instead=await quote.wall, fallback=[!!instead.image,instead.tone===(isDark?'dark':'light')]; closeQuote();
+      return [got.length,got.every(Boolean),[...sizes].sort(),fallback];
+    } finally { closeQuote(); for(const k of Object.keys(settings)) if(!(k in was)) delete settings[k]; Object.assign(settings,was); saveSettings(); }
+  },[26,true,['1080x1080','1080x1920'],[true,true]]],
+  ['A quote card: what fits plain fits on the sheet of a photo, and one that takes long never opens over another tab', async () => {
+    const refused=[]; for (const title of ['','Short','A title that is one line on a plain card but two lines on it','A very long title '.repeat(12)]) for (let n=28;n<=42;n++) { const o={text:Array(n).fill('A verse.').join('\n'),title,host:'x.test'}; if (layQuote(o)&&!layQuote({...o,style:'wall'})) refused.push([title.length,n]); }
+    const was=active(), other=newTab('https://other.test',false), mine=newTab('https://x.test',false), page={title:'T',url:'https://x.test/'}, open=()=>quoteSheet.classList.contains('show'); let answer;
+    try {
+      const opening=openQuote('Hi',{...page,font:()=>new Promise(r=>{answer=r;})}); activate(other.id); answer(null); await opening; const away=open();
+      await openQuote('Hi',page); const here=[open(),quote.wall]; closeQuote(); return [refused,away,here];
+    } finally { closeQuote(); if (was) activate(was.id); }
+  },[[],false,[true,null]]],
+  ['A quote card remembers its style and format, but not from a private window, and lets go of the page’s font', async () => {
+    const wait=(ms=60)=>new Promise(r=>setTimeout(r,ms)), was=settings.quoteCard, page={title:'T',url:'https://x.test/'}, saved=()=>JSON.parse(localStorage.getItem(profileKey('settings'))||'{}').quoteCard;
+    const on=()=>$$('#quote-sheet .seg button').filter(b=>b.ariaPressed==='true'&&b.checkVisibility()).map(b=>Object.values(b.dataset)[0]).join();
+    const press=async(key,value)=>{$(`#quote-${key} [data-${key}=${value}]`).click();await wait();};
+    const inter=await (await fetch('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')).arrayBuffer(), files=[{data:new Uint8Array(inter),weight:'100 900',style:'normal',stretch:'normal',unicodeRange:'U+0-FF'}];
+    const drawn=()=>quote.card.lines.find(l=>l.quote).font;
+    try {
+      settings.quoteCard={style:'neutral',format:'square'}; await openQuote('Hi',page); const first=on();
+      await press('style','site'); await press('format','tall'); const chosen=[on(),saved()]; closeQuote();
+      await openQuote('Hi',{...page,font:async()=>({family:'Brand',weight:700,italic:true,stretch:80,files})}); const again=[on(),drawn().includes('italic 700')&&drawn().includes('Kona quote'),[...document.fonts].some(f=>/Kona quote/.test(f.family))]; closeQuote(); again.push([...document.fonts].some(f=>/Kona quote/.test(f.family)));
+      const fonts=[]; for (const font of [async()=>({family:'A "b"',weight:400,files:[{data:new Uint8Array([1,2]),weight:'x'}]}),async()=>null,async()=>{throw new Error('gone');}]) { await openQuote('Hi',{...page,font}); fonts.push(drawn().includes('A \\"b\\"'),drawn().includes('Inter')); closeQuote(); }
+      library.private='kona-private-'+'0'.repeat(12); await openQuote('Hi',page); const start=on(); await press('style','neutral'); await press('format','square'); const priv=[start,on(),settings.quoteCard.style,saved().style]; closeQuote();
+      return [first,chosen,again,fonts,priv];
+    } finally { library.private=null; closeQuote(); settings.quoteCard=was; saveSettings(); }
+  },['neutral,square,'+'dark',['site,tall',{style:'site',format:'tall'}],['site,tall',true,true,false],[true,true,false,true,false,true],['site,tall','neutral,square,dark','site','site']]],
+  ['A quote card draws narrow letters as wide as it measured them, from the first line on', async () => {
+    const was=settings.quoteCard, inter=new Uint8Array(await (await fetch('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')).arrayBuffer());
+    const files=[['900','condensed'],['100','normal']].map(([weight,stretch])=>({data:inter,weight,style:'normal',stretch,unicodeRange:'U+0-FF'})); // two widths told apart by their weight
+    try {
+      settings.quoteCard={style:'neutral',format:'square'}; await openQuote('mmmmmmmm\nmmmmmmmm',{title:'T',url:'https://x.test/',font:async()=>({family:'Brand',weight:400,italic:false,stretch:80,files})});
+      const cx=quoteCanvas.getContext('2d'), [r]=cx.getImageData(0,0,1,1).data;
+      return quote.card.lines.filter(l=>l.quote).map(l=>{const d=cx.getImageData(0,Math.round(l.y)-8,1080,1).data;let right=0;for(let x=0;x<1080;x++)if(Math.abs(d[x*4]-r)>100)right=x;return Math.abs(l.x+l.width-right)<20;});
+    } finally { closeQuote(); settings.quoteCard=was; saveSettings(); }
+  },[true,true]],
   ['The thumbnail of a screenshot: it stays while in use, saves with a press, starts a drag, and the next capture takes its place', async () => {
     const later=setTimeout, never=clearTimeout, wait=(ms=20)=>new Promise(r=>later(r,ms)), n=(name)=>fixture.calls.filter(c=>c[0]===name).length, shown=()=>!thumbEl.hidden;
     const t=newTab('https://page.test',false); t.pending=null; for(const e of $$('.sheet.show')) e.classList.remove('show'); t.wv.getBoundingClientRect=()=>new DOMRect(0,50,800,600);
