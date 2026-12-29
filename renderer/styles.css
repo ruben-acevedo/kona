@@ -1501,7 +1501,8 @@ body.win-fullscreen #winctl { display: none; }
 #quote-canvas { flex: none; max-width: calc(100% - 44px); max-height: calc(min(640px, 82vh) - 194px); margin: 2px auto 14px; border-radius: 12px; box-shadow: 0 0 0 0.5px var(--stroke), 0 2px 10px rgba(0, 0, 0, .14); }
 #quote-sheet [hidden] { display: none; }
 #quote-long { margin: 0; padding: 4px 22px 24px; font-size: 13.5px; line-height: 1.5; }
-#quote-style { flex: none; margin: 0 22px 14px; }
+#quote-style { flex: none; margin: 0 22px 14px; grid-template-columns: 1fr auto 1fr; }
+#quote-style button { padding: 0 12px; }
 #quote-format, #quote-tone { min-width: 144px; }
 /* the card in its real pixels, where Chromium breaks the lines; the canvas draws them (quote-card.js) */
 #quote-lay { position: fixed; left: 0; top: 0; z-index: -1; visibility: hidden; pointer-events: none; box-sizing: border-box; width: 1080px; height: 1080px; max-height: 1080px; padding: 88px; display: flex; flex-direction: column; justify-content: space-between; gap: 52px; }
