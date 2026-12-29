@@ -20,17 +20,18 @@ const pickImage = (src) => String.raw`(x, y, url) => {
 }`;
 // real: the pixels of the file, whatever density srcset gives them (naturalWidth is divided by it); null for an SVG
 // without a size of its own. part: how much of its box the image fills. file: its bytes, in base64, that tell the size
-// of a button's image, where the element can't. null when the element has another image by now.
-const MEASURE = String.raw`async function (url, file) {
+// of a button's image, where the element can't. drawing: the proportions of an SVG file (proportions): without a size of
+// its own it's drawn as big as fits, and naturalWidth is made up. null when the element has another image by now.
+const MEASURE = String.raw`async function (url, file, drawing) {
   if ((${ADDRESS})(this) !== url) return null;
   const img = this instanceof HTMLImageElement, svg = this instanceof SVGElement, st = getComputedStyle(this), px = (...names) => names.reduce((n, k) => n + parseFloat(st[k]), 0);
   const { width: w, height: h } = svg ? this.getBBox() : { width: this.clientWidth - px('paddingLeft', 'paddingRight'), height: this.clientHeight - px('paddingTop', 'paddingBottom') };
   const natural = [this.naturalWidth, this.naturalHeight], ratio = svg && this.preserveAspectRatio.baseVal, fit = !svg ? st.objectFit : ratio.align > 1 && ratio.meetOrSlice === 1 ? 'contain' : 'fill';
   const bytes = () => new Blob([Uint8Array.from(atob(file || ''), (c) => c.charCodeAt())]);
   const real = await createImageBitmap(img || svg ? this : bytes()).then((b) => { const size = [b.width, b.height]; b.close(); return size; }, () => null);
-  const [nw, nh] = img ? natural : real || [];
-  const inside = Math.min(w / nw, h / nh), scale = { contain: inside, 'scale-down': Math.min(1, inside), none: 1 }[fit];
-  return { real, part: scale > 0 && scale < Infinity ? [Math.min(1, nw * scale / w), Math.min(1, nh * scale / h)] : [1, 1] };
+  const free = !real && drawing, [nw, nh] = free || (img ? natural : real || []);
+  const inside = Math.min(w / nw, h / nh), scale = { contain: inside, 'scale-down': free ? inside : Math.min(1, inside), none: free ? inside : 1 }[fit];
+  return { real, part: free && Number.isNaN(scale) ? null : scale > 0 && scale < Infinity ? [Math.min(1, nw * scale / w), Math.min(1, nh * scale / h)] : [1, 1] };
 }`;
 
 const FORMATS = [['PNG', /^\x89PNG/], ['JPG', /^\xff\xd8\xff/], ['GIF', /^GIF8/], ['WebP', /^RIFF.{4}WEBP/s], ['AVIF', /^.{4}ftyp.{0,48}avi[fs]/s], ['BMP', /^BM/], ['ICO', /^\0\0[\x01\x02]\0/]];
@@ -38,6 +39,15 @@ const FORMATS = [['PNG', /^\x89PNG/], ['JPG', /^\xff\xd8\xff/], ['GIF', /^GIF8/]
 function formatOf(file) {
   const start = file.toString('latin1', 0, 64);
   return FORMATS.find(([, sign]) => sign.test(start))?.[0] || (/<(\w+:)?svg[\s>]/i.test(file.toString('latin1')) ? 'SVG' : null);
+}
+
+/** [width, height] of the viewBox of an SVG file that has no size of its own, or [] when what it fills of its box can't be told by it. */
+function proportions(file) {
+  const [root] = /<(\w+:)?svg(\s("[^"]*"|'[^']*'|[^>"'])*)?>/i.exec(file.toString('latin1').replace(/<!--.*?-->/gs, '')) || [''];
+  const value = (name) => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)`).exec(root)?.[1].trim();
+  const sized = ['width', 'height'].some((n) => value(n) && !/^auto$|%$/.test(value(n))) || /(^|[\s;])(width|height)\s*:/.test(value('style'));
+  const [, , w, h] = (value('viewBox') || '').split(/[\s,]+/).map(Number);
+  return !sized && w > 0 && h > 0 && !/^none/.test(value('preserveAspectRatio')) ? [w, h] : [];
 }
 
 /** { real, shown: [width, height], bytes, format } of an image, each null when it can't be known; null when nothing of the image can. */
@@ -49,13 +59,14 @@ async function imageOf(send, objectId, { frameId }) {
     withoutLoading(send, ['Page.enable'], ['Page.getResourceTree'], ['Page.getResourceContent', { frameId, url }]).catch(() => undefined), // an image that didn't load
   ]);
   const file = got && Buffer.from(got.content, got.base64Encoded ? 'base64' : 'utf8');
-  const measured = await ask(MEASURE, url, button ? file?.toString('base64') : '');
+  const format = file ? formatOf(file) : null;
+  const measured = await ask(MEASURE, url, button ? file?.toString('base64') : '', format === 'SVG' ? proportions(file) : null);
   if (!measured || (!measured.real && !file?.length)) return null;
   const quad = box?.model.content;
   const side = (i, part) => Math.round(Math.hypot(quad[i + 2] - quad[i], quad[i + 3] - quad[i + 1]) * part); // turned or scaled by the page too
-  const shown = quad && [side(0, measured.part[0]), side(2, measured.part[1])];
+  const shown = quad && measured.part && [side(0, measured.part[0]), side(2, measured.part[1])];
   const whole = file && (url.startsWith('data:') || arrived(tree.frameTree, frameId, url));
-  return { real: measured.real, shown: shown?.every(Boolean) ? shown : null, bytes: whole ? file.length : null, format: file ? formatOf(file) : null };
+  return { real: measured.real, shown: shown?.every(Boolean) ? shown : null, bytes: whole ? file.length : null, format };
 }
 /** Whether a file of a frame came to its end: until then Chromium gives its size as 0. */
 function arrived({ frame, resources, childFrames = [] }, frameId, url) {

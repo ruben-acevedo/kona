@@ -548,6 +548,16 @@ test('Image info measures the image as drawn, turned or not, and downloads nothi
   assert.deepEqual(asked[4][1],{frameId:'K',url:PHOTO});
 });
 
+test('Image info works out an SVG without a size by its viewBox, and leaves its size on the page out when that is not enough', async () => {
+  const told = async (root) => { const page = imageFile(root,{real:null}); await page.read('image'); return page.log.filter(l=>l[0]==='Runtime.callFunctionOn').at(-1)[1].arguments[2].value; };
+  for (const root of ['<svg viewBox="0 0 24 12">','<svg width="100%" height="100%" viewBox="0,0,24,12">','<!-- <svg width="9"> --><svg style="enable-background:new;stroke-width:2" viewBox=\'0 0 24 12\'>'])
+    assert.deepEqual(await told(root),[24,12],root);
+  for (const root of ['<svg>','<svg width="64" viewBox="0 0 24 12">','<svg style="fill:red;height:9px" viewBox="0 0 24 12">','<svg preserveAspectRatio="none" viewBox="0 0 24 12">','<svg viewBox="0 0 0 0">'])
+    assert.deepEqual(await told(root),[],root);
+  assert.equal(await told('GIF89a'),null);
+  assert.equal((await imageFile('<svg>',{real:null,part:null}).read('image')).shown,null);
+});
+
 /* ── "Identify color": the pixel at the click, from a capture of the page ── */
 /** A page 101 px wide whose pixels, at a display scale, say where they are: [x, y, 7], in BGRA. */
 function colorPage({scale = 1, frame = {parent:null}, selectionText = '', capture, alpha = 255, painted = 1, ink = {}, zoom = 1} = {}) {

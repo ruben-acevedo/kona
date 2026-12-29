@@ -612,6 +612,10 @@ app.whenReady().then(async () => {
       }
       guest.setZoomFactor(1); await sleep(400);
       is('an SVG without a size has no real one', await imageOf('#sizeless-svg'), info(null, '80 × 40', weigh('sizeless.svg'), 'SVG'));
+      for (const [fit, shown] of [['contain', '60 × 30'], ['scale-down', '60 × 30'], ['none', '60 × 30'], ['cover', '60 × 60']]) {
+        await guest.executeJavaScript(`Object.assign(document.querySelector('#sizeless-svg').style, { width: '60px', height: '60px', objectFit: '${fit}' }); 0`); await sleep(200);
+        is(`an SVG without a size, ${fit}`, await imageOf('#sizeless-svg'), info(null, shown, weigh('sizeless.svg'), 'SVG'));
+      }
       is('without its border and padding', await imageOf('#boxed'), info(REAL, '100 × 40', PNG, 'PNG'));
       is('without the empty space around it', await imageOf('#contain'), info(REAL, '100 × 67', PNG, 'PNG'));
       is('cropped', await imageOf('#cover'), info(REAL, '100 × 60', PNG, 'PNG'));

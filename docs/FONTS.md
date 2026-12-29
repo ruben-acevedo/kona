@@ -100,7 +100,7 @@ Right click an image and choose **Image info**. The card shows:
 - **File size:** the weight of the image file.
 - **Format:** the format of the file you received, whatever its address says. A `photo.png` that is really a WebP shows up as WebP.
 
-What Kona can't know isn't in the card. An SVG without a size of its own has no real size, for example, and an image still loading has no real size or file size yet.
+What Kona can't know isn't in the card. An SVG without a size of its own, or too big to draw at its size, has no real size, for example, and an image still loading has no real size or file size yet.
 
 Kona reads the copy the page already has. It doesn't download the image again, and nothing about it is sent anywhere, also in private windows. It only happens when you ask.
 
