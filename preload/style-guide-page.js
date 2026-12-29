@@ -10,11 +10,14 @@ globalThis.__konaStyleGuide = () => {
   const NO_PSEUDO = new Set(['img', 'input', 'textarea', 'select', 'video', 'audio', 'canvas', 'iframe', 'embed', 'object', 'br', 'svg']);
   const NO_TEXT = /^(checkbox|radio|range|color|file|image|hidden)$/;
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
-  // what Chromium gives a field or a button the site left alone, in light and dark, enabled and disabled
+  // what Chromium gives a field or a button the site left alone, in light and dark, enabled and disabled, on Windows and Linux
   const NATIVE_BORDER = /^((inset|solid) rgb\((118, 118, 118|133, 133, 133)\)|outset rgb\((0, 0, 0|255, 255, 255)\)|(inset|solid|outset) rgba\((118, 118, 118|195, 195, 195), 0\.3\))$/;
-  const NATIVE_BACK = /^rgba?\((255, 255, 255|239, 239, 239|59, 59, 59|107, 107, 107|19, 1, 1)(, 0\.3)?\)$/;
+  const NATIVE_BACK = /^rgba?\((255, 255, 255|239, 239, 239|240, 240, 240|59, 59, 59|107, 107, 107|19, 1, 1)(, 0\.3)?\)$/;
+  const NATIVE_BARE = /^solid rgb\((0, 0, 0|255, 255, 255)\)$/; // the border of a color picker
+  const NATIVE_PICKED = /^rgb\((16, 16, 16|128, 128, 128|170, 170, 170|206, 206, 206|84, 84, 84|25, 103, 210)\)$/; // the selected option of a list
   const NATIVE_HINT = 'rgb(117, 117, 117)'; // a placeholder
   const lists = [document.querySelectorAll('*')]; // the document's elements, then those of each open shadow root found
+  const TEXTS = document.createExpression('text()[normalize-space()]'); // going through the children one by one held a page with 320,000 of them for 100 ms
   let places; // element → what placeOf found, for one step: the page may scroll before the next
   const frames = []; // the iframes that can be seen
   let at = 0, counts = new Map(), missed = false;
@@ -65,7 +68,7 @@ globalThis.__konaStyleGuide = () => {
       add,
       /** field: a field or a button; what is Chromium's in it is left out, but a background only next to borders left alone too, or in one with none (bare: a slider, a checkbox). */
       box(st, field = false, bare = false) {
-        const native = (s) => field && NATIVE_BORDER.test(`${st[`border${s}Style`]} ${st[`border${s}Color`]}`);
+        const native = (s) => { const border = `${st[`border${s}Style`]} ${st[`border${s}Color`]}`; return field && (NATIVE_BORDER.test(border) || (bare && NATIVE_BARE.test(border))); };
         if (!(bare || SIDES.every(native)) || !NATIVE_BACK.test(st.backgroundColor)) add(st.backgroundColor);
         // of a gradient, each of its colors; never what a picture's address may have written in it
         if (st.backgroundImage.includes('gradient(')) for (const [c] of st.backgroundImage.replace(/url\("(?:[^"\\]|\\.)*"\)/g, '').matchAll(/\b(?:rgba?|color|lab|lch|oklab|oklch)\([^()]*\)/g)) add(c);
@@ -97,19 +100,20 @@ globalThis.__konaStyleGuide = () => {
   };
   /** Whether a text is of a disabled field or button, in the gray Chromium gives it. */
   const off = (e, color) => {
-    if (!/^rgb\((84|128|170), \1, \1\)$|, 0\.3\)$/.test(color)) return false;
+    if (!/^rgb\((84|109|128|170), \1, \1\)$|, 0\.3\)$/.test(color)) return false;
     const field = e.closest('button:disabled, input:disabled, textarea:disabled, select:disabled');
     if (!field) return false;
     if (field.matches('button, [type=submit], [type=reset], [type=button]')) return color === 'rgba(16, 16, 16, 0.3)' || color === 'rgba(255, 255, 255, 0.3)';
     const own = getComputedStyle(field).colorScheme, scheme = own === 'normal' ? document.querySelector('meta[name="color-scheme"]')?.content || '' : own;
     if (/dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches)) return color === 'rgb(170, 170, 170)';
-    return color === (field.localName === 'select' ? 'rgb(128, 128, 128)' : 'rgb(84, 84, 84)');
+    return field.localName === 'select' ? color === 'rgb(128, 128, 128)' || color === 'rgb(109, 109, 109)' : color === 'rgb(84, 84, 84)';
   };
   const hint = (e) => { const st = getComputedStyle(e, '::placeholder'); return st.webkitTextFillColor === NATIVE_HINT ? null : st; };
   /** The style of what an element writes itself, or null: a text in a component is drawn where its slot is. */
   const writes = (e, st) => {
     if (e.localName === 'slot' && e.assignedNodes().length) return null; // its own text is only for when it gets none
-    for (const n of e.childNodes) if (n.nodeType === 3 && /\S/.test(n.data) && (!e.shadowRoot || n.assignedSlot)) return n.assignedSlot ? getComputedStyle(n.assignedSlot) : st;
+    const texts = TEXTS.evaluate(e, XPathResult.UNORDERED_NODE_ITERATOR_TYPE);
+    for (let n; (n = texts.iterateNext());) if (/\S/.test(n.data) && (!e.shadowRoot || n.assignedSlot)) return n.assignedSlot ? getComputedStyle(n.assignedSlot) : st;
     if (e.matches('input, textarea, select') && !NO_TEXT.test(e.type)) return e.value || /^(submit|reset)$/.test(e.type) ? st : e.placeholder && hint(e);
     return null;
   };
@@ -142,7 +146,8 @@ globalThis.__konaStyleGuide = () => {
       }
       if (/^i?frame$/.test(e.localName) && !speck) frames.push(e);
     }
-    for (const c of own) counts.set(c, (counts.get(c) || 0) + 1);
+    const picked = e.localName === 'option' && e.matches(':checked');
+    for (const c of own) if (!picked || !NATIVE_PICKED.test(c)) counts.set(c, (counts.get(c) || 0) + 1);
   };
 
   return {

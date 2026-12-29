@@ -114,7 +114,7 @@ module.exports = [
   }, 'style-guide-page.js'],
   ['The Style guide leaves out what only the browser colors, and keeps what the site chose for a field', () => {
     const read = (html, setup) => { document.body.innerHTML = html; const guide = __konaStyleGuide(), all = {}; let missed = false; for (let done = false, n = 0; !done; n++) { const r = guide.step(n ? 50 : 0.01); done = r.done; missed ||= r.missed; for (const [c, k] of r.colors) all[c] = (all[c] || 0) + k; if (!n) setup?.(); } return setup || missed ? [all, missed] : all; };
-    const bare = '<input placeholder="a"><input type="submit"><textarea placeholder="b"></textarea><select><option>a</select><select multiple><option>a</select><button>b</button><input type="range"><input type="checkbox"><input type="radio">', off = bare.replace(/<(input|textarea|select|button)/g, '<$1 disabled');
+    const bare = '<input placeholder="a"><input type="submit"><textarea placeholder="b"></textarea><select><option>a</select><select multiple><option>a<option selected>b</select><button>b</button><input type="color"><input type="range"><input type="checkbox"><input type="radio">', off = bare.replace(/<(input|textarea|select|button)/g, '<$1 disabled');
     const scheme = (s, html) => { document.documentElement.style.colorScheme = s; const r = read(html); document.documentElement.style.colorScheme = ''; return r; };
     return {
       light: scheme('light', bare), dark: scheme('dark', bare), off: scheme('light', off), offDark: scheme('dark', off),
@@ -123,15 +123,18 @@ module.exports = [
       tint: read('<input style="border-color:red">'),
       hint: read('<style>::placeholder{color:blue}</style><input placeholder="a">'),
       grayed: read('<button disabled style="border:0;background:none;color:#aaa">a</button><button disabled style="border:0;background:none;color:#808080"><b>b</b></button><input disabled value="c" style="border:0;background:none;color:#aaa">'),
+      // the grays of Windows, that this test may not run on
+      windows: read('<style>button{background:rgb(240,240,240)}select{color:rgb(109,109,109)}</style><button>a</button><select multiple disabled><option>a</select>'),
+      chosen: read('<style>option{color:red!important;background:lime!important}</style><select multiple><option selected>a</select>'),
       thin: read('<hr style="border:0;border-top:.8px solid red;width:50px">'),
       line: read('<svg width="20" height="20"><line stroke="red" x2="9" y2="5"/><path stroke="lime" d="M0 5h9"/></svg><svg width="0" height="0"><symbol id="l"><line stroke="blue" x2="9" y2="5"/></symbol></svg><svg width="20" height="20"><use href="#l"/></svg>'),
       moved: read('<p style="color:red;margin:0">a</p>'.repeat(300) + '<div style="height:9000px"></div>', () => scrollTo(0, 8000))[0],
       form: read('<form style="color:red"><input name="matches" type="hidden"><b style="color:blue">b</b></form><p style="color:lime">c</p>'),
     };
   }, {
-    light: { 'rgb(0, 0, 0)': 4 }, dark: { 'rgb(255, 255, 255)': 4 }, off: {}, offDark: {},
+    light: { 'rgb(0, 0, 0)': 5 }, dark: { 'rgb(255, 255, 255)': 6 }, off: {}, offDark: {},
     white: { 'rgb(255, 255, 255)': 2, 'rgb(1, 2, 3)': 1, 'rgb(255, 0, 0)': 1 }, under: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1, 'rgb(1, 2, 3)': 1 },
-    tint: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1 }, hint: { 'rgb(0, 0, 255)': 1 }, thin: { 'rgb(255, 0, 0)': 1 }, grayed: { 'rgb(170, 170, 170)': 2, 'rgb(128, 128, 128)': 1 },
+    tint: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1 }, hint: { 'rgb(0, 0, 255)': 1 }, thin: { 'rgb(255, 0, 0)': 1 }, windows: { 'rgb(0, 0, 0)': 1 }, chosen: { 'rgb(0, 0, 0)': 1, 'rgb(255, 0, 0)': 1, 'rgb(0, 255, 0)': 1 }, grayed: { 'rgb(170, 170, 170)': 2, 'rgb(128, 128, 128)': 1 },
     line: { 'rgb(255, 0, 0)': 1, 'rgb(0, 255, 0)': 1, 'rgb(0, 0, 255)': 1 }, moved: { 'rgb(255, 0, 0)': 300 }, form: [{ 'rgb(0, 0, 255)': 1, 'rgb(0, 255, 0)': 1 }, true],
   }, 'style-guide-page.js'],
 ];
