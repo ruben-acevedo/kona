@@ -570,7 +570,7 @@ function savingPage(bytes, {address, value, answers, chosen = {canceled:false,fi
     WebContentsView:class { webContents = {loadURL:async()=>{},executeJavaScript:async c=>{ did.drawn.push(JSON.parse(c.slice(c.lastIndexOf(')({')+2,-1))); return draw(); },close:()=>{ did.closed++; }}; }},
     'fs/promises':{writeFile:async (...a)=>{ await write(); did.written.push(a); },rename:async (...a)=>{ did.moved.push(a); },rm:async (f)=>{ did.removed.push(f); }}},{setTimeout:(f)=>setTimeout(f,50)});
   const page = imageFile(bytes,value,answers,(all)=>fontPage({...all,'Page.getResourceTree':tree('F',9,address),...answers},false,undefined,save),address);
-  return {did,read:()=>page.read('image'),save:(as)=>page.read('saveImage',{as})};
+  return {did,log:page.log,read:()=>page.read('image'),save:(as)=>page.read('saveImage',{as})};
 }
 
 test('Save as PNG or JPG asks where, with the name of the file, and writes the picture drawn from its bytes', async () => {
@@ -582,7 +582,7 @@ test('Save as PNG or JPG asks where, with the name of the file, and writes the p
   assert.deepEqual(page.did.dialogs,[['window of ui',{defaultPath:'My photo.jpg',filters:[{name:'JPG',extensions:['jpg','jpeg']}]}]]);
   assert.deepEqual(page.did.drawn[0],{url:'https://a.com/x/My%20photo.svg.webp?w=9',svg:false,size:null,data:Buffer.from('GIF89a').toString('base64'),type:'image/jpeg'});
   const [[half]] = page.did.written;
-  assert.match(half,/^out\.[\da-f-]{36}\.part$/); // a name no file of the person has
+  assert.match(half,/^[\da-f-]{36}\.part$/); // a name no file of the person has, and never too long
   assert.deepEqual([page.did.written,page.did.moved],[[[half,Buffer.from([7])]],[[half,'out']]]);
   assert.equal(page.did.closed,1);
   assert.equal(await page.save('gif'),false);
@@ -596,7 +596,11 @@ test('An SVG is saved whole at the size the page draws it, with the part of it t
   const drawn = async (bytes, more) => { const page = savingPage(bytes,more); await page.read(); await page.save('png'); const {svg,size} = page.did.drawn[0]; return {svg,size}; };
   assert.deepEqual(await drawn('<svg viewBox="0 0 24 12">',{value:{real:null,part:[2,1]}}),{svg:true,size:[200,50]});
   assert.deepEqual(await drawn('<svg width="9" height="9">',{address:PHOTO+'#view'}),{svg:true,size:[100,50]});
-  assert.deepEqual(await drawn(Buffer.from('\ufeff<svg viewBox="0 0 24 12">','utf16le'),{value:{real:null,part:[2,1]}}),{svg:true,size:[200,50]}); // two bytes a letter
+  for (const mark of ['\ufeff','']) for (const flip of [false,true]) { // two bytes a letter, in either order
+    const file = Buffer.from(mark+'<svg aria-label="丢" viewBox="0 0 24 12">','utf16le'); if (flip) file.swap16();
+    const page = savingPage(file,{value:{real:null,part:[2,1]}}); assert.equal((await page.read()).format,'SVG');
+    assert.deepEqual(page.log.filter(l=>l[0]==='Runtime.callFunctionOn').at(-1)[1].arguments[2].value,[24,12]);
+  }
   assert.deepEqual(await drawn('<svg>',{value:{real:null,part:null}}),{svg:true,size:null}); // its own size, when the page's can't be told
 });
 

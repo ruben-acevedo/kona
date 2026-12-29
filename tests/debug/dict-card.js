@@ -674,7 +674,7 @@ app.whenReady().then(async () => {
         'sized.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="teal"/></svg>')],
         'top.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" preserveAspectRatio="xMinYMin"><rect width="20" height="10" fill="teal"/></svg>')],
         'plain.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="teal"/></svg>')],
-        'wide-text.svg': ['image/svg+xml', Buffer.from('\ufeff<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="teal"/></svg>', 'utf16le').toString('base64')],
+        ...Object.fromEntries(['le', 'be'].map((order) => { const file = Buffer.from('\ufeff<svg xmlns="http://www.w3.org/2000/svg" aria-label="丢" viewBox="0 0 20 10"><rect width="20" height="10" fill="teal"/></svg>', 'utf16le'); return [`utf16${order}.svg`, ['image/svg+xml', (order === 'be' ? file.swap16() : file).toString('base64')]]; })),
         'parts.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><style>g{display:none}g:target{display:inline}</style><g id="a"><rect width="20" height="10" fill="red"/></g><g id="b"><rect width="20" height="10" fill="blue"/></g></svg>')] });
       await open(`${base}images`); guest.setZoomFactor(1); await sleep(400);
       const put = async (src, css = '') => { await guest.executeJavaScript(`new Promise((r) => { png.onload = () => r(0); png.style.cssText += ';z-index:9;${css}'; png.src = '${src}'; })`); await sleep(300); };
@@ -699,7 +699,8 @@ app.whenReady().then(async () => {
         check(`an SVG in a box of other proportions, as in the page: ${file}`, s.size === '60 × 60' && [top, middle, bottom].every((c, i) => near(got[i], c)) && `${[dot(30, 5), dot(30, 27), dot(30, 55)]}` === `${got.map((c) => c[3] > 0)}`, got); }
       await put('/i/sizeless.svg?cover', `${box}object-fit:cover`); const cut = await saveAs('png', '#png'); check('cut by its box, it is saved whole', cut.size === '120 × 60' && near(cut.at(1, 1), [0, 128, 128, 255]) && near(cut.at(118, 58), [0, 128, 128, 255]), cut);
       await put('/i/parts.svg#b', 'width:80px;height:40px;object-fit:fill'); const part = await saveAs('png', '#png'); check('the part of it the address opens', part.size === '80 × 40' && near(part.at(40, 20), [0, 0, 255, 255]), [part, part.at(40, 20)]);
-      await put('/i/wide-text.svg', 'width:80px;height:40px;object-fit:fill'); const utf16 = await saveAs('png', '#png'); check('an SVG in UTF-16', utf16.size === '80 × 40' && near(utf16.at(40, 20), TEAL), utf16);
+      for (const order of ['le', 'be']) { await put(`/i/utf16${order}.svg`, 'width:80px;height:80px;object-fit:contain'); const s = await saveAs('png', '#png'); check(`an SVG in UTF-16 (${order})`, s.size === '80 × 40' && near(s.at(40, 20), TEAL), s); }
+      const long = await saveAs('png', '#webp', { to: path.join(process.env.KONA_USER_DATA, `${'a'.repeat(236)}.png`) }); check('a name as long as they can be', long.png && long.notice === 'Image saved', long);
       // giving up, failing, the keyboard, the sounds
       const none = path.join(process.env.KONA_USER_DATA, 'saved.png'); fs.rmSync(none, { force: true });
       const quit = await saveAs('png', '#webp', { to: '' }); check('giving up makes no file and says nothing', !fs.existsSync(none) && quit.name === 'webp.png' && !quit.notice, quit);

@@ -1,5 +1,6 @@
 // "Save as PNG" and "Save as JPG" (the image page of the info card): the file the page already has, drawn again in another format.
 const { BrowserWindow, WebContentsView, dialog } = require('electron');
+const path = require('path');
 const { randomUUID } = require('crypto');
 const { writeFile, rename, rm } = require('fs/promises');
 
@@ -52,7 +53,7 @@ async function saveImage(sender, picture, as) {
   if (!picture || !Object.hasOwn(TYPES, as)) return false;
   const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(sender), { defaultPath: `${nameOf(picture.url)}.${as}`, filters: [{ name: as.toUpperCase(), extensions: as === 'jpg' ? ['jpg', 'jpeg'] : ['png'] }] });
   if (r.canceled || !r.filePath) return null;
-  const half = `${r.filePath}.${randomUUID()}.part`; // a full disk leaves neither half a picture nor the file it would replace broken
+  const half = path.join(path.dirname(r.filePath), `${randomUUID()}.part`); // without the name chosen, that may be as long as a name can be; a full disk leaves neither half a picture nor the file it would replace broken
   try { await writeFile(half, await convert(picture, as)); await rename(half, r.filePath); return true; } catch { await rm(half, { force: true }).catch(() => {}); return false; }
 }
 

@@ -36,8 +36,11 @@ const MEASURE = String.raw`async function (url, file, drawing) {
 }`;
 
 const FORMATS = [['PNG', /^\x89PNG/], ['JPG', /^\xff\xd8\xff/], ['GIF', /^GIF8/], ['WebP', /^RIFF.{4}WEBP/s], ['AVIF', /^.{4}ftyp.{0,48}avi[fs]/s], ['BMP', /^BM/], ['ICO', /^\0\0[\x01\x02]\0/]];
-/** The start of a file, or all of it, as text to search. In UTF-16 every other byte of plain letters is a zero. */
-const textOf = (file, end) => file.toString('latin1', 0, end).replaceAll('\0', '');
+/** The start of a file, or all of it, as text to search. UTF-16 is told by its opening mark, or by the zero beside the first "<". */
+function textOf(file, end) {
+  const start = file.toString('hex', 0, 2), wide = /^(fffe|3c00)$/.test(start) ? 'utf-16le' : /^(feff|003c)$/.test(start) ? 'utf-16be' : '';
+  return wide ? new TextDecoder(wide).decode(file.subarray(0, end)) : file.toString('latin1', 0, end);
+}
 /** By the bytes received: the address and even the server may say another. */
 function formatOf(file) {
   const start = file.toString('latin1', 0, 64);
