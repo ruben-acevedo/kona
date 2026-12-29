@@ -128,7 +128,7 @@ Right click an empty area of a page and choose **Style guide**, or type **>** an
 
 These are the colors **the site declares**, not the ones on your screen (for those, use [Identify color](#identify-color)):
 
-- **What counts:** the text, backgrounds, borders and icons of everything you could see by scrolling the page, including parts that are components, and iframes of the same site. The colors of a gradient count too. Fields and buttons the site left as the browser draws them don't add its grays (nor does a placeholder or a disabled field where the site chose exactly the same gray: they can't be told apart).
+- **What counts:** the text, backgrounds, borders and icons of everything you could see by scrolling the page, including parts that are components, and iframes of the same site. The colors of a gradient count too. Fields and buttons the site left as the browser draws them don't add its grays (where the site chose exactly the same gray for a field's border, a placeholder, a disabled field or the selected option of a list, it can't be told apart and is left out too).
 - **What doesn't:** colors inside photos and videos, shadows, hidden parts (a closed menu, for example), and iframes of other sites, like ads.
 - **The order** is by how many elements use each color, not by how much room it takes: the page's background is one element.
 - Colors that are almost the same are kept apart. A see-through color has 8 digits, and the last two are how solid it is.
