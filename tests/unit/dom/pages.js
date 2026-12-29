@@ -132,7 +132,7 @@ module.exports = [
     const spaces = all('<style>input::first-letter{font-size:40px}</style><input value="   ">'); got.spaces = spaces.missed; spaces.guide.tidy();
     const shared = all('<p>Price<br>100<br>\u2014</p><p>Price<br>100<br>\u2014</p><p>Alone</p>'); got.shared = [shared.faces.map((f) => f.n), shared.guide.mixed()]; shared.guide.tidy();
     const starred = all('<style>*::first-letter{font-size:200px}</style><p>x</p>'), range = document.createRange(); range.selectNode(starred.guide.sample(starred.faces.findIndex((f) => f.sizes[0] === 16))); got.starred = range.getBoundingClientRect().height < 40; starred.guide.tidy();
-    const narrow = all('<p style="font-stretch:75%">narrow</p>'); got.narrow = narrow.guide.rename([0, 'Arial']); narrow.guide.tidy();
+    const narrow = all('<p style="font-stretch:75%">narrow</p><p>normal</p>'); got.narrow = narrow.faces.map((f) => f.normal); narrow.guide.tidy();
     const trap = all('<style>@font-face{font-family:Trap;src:url(/trap)}</style><p>text</p>'); got.trap = [trap.guide.rename([0, 'Trap'])]; trap.guide.sample(0); document.body.getBoundingClientRect(); got.trap.push([...document.fonts].map((f) => f.status).join()); trap.guide.tidy();
     document.body.innerHTML = '<p style="font:700 20px Arial">a</p>'; const guide = __konaStyleGuide(); while (!guide.step(50).done); guide.faces();
     got.renamed = guide.rename([0, 'Arial']).data; got.picture = /^data:image\/png;base64,.{200,}$/.test(guide.draw(0)); guide.tidy(); document.body.style.font = '';
@@ -141,7 +141,7 @@ module.exports = [
     groups: [[['Longer', 2, 400, '16,20'], ['Bold', 1, 700, '16'], ['Other', 1, 400, '16'], ['Slanted', 1, 400, '16']], 1, 0],
     alphabets: [['Olá é ê', 2, 400, '16'], ['日本語 A', 2, 400, '16'], ['Привет, a', 1, 400, '16'], ['1 234', 1, 400, '16'], ['—', 1, 400, '16']],
     fields: [['typed', 1, 700, '15'], ['•', 1, 400, '14'], ['hint', 1, 400, '13'], ['picked', 1, 400, '12']],
-    pseudo: [['e001', 1, 900, '18']], shadow: [['in', 1, 600, '17']], renamed: 'Arial', picture: true, quotes: ['“', '«'], spaces: false, shared: [[3, 2, 2], [[[0, 1, 2], 2]]], starred: true, narrow: null, trap: [null, 'unloaded'],
+    pseudo: [['e001', 1, 900, '18']], shadow: [['in', 1, 600, '17']], renamed: 'Arial', picture: true, quotes: ['“', '«'], spaces: false, shared: [[3, 2, 2], [[[0, 1, 2], 2]]], starred: true, narrow: [false, true], trap: [null, 'unloaded'],
     langs: [['Hello', 'ja'], ['Hello', 'ko'], ['漢字', 'ja']], drawn: ['icon', '1.'], mixed: [['Hello', 1, 400, '16'], ['日本語', 1, 400, '16']], cap: [['Once upon', 2, 400, '16'], ['O', 1, 700, '40']],
   }, 'style-guide-page.js'],
   ['The Style guide leaves out what only the browser colors, and keeps what the site chose for a field', () => {

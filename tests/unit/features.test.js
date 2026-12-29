@@ -730,7 +730,7 @@ test('Identify color fails cleanly: nothing captured, a page that goes away, an 
 });
 
 /* ── The Style guide: the reading, frame by frame ── */
-/** frames: id → { url, steps: [[color, n]…][], fonts: [{ n, weight, sizes, name, itself (its own name's font, if another; null: not without a download), picture }], inside: [ids], own (a process of its own), unreadable }; the first one is the page. */
+/** frames: id → { url, steps: [[color, n]…][], fonts: [{ n, weight, sizes, name, narrow, itself (its own name's font, if another; null: not without a download), picture }], inside: [ids], own (a process of its own), unreadable }; the first one is the page. */
 function guidePage(frames, { hang = '', attached = false, clock } = {}) {
   const log = [], ids = Object.keys(frames), at = {};
   const dbg = {isAttached:()=>attached,attach:()=>{ attached = true; log.push('attach'); },detach:()=>{ attached = false; log.push('detach'); },
@@ -748,7 +748,7 @@ function guidePage(frames, { hang = '', attached = false, clock } = {}) {
       if (m === 'CSS.getPlatformFontsForNode') { if (face.fails) throw new Error('No node'); return {fonts:[{familyName:renamed && face.itself || face.name,glyphCount:9},{familyName:'Emoji',glyphCount:1}]}; }
       if (face) return {result:{value:{weight:400,size:16,family:'Asked',asked:['Asked']}}};
       const f = frames[p.objectId], value = p.arguments[0].value, does = p.functionDeclaration;
-      if (does.includes('faces()')) return {result:{value:(f.fonts || []).map(({n,weight,sizes})=>({n,weight,sizes}))}};
+      if (does.includes('faces()')) return {result:{value:(f.fonts || []).map(({n,weight,sizes,narrow})=>({n,weight,sizes,normal:!narrow}))}};
       if (does.includes('mixed()')) return {result:{value:f.mixed || []}};
       if (does.includes('sample(')) return {result:{objectId:`${p.objectId}/${value}`}};
       if (does.includes('rename(')) return {result:f.fonts[value[0]].itself === null ? {type:'object'} : {objectId:`${p.objectId}/${value[0]}!`}};
@@ -799,13 +799,13 @@ test('The Style guide stops after 3 seconds with what it read, and tells it is p
 
 test('The Style guide adds up the fonts that draw the page and its iframes, with their weights and sizes, each with a picture of its name if it can draw it', async () => {
   const red = [[['rgb(255, 0, 0)',1]]], png = 'data:image/png;base64,AAAA', page = guidePage({
-    top:{url:'https://a.com/',steps:red,inside:['in'],mixed:[[[0,2],4],[[1,3],2]],fonts:[{n:9,weight:700,sizes:[24,13.3],name:'Inter',picture:png},{n:5,weight:400,sizes:[16],name:'Lato\u202e\n Black',picture:png},{n:4,weight:400,sizes:[16,24],name:'Inter',picture:'other'},
-      {n:3,weight:900,sizes:[10],name:'Icons',itself:'Arial',picture:png},{n:2,weight:400,sizes:[11],name:'Partial',itself:null,picture:png},{n:1,weight:400,sizes:[12],name:'Odd',picture:'data:image/svg+xml,<svg onload=x>'}]},
+    top:{url:'https://a.com/',steps:red,inside:['in'],mixed:[[[0,2],4],[[1,3],2]],fonts:[{n:9,weight:700,sizes:[24,13.3],name:'Inter',narrow:true,picture:'condensed'},{n:5,weight:400,sizes:[16],name:'Lato\u202e\n Black',picture:png},{n:4,weight:400,sizes:[16,24],name:'Inter',picture:png},
+      {n:3,weight:900,sizes:[10],name:'Icons',itself:'Arial',picture:png},{n:2,weight:400,sizes:[11],name:'Partial',itself:null,picture:png},{n:2,weight:400,sizes:[7],name:'Narrow',narrow:true,picture:png},{n:1,weight:400,sizes:[12],name:'Odd',picture:'data:image/svg+xml,<svg onload=x>'}]},
     in:{url:'https://b.a.com/',steps:red,fonts:[{n:7,weight:300,sizes:[8],name:'Lato Black',picture:png},{n:1,weight:400,sizes:[9],name:'OTS derived font',picture:png}]}});
   const got = await guideFeature()(page.wc);
   assert.deepEqual(got.fonts,[ // Lato Black 12, Inter 9: 4 of its 13 are the same elements
     {name:'Lato Black',weights:[300,400],sizes:[8,16],picture:png},{name:'Inter',weights:[400,700],sizes:[13.3,16,24],picture:png},{name:'Icons',weights:[900],sizes:[10],picture:null},
-    {name:'Partial',weights:[400],sizes:[11],picture:null},{name:'Odd',weights:[400],sizes:[12],picture:null},{name:'Asked',weights:[400],sizes:[9],picture:png}]);
+    {name:'Partial',weights:[400],sizes:[11],picture:null},{name:'Narrow',weights:[400],sizes:[7],picture:null},{name:'Odd',weights:[400],sizes:[12],picture:null},{name:'Asked',weights:[400],sizes:[9],picture:png}]);
   assert.equal(got.partial,false);
   assert.equal(page.log.filter(l=>l==='tidy').length,2);
 });

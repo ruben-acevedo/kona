@@ -217,7 +217,7 @@ globalThis.__konaStyleGuide = () => {
       return { done: !lists.length, colors: [...counts], missed };
     },
     /** Writes a sample of each face in an element of its own, out of sight, and tells how it is used, the most used first:
-        [{ n, weight, sizes }]. Asked of the page's own texts, Chromium first lists all that is around them: 6 s on a
+        [{ n, weight, sizes, normal: neither condensed nor expanded }]. Asked of the page's own texts, Chromium first lists all that is around them: 6 s on a
         page with 320,000 elements, frozen meanwhile. */
     faces() {
       const host = document.createElement('div') /* a site can define an element of another name, and get in */, root = host.attachShadow({ mode: 'closed' });
@@ -228,15 +228,13 @@ globalThis.__konaStyleGuide = () => {
       host.getBoundingClientRect(); // Chromium tells no font of what isn't laid out yet
       this.tidy = () => host.remove();
       setTimeout(this.tidy, 3000); // if nobody asks for it, when the reading ends (WAIT, in main/features/font-info.js)
-      return ranked.map(({ n, style, sizes }) => ({ n, weight: +style.fontWeight, sizes: [...sizes] }));
+      return ranked.map(({ n, style, sizes }) => ({ n, weight: +style.fontWeight, sizes: [...sizes], normal: style.fontStretch === '100%' }));
     },
     /** The faces that share elements, [[their places in faces()], elements]…: the same font may draw them all. */
     mixed: () => { const places = new Map(ranked.map((f, i) => [f, i])); return [...mixed.values()].map(({ own, n }) => [own.map((f) => places.get(f)), n]); },
     sample: (i) => samples[i].firstChild,
-    /** The sample with the font's name in it, in the installed font of that name if there is one, or null when a part of the font
-        would have to be downloaded for it, or when it is a condensed or expanded one: a canvas would draw the normal one of its family. */
+    /** The sample with the font's name in it, in the installed font of that name if there is one, or null when a part of the font would have to be downloaded for it. */
     rename([i, name]) {
-      if (getComputedStyle(samples[i]).fontStretch !== '100%') return null;
       samples[i].textContent = ''; // or its text would download what the check below avoids
       samples[i].style.fontFamily = `"${name.replace(/["\\]/g, '\\$&')}", ${samples[i].style.fontFamily}`;
       if (!document.fonts.check(penFont(samples[i]), name)) return null;

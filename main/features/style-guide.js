@@ -21,7 +21,7 @@ async function readFonts(send, ask, got) {
   try {
     if (!faces.length) return;
     await startFonts(send);
-    const first = new Map(); // font → the most used of its faces
+    const first = new Map(); // font → the most used of its faces, among the normal ones: for a condensed one, a canvas would draw the normal one of its family
     const fontIn = async (fn, value) => { const { objectId } = await ask(fn, value, false); return objectId ? (await drawnFont(send, objectId))?.name : null; };
     const names = await Promise.all(faces.map((_, i) => fontIn('function (i) { return this.sample(i); }', i)));
     names.forEach((name, i) => {
@@ -30,7 +30,7 @@ async function readFonts(send, ask, got) {
       if (!got.fonts.has(name)) got.fonts.set(name, { n: 0, weights: new Set(), sizes: new Set(), picture: null });
       const font = got.fonts.get(name);
       font.n += faces[i].n; font.weights.add(faces[i].weight); for (const s of faces[i].sizes) font.sizes.add(s);
-      if (!font.picture && !first.has(name)) first.set(name, i);
+      if (!font.picture && faces[i].normal && !first.has(name)) first.set(name, i);
     });
     // an element with texts in several styles or alphabets counts once for the font that draws them
     for (const [places, n] of (await ask('function () { return this.mixed(); }', 0, true)).value) {

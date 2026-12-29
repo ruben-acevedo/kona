@@ -141,7 +141,7 @@ These are the colors **the site declares**, not the ones on your screen (for tho
 
 These are the fonts **really drawn**, as in [Identify font](#identify-font), with the weights the site asks for and the sizes it gives, in pixels.
 
-- **Each name is written in its own font.** A font that doesn't have those letters, like one of icons, that would need a download to write them, or that is a condensed or expanded cut, has its name in Kona's font.
+- **Each name is written in its own font.** A font that doesn't have those letters, like one of icons, that would need a download to write them, or that the page only uses condensed or expanded, has its name in Kona's font.
 - **What counts** is the same text as for the colors, and the icons a site writes with a font.
 - **The order** is by how many elements use each font. If a piece of text mixes fonts, the one that draws the most characters counts.
 - Kona asks once per style and alphabet, not once per element, so a font that only draws a stray character may not be listed. In an element with more than 20 separate pieces of text, it looks at the first 20.
