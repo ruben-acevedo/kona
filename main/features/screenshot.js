@@ -68,8 +68,10 @@ const ONLY = String.raw`(from, to) => {
     if (e === all || !e.clientWidth || !(wide > 1 || high > 1)) return;
     const c = getComputedStyle(e), sum = (...names) => names.reduce((n, name) => n + parseFloat(c[name]), 0);
     if (wide - sum('borderLeftWidth', 'borderRightWidth') > 1) bars.push([e, { scrollbarGutter: 'stable' }]);
-    const under = high - sum('borderTopWidth', 'borderBottomWidth');
-    if (under > 1) bars.push([e, { height: sum('height') + (c.boxSizing === 'border-box' ? 0 : under) + 'px' }]); // no gutter is kept for this one
+    if (high - sum('borderTopWidth', 'borderBottomWidth') > 1) { // no gutter is kept for this one
+      const exact = e.getBoundingClientRect().height, tall = Math.abs(exact - e.offsetHeight) < 1 ? exact : e.offsetHeight; // the whole number only where a transform resizes it
+      bars.push([e, { height: tall - (c.boxSizing === 'border-box' ? 0 : sum('borderTopWidth', 'borderBottomWidth', 'paddingTop', 'paddingBottom')) + 'px' }]);
+    }
   };
   const inside = (e) => (e instanceof SVGElement ? [] : [...(e.shadowRoot?.children || []), ...e.children]);
   const reach = new Map(); // element → from where to where it and all inside it go
