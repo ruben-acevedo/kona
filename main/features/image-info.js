@@ -43,8 +43,9 @@ function formatOf(file) {
 
 /** [width, height] of the viewBox of an SVG file that has no size of its own, or [] when what it fills of its box can't be told by it. */
 function proportions(file) {
-  const [root] = /<(\w+:)?svg(\s("[^"]*"|'[^']*'|[^>"'])*)?>/i.exec(file.toString('latin1').replace(/<!--.*?-->/gs, '')) || [''];
-  const value = (name) => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)`).exec(root)?.[1].trim();
+  const start = file.toString('latin1', 0, 16384).replace(/<!--.*?(-->|$)/gs, ''); // a hostile file would hold these searches for seconds if read whole
+  const [root] = /<(\w+:)?svg(\s("[^"]*"|'[^']*'|[^>"'])*)?>/i.exec(start) || [''];
+  const value = (name) => new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, 's').exec(root)?.[2].trim();
   const sized = ['width', 'height'].some((n) => value(n) && !/^auto$|%$/.test(value(n))) || /(^|[\s;])(width|height)\s*:/.test(value('style'));
   const [, , w, h] = (value('viewBox') || '').split(/[\s,]+/).map(Number);
   return !sized && w > 0 && h > 0 && !/^none/.test(value('preserveAspectRatio')) ? [w, h] : [];

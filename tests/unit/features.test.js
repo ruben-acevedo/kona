@@ -552,9 +552,13 @@ test('Image info works out an SVG without a size by its viewBox, and leaves its 
   const told = async (root) => { const page = imageFile(root,{real:null}); await page.read('image'); return page.log.filter(l=>l[0]==='Runtime.callFunctionOn').at(-1)[1].arguments[2].value; };
   for (const root of ['<svg viewBox="0 0 24 12">','<svg width="100%" height="100%" viewBox="0,0,24,12">','<!-- <svg width="9"> --><svg style="enable-background:new;stroke-width:2" viewBox=\'0 0 24 12\'>'])
     assert.deepEqual(await told(root),[24,12],root);
-  for (const root of ['<svg>','<svg width="64" viewBox="0 0 24 12">','<svg style="fill:red;height:9px" viewBox="0 0 24 12">','<svg preserveAspectRatio="none" viewBox="0 0 24 12">','<svg viewBox="0 0 0 0">'])
+  for (const root of ['<svg>','<svg width="64" viewBox="0 0 24 12">','<svg style="font-family:\'Arial\';height:9px" viewBox="0 0 24 12">','<svg preserveAspectRatio="none" viewBox="0 0 24 12">','<svg viewBox="0 0 0 0">'])
     assert.deepEqual(await told(root),[],root);
   assert.equal(await told('GIF89a'),null);
+  // a file made to hold the search: Kona's windows would stop meanwhile
+  const began = performance.now();
+  for (const bait of ['<!--','<svg ']) await told('<svg viewBox="0 0 24 12"></svg>'.replace(/^/,bait.repeat(50000)));
+  assert.ok(performance.now()-began < 2000);
   assert.equal((await imageFile('<svg>',{real:null,part:null}).read('image')).shown,null);
 });
 
