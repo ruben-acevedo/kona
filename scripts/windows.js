@@ -114,6 +114,11 @@ function killLeftovers() {
   { cwd: '/mnt/c', stdio: 'ignore' });
 }
 
+// The profile each standalone script makes in Windows' temp folder (~120 MB) is named after its process or the time, so none is ever used
+// again. Screenshots and results have names without a number, and stay.
+const tempFolder = () => winToWsl(execFileSync('cmd.exe', ['/c', 'echo %TEMP%'], { cwd: '/mnt/c', encoding: 'utf8' }).trim());
+const throwaways = (temp) => fs.readdirSync(temp).filter((n) => /^(kona|memcmp)-.+-\d+(\.\w+)?$/.test(n));
+
 (async () => {
   if (RUN && spawnSync(process.execPath, ['--check', path.join(ROOT, RUN)], { stdio: 'inherit' }).status) process.exit(1); // else Electron stops on an error dialog, waiting for a click
   await ensureElectron();
@@ -123,10 +128,16 @@ function killLeftovers() {
     const pass = Object.keys(process.env).filter((k) => k.startsWith('KONA_'));
     const env = { ...process.env, WSLENV: [process.env.WSLENV, ...pass].filter(Boolean).join(':') };
     // time limit: a script that fails halfway doesn't reach app.exit and stays alive with hidden windows
+    const temp = tempFolder(), before = new Set(throwaways(temp));
     const limit = Number(process.env.KONA_RUN_TIMEOUT) || 300000;
     const r = spawnSync(electronExe, [...MUTE, wslToWin(path.join(appDir, RUN))], { cwd: electronDir, env, stdio: ['ignore', 'inherit', 'inherit'], timeout: limit });
     if (r.error?.code === 'ETIMEDOUT') console.error(`\n[windows.js] ${RUN} took over ${limit / 1000}s; stopping.`);
     killLeftovers();
+    for (const n of throwaways(temp)) {
+      if (before.has(n)) continue;
+      try { fs.rmSync(path.join(temp, n), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } // Windows may hold its files for a moment
+      catch (err) { console.error(`[windows.js] ${n} is still in use and stays in the temp folder (${err.code}).`); }
+    }
     process.exit(r.status ?? 1);
   }
   if (process.argv.includes('--test')) {
