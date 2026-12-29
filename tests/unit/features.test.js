@@ -580,8 +580,10 @@ test('Save as PNG or JPG asks where, with the name of the file, and writes the p
   assert.deepEqual(Object.keys(told),['real','shown','bytes','format']); // the file stays out of the interface
   assert.equal(await page.save('jpg'),true);
   assert.deepEqual(page.did.dialogs,[['window of ui',{defaultPath:'My photo.jpg',filters:[{name:'JPG',extensions:['jpg','jpeg']}]}]]);
-  assert.deepEqual(page.did.drawn[0],{url:'https://a.com/x/My%20photo.svg.webp?w=9',svg:false,fragment:'',size:null,data:Buffer.from('GIF89a').toString('base64'),type:'image/jpeg'});
-  assert.deepEqual([page.did.written,page.did.moved],[[['out.part',Buffer.from([7])]],[['out.part','out']]]);
+  assert.deepEqual(page.did.drawn[0],{url:'https://a.com/x/My%20photo.svg.webp?w=9',svg:false,size:null,data:Buffer.from('GIF89a').toString('base64'),type:'image/jpeg'});
+  const [[half]] = page.did.written;
+  assert.match(half,/^out\.[\da-f-]{36}\.part$/); // a name no file of the person has
+  assert.deepEqual([page.did.written,page.did.moved],[[[half,Buffer.from([7])]],[[half,'out']]]);
   assert.equal(page.did.closed,1);
   assert.equal(await page.save('gif'),false);
   for (const [address, name] of [['data:image/gif;base64,R0','image.png'],['https://a.com/','image.png'],['https://a.com/100%.png','100.png'],['https://a.com/%25USERNAME%25.webp','USERNAME.png'],['https://a.com/photo.webp%20','photo.png'],['https://a.com/a%2F..%5Cb%3A.png','a .. b.png'],['https://a.com/logo.v2.png','logo.v2.png']]) {
@@ -591,10 +593,11 @@ test('Save as PNG or JPG asks where, with the name of the file, and writes the p
 });
 
 test('An SVG is saved whole at the size the page draws it, with the part of it the address opens', async () => {
-  const drawn = async (bytes, more) => { const page = savingPage(bytes,more); await page.read(); await page.save('png'); const {svg,size,fragment} = page.did.drawn[0]; return {svg,size,fragment}; };
-  assert.deepEqual(await drawn('<svg viewBox="0 0 24 12">',{value:{real:null,part:[2,1]}}),{svg:true,size:[200,50],fragment:''});
-  assert.deepEqual(await drawn('<svg width="9" height="9">',{address:PHOTO+'#view'}),{svg:true,size:[100,50],fragment:'#view'});
-  assert.deepEqual(await drawn('<svg>',{value:{real:null,part:null}}),{svg:true,size:null,fragment:''}); // its own size, when the page's can't be told
+  const drawn = async (bytes, more) => { const page = savingPage(bytes,more); await page.read(); await page.save('png'); const {svg,size} = page.did.drawn[0]; return {svg,size}; };
+  assert.deepEqual(await drawn('<svg viewBox="0 0 24 12">',{value:{real:null,part:[2,1]}}),{svg:true,size:[200,50]});
+  assert.deepEqual(await drawn('<svg width="9" height="9">',{address:PHOTO+'#view'}),{svg:true,size:[100,50]});
+  assert.deepEqual(await drawn(Buffer.from('\ufeff<svg viewBox="0 0 24 12">','utf16le'),{value:{real:null,part:[2,1]}}),{svg:true,size:[200,50]}); // two bytes a letter
+  assert.deepEqual(await drawn('<svg>',{value:{real:null,part:null}}),{svg:true,size:null}); // its own size, when the page's can't be told
 });
 
 test('Giving up writes no file, and a failure to draw, to finish or to write is told', async () => {

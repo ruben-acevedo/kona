@@ -1,5 +1,6 @@
 // "Save as PNG" and "Save as JPG" (the image page of the info card): the file the page already has, drawn again in another format.
 const { BrowserWindow, WebContentsView, dialog } = require('electron');
+const { randomUUID } = require('crypto');
 const { writeFile, rename, rm } = require('fs/promises');
 
 const WAIT = 30000; // an SVG can be made to never finish drawing
@@ -7,9 +8,9 @@ const TYPES = { png: 'image/png', jpg: 'image/jpeg' };
 
 // A bitmap made from the bytes is the first frame of an animation. An SVG has to be drawn by an <img>, and one inside another
 // SVG is laid out at the size asked as in a page: a canvas would stretch it there.
-const DRAW = String.raw`async ({ data, svg, fragment, size, type }) => {
+const DRAW = String.raw`async ({ data, url, svg, size, type }) => {
   const load = (src) => new Promise((ok, no) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => no(new Error('not an image')); img.src = src; });
-  const address = 'data:image/svg+xml;base64,' + data + fragment;
+  const address = 'data:image/svg+xml;base64,' + data + new URL(url).hash; // the part after # can choose what it draws
   let image = svg ? await load(address) : await createImageBitmap(new Blob([Uint8Array.fromBase64(data)]));
   const [w, h] = size || [image.naturalWidth || image.width, image.naturalHeight || image.height];
   if (svg) {
@@ -51,7 +52,7 @@ async function saveImage(sender, picture, as) {
   if (!picture || !Object.hasOwn(TYPES, as)) return false;
   const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(sender), { defaultPath: `${nameOf(picture.url)}.${as}`, filters: [{ name: as.toUpperCase(), extensions: as === 'jpg' ? ['jpg', 'jpeg'] : ['png'] }] });
   if (r.canceled || !r.filePath) return null;
-  const half = `${r.filePath}.part`; // a full disk leaves neither half a picture nor the file it would replace broken
+  const half = `${r.filePath}.${randomUUID()}.part`; // a full disk leaves neither half a picture nor the file it would replace broken
   try { await writeFile(half, await convert(picture, as)); await rename(half, r.filePath); return true; } catch { await rm(half, { force: true }).catch(() => {}); return false; }
 }
 

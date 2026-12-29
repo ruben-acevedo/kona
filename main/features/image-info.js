@@ -36,16 +36,18 @@ const MEASURE = String.raw`async function (url, file, drawing) {
 }`;
 
 const FORMATS = [['PNG', /^\x89PNG/], ['JPG', /^\xff\xd8\xff/], ['GIF', /^GIF8/], ['WebP', /^RIFF.{4}WEBP/s], ['AVIF', /^.{4}ftyp.{0,48}avi[fs]/s], ['BMP', /^BM/], ['ICO', /^\0\0[\x01\x02]\0/]];
+/** The start of a file, or all of it, as text to search. In UTF-16 every other byte of plain letters is a zero. */
+const textOf = (file, end) => file.toString('latin1', 0, end).replaceAll('\0', '');
 /** By the bytes received: the address and even the server may say another. */
 function formatOf(file) {
   const start = file.toString('latin1', 0, 64);
-  return FORMATS.find(([, sign]) => sign.test(start))?.[0] || (/<(\w+:)?svg[\s>]/i.test(file.toString('latin1')) ? 'SVG' : null);
+  return FORMATS.find(([, sign]) => sign.test(start))?.[0] || (/<(\w+:)?svg[\s>]/i.test(textOf(file)) ? 'SVG' : null);
 }
 
 /** [width, height] of the viewBox of an SVG file that has no size of its own, or [] when what it fills of its box can't be told by it. */
 function proportions(file, url) {
   if (url.includes('#')) return []; // it may open a <view> of the file, with other proportions
-  const start = file.toString('latin1', 0, 16384).replace(/<!--.*?(-->|$)/gs, ''); // a hostile file would hold these searches for seconds if read whole
+  const start = textOf(file, 16384).replace(/<!--.*?(-->|$)/gs, ''); // a hostile file would hold these searches for seconds if read whole
   const [root] = /<(\w+:)?svg(\s("[^"]*"|'[^']*'|[^>"'])*)?>/i.exec(start) || [''];
   const value = (name) => new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, 's').exec(root)?.[2].trim();
   const sized = ['width', 'height'].some((n) => value(n) && !/^auto$|%$/.test(value(n))) || /(^|[\s;])(width|height)\s*:/.test(value('style'));
@@ -71,9 +73,8 @@ async function imageOf(send, objectId, { frameId }) {
   const side = (i, part) => Math.round(Math.hypot(quad[i + 2] - quad[i], quad[i + 3] - quad[i + 1]) * part); // turned or scaled by the page too
   const sized = (most) => { const size = quad && measured.part?.map((p, i) => side(i * 2, Math.min(most, p))); return size?.every(Boolean) ? size : null; };
   const whole = file && (url.startsWith('data:') || arrived(tree.frameTree, frameId, url));
-  const fragment = url.includes('#') ? url.slice(url.indexOf('#')) : ''; // it can choose what an SVG draws
   // an SVG is as big as the page draws it, whole even where its box cuts it
-  const picture = whole ? { file, url, svg, fragment, size: svg ? sized(Infinity) : null } : null;
+  const picture = whole ? { file, url, svg, size: svg ? sized(Infinity) : null } : null;
   return { real: measured.real, shown: sized(1), bytes: whole ? file.length : null, format, picture };
 }
 /** Whether a file of a frame came to its end: until then Chromium gives its size as 0. */
