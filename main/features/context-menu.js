@@ -9,9 +9,10 @@ const { contextItems } = require('./extensions');
 const { fontAt } = require('./font-info');
 const { colorAt, stillOf } = require('./color-info');
 const { imageAt } = require('./image-info');
+const { saveImage } = require('./image-save');
 
 let askNext = () => {};
-const clicked = new WeakMap(); // page → its last right click: the frame (page or iframe), whether on selected text, and the address of its image or video
+const clicked = new WeakMap(); // page → its last right click: the frame (page or iframe), whether on selected text, and the address of its image or video; once "Image info" read it, also the picture to save
 
 /** Chromium params fields the UI uses to build the menu. */
 function pick(p) {
@@ -113,8 +114,13 @@ function registerContextMenu(opts) {
       }
       case 'image': {
         const zoom = wc.getZoomFactor() || 1;
-        return imageAt(wc, clicked.get(wc) || {}, x / zoom, y / zoom);
+        const click = clicked.get(wc) || {}, found = await imageAt(wc, click, x / zoom, y / zoom);
+        if (!found) return null;
+        const { picture, ...told } = found;
+        click.picture = picture;
+        return told;
       }
+      case 'saveImage': return saveImage(e.sender, clicked.get(wc)?.picture, data.as);
       case 'color': return colorAt(wc, clicked.get(wc) || {}, x, y);
       case 'still': return stillOf(wc, clicked.get(wc) || {});
       default: return false;

@@ -26,7 +26,7 @@ document.body.append(dictEl, dictSay);
 const byPage = (prefix) => Object.fromEntries(Object.keys(PAGES).map((p) => [p, $(prefix + p)]));
 const pageEls = byPage('#cd-'), tabEls = byPage('#cd-tab-'), viewEl = $('.cd-view', dictEl), tabsEl = $('.cd-tabs', dictEl);
 // turn: changes when the menu closes, so late answers are dropped. page: the one chosen. side: where the card is.
-// pages: those that apply to the click, in the tabs' order. read(what): asks for the font, the image, the color or the loupe's still picture; aiming: the turn that waits for that picture; asked: the
+// pages: those that apply to the click, in the tabs' order. read(what): asks for the font, the image, the color or the loupe's still picture, or saves the image it read; aiming: the turn that waits for that picture; asked: the
 // questions already made, once per menu. view: where the page is in the window; click: the point clicked, or chosen with the loupe
 const dict = { cache: new Map(), turn: 0, page: 'def', pages: [], side: '', read: null, aiming: null, asked: {}, view: null, click: null };
 const lookable = (q) => q.length >= 2 && q.length <= 40 && q.split(' ').length <= 3 && /^\p{L}[\p{L}\p{M}'’\- ]*$/u.test(q);
@@ -136,12 +136,24 @@ function fontHtml(f) {
   return `<dl class="cf-cols">${cols.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <div class="cd-foot"><button class="cd-more" data-copy="${escapeHtml(css)}">${escapeHtml(tl('Copy as CSS'))}</button>${f.google ? `<button class="cd-more" data-url="https://fonts.google.com/specimen/${encodeURIComponent(f.google).replace(/%20/g, '+')}">Google Fonts</button>` : ''}</div>`;
 }
-/* The image page (main/features/image-info.js): what the file is and how big it is on the page. What isn't known isn't there. */
+/* The image page (main/features/image-info.js): what the file is and how big it is on the page. What isn't known isn't there.
+   It can be saved in the formats every program opens, once its file is whole; not in the one it already has. */
+const SAVE_AS = { png: 'Save as PNG', jpg: 'Save as JPG' };
 function imageHtml(m) {
   if (!m) return failHtml(tl('Couldn’t read this image'), 'why-the-image-can-fail');
   const size = (s) => s && `${s[0]} × ${s[1]} px`;
   const rows = [[tl('Real size'), size(m.real)], [tl('Size on page'), size(m.shown)], [tl('File size'), m.bytes && fmtBytes(m.bytes)], [tl('Format'), m.format]];
-  return `<dl class="cf-cols ci-cols">${rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  return `<dl class="cf-cols ci-cols">${rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    ${m.bytes ? `<div class="cd-foot">${Object.entries(SAVE_AS).filter(([as]) => as.toUpperCase() !== m.format).map(([as, label]) => `<button class="cd-more" data-save="${as}">${escapeHtml(tl(label))}</button>`).join('')}</div>` : ''}`;
+}
+async function saveImage(as) {
+  const saving = dict.read('saveImage', { as });
+  closeMenu(true);
+  sfx.play('select');
+  const saved = await saving.catch(() => false);
+  if (saved === null) return; // given up
+  sfx.play(saved ? 'select' : 'close');
+  toast(tl(saved ? 'Image saved' : 'Couldn’t save this image'));
 }
 /* The color page (main/features/color-info.js): what the clicked point shows on the screen, or the color of the selected
    text and its background, with their contrast. Each format is copied with a click. */
@@ -260,6 +272,8 @@ dictEl.addEventListener('click', (e) => {
   const s = e.target.closest('.cc-side');
   if (s) { chooseSide(s.dataset.side); return; }
   if (e.target.closest('.cc-aim')) { aim(); return; }
+  const save = e.target.closest('[data-save]');
+  if (save) { saveImage(save.dataset.save); return; }
   const b = e.target.closest('.cd-more');
   if (!b) return;
   closeMenu(true);
@@ -551,7 +565,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
   const items = sections.flatMap((s) => ['-', ...s]);
   showMenu(items, r.left + p.x, r.top + p.y, () => t.wv?.focus());
   closeNoteBar(); // it may have shown between the click and the menu
-  newCard([...(selected ? ['font'] : []), ...(image ? ['image'] : []), ...(p.isEditable ? [] : ['color'])], (page) => doPage(page)(), r, { x: r.left + p.x, y: r.top + p.y });
+  newCard([...(selected ? ['font'] : []), ...(image ? ['image'] : []), ...(p.isEditable ? [] : ['color'])], (page, data) => doPage(page, data)(), r, { x: r.left + p.x, y: r.top + p.y });
   const sel = (p.selectionText || '').replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
   if (!p.isEditable && !p.linkURL && omnibox.smartOn() && lookable(sel)) showDict(sel, t.tr?.lang || '');
 });

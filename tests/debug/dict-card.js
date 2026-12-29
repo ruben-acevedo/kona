@@ -1,9 +1,9 @@
 // The info card on a right click: its definition page (like Kindle's dictionary) on selected words, against the real Wiktionary and Wikipedia.
 // Then its font page ("Identify font"), its color page ("Identify color") and the keyboard in it, against local pages only.
-// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=font-card copying from the font page and Google Fonts (the real site too), KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=image the image page, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=real-image the images of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text. KONA_SCALE=1.25 runs at another display scale.
+// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=font-card copying from the font page and Google Fonts (the real site too), KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=image the image page, KONA_ONLY=save saving it as PNG and JPG, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=real-image the images of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text. KONA_SCALE=1.25 runs at another display scale.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
-const { app, BrowserWindow, clipboard, session, webContents } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, nativeImage, session, webContents } = require('electron');
 if (process.env.KONA_SCALE) app.commandLine.appendSwitch('force-device-scale-factor', process.env.KONA_SCALE);
 require('../../main/main.js');
 const openPrivate = require('../fixtures/private-window');
@@ -219,7 +219,7 @@ const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok
 
 app.whenReady().then(async () => {
   // no part needs this long: a window left open would be in the way
-  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['font-card', 'image', 'real-image', 'color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
+  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['font-card', 'image', 'save', 'real-image', 'color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
   try {
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${server.address().port}/`;
@@ -649,6 +649,68 @@ app.whenReady().then(async () => {
       const main = wc; wc = (await openPrivate(BrowserWindow.fromWebContents(wc))).webContents; await js(`${WATCH} settings.sounds = false; 0`); await open(`${base}images`); await sleep(600);
       is('in a private window', await imageOf('#webp'), info(REAL, '80 × 53', weigh('webp'), 'WebP')); wc = main;
     }
+    /** Saves the clicked image with a button of its page, as a person who answers the dialog: { name (suggested), size, at(x, y): [r, g, b, a], notice }. */
+    const saveAs = async (as, sel, { frame, to = path.join(process.env.KONA_USER_DATA, `saved.${as}`), keys = false } = {}) => {
+      await clickImage(sel, frame); const read = await choose(4500, 'Image info'); await sleep(350);
+      const p = await js(`(() => { const b = pageEls.image.querySelector('[data-save=${as}]'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      if (!p) { await esc(); return { none: true, read }; }
+      let asked; const real = dialog.showSaveDialog; dialog.showSaveDialog = async (_w, o) => { asked = o; return { canceled: !to, filePath: to || '' }; };
+      if (to) fs.rmSync(to, { force: true }); await js(`$('#toast').textContent = ''; 0`);
+      if (keys) { for (let i = 0; i < 9 && !(await js(`document.activeElement?.dataset.save === '${as}'`)); i++) await key('Tab'); await key('Return'); } else mouse(wc, ...p);
+      await until(async () => asked && (!to || await js(`$('#toast').textContent`)), 15000); await sleep(100); dialog.showSaveDialog = real;
+      const notice = await js(`$('#toast').textContent`), file = to && fs.existsSync(to) ? fs.readFileSync(to) : null, image = file && nativeImage.createFromBuffer(file), size = image && image.getSize(), bits = image?.toBitmap();
+      return { name: asked?.defaultPath, notice, open: await js('ctx.open'), size: size && `${size.width} × ${size.height}`, png: file?.subarray(1, 4).toString() === 'PNG', jpg: file?.readUInt16BE(0) === 0xffd8,
+        at: (x, y) => { const i = (y * size.width + x) * 4; return [bits[i + 2], bits[i + 1], bits[i], bits[i + 3]]; } };
+    };
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 6);
+    async function savePart() {
+      // left half see-through, right half green; a red frame that lasts an instant, then a blue one; and one wider than a canvas can be
+      const clear = await js(`(async () => { const c = new OffscreenCanvas(40, 20), x = c.getContext('2d'); x.fillStyle = 'rgb(0 160 0)'; x.fillRect(20, 0, 20, 20); const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 1 })).arrayBuffer()); return b.toBase64(); })()`);
+      const frame = (delay, pixel) => [0x21, 0xf9, 4, 0, delay & 255, delay >> 8, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, pixel, 1, 0];
+      const moving = Buffer.from([...Buffer.from('GIF89a'), 1, 0, 1, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 255, ...frame(5, 0x44), ...frame(60000, 0x4c), 0x3b]).toString('base64');
+      const crc = (b) => { const n = Buffer.alloc(4); n.writeUInt32BE(require('zlib').crc32(b)); return n; }, chunk = (type, body) => { const n = Buffer.alloc(4); n.writeUInt32BE(body.length); const b = Buffer.concat([Buffer.from(type), body]); return Buffer.concat([n, b, crc(b)]); };
+      const head = Buffer.alloc(13); head.writeUInt32BE(70000); head.writeUInt32BE(2, 4); head[8] = 1;
+      Object.assign(IMAGES, { 'clear.webp': ['image/webp', clear], 'moving.gif': ['image/gif', moving], 'wide.png': ['image/png', Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', require('zlib').deflateSync(Buffer.alloc(2 * 8751))), chunk('IEND', Buffer.alloc(0))]).toString('base64')],
+        'sized.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><rect width="200" height="100" fill="teal"/></svg>')],
+        'top.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" preserveAspectRatio="xMinYMin"><rect width="20" height="10" fill="teal"/></svg>')],
+        'plain.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="teal"/></svg>')],
+        'parts.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><style>g{display:none}g:target{display:inline}</style><g id="a"><rect width="20" height="10" fill="red"/></g><g id="b"><rect width="20" height="10" fill="blue"/></g></svg>')] });
+      await open(`${base}images`); guest.setZoomFactor(1); await sleep(400);
+      const put = async (src, css = '') => { await guest.executeJavaScript(`new Promise((r) => { png.onload = () => r(0); png.style.cssText += ';z-index:9;${css}'; png.src = '${src}'; })`); await sleep(300); };
+      const before = hits;
+      for (const id of ['webp', 'avif', 'gif']) for (const as of ['png', 'jpg']) { const s = await saveAs(as, `#${id}`); check(`${id} as ${as}`, s.size === '301 × 201' && s[as] && s.name === `${id}.${as}` && s.notice === 'Image saved' && !s.open, s); }
+      const p = await saveAs('jpg', '#png'), j = await saveAs('png', '#jpg'); check('PNG as JPG and JPG as PNG', p.jpg && j.png && p.size === '301 × 201' && j.size === '301 × 201', [p, j]);
+      check('not in the format it has, whatever its address says', (await saveAs('png', '#png')).none && (await saveAs('jpg', '#jpg')).none && !(await saveAs('png', '#liar-png')).none);
+      check('nothing was downloaded again', hits === before, asked.slice(before));
+      const cross = await saveAs('png', '[name=cross]', { frame: 'cross' }); check('of another site', cross.png && cross.size === '301 × 201', cross);
+      await put('/i/clear.webp'); const see = await saveAs('png', '#png'), white = await saveAs('jpg', '#png');
+      check('PNG keeps the transparency', see.at(5, 10)[3] === 0 && near(see.at(35, 10), [0, 160, 0, 255]), [see.at(5, 10), see.at(35, 10)]);
+      check('JPG makes it white', near(white.at(5, 10), [255, 255, 255, 255]) && near(white.at(35, 10), [0, 160, 0, 255]), [white.at(5, 10), white.at(35, 10)]);
+      await put('/i/moving.gif'); await sleep(500); const first = await saveAs('png', '#png'); check('an animation saves its first frame', near(first.at(0, 0), [255, 0, 0, 255]), first.at(0, 0));
+      await put('/i/wide.png', 'height:20px'); const wide = await saveAs('jpg', '#png'); check('too big to draw: told, and no file', wide.notice === 'Couldn’t save this image' && !wide.size, wide);
+      // SVGs
+      const svg = await saveAs('png', '#svg'); check('an SVG at the size shown', svg.size === '80 × 40' && near(svg.at(79, 39), [0, 128, 128, 255]) && near(svg.at(0, 0), [0, 128, 128, 255]), [svg, svg.at(79, 39)]);
+      const box = 'width:60px;height:60px;'; await put('/i/sizeless.svg', box);
+      const free = await saveAs('png', '#png'); check('an SVG without a size, in the middle of its box', free.size === '60 × 60' && free.at(30, 5)[3] === 0 && near(free.at(1, 30), [0, 128, 128, 255]) && near(free.at(58, 30), [0, 128, 128, 255]), [free, free.at(30, 5), free.at(1, 30)]);
+      const TEAL = [0, 128, 128, 255], NONE = [0, 0, 0, 0];
+      for (const [file, top, middle, bottom] of [['sized', NONE, TEAL, NONE], ['top', TEAL, TEAL, NONE], ['plain', TEAL, TEAL, TEAL]]) { await put(`/i/${file}.svg`, box); const s = await saveAs('png', '#png'), got = [s.at(30, 5), s.at(30, 27), s.at(30, 55)];
+        const box5 = await guest.executeJavaScript(`(() => { const r = png.getBoundingClientRect(); return [r.x, r.y]; })()`), page = await guest.capturePage(), k = page.getSize().width / await guest.executeJavaScript('innerWidth'), seen = page.toBitmap(), dot = (x, y) => { const i = (Math.round((box5[1] + y) * k) * page.getSize().width + Math.round((box5[0] + x) * k)) * 4; return seen[i + 2] < 60; };
+        check(`an SVG in a box of other proportions, as in the page: ${file}`, s.size === '60 × 60' && [top, middle, bottom].every((c, i) => near(got[i], c)) && `${[dot(30, 5), dot(30, 27), dot(30, 55)]}` === `${got.map((c) => c[3] > 0)}`, got); }
+      await put('/i/sizeless.svg?cover', `${box}object-fit:cover`); const cut = await saveAs('png', '#png'); check('cut by its box, it is saved whole', cut.size === '120 × 60' && near(cut.at(1, 1), [0, 128, 128, 255]) && near(cut.at(118, 58), [0, 128, 128, 255]), cut);
+      await put('/i/parts.svg#b', 'width:80px;height:40px;object-fit:fill'); const part = await saveAs('png', '#png'); check('the part of it the address opens', part.size === '80 × 40' && near(part.at(40, 20), [0, 0, 255, 255]), [part, part.at(40, 20)]);
+      // giving up, failing, the keyboard, the sounds
+      const none = path.join(process.env.KONA_USER_DATA, 'saved.png'); fs.rmSync(none, { force: true });
+      const quit = await saveAs('png', '#webp', { to: '' }); check('giving up makes no file and says nothing', !fs.existsSync(none) && quit.name === 'webp.png' && !quit.notice, quit);
+      const failed = await saveAs('png', '#webp', { to: path.join(process.env.KONA_USER_DATA, 'no-folder', 'x.png') }); check('a failure is told', failed.notice === 'Couldn’t save this image', failed);
+      await js('window.__sfxLog = []; settings.sounds = true; 0'); const typed = await saveAs('jpg', '#webp', { keys: true }), heard = await js('settings.sounds = false; window.__sfxLog');
+      check('with the keyboard, and it sounds', typed.jpg && heard.filter((x) => x === 'select').length >= 2, [typed, heard]); check('the notice is read aloud', await js(`$('#toast').getAttribute('aria-live')`) === 'polite');
+      const original = path.join(process.env.KONA_USER_DATA, 'original'); const got = new Promise((r) => guest.session.once('will-download', (_e, item) => { item.setSavePath(original); item.once('done', () => r(fs.readFileSync(original).toString('base64'))); }));
+      await clickImage('#webp'); await choose(0, 'Save image as…'); check('“Save image as…” still saves the original file', await Promise.race([got, sleep(8000)]) === IMAGES.webp[1]); await esc();
+      const lang = await js('i18n.lang'); for (const [l, name] of [['pt-BR', 'pt'], ['es', 'es']]) { await js(`setLanguage('${l}'); 0`); await clickImage('#webp'); await choose(4500, 'Image info'); console.log('R buttons', l, await js(`[...pageEls.image.querySelectorAll('[data-save]')].map((b) => b.textContent)`)); await shot(`save-${name}`); await esc(); } await js(`setLanguage(${JSON.stringify(lang)}); 0`);
+      for (const t of ['light', 'dark']) { await js(`settings.theme = '${t}'; applyTheme(true); 0`); await sleep(500); await clickImage('#webp'); await choose(4500, 'Image info'); await shot(`save-${t}`); await esc(); }
+      const main = wc; wc = (await openPrivate(BrowserWindow.fromWebContents(wc))).webContents; await js(`${WATCH} settings.sounds = false; 0`); await open(`${base}images`); await sleep(600);
+      const hidden = await saveAs('png', '#webp'); check('in a private window', hidden.png && hidden.size === '301 × 201', hidden); wc = main;
+    }
     async function realImagePart() {
       for (const url of ['https://en.wikipedia.org/wiki/Mauna_Kea', 'https://github.com/electron/electron', 'https://www.bbc.com/news']) {
         await open(url); await sleep(4000);
@@ -657,6 +719,8 @@ app.whenReady().then(async () => {
         for (let i = 0; i < n; i++) {
           const got = await imageOf(`#kona-${i}`), [src, w, h] = await guest.executeJavaScript(`(() => { const e = document.querySelector('#kona-${i}'); return [e.currentSrc, e.clientWidth, e.clientHeight]; })()`);
           const file = Buffer.from(await (await guest.session.fetch(src, { headers: { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' } })).arrayBuffer()), b = file.length, bytes = b < 1024 ? `${b} B` : b / 1024 >= 100 ? `${Math.round(b / 1024)} KB` : `${(b / 1024).toFixed(1)} KB`;
+          const as = got.Format === 'PNG' ? 'jpg' : 'png', saved = await saveAs(as, `#kona-${i}`), want = got.Format === 'SVG' ? got['Size on page'] : got['Real size'];
+          check(`saved as ${as}: ${new URL(url).host}`, saved[as] && `${saved.size} px` === want && saved.notice === 'Image saved', { ...saved, want, format: got.Format });
           check(`image of a real site: ${new URL(url).host}`, got['File size'] === bytes && !!got.Format, { got, bytes, box: [w, h], src: src.slice(0, 140), start: file.toString('latin1', 0, 12) });
         }
         check(`images found: ${new URL(url).host}`, n > 0, n);
@@ -1009,6 +1073,7 @@ app.whenReady().then(async () => {
 
     if (ONLY === 'why') await whyPart();
     else if (ONLY === 'image') await imagePart();
+    else if (ONLY === 'save') await savePart();
     else if (ONLY === 'real-image') await realImagePart();
     else if (ONLY === 'font-card') await fontCardPart();
     else if (ONLY === 'color') await colorPart();

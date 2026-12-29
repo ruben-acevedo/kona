@@ -75,6 +75,14 @@ module.exports = [
     closeMenu(); delete defaults.ctxDo;
     return [has,all,beside,stays,heard,some,failed,selected,editable];
   },[[0,0,0,1,1],['Real size: 1920 × 1080 px','Size on page: 640 × 360 px','File size: 148 KB','Format: WebP'],['Image','Color'],true,true,['Size on page: 24 × 24 px','Format: SVG'],['Couldn’t read this image',SEE_WHY_IMAGE],['Font','Image','Color'],[]]],
+  ['The image page saves as the formats the file does not have, and tells how it went', async () => {
+    const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20)), notice=$('#toast');
+    const read=async(answer)=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'',pageURL:t.url,mediaType:'image',srcURL:t.url}});await tick();defaults.ctxDo=answer;runItem(ctx.items.findIndex(x=>x.label==='Image info'));await tick();return [...pageEls.image.querySelectorAll('[data-save]')];};
+    const names=[]; for(const [format,bytes] of [['WebP',9],['PNG',9],['JPG',9],['SVG',9],[null,9],['WebP',null]]) names.push((await read({real:[4,2],shown:null,bytes,format})).map(b=>b.textContent).join());
+    const told=[]; for(const saved of [true,false,null]){const [,jpg]=await read({real:[4,2],shown:null,bytes:9,format:'WebP'});notice.textContent='';defaults.ctxDo=saved;jpg.click();await tick();told.push([notice.textContent,ctx.open]);}
+    const asked=fixture.calls.filter(c=>c[0]==='ctxDo').at(-1).slice(2); delete defaults.ctxDo;
+    return [names,told,asked];
+  },[['Save as PNG,Save as JPG','Save as JPG','Save as PNG','Save as PNG,Save as JPG','Save as PNG,Save as JPG',''],[['Image saved',false],['Couldn’t save this image',false],['',false]],['saveImage',{x:10,y:20,as:'jpg'}]]],
   ['The keyboard goes from the menu into the card and back, and reaches everything in it', async () => {
     const t=newTab('https://page.test',false), id=t.wv.getWebContentsId(), tick=()=>new Promise(r=>setTimeout(r,20));
     const open=async()=>{closeMenu();fixture.emit('ctx:page',{id,params:{x:10,y:20,selectionText:'a long selected sentence of text',pageURL:t.url}});await tick();};

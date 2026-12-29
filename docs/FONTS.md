@@ -104,6 +104,13 @@ What Kona can't know isn't in the card. An SVG without a size of its own, or too
 
 Kona reads the copy the page already has. It doesn't download the image again, and nothing about it is sent anywhere, also in private windows. It only happens when you ask.
 
+**Save as PNG** and **Save as JPG** make a copy for the programs that don't open WebP or AVIF, at the image's real size, except for an SVG. The format the file already has isn't offered, and neither is any while the image is still loading. "Save image as…", in the menu, still saves the original file.
+
+- A JPG can't be see-through: those parts become white. A PNG keeps them.
+- Of an animation, the first frame is saved.
+- An SVG is saved at the size the page shows it, and whole, even if the page cuts part of it. When that size can't be known, it's saved at its own.
+- If Kona can't get the whole file from the page, the buttons aren't there.
+
 The item is only in the menu of images. A picture a site puts in the background of something else, through its CSS, isn't one.
 
 ## Why the image can fail
