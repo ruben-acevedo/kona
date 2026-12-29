@@ -13,7 +13,6 @@ globalThis.__konaStyleGuide = () => {
   // what Chromium gives a field or a button the site left alone, in light and dark, enabled and disabled
   const NATIVE_BORDER = /^((inset|solid) rgb\((118, 118, 118|133, 133, 133)\)|outset rgb\((0, 0, 0|255, 255, 255)\)|(inset|solid|outset) rgba\((118, 118, 118|195, 195, 195), 0\.3\))$/;
   const NATIVE_BACK = /^rgba?\((255, 255, 255|239, 239, 239|59, 59, 59|107, 107, 107|19, 1, 1)(, 0\.3)?\)$/;
-  const NATIVE_OFF = /^rgba?\((84, 84, 84|128, 128, 128|170, 170, 170|16, 16, 16, 0\.3|255, 255, 255, 0\.3)\)$/; // the text of a disabled one
   const NATIVE_HINT = 'rgb(117, 117, 117)'; // a placeholder
   const lists = [document.querySelectorAll('*')]; // the document's elements, then those of each open shadow root found
   let places; // element → what placeOf found, for one step: the page may scroll before the next
@@ -96,6 +95,16 @@ globalThis.__konaStyleGuide = () => {
     if (!symbol) { if (file && st.fill !== 'rgb(0, 0, 0)') paint.add(st.fill); return; } // in a file apart it can't be looked at: black is only what fill is when nobody sets it
     for (const shape of [...(symbol.matches(SHAPES) ? [symbol] : []), ...symbol.querySelectorAll(SHAPES)]) paint.shape(shape, getComputedStyle(shape), true, (name) => handed(shape, symbol, name, st));
   };
+  /** Whether a text is of a disabled field or button, in the gray Chromium gives it. */
+  const off = (e, color) => {
+    if (!/^rgb\((84|128|170), \1, \1\)$|, 0\.3\)$/.test(color)) return false;
+    const field = e.closest('button:disabled, input:disabled, textarea:disabled, select:disabled');
+    if (!field) return false;
+    if (field.matches('button, [type=submit], [type=reset], [type=button]')) return color === 'rgba(16, 16, 16, 0.3)' || color === 'rgba(255, 255, 255, 0.3)';
+    const own = getComputedStyle(field).colorScheme, scheme = own === 'normal' ? document.querySelector('meta[name="color-scheme"]')?.content || '' : own;
+    if (/dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches)) return color === 'rgb(170, 170, 170)';
+    return color === (field.localName === 'select' ? 'rgb(128, 128, 128)' : 'rgb(84, 84, 84)');
+  };
   const hint = (e) => { const st = getComputedStyle(e, '::placeholder'); return st.webkitTextFillColor === NATIVE_HINT ? null : st; };
   /** The style of what an element writes itself, or null: a text in a component is drawn where its slot is. */
   const writes = (e, st) => {
@@ -123,7 +132,7 @@ globalThis.__konaStyleGuide = () => {
       if (e.localName === 'use') useOf(e, st, paint);
       else if (text || ((width || height) && e.matches(SHAPES))) paint.shape(e, st, !!width && !!height);
     } else {
-      if (text && !(NATIVE_OFF.test(text.webkitTextFillColor) && e.closest('button:disabled, input:disabled, textarea:disabled, select:disabled'))) paint.add(text.webkitTextFillColor);
+      if (text && !off(e, text.webkitTextFillColor)) paint.add(text.webkitTextFillColor);
       if (page || (!boxless && !speck && width && height)) paint.box(st, st.appearance !== 'none' && e.matches('input, textarea, select, button'), e.localName === 'input' && NO_TEXT.test(e.type));
       if (!NO_PSEUDO.has(e.localName)) for (const p of ['::before', '::after']) {
         const ps = getComputedStyle(e, p);

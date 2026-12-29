@@ -122,6 +122,7 @@ module.exports = [
       under: read('<input value="a" style="border:none;border-bottom:2px solid red;color:#fff;background:#010203">'),
       tint: read('<input style="border-color:red">'),
       hint: read('<style>::placeholder{color:blue}</style><input placeholder="a">'),
+      grayed: read('<button disabled style="border:0;background:none;color:#aaa">a</button><button disabled style="border:0;background:none;color:#808080"><b>b</b></button><input disabled value="c" style="border:0;background:none;color:#aaa">'),
       thin: read('<hr style="border:0;border-top:.8px solid red;width:50px">'),
       line: read('<svg width="20" height="20"><line stroke="red" x2="9" y2="5"/><path stroke="lime" d="M0 5h9"/></svg><svg width="0" height="0"><symbol id="l"><line stroke="blue" x2="9" y2="5"/></symbol></svg><svg width="20" height="20"><use href="#l"/></svg>'),
       moved: read('<p style="color:red;margin:0">a</p>'.repeat(300) + '<div style="height:9000px"></div>', () => scrollTo(0, 8000))[0],
@@ -130,7 +131,7 @@ module.exports = [
   }, {
     light: { 'rgb(0, 0, 0)': 4 }, dark: { 'rgb(255, 255, 255)': 4 }, off: {}, offDark: {},
     white: { 'rgb(255, 255, 255)': 2, 'rgb(1, 2, 3)': 1, 'rgb(255, 0, 0)': 1 }, under: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1, 'rgb(1, 2, 3)': 1 },
-    tint: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1 }, hint: { 'rgb(0, 0, 255)': 1 }, thin: { 'rgb(255, 0, 0)': 1 },
+    tint: { 'rgb(255, 0, 0)': 1, 'rgb(255, 255, 255)': 1 }, hint: { 'rgb(0, 0, 255)': 1 }, thin: { 'rgb(255, 0, 0)': 1 }, grayed: { 'rgb(170, 170, 170)': 2, 'rgb(128, 128, 128)': 1 },
     line: { 'rgb(255, 0, 0)': 1, 'rgb(0, 255, 0)': 1, 'rgb(0, 0, 255)': 1 }, moved: { 'rgb(255, 0, 0)': 300 }, form: [{ 'rgb(0, 0, 255)': 1, 'rgb(0, 255, 0)': 1 }, true],
   }, 'style-guide-page.js'],
 ];

@@ -666,6 +666,7 @@ function ensureWebview(t) {
   for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leaveLoupe !== 'undefined') leaveLoupe(true); });
   if (typeof guidePage !== 'undefined') { // the Style guide, when it's open
     on('did-navigate', () => guidePage(t, { moved: true }));
+    on('did-fail-load', (e) => { if (e.isMainFrame && e.errorCode !== -3) guidePage(t, { moved: true }); }); // the error page is no did-navigate (-3: only stopped)
     on('did-navigate-in-page', (e) => { if (e.isMainFrame) guidePage(t, { within: true }); });
     on('dom-ready', () => guidePage(t));
     on('did-stop-loading', () => guidePage(t, { ended: true }));
