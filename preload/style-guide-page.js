@@ -10,11 +10,15 @@ globalThis.__konaStyleGuide = () => {
   const NO_PSEUDO = new Set(['img', 'input', 'textarea', 'select', 'video', 'audio', 'canvas', 'iframe', 'embed', 'object', 'br', 'svg']);
   const NO_TEXT = /^(checkbox|radio|range|color|file|image|hidden)$/;
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
-  const NATIVE = /^rgb\((118, 118, 118|133, 133, 133|255, 255, 255|239, 239, 239|59, 59, 59|107, 107, 107)\)$/; // the borders and backgrounds Chromium gives a field or a button, light and dark
+  // what Chromium gives a field or a button the site left alone, in light and dark, enabled and disabled
+  const NATIVE_BORDER = /^((inset|solid) rgb\((118, 118, 118|133, 133, 133)\)|outset rgb\((0, 0, 0|255, 255, 255)\)|(inset|solid|outset) rgba\((118, 118, 118|195, 195, 195), 0\.3\))$/;
+  const NATIVE_BACK = /^rgba?\((255, 255, 255|239, 239, 239|59, 59, 59|107, 107, 107|19, 1, 1)(, 0\.3)?\)$/;
+  const NATIVE_OFF = /^rgba?\((84, 84, 84|128, 128, 128|170, 170, 170|16, 16, 16, 0\.3|255, 255, 255, 0\.3)\)$/; // the text of a disabled one
+  const NATIVE_HINT = 'rgb(117, 117, 117)'; // a placeholder
   const lists = [document.querySelectorAll('*')]; // the document's elements, then those of each open shadow root found
-  const places = new WeakMap(); // element → what placeOf found
+  let places; // element → what placeOf found, for one step: the page may scroll before the next
   const frames = []; // the iframes that can be seen
-  let at = 0, counts = new Map();
+  let at = 0, counts = new Map(), missed = false;
 
   /** The color with an opacity declared apart (fill-opacity) in it. */
   const faded = (color, opacity) => {
@@ -36,7 +40,7 @@ globalThis.__konaStyleGuide = () => {
     if (st.display !== 'contents') {
       if (!e.checkVisibility({ opacityProperty: true }) || flat(st)) return place;
       const { width, height } = e.getBoundingClientRect();
-      if (!isPage(e) && st.overflow !== 'visible' && ((width <= 1 && height <= 1) || width < 1 || height < 1)) return place; // a closed accordion, or words only for screen readers
+      if (!isPage(e) && st.overflow !== 'visible' && ((width <= 1 && height <= 1) || width < .5 || height < .5)) return place; // a closed accordion, or words only for screen readers; a 1px line is thinner than 1 at a display scale of 125%
     }
     place.gone = false;
     if (around && st.position !== 'fixed') {
@@ -60,15 +64,17 @@ globalThis.__konaStyleGuide = () => {
     };
     return {
       add,
-      /** native: a field or a button the site gave no border of its own, so what is Chromium's in it is left out. */
-      box(st, native = false) {
-        if (!native || !NATIVE.test(st.backgroundColor)) add(st.backgroundColor);
+      /** field: a field or a button; what is Chromium's in it is left out, but a background only next to borders left alone too, or in one with none (bare: a slider, a checkbox). */
+      box(st, field = false, bare = false) {
+        const native = (s) => field && NATIVE_BORDER.test(`${st[`border${s}Style`]} ${st[`border${s}Color`]}`);
+        if (!(bare || SIDES.every(native)) || !NATIVE_BACK.test(st.backgroundColor)) add(st.backgroundColor);
         // of a gradient, each of its colors; never what a picture's address may have written in it
         if (st.backgroundImage.includes('gradient(')) for (const [c] of st.backgroundImage.replace(/url\("(?:[^"\\]|\\.)*"\)/g, '').matchAll(/\b(?:rgba?|color|lab|lch|oklab|oklch)\([^()]*\)/g)) add(c);
-        if (!native) for (const s of SIDES) if (parseFloat(st[`border${s}Width`]) && !/none|hidden/.test(st[`border${s}Style`])) add(st[`border${s}Color`]);
+        for (const s of SIDES) if (!native(s) && parseFloat(st[`border${s}Width`]) && !/none|hidden/.test(st[`border${s}Style`])) add(st[`border${s}Color`]);
       },
-      shape(e, st, of = (name) => st[name]) {
-        ink(of('fill'), of('fill-opacity'), e);
+      /** area: whether it has an inside to fill, that a straight line has not. */
+      shape(e, st, area = true, of = (name) => st[name]) {
+        if (area && e.localName !== 'line') ink(of('fill'), of('fill-opacity'), e);
         if (parseFloat(st.strokeWidth)) ink(of('stroke'), of('stroke-opacity'), e);
       },
     };
@@ -88,13 +94,14 @@ globalThis.__konaStyleGuide = () => {
   const useOf = (e, st, paint) => {
     const [file, id] = (e.href.baseVal || '').split('#'), symbol = !file && id && e.getRootNode().getElementById(id);
     if (!symbol) { if (file && st.fill !== 'rgb(0, 0, 0)') paint.add(st.fill); return; } // in a file apart it can't be looked at: black is only what fill is when nobody sets it
-    for (const shape of [...(symbol.matches(SHAPES) ? [symbol] : []), ...symbol.querySelectorAll(SHAPES)]) paint.shape(shape, getComputedStyle(shape), (name) => handed(shape, symbol, name, st));
+    for (const shape of [...(symbol.matches(SHAPES) ? [symbol] : []), ...symbol.querySelectorAll(SHAPES)]) paint.shape(shape, getComputedStyle(shape), true, (name) => handed(shape, symbol, name, st));
   };
+  const hint = (e) => { const st = getComputedStyle(e, '::placeholder'); return st.webkitTextFillColor === NATIVE_HINT ? null : st; };
   /** The style of what an element writes itself, or null: a text in a component is drawn where its slot is. */
   const writes = (e, st) => {
     if (e.localName === 'slot' && e.assignedNodes().length) return null; // its own text is only for when it gets none
     for (const n of e.childNodes) if (n.nodeType === 3 && /\S/.test(n.data) && (!e.shadowRoot || n.assignedSlot)) return n.assignedSlot ? getComputedStyle(n.assignedSlot) : st;
-    if (e.matches('input, textarea, select') && !NO_TEXT.test(e.type)) return e.value || /^(submit|reset)$/.test(e.type) ? st : e.placeholder ? getComputedStyle(e, '::placeholder') : null;
+    if (e.matches('input, textarea, select') && !NO_TEXT.test(e.type)) return e.value || /^(submit|reset)$/.test(e.type) ? st : e.placeholder && hint(e);
     return null;
   };
 
@@ -114,10 +121,10 @@ globalThis.__konaStyleGuide = () => {
     const text = parseFloat(st.fontSize) && writes(e, st);
     if (shape) {
       if (e.localName === 'use') useOf(e, st, paint);
-      else if (text || ((width || height) && e.matches(SHAPES))) paint.shape(e, st);
+      else if (text || ((width || height) && e.matches(SHAPES))) paint.shape(e, st, !!width && !!height);
     } else {
-      if (text) paint.add(text.webkitTextFillColor);
-      if (page || (!boxless && !speck && width && height)) paint.box(st, st.appearance !== 'none' && e.matches('input, textarea, select, button') && (/inset|outset/.test(st.borderTopStyle) || NATIVE.test(st.borderTopColor)));
+      if (text && !(NATIVE_OFF.test(text.webkitTextFillColor) && e.closest('button:disabled, input:disabled, textarea:disabled, select:disabled'))) paint.add(text.webkitTextFillColor);
+      if (page || (!boxless && !speck && width && height)) paint.box(st, st.appearance !== 'none' && e.matches('input, textarea, select, button'), e.localName === 'input' && NO_TEXT.test(e.type));
       if (!NO_PSEUDO.has(e.localName)) for (const p of ['::before', '::after']) {
         const ps = getComputedStyle(e, p);
         if (/^(none|normal)$/.test(ps.content) || ps.display === 'none' || ps.visibility !== 'visible' || ps.opacity === '0' || flat(ps)) continue;
@@ -131,14 +138,15 @@ globalThis.__konaStyleGuide = () => {
 
   return {
     frames,
-    /** Reads for some milliseconds: { done, colors: [[color, elements]…] }, only what is new since the last time. */
+    /** Reads for some milliseconds: { done, colors: [[color, elements]…], missed }, only what is new since the last time.
+        missed: an element couldn't be read, as a form with a field named like what is asked of it ("matches"). */
     step(ms) {
       const end = performance.now() + ms;
-      counts = new Map();
+      counts = new Map(); places = new WeakMap(); missed = false;
       while (lists.length && performance.now() < end) {
-        if (at < lists[0].length) visit(lists[0][at++]); else { lists.shift(); at = 0; }
+        if (at < lists[0].length) { try { visit(lists[0][at++]); } catch { missed = true; } } else { lists.shift(); at = 0; }
       }
-      return { done: !lists.length, colors: [...counts] };
+      return { done: !lists.length, colors: [...counts], missed };
     },
   };
 };

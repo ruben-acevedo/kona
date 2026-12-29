@@ -208,7 +208,24 @@ module.exports = [
     defaults.ctxDo=null; openSidebarView('guide'); await tick(60); one.loading=false; let told=0; const ears=new MutationObserver(()=>{told+=guideSay.textContent==='Couldn’t read this page';}); ears.observe(guideSay,{childList:true}); $('[data-act=guide-refresh]').click(); const retry=now(); await tick(60); ears.disconnect(); const failed=[retry,now(),told];
     openSidebarView('history'); fixture.emit('page:mousedown'); const others=sidebarOpen(); delete defaults.ctxDo;
     return [waiting,other,dropped,blank,back,stays,hash,pushed,arrived,loading,early,ended,adverts,busy,fresh,closed,reopened,opened,esc,failed,others];
-  },['Reading…','#020202','#020202',['No page open Open a site to see the colors it uses.','No page open'],'#010101',true,['#010101',1],'Reading…','#030303','Reading…','#040404','#050505',0,true,'#060606',0,1,[true,true],[true,false,true,'guide'],['Reading…','Couldn’t read this page See why',1],false]],
+  },['Reading…','#020202','#020202',['No page open Open a site to see the colors it uses.','No page open'],'#010101',true,['#010101',1],'#010101','#030303','Reading…','#040404','#050505',0,true,'#060606',0,1,[true,true],[true,false,true,'guide'],['Reading…','Couldn’t read this page See why',1],false]],
+  ['The Style guide keeps its colors while a page rewrites its address, or another one is on its way, and comes back after a warning', async () => {
+    window.requestAnimationFrame=fn=>setTimeout(()=>fn(performance.now()),0);
+    const tick=(ms=40)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://one.test/',false); activate(t.id); await tick(); t.loading=false;
+    const reads=()=>fixture.calls.filter(c=>c[0]==='ctxDo'&&c[2]==='styleGuide').length, now=()=>$('#sg').innerText.replace(/\s+/g,' ').trim(), go=(type,props={})=>t.wv.dispatchEvent(Object.assign(new Event(type),props));
+    const say=(n)=>({colors:Array.from({length:n},(_,i)=>[`rgb(${i}, 0, 0)`,1]),partial:false}), many=()=>$$('#sg .sg-color').length;
+    defaults.ctxDo=say(30); openSidebarView('guide'); await tick(); $('[data-act=guide-all]').click(); let n=reads(), least=many();
+    defaults.ctxDo=say(31); for (let i=0;i<24;i++) { go('did-navigate-in-page',{url:'https://one.test/at/'+i,isMainFrame:true}); await tick(100); least=Math.min(least,many()); }
+    const map=[least,many(),reads()-n]; await tick(700); const rested=reads()-n;
+    n=reads(); go('did-start-loading'); go('did-stop-loading'); await tick(); const advert=reads()-n; // an iframe of a page that had already loaded
+    n=reads(); navigate(t,'https://slow.test/'); await tick(700); const coming=[many(),reads()-n];
+    let late; defaults.ctxDo=new Promise(r=>{late=r;}); $('[data-act=guide-refresh]').click(); go('did-navigate-in-page',{url:'https://one.test/z',isMainFrame:true}); await tick(700); late(say(2)); await tick(); const slow=many();
+    defaults.ctxDo=say(3); const other=newTab('https://two.test',false); fixture.emit('safe:blocked',{wcId:t.wv.getWebContentsId(),url:'https://bad.test/',threat:'phishing'}); activate(other.id); await tick(); activate(t.id); await tick(); const shut=now();
+    t.wv.getURL=()=>'https://one.test/'; $('#safe-back').click(); await tick(700); const safe=many();
+    $('#sg .sg-color').focus(); $('#toolbar').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); document.activeElement.blur(); defaults.ctxDo=say(4); readGuide({keep:true}); await tick(60); const focus=[many(),$('#sidebar').contains(document.activeElement)];
+    toggleSidebar(false); delete defaults.ctxDo;
+    return [map,rested,advert,coming,slow,shut,safe,focus];
+  },[[30,31,1],2,0,[31,0],2,'Couldn’t read this page See why',3,[4,false]]],
   ['The Style guide says when the reading is partial, empty or impossible, and draws nothing a site writes', async () => {
     const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://page.test',false); activate(t.id); t.loading=false; await tick();
     const read=async(answer)=>{defaults.ctxDo=answer;openSidebarView('guide');await tick();return $('#sg').innerText.replace(/\s+/g,' ').trim();}, PART='Kona couldn’t read the whole page: some colors may be missing.';

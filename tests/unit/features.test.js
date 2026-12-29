@@ -744,7 +744,7 @@ function guidePage(frames, { hang = '', attached = false, clock } = {}) {
       if (!p.returnByValue) { const i = f.inside?.[value]; return {result:i ? {objectId:'#'+i} : {type:'undefined'}}; }
       const n = at[p.objectId] = (at[p.objectId] || 0) + 1; clock?.();
       if (hang === p.objectId && n > 1) return new Promise(()=>{});
-      return {result:{value:{done:n >= f.steps.length,colors:f.steps[n-1]}}};
+      return {result:{value:{done:n >= f.steps.length,colors:f.steps[n-1],missed:!!f.missed}}};
     }};
   const wc = {debugger:dbg};
   return {wc,log};
@@ -776,6 +776,8 @@ test('The Style guide stops after 3 seconds with what it read, and tells it is p
   let now = 0; const Clock = {now:()=>now}, steps = Array.from({length:50},(_,i)=>[[`rgb(${i}, 0, 0)`,1]]);
   const slow = await guideFeature({Date:Clock})(guidePage({top:{url:'https://a.com/',steps}},{clock:()=>{ now += 500; }}).wc);
   assert.deepEqual([slow.colors.length,slow.partial],[6,true]);
+  const odd = await guideFeature()(guidePage({top:{url:'https://a.com/',steps:[[['rgb(1, 1, 1)',1]]],missed:true}}).wc);
+  assert.deepEqual([odd.colors.length,odd.partial],[1,true]);
   // a page that stops answering halfway, and one that never did
   const quick = {setTimeout:(fn)=>setTimeout(fn,20),clearTimeout}, stuck = guidePage({top:{url:'https://a.com/',steps}},{hang:'top'});
   assert.deepEqual(await guideFeature(quick)(stuck.wc),{colors:[['rgb(0, 0, 0)',1]],partial:true});

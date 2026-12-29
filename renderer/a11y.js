@@ -228,6 +228,8 @@
     go(list.find((el) => sig(el) === lastSig) || list[Math.min(lastIdx, list.length - 1)]);
   }).observe(sbEl, { childList: true, subtree: true });
   sbEl.addEventListener('focusout', (e) => { if (!sbEl.contains(e.relatedTarget) && e.relatedTarget) lastSig = null; });
+  // nor is it lost after a click outside the menu, that stays open with the Style guide
+  document.addEventListener('pointerdown', (e) => { if (!sbEl.contains(e.target)) lastSig = null; }, true);
   // after an Enter that switches the menu view (open/close a subview), focus isn't lost
   // (setTimeout and not requestAnimationFrame: with the window covered, Windows pauses frames)
   const keepFocus = () => setTimeout(() => {

@@ -664,8 +664,9 @@ function ensureWebview(t) {
   // pinned tab: the main process opens links to other sites in a new tab
   on('did-attach', () => { if (t.pinned) api?.tabPinned?.(wv.getWebContentsId(), true); });
   for (const moved of ['did-navigate', 'did-navigate-in-page']) on(moved, (e) => { if (t.id === activeId && e.isMainFrame !== false && typeof leaveLoupe !== 'undefined') leaveLoupe(true); });
-  if (typeof guidePage !== 'undefined') { // the Style guide, when it's open (an address changed by the page itself: drawGuide)
+  if (typeof guidePage !== 'undefined') { // the Style guide, when it's open
     on('did-navigate', () => guidePage(t, { moved: true }));
+    on('did-navigate-in-page', (e) => { if (e.isMainFrame) guidePage(t, { within: true }); });
     on('dom-ready', () => guidePage(t));
     on('did-stop-loading', () => guidePage(t, { ended: true }));
   }

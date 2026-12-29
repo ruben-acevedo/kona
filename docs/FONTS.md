@@ -145,7 +145,7 @@ It happens on your computer, also in private windows and without internet. Nothi
 - **A page that didn't open,** or one Kona blocked as dangerous.
 - **A page that is busy.** If it doesn't answer within 3 seconds, Kona stops waiting. Click **Refresh** when it has finished loading.
 
-"Kona couldn't read the whole page" shows up with the list when a very big page takes more than 3 seconds, or uses more than 2,000 colors: you get what was read until then.
+"Kona couldn't read the whole page" shows up with the list when a very big page takes more than 3 seconds, uses more than 2,000 colors, or has a part Kona can't look at: you get what was read until then.
 
 Some colors never show up:
 

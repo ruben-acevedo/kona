@@ -28,6 +28,7 @@ async function readFrames(command, join, got, live) {
         const { value } = await ask('function (ms) { return this.step(ms); }', SLICE, true);
         got.read = true;
         done = value.done;
+        if (value.missed) got.cut = true;
         for (const [color, n] of value.colors) {
           if (!COLOR.test(color)) continue;
           if (got.colors.has(color) || got.colors.size < MOST) got.colors.set(color, (got.colors.get(color) || 0) + n); else got.cut = true;

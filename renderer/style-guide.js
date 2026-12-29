@@ -3,10 +3,10 @@
 // with a click. Read by main/features/style-guide.js when the view opens, when the tab or its address changes, and on
 // "Refresh". Unlike the other views it stays open while the page, the tabs and the address bar are used (app.js).
 
-const GUIDE_FIRST = 24, GUIDE_SETTLE = 500; // colors before "Show all"; ms a page that changes its own address gets to draw itself
-// tab, wv, url: the page the view is about. turn: changes with every reading, so late answers are dropped.
+const GUIDE_FIRST = 24, GUIDE_SETTLE = 500, GUIDE_LATEST = 2000; // colors before "Show all"; ms a page that changes its address gets to draw itself, and at most when it doesn't stop
+// tab, wv: the page the view is about. turn: changes with every reading, so late answers are dropped.
 // colors: null until they arrive, false when the page can't be read. due: still loading, to be read again once it ends
-const guide = { tab: null, wv: null, url: '', turn: 0, colors: null, partial: false, all: false, busy: false, due: false, html: '' };
+const guide = { tab: null, wv: null, turn: 0, colors: null, partial: false, all: false, busy: false, due: false, html: '', timer: 0, since: 0 };
 const guideOpen = () => sidebarOpen() && sb.view === 'guide' && !document.body.classList.contains('warming');
 const guideShut = (t) => t.blocked || /^view-source:/.test(t.url); // nothing of a site to read in it
 const guideSay = document.createElement('div');
@@ -23,8 +23,8 @@ function cssChannels(css) {
 /** keep: the colors stay until the new ones arrive. quiet: told to a screen reader only if they are others. */
 async function readGuide({ keep = false, quiet = false, wait = 0 } = {}) {
   const t = active(), turn = ++guide.turn;
-  Object.assign(guide, { tab: t, wv: t.wv, url: t.url, busy: !!t.wv && !guideShut(t) });
-  if (!keep) Object.assign(guide, { colors: null, partial: false, all: false, due: true });
+  Object.assign(guide, { tab: t, wv: t.wv, busy: !!t.wv && !guideShut(t) });
+  if (!keep) { stillGuide(); Object.assign(guide, { colors: null, partial: false, all: false, due: t.loading }); }
   if (!quiet) guideSay.textContent = '';
   if (wait) await new Promise((r) => setTimeout(r, wait));
   if (turn !== guide.turn || !guide.busy) return;
@@ -36,12 +36,25 @@ async function readGuide({ keep = false, quiet = false, wait = 0 } = {}) {
   drawGuide();
 }
 /** Nothing to keep up to date any more: opened again, it reads again. */
-function leaveGuide() { guide.turn++; guide.tab = null; guideSay.textContent = ''; }
+function leaveGuide() { stillGuide(); guide.turn++; guide.tab = null; guideSay.textContent = ''; }
 
-/** The tab's page went to another one (moved: true, a reload too), or got further in loading; ended: all of it. */
-function guidePage(t, { moved = false, ended = false } = {}) {
+const stillGuide = () => { clearTimeout(guide.timer); guide.since = 0; };
+/** The page changed its own address: read again once it stops, over the colors there are. A map or a feed does it all
+    the time, so not later than GUIDE_LATEST, and never in place of a reading that hasn't ended. */
+function stirGuide() {
+  clearTimeout(guide.timer);
+  guide.since ||= Date.now();
+  guide.timer = setTimeout(() => {
+    guide.since = 0;
+    if (guide.busy) stirGuide(); else { readGuide({ keep: true, quiet: true }); drawGuide(); }
+  }, Math.max(0, Math.min(GUIDE_SETTLE, guide.since + GUIDE_LATEST - Date.now())));
+}
+
+/** The tab's page went to another one (moved: true, a reload too), changed its own address (within), or got further in loading; ended: all of it. */
+function guidePage(t, { moved = false, within = false, ended = false } = {}) {
   if (!guideOpen() || t !== active()) return;
   if (moved) { readGuide({ wait: GUIDE_SETTLE }); drawGuide(); return; }
+  if (within) { stirGuide(); return; }
   if (!guide.due) return;
   readGuide({ keep: true });
   if (ended) guide.due = false;
@@ -67,10 +80,6 @@ function drawGuide() {
   const t = active(), same = guide.tab === t && guide.wv === t.wv;
   if (!guideOpen()) return;
   if (!same) readGuide();
-  else if (guide.url !== t.url) {
-    const within = (guide.url || '').split('#')[0] === (t.url || '').split('#')[0]; // another part of the page, or a whole other screen of an app
-    readGuide({ keep: within, quiet: within, wait: GUIDE_SETTLE });
-  }
   const html = guideHtml(), list = $('#sb-list');
   if (html !== guide.html || !$('#sg', list)) { guide.html = html; list.innerHTML = html; }
   const { say } = $('#sg', list).dataset;
