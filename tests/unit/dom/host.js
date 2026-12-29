@@ -15,7 +15,9 @@ app.on('window-all-closed', () => {});
 
 async function run() {
   await app.whenReady();
+  const [part, parts] = process.env.KONA_DOM_PART.split('/').map(Number);
   for (const [i, [name, scenario, expected, preload, query]] of cases.entries()) {
+    if (i % parts !== part) continue;
     const view = new WebContentsView({ webPreferences: { partition: 'case-' + i, sandbox: true, webviewTag: false, backgroundThrottling: false } });
     const wc = view.webContents;
     const origin = 'https://fixture.test/';
