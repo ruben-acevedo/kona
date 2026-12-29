@@ -113,7 +113,7 @@ module.exports = [
     shadow: { 'rgb(255, 0, 0)': 1, 'rgb(0, 0, 255)': 1 }, kona: {}, frames: 1, page: { 'rgb(255, 0, 0)': 1 },
   }, 'style-guide-page.js'],
   ['The Style guide leaves out what only the browser colors, and keeps what the site chose for a field', () => {
-    const read = (html, setup) => { document.body.innerHTML = html; const guide = __konaStyleGuide(), all = {}; let missed = false; for (let done = false, n = 0; !done; n++) { const r = guide.step(n ? 50 : 0.01); done = r.done; missed ||= r.missed; for (const [c, k] of r.colors) all[c] = (all[c] || 0) + k; if (!n) setup?.(); } return setup || missed ? [all, missed] : all; };
+    const read = (html, setup) => { document.body.innerHTML = html; const guide = __konaStyleGuide(), all = {}; let missed = false; for (let done = false, n = 0; !done; n++) { const r = guide.step(setup ? 0.01 : 50); done = r.done; missed ||= r.missed; for (const [c, k] of r.colors) all[c] = (all[c] || 0) + k; if (setup && all['rgb(255, 0, 0)']) { setup(); setup = () => {}; } } return setup || missed ? [all, missed] : all; };
     const bare = '<input placeholder="a"><input type="submit"><textarea placeholder="b"></textarea><select><option>a</select><select multiple><option>a<option selected>b</select><button>b</button><input type="color"><input type="range"><input type="checkbox"><input type="radio">', off = bare.replace(/<(input|textarea|select|button)/g, '<$1 disabled');
     const scheme = (s, html) => { document.documentElement.style.colorScheme = s; const r = read(html); document.documentElement.style.colorScheme = ''; return r; };
     return {
@@ -128,7 +128,7 @@ module.exports = [
       offOption: ['light', 'dark'].map((s) => scheme(s, '<select multiple style="color:red"><option disabled>a</select><select multiple style="color:red"><optgroup disabled><option>b</optgroup></select>')),
       offChosen: read('<select multiple style="color:red"><option disabled style="color:#aaa">a</select>'),
       chosen: read('<style>option{color:red!important;background:lime!important}</style><select multiple><option selected>a</select>'),
-      thin: read('<hr style="border:0;border-top:.8px solid red;width:50px">'),
+      thin: read('<div style="transform:scale(.8)"><hr style="border:0;border-top:1px solid red;width:50px"></div>'),
       line: read('<svg width="20" height="20"><line stroke="red" x2="9" y2="5"/><path stroke="lime" d="M0 5h9"/></svg><svg width="0" height="0"><symbol id="l"><line stroke="blue" x2="9" y2="5"/></symbol></svg><svg width="20" height="20"><use href="#l"/></svg>'),
       moved: read('<p style="color:red;margin:0">a</p>'.repeat(300) + '<div style="height:9000px"></div>', () => scrollTo(0, 8000))[0],
       form: read('<form style="color:red"><input name="matches" type="hidden"><b style="color:blue">b</b></form><p style="color:lime">c</p>'),

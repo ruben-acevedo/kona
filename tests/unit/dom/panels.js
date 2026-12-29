@@ -219,15 +219,15 @@ module.exports = [
     const map=[least,many(),reads()-n]; await tick(700); const rested=reads()-n;
     n=reads(); go('did-start-loading'); go('did-stop-loading'); await tick(); const advert=reads()-n; // an iframe of a page that had already loaded
     n=reads(); navigate(t,'https://slow.test/'); await tick(700); const coming=[many(),reads()-n];
-    let late; defaults.ctxDo=new Promise(r=>{late=r;}); $('[data-act=guide-refresh]').click(); go('did-navigate-in-page',{url:'https://one.test/z',isMainFrame:true}); await tick(700); late(say(2)); await tick(); const slow=many();
+    let late; defaults.ctxDo=new Promise(r=>{late=r;}); $('[data-act=guide-refresh]').click(); go('did-navigate-in-page',{url:'https://one.test/z',isMainFrame:true}); n=reads(); await tick(700); const twice=reads()-n; late(say(2)); await tick(); const slow=[many(),twice];
     defaults.ctxDo=say(3); const other=newTab('https://two.test',false); fixture.emit('safe:blocked',{wcId:t.wv.getWebContentsId(),url:'https://bad.test/',threat:'phishing'}); activate(other.id); await tick(); activate(t.id); await tick(); const shut=now();
     t.wv.getURL=()=>'https://one.test/'; $('#safe-back').click(); await tick(700); const safe=many();
-    $('#sg .sg-color').focus(); $('#toolbar').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); document.activeElement.blur(); defaults.ctxDo=say(4); readGuide({keep:true}); await tick(60); const focus=[many(),$('#sidebar').contains(document.activeElement)];
+    $('#sg .sg-color').focus(); $('#sg .sg-color').dispatchEvent(new FocusEvent('focusin',{bubbles:true})); $('#toolbar').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); document.activeElement.blur(); defaults.ctxDo=say(4); readGuide({keep:true}); await tick(60); const focus=[many(),$('#sidebar').contains(document.activeElement)];
     const fails=async(tab)=>{go2(tab,'did-start-loading');go2(tab,'did-fail-load',{isMainFrame:false,errorCode:-105});go2(tab,'did-fail-load',{isMainFrame:true,errorCode:-105});go2(tab,'did-stop-loading');await tick(700);return now();}, go2=(tab,type,props={})=>tab.wv.dispatchEvent(Object.assign(new Event(type),props));
     defaults.ctxDo=null; navigate(t,'https://gone.test/'); const failed=await fails(t); const fresh=newTab(); await tick(); navigate(fresh,'https://gone.test/'); const born=await fails(fresh);
     toggleSidebar(false); delete defaults.ctxDo;
     return [map,rested,advert,coming,slow,shut,safe,focus,failed,born];
-  },[[30,31,1],2,0,[31,0],2,'Couldn’t read this page See why',3,[4,false],'Couldn’t read this page See why','Couldn’t read this page See why']],
+  },[[30,31,1],2,0,[31,0],[2,0],'Couldn’t read this page See why',3,[4,false],'Couldn’t read this page See why','Couldn’t read this page See why']],
   ['The Style guide says when the reading is partial, empty or impossible, and draws nothing a site writes', async () => {
     const tick=(ms=60)=>new Promise(r=>setTimeout(r,ms)), t=newTab('https://page.test',false); activate(t.id); t.loading=false; await tick();
     const read=async(answer)=>{defaults.ctxDo=answer;openSidebarView('guide');await tick();return $('#sg').innerText.replace(/\s+/g,' ').trim();}, PART='Kona couldn’t read the whole page: some colors may be missing.';
