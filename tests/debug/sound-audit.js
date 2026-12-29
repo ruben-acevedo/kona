@@ -51,7 +51,7 @@ const PAGE = `(() => {
       }
     }
   }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'], attributeOldValue: true });
-  const SEL = 'button, a[href], select, input:not([type="hidden"]), [role="menuitem"], [role="option"], [role="switch"], .tab, .sb-row, .sb-tab, .sb-item, .fav-item, .ov-card, .om-row, .ctx-item, .pop-item, .ext-pop-row, .share-item, label, [data-act], [data-go], [data-view], [data-do], [data-set], [data-tab]';
+  const SEL = 'button, a[href], select, input:not([type="hidden"]), [role^="menuitem"], [role="option"], [role="switch"], .tab, .sb-row, .sb-tab, .sb-item, .fav-item, .ov-card, .om-row, .ctx-item, .pop-item, .ext-pop-row, .share-item, label, [data-act], [data-go], [data-view], [data-do], [data-set], [data-tab]';
   const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), textarea';
   const visible = (el) => el.checkVisibility({ checkVisibilityCSS: true, opacityProperty: true }) && el.getBoundingClientRect().width > 2;
   const items = (root) => {

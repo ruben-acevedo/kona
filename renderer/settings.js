@@ -113,7 +113,7 @@ const settingsPage = {
         stButton(tl('Manage…'), 'site-search')) +
       stRow(tl('Search suggestions'), tl('As you type in the address bar, your text is sent to {engine} to suggest searches.', { engine: escapeHtml(engine().name) }),
         stSwitch('suggestions')) +
-      stRow(tl('Price drop alerts'), tl('On a product page, a tag in the address bar tracks its price. Kona checks the tracked pages every few hours while it’s open and tells you when one gets cheaper.'),
+      stRow(tl('Price drop alerts'), tl('On a product page, “Track price” in the right-click menu or the tag in the address bar tracks its price. Kona checks the tracked pages every few hours while it’s open and tells you when one gets cheaper.'),
         stSwitch('priceAlerts', settings.priceAlerts !== false)) +
       (settings.priceAlerts !== false && typeof priceSettingsRows === 'function' ? priceSettingsRows() : '') +
       stRow(tl('Answers in the address bar'), tl('A Wikipedia summary next to the selected suggestion and the weather for “weather” searches. The text is sent to Wikipedia and Open-Meteo after a pause. Never in private windows.'),

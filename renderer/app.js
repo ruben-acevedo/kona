@@ -658,6 +658,7 @@ function ensureWebview(t) {
     t.blockedPopups = null; // and so do blocked pop-ups
     t.siteRulesLoaded = null; // the new page already comes with the site settings chosen now
     t.appState = null; // "Install app": checked again when the page loads
+    if (typeof forgetPrice === 'function') forgetPrice(t); // read again when the page loads
     t.tintSeen = null; t.tint = null; // the new page reports its own color (preload/page-tint.js)
     t.url = viewSource(e.url); t.favicon = null; iconDue = /^https?:/.test(e.url); sync(); render();
     if (!t.url.startsWith('view-source:')) browseHistory.addVisit(e.url, t.title);
@@ -674,7 +675,11 @@ function ensureWebview(t) {
     on('dom-ready', () => guidePage(t));
     on('did-stop-loading', () => guidePage(t, { ended: true }));
   }
-  on('did-navigate-in-page', (e) => { if (e.isMainFrame) { t.url = viewSource(e.url); sync(); render(); resampleBar(t); } });
+  on('did-navigate-in-page', (e) => {
+    if (!e.isMainFrame) return;
+    if (typeof forgetPrice === 'function' && priceKey(e.url) !== priceKey(t.url)) { forgetPrice(t); t.movedAt = Date.now(); } // read again by did-stop-loading, which comes here too
+    t.url = viewSource(e.url); sync(); render(); resampleBar(t);
+  });
   on('page-title-updated', (e) => { t.title = e.title; render(); browseHistory.updateTitle(t.url, e.title); if (t.pinned) library.pinnedNavigated(t); });
   wv.addEventListener('page-favicon-updated', (e) => {
     iconDue = false; lastIcon = pageImage(e.favicons?.[0]) || null;

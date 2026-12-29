@@ -1,11 +1,13 @@
 'use strict';
 // Price drop alerts (D12): on a product page with a published price, a tag shows up in the address bar;
-// "Notify me when the price drops" keeps the product in settings.priceWatch. The primary window checks the
-// tracked pages every few hours (main/features/price-watch.js reads the price) and tells when one gets cheaper:
-// a Windows notification and a toast. Visiting the page also updates its price.
+// its "Notify me when the price drops", or "Track price" in the page's right-click menu, keeps the product
+// in settings.priceWatch. The primary window checks the tracked pages every few hours
+// (main/features/price-watch.js reads the price) and tells when one gets cheaper: a Windows notification
+// and a toast. Visiting the page also updates its price.
 
 const PRICE_MAX = 50; // tracked products
 const PRICE_EVERY = 6 * 3600e3; // each product is checked at most every 6 h
+const PRICE_REDRAW = 1000; // a store that changes page without loading has this long to replace the last product's data
 const priceWc = (t) => { try { return t?.wv?.getWebContentsId() ?? -1; } catch { return -1; } };
 const priceKey = (url) => { try { const u = new URL(url); u.hash = ''; for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref|tag|psc|th$)/i.test(k)) u.searchParams.delete(k); return u.href; } catch { return url; } };
 const watchList = () => (Array.isArray(settings.priceWatch) ? settings.priceWatch : []);
@@ -16,9 +18,9 @@ function fmtPrice(n, currency) {
 
 /** After a page loads: is it a product with a price? (only the active tab's tag shows) */
 async function detectPrice(t) {
-  t.product = null;
-  if (!t.wv || !/^https?:/i.test(t.url) || library.isPrivate() || settings.priceAlerts === false) { paintPriceBtn(t); return; }
-  const url = t.url;
+  if (!t.wv || !/^https?:/i.test(t.url) || library.isPrivate() || settings.priceAlerts === false) { forgetPrice(t); return; }
+  const url = t.url, wait = (t.movedAt || 0) + PRICE_REDRAW - Date.now();
+  if (wait > 0) { await new Promise((r) => setTimeout(r, wait)); if (t.url !== url || !t.wv) return; }
   const got = await api?.price?.detect(priceWc(t)).catch?.(() => null);
   if (t.url !== url) return;
   t.product = got && Number.isFinite(got.price) ? got : null;
@@ -27,6 +29,8 @@ async function detectPrice(t) {
   const w = t.product && watched(url);
   if (w) priceSeen(w, t.product.price, false);
 }
+/** The tab went to another page: the price read is no longer its own. */
+function forgetPrice(t) { t.product = null; paintPriceBtn(t); }
 function paintPriceBtn(t) {
   const el = typeof tabEl === 'function' && tabEl(t);
   const b = el && $('.pricebtn', el);
@@ -51,7 +55,7 @@ function togglePriceWatch(t) {
     toast(tl('You’ll be notified when the price drops'));
   }
   saveSettings();
-  paintPriceBtn(t);
+  tabs.forEach(paintPriceBtn); // the same product may be open in another tab
   priceListsChanged();
   sfx.play('select');
 }
@@ -68,6 +72,13 @@ function unwatchPrice(url) {
   priceListsChanged();
   toast(tl('Stopped tracking the price'));
   sfx.play('close');
+}
+/** "Track price" in the page's right-click menu, with the price read when the page loaded (context-menu.js). */
+function priceMenuItems(t) {
+  if (!t.product || settings.priceAlerts === false) return [];
+  const url = priceKey(t.url);
+  return [{ label: tl('Track price · {price}', { price: fmtPrice(t.product.price, t.product.currency) }), checked: !!watched(t.url),
+    run: () => { if (priceKey(t.url) === url) togglePriceWatch(t); } }]; // not another page's price, if it changed under the open menu
 }
 function priceMenu(t, anchor) {
   if (!t.product) return;
@@ -126,6 +137,6 @@ function priceSettingsRows() {
     ? list.map((w) => `<div class="st-keep-row st-price-row"><span class="st-keep-host"><b>${escapeHtml(w.title)}</b><small>${escapeHtml(hostOf(w.url))} · ${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` <em>↓ ${escapeHtml(fmtPrice(w.start, w.currency))}</em>` : ''}</small></span>
         <button class="sb-act" data-do="price-open" data-url="${escapeHtml(w.url)}" title="${tl('Open')}">${icon('external')}</button>
         <button class="sb-act" data-do="price-remove" data-url="${escapeHtml(w.url)}" title="${tl('Remove')}" aria-label="${tl('Remove')} ${escapeHtml(w.title)}">${icon('x')}</button></div>`).join('')
-    : `<p class="st-empty">${tl('No products yet. On a product page, click the tag in the address bar.')}</p>`;
+    : `<p class="st-empty">${tl('No products yet. On a product page, right-click and choose Track price, or click the tag in the address bar.')}</p>`;
   return `<div class="st-keep-list">${rows}</div>`;
 }
