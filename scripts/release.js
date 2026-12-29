@@ -7,7 +7,8 @@
 // package.json on a release/vX branch, merges it through a pull request (main takes no direct pushes),
 // then builds the installer from main and creates Release vX with Kona-Setup (to download), the engine
 // and latest.yml (which the installed Kona checks to update itself).
-// Run the full suite first: npm run test:windows.
+// First: update the list of Google's fonts (node scripts/google-fonts.js), merge what changed and run the full
+// suite (npm run test:windows).
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

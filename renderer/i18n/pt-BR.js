@@ -958,6 +958,7 @@
   "Uses the EasyList, EasyPrivacy and uBlock Origin lists, checked on this computer. If a site breaks, allow ads on it in the padlock panel.": "Usa as listas EasyList, EasyPrivacy e uBlock Origin, verificadas neste computador. Se um site quebrar, permita anúncios nele no painel do cadeado.",
   "Ads and trackers": "Anúncios e rastreadores",
   "Identify font": "Identificar fonte",
+  "Copy as CSS": "Copiar como CSS",
   "Font": "Fonte",
   "Weight": "Peso",
   "Size": "Tamanho",

@@ -375,12 +375,38 @@ function fontPage(answers = {}, attached = false, frame = {parent:null,url:'http
 
 test('Identify font answers the family that draws the most letters, its weight and size, and disconnects', async () => {
   const page = fontPage();
-  assert.deepEqual(await page.read(),{name:'Arial',weight:600,size:17.5});
+  assert.deepEqual(await page.read(),{name:'Arial',weight:600,size:17.5,google:null});
   assert.equal(page.connections(),'attach detach');
   assert.ok(page.log.find(l=>l[0]==='Runtime.evaluate')[1].expression.endsWith('(5, 10, "")')); // without the zoom
   // the files of one family count together
   const split = fontPage({'CSS.getPlatformFontsForNode':{fonts:[{familyName:'Arial',glyphCount:5},{familyName:'Noto',glyphCount:3},{familyName:'Noto',glyphCount:4}]}});
   assert.equal((await split.read()).name,'Noto');
+});
+
+test('Identify font tells how Google Fonts spells the drawn font, whatever its case, only when it has it', async () => {
+  const google = async (familyName) => (await fontPage({'CSS.getPlatformFontsForNode':{fonts:[{familyName,glyphCount:4}]}}).read()).google;
+  assert.equal(await google('open SANS'),'Open Sans');
+  assert.equal(await google('Verdana'),null);
+  assert.equal(await google('Open Sans Something'),null);
+  // the files Google serves carry their weight, and the size they were drawn for, in the name
+  for (const [drawn, family] of [['Lato Black','Lato'],['Noto Sans JP Thin Medium','Noto Sans JP'],['DM Sans 9pt ExtraLight','DM Sans'],['Archivo Black','Archivo Black'],
+    ['Segoe UI Light',null],['Arial Black',null],['Black',null]]) assert.equal(await google(drawn),family,drawn);
+});
+
+test('The Google Fonts list is replaced only by a whole new one', async (t) => {
+  const { update } = require('../../scripts/google-fonts.js'), fs = require('node:fs'), path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'kona-fonts-')), file = path.join(dir,'list.json');
+  t.after(()=>fs.rmSync(dir,{recursive:true}));
+  fs.writeFileSync(file,'["Old"]');
+  const families = (n) => Array.from({length:n},(_,i)=>({family:`Font ${i}`}));
+  const reply = (body, ok = true) => async () => ({ok,status:ok ? 200 : 503,text:async()=>body});
+  for (const [fetched, why] of [[async()=>{ throw new Error('fetch failed'); },/fetch failed/],[reply('',false),/503/],[reply('<html>'),/JSON/],
+    [reply('{}'),/format/],[reply(JSON.stringify({familyMetadataList:families(3)})),/format/],[reply(JSON.stringify({familyMetadataList:[...families(1500),{family:7}]})),/format/]]) {
+    await assert.rejects(update(file,fetched),why);
+    assert.equal(fs.readFileSync(file,'utf8'),'["Old"]');
+  }
+  assert.equal(await update(file,reply(JSON.stringify({familyMetadataList:families(1500)}))),1500);
+  assert.equal(JSON.parse(fs.readFileSync(file,'utf8'))[1],'Font 1');
 });
 
 test('Identify font uses the site’s name for a nameless font and cleans what the page controls', async () => {

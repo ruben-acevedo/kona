@@ -1,6 +1,6 @@
 // The info card on a right click: its definition page (like Kindle's dictionary) on selected words, against the real Wiktionary and Wikipedia.
 // Then its font page ("Identify font"), its color page ("Identify color") and the keyboard in it, against local pages only.
-// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text. KONA_SCALE=1.25 runs at another display scale.
+// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=font-card copying from the font page and Google Fonts (the real site too), KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text. KONA_SCALE=1.25 runs at another display scale.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
 const { app, BrowserWindow, clipboard, session, webContents } = require('electron');
@@ -53,6 +53,10 @@ body{margin:150px 60px 1500px;font:16px Arial} p{margin:0 0 26px} #cover{positio
 /* Text in iframes: every line of /text has its own font, so a point read a few pixels away tells another one. */
 const LINES = { l1: ['600 20px Georgia', 'Georgia', 'Semibold 600', '20 px'], l2: ['700 17px Verdana', 'Verdana', 'Bold 700', '17 px'], l3: ['900 16px Tahoma', 'Tahoma', 'Black 900', '16 px'],
   l4: ['15px Courier New', 'Courier New', 'Regular 400', '15 px'], l5: ["650 18.25px 'Site brand'", 'Inter', '650', '18.3 px'], l6: ['500 14px Arial', 'Arial', 'Medium 500', '14 px'] };
+/* Fonts as Google serves them: static files, whose weights may have a font of their own, and variable ones. */
+const SERVED = [['Open Sans', 600], ['Poppins', 400], ['Poppins', 600], ['Lato', 300], ['Lato', 900], ['Roboto', 500], ['Noto Sans JP', 500], ['Bebas Neue', 400], ['DM Sans', 500]];
+const GOOGLE = `<!doctype html><html><head><meta charset="utf-8"><title>Served by Google</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${[...new Set(SERVED.map(([f]) => f))].map((f) => `family=${f.replace(/ /g, '+')}:wght@${SERVED.filter(([g]) => g === f).map(([, w]) => w).join(';')}`).join('&')}"></head><body style="margin:200px 60px 900px">
+${SERVED.map(([f, w], i) => `<p><span id="g${i}" style="font:${w} 20px '${f}',Impact">Words drawn by Google</span></p>`).join('')}</body></html>`;
 const TEXT = `<!doctype html><html><head><meta charset="utf-8"><style>@font-face{font-family:"Site brand";src:url(/font-brand);font-weight:100 900} body{margin:6px 0 400px 10px} p{margin:0;line-height:24px;white-space:nowrap}</style></head><body>
 ${Object.entries(LINES).map(([id, [font]]) => `<p><span id="${id}" style="font:${font};line-height:24px">Words of line ${id} in here</span></p>`).join('')}</body></html>`;
 const NEST = (src) => `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:8px 12px 300px;font:700 13px Impact} iframe{border:4px solid #888;padding:3px 9px;width:420px;height:130px}</style></head><body>
@@ -178,14 +182,14 @@ const server = http.createServer((req, res) => {
   if (req.url === '/a.pdf') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); res.end(pdf()); return; }
   res.writeHead(200, { 'Content-Type': 'text/html' }); 
   const port = server.address().port, sites = [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`];
-  res.end(req.url === '/fonts' ? FONTS : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : req.url === '/bare' ? BARE : req.url === '/contrast' ? CONTRAST(sites[1]) : req.url === '/incontrast' ? INCONTRAST : PAGE);
+  res.end(req.url === '/fonts' ? FONTS : req.url === '/google' ? GOOGLE : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : req.url === '/bare' ? BARE : req.url === '/contrast' ? CONTRAST(sites[1]) : req.url === '/incontrast' ? INCONTRAST : PAGE);
 });
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${JSON.stringify(detail)}`); };
 
 app.whenReady().then(async () => {
   // no part needs this long: a window left open would be in the way
-  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
+  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['font-card', 'color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
   try {
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${server.address().port}/`;
@@ -782,6 +786,44 @@ app.whenReady().then(async () => {
       await wc.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] }); wc.debugger.detach(); clipboard.writeText(kept);
     }
 
+    /* ───────────── Copying from the font page, and Google Fonts ───────────── */
+    async function fontCardPart() {
+      const kept = await clipboard.readText();
+      const buttons = () => js(`[...pageEls.font.querySelectorAll('button')].map((b) => b.textContent)`);
+      const press = async (i, wait = 250) => { const p = await js(`(() => { const r = pageEls.font.querySelectorAll('button')[${i}].getBoundingClientRect(); return { x: r.x + Math.min(20, r.width / 2), y: r.y + Math.min(10, r.height / 2) }; })()`); wc.sendInputEvent({ type: 'mouseMove', x: Math.round(p.x), y: Math.round(p.y) }); await sleep(60); mouse(wc, p.x, p.y); await sleep(wait); return clipboard.readText(); };
+      /** What a page makes of the copied CSS. */
+      const applied = (css) => guest.executeJavaScript(`(() => { const e = document.createElement('i'); e.style.cssText = ${JSON.stringify(css)}; return [e.style.fontFamily, e.style.fontWeight, e.style.fontSize, e.style.length]; })()`);
+      await open(`${base}fonts`); await sleep(500);
+      await rightClick('#sys'); await choose(); is('a font Google Fonts doesn’t have: no button for it', await buttons(), ['Georgia', 'Copy as CSS']); await shot('font-card-absent');
+      await js('window.__sfxLog = []; settings.sounds = true; 0');
+      is('a click on the name copies only the name', await press(0), 'Georgia'); const css = await press(1);
+      is('“Copy as CSS” copies what the card shows', css, 'font-family: "Georgia";\nfont-weight: 600;\nfont-size: 20px;');
+      is('each with the sounds', await js('settings.sounds = false; __sfxLog'), ['tick', 'select', 'tick', 'select']);
+      check('nothing closes, and a screen reader is told', (await js(`ctx.open && dictEl.classList.contains('show') && $('#toast').getAttribute('role') === 'status' && $('#toast').textContent`)) === 'Copied'); await esc();
+      await rightClick('#long'); await choose(); const long = await press(0), odd = await press(1), got = await applied(odd); await shot('font-card-long'); await esc();
+      check('a name with spaces and quotes is still valid CSS', long.includes('"') && got[3] === 3 && JSON.parse(got[0]) === long && got[1] === '400' && got[2] === '16px', [long, odd, got]);
+
+      const sent = [], nets = [...new Set([guest.session, session.defaultSession])]; for (const n of nets) n.webRequest.onSendHeaders((d) => sent.push(d.url)); hits = 0;
+      await rightClick('#web'); is('a font Google Fonts has', await choose(), ['Inter', '650', '18.3 px']); is('has the button', await buttons(), ['Inter', 'Copy as CSS', 'Google Fonts']);
+      is('and its CSS', await press(1), 'font-family: "Inter";\nfont-weight: 650;\nfont-size: 18.3px;');
+      await sleep(1500); is('without any request before the click', [hits, ...sent], [0]); await shot('font-card-present');
+      for (const want of ['Inter', 'Copy as CSS', 'Google Fonts']) { await key('Tab'); while ((await js('document.activeElement === menuEl'))) await key('Tab'); is('the keyboard reaches', await js('document.activeElement.textContent'), want); if (want === 'Inter') { await key('Return'); await sleep(150); is('and Enter copies', await clipboard.readText(), 'Inter'); } }
+      const n = await js('tabs.length'), here = await js('active().id'); await key('Return'); await sleep(400);
+      const next = 'tabs[tabs.indexOf(active()) + 1]'; is('Enter on “Google Fonts” opens its page in a background tab', [await js('tabs.length') - n, await js('active().id') === here, await js(`${next}.url`), await js('ctx.open')], [1, true, 'https://fonts.google.com/specimen/Inter', false]);
+      /** What the real page says it is. */
+      const real = async () => { const id = await js(`${next}.wv.getWebContentsId()`), t = webContents.fromId(id); let title = ''; await until(async () => /Google Fonts/.test(title = t.getTitle()) && /\S/.test(title.split('-')[0]), 15000); const h = await t.executeJavaScript('location.href').catch(() => ''); await js(`closeTab(${next}.id); 0`); await sleep(200); return [title, h]; };
+      const inter = await real(); check('the real page is that font’s', /^Inter\b.*Google Fonts/.test(inter[0]), inter);
+      for (const n of nets) n.webRequest.onSendHeaders(null);
+
+      await open(`${base}google`); await sleep(1500);
+      for (const [i, [family, weight]] of SERVED.entries()) { await rightClick(`#g${i}`); const [name] = await choose(), b = await buttons(); check(`${family} ${weight}, as Google serves it, has the button`, name.startsWith(family) && b.length === 3, [name, b]); if (family === 'Noto Sans JP' && b.length === 3) { await press(2, 400); const r = await real(); check('and a page with spaces in its name opens', /^Noto Sans J/.test(r[0]), r); } else await esc(); }
+
+      await open(`${base}fonts`); const theme = await js('settings.theme');
+      for (const [i, lang] of ['pt-BR', 'es'].entries()) { await js(`setLanguage('${lang}'); settings.theme = '${['light', 'dark'][i]}'; applyTheme(true); 0`); await sleep(500); await rightClick('#web'); await choose(); is(`in ${lang}`, (await buttons())[1], 'Copiar como CSS'); check('nothing painted over the glass', await clear()); await shot(`font-card-${lang}`); await esc(); }
+      await js(`setLanguage('en'); settings.theme = ${JSON.stringify(theme)}; applyTheme(true); 0`); await sleep(300);
+      clipboard.writeText(kept); const bad = await js('window.__errors'); check('no page errors with the font page', !bad, bad); await open(base);
+    }
+
     /* ───────────── The failure and “See why” ───────────── */
     async function whyPart() {
       const WHY = /^https:\/\/github\.com\/ruben-acevedo\/kona\/blob\/main\/docs\/FONTS\.md#why-it-can-fail$/; // that the section exists: tests/unit/dom/panels.js
@@ -849,6 +891,7 @@ app.whenReady().then(async () => {
     }
 
     if (ONLY === 'why') await whyPart();
+    else if (ONLY === 'font-card') await fontCardPart();
     else if (ONLY === 'color') await colorPart();
     else if (ONLY === 'real') await realPart();
     else if (ONLY === 'color-card') await colorCardPart();
@@ -1080,7 +1123,7 @@ app.whenReady().then(async () => {
     }
 
     await tabsPart();
-    if (!ONLY) { await whyPart(); await colorPart(); await colorCardPart(); await keysPart(); await loupePart(); await contrastPart(); await open(base); }
+    if (!ONLY) { await whyPart(); await fontCardPart(); await colorPart(); await colorCardPart(); await keysPart(); await loupePart(); await contrastPart(); await open(base); }
     if (ONLY !== 'tabs') {
     // little room
     const calm = await js('window.__errors'); check('no page errors up to here', !calm, calm);
