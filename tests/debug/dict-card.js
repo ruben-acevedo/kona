@@ -1,6 +1,6 @@
 // The info card on a right click: its definition page (like Kindle's dictionary) on selected words, against the real Wiktionary and Wikipedia.
 // Then its font page ("Identify font"), its color page ("Identify color") and the keyboard in it, against local pages only.
-// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=font-card copying from the font page and Google Fonts (the real site too), KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text. KONA_SCALE=1.25 runs at another display scale.
+// Needs internet. Screenshots: tests/output-windows/dict-card/ of the copied app (%LOCALAPPDATA%\Kona-dev\app-test).  KONA_ONLY=font skips the dictionary part, KONA_ONLY=tabs runs the tabs alone, KONA_ONLY=why the failure and “See why”, KONA_ONLY=font-card copying from the font page and Google Fonts (the real site too), KONA_ONLY=color the colors read, KONA_ONLY=color-card their card, KONA_ONLY=image the image page, KONA_ONLY=keys the keyboard, KONA_ONLY=real the colors and the contrast of real sites, KONA_ONLY=real-image the images of real sites, KONA_ONLY=loupe the loupe, KONA_ONLY=contrast the contrast of selected text. KONA_SCALE=1.25 runs at another display scale.
 const os = require('os'); const fs = require('fs'); const path = require('path'); const http = require('http'); const { spawn } = require('child_process');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-dict-${process.pid}`);
 const { app, BrowserWindow, clipboard, session, webContents } = require('electron');
@@ -136,6 +136,33 @@ document.querySelector('#slot-span-scrim').attachShadow({ mode: 'open' }).innerH
 document.querySelector('#shadow-direct').attachShadow({ mode: 'open' }).innerHTML = 'Direct shadow root text<i style="position:absolute;inset:0;background:rgba(0,0,0,.4);pointer-events:none"></i>';</script>`;
 const INCONTRAST = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:20px/60px Arial;color:#ffcc00}</style><span id="in">Words in a frame of another site</span>';
 const INNER = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#663399;font:900 60px/80px Arial;color:#ffcc00}</style><span id="in">████</span>';
+/* Images: files of 301 × 201 (the SVGs, 64 × 32, or without a size), each under an address that says nothing, or lies. */
+const IMAGES = {
+  png: ['image/png', 'iVBORw0KGgoAAAANSUhEUgAAAS0AAADJCAIAAAD5I/OZAAAACXBIWXMAAAABAAAAAQBPJcTWAAACRUlEQVR4nO3TMQ0AMAzAsFUaf8jTYKSHjSBP5h0gdusAwIewgA+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+j5EHo+hJ4PoedD6PkQej6Eng+h50Po+RB6PoSeD6HnQ+h9OhcEICaCd3YAAAAASUVORK5CYII='],
+  jpg: ['image/jpeg', '/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYyLjExLjEwMAD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABNAAEBAAAAAAAAAAAAAAAAAAAABgEBAQEAAAAAAAAAAAAAAAAAAAYHEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgAyQEtAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AiwEm38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//2Q=='],
+  webp: ['image/webp', 'UklGRtgAAABXRUJQVlA4IMwAAADQEACdASotAckAPpFIoU0lpCMiICgAsBIJaW7hdqlwAABPeCch77ZOQ99snIe+2TkPfbJyHvtk5D32ygZeLk5D32ycj/nk5D32ych9C+l2vFych78AQD32ych77ZjLT2ych77ZOcRFych77ZOREDych77ZOQ+A/S7Xi5OQ99uZfp7ZOQ99soGXi5OQ99scAAD+/1/XP/+A3XxbTL//7nA/7nA/7nA/jbgE5RlBwKY1GhSz4uu/PW/PW/PW/PW/PW/PW/PW/PW/PW/AAAA='],
+  avif: ['image/avif', 'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAuAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAEtAAAAyQAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAA2bWRhdAoLAAAABDyzIP/5gEAyHxAAkAAAAKAAAIABxXim/2135N2g8jYoOYAm0e+3Ivo='],
+  gif: ['image/gif', 'R0lGODlhLQHJAPcfMQAAACQAAEgAAGwAAJAAALQAANgAAPwAAAAkACQkAEgkAGwkAJAkALQkANgkAPwkAABIACRIAEhIAGxIAJBIALRIANhIAPxIAABsACRsAEhsAGxsAJBsALRsANhsAPxsAACQACSQAEiQAGyQAJCQALSQANiQAPyQAAC0ACS0AEi0AGy0AJC0ALS0ANi0APy0AADYACTYAEjYAGzYAJDYALTYANjYAPzYAAD8ACT8AEj8AGz8AJD8ALT8ANj8APz8AAAAVSQAVUgAVWwAVZAAVbQAVdgAVfwAVQAkVSQkVUgkVWwkVZAkVbQkVdgkVfwkVQBIVSRIVUhIVWxIVZBIVbRIVdhIVfxIVQBsVSRsVUhsVWxsVZBsVbRsVdhsVfxsVQCQVSSQVUiQVWyQVZCQVbSQVdiQVfyQVQC0VSS0VUi0VWy0VZC0VbS0Vdi0Vfy0VQDYVSTYVUjYVWzYVZDYVbTYVdjYVfzYVQD8VST8VUj8VWz8VZD8VbT8Vdj8Vfz8VQAAqiQAqkgAqmwAqpAAqrQAqtgAqvwAqgAkqiQkqkgkqmwkqpAkqrQkqtgkqvwkqgBIqiRIqkhIqmxIqpBIqrRIqthIqvxIqgBsqiRsqkhsqmxsqpBsqrRsqthsqvxsqgCQqiSQqkiQqmyQqpCQqrSQqtiQqvyQqgC0qiS0qki0qmy0qpC0qrS0qti0qvy0qgDYqiTYqkjYqmzYqpDYqrTYqtjYqvzYqgD8qiT8qkj8qmz8qpD8qrT8qtj8qvz8qgAA/yQA/0gA/2wA/5AA/7QA/9gA//wA/wAk/yQk/0gk/2wk/5Ak/7Qk/9gk//wk/wBI/yRI/0hI/2xI/5BI/7RI/9hI//xI/wBs/yRs/0hs/2xs/5Bs/7Rs/9hs//xs/wCQ/ySQ/0iQ/2yQ/5CQ/7SQ/9iQ//yQ/wC0/yS0/0i0/2y0/5C0/7S0/9i0//y0/wDY/yTY/0jY/2zY/5DY/7TY/9jY//zY/wD8/yT8/0j8/2z8/5D8/7T8/9j8//z8/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQEBAAfACwAAAAALQHJAAAI/wAPCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJkyhTqlzJsqXLlzBjypxJs6bNmzhz6tzJs6fPn0CDCh1KtKjRo0iTKl3KtKnTp1CjSp1KtarVq1izat3KtavXr2DDih1LtqzZs2jTql3Ltq3bt3Djyp1Lt67du3jz6t3Lt6/fv4ADCx5MuLDhw4gTK17MuLHjx5AjS55MubLly5gza97MubPnz6BDix5NurTp06hTq17NurXr17Bjy55Nu7bt27hz697Nu7fv38CDCx9OvLjx48iTK1/OvLnz59CjS59Ovbr169iza9/Ovbv37+DDi5cfT768+fPo06tfz769+/fw48ufT7++/fv48+vfz7+///8ABijggAQWaOCBCCao4IIMNujggxBGKOGEFFZo4YUYZqjhhhx26OGHIIYo4ogklmjiiSimqOKKLLbo4oswxijjjDTWaOONOOao44489ujjj0AGKeSQRBZp5JFIJqnkkkw26eSTUEYp5ZRUVmnllVhmqeWWewUEADs='],
+  'liar.png': ['image/png', 'UklGRtgAAABXRUJQVlA4IMwAAADQEACdASotAckAPpFIoU0lpCMiICgAsBIJaW7hdqlwAABPeCch77ZOQ99snIe+2TkPfbJyHvtk5D32ygZeLk5D32ycj/nk5D32ych9C+l2vFych78AQD32ych77ZjLT2ych77ZOcRFych77ZOREDych77ZOQ+A/S7Xi5OQ99uZfp7ZOQ99soGXi5OQ99scAAD+/1/XP/+A3XxbTL//7nA/7nA/7nA/jbgE5RlBwKY1GhSz4uu/PW/PW/PW/PW/PW/PW/PW/PW/PW/AAAA='],
+  svg: ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="teal"/></svg>')],
+  'sizeless.svg': ['image/svg+xml', btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><rect width="24" height="12" fill="teal"/></svg>')],
+};
+const PICTURES = (other) => `<!doctype html><meta charset="utf-8"><title>Images</title><link rel="stylesheet" href="/sheet.css"><style>body{margin:0;height:1500px;background:#eee} body > *{position:absolute}</style>
+${['png', 'jpg', 'webp', 'avif', 'gif', 'liar.png', 'svg', 'sizeless.svg'].map((n, i) => `<img id="${n.replace('.', '-')}" src="/i/${n}" style="left:${20 + i * 90}px;top:20px;width:80px">`).join('')}
+<img id="dense" srcset="/i/png?1 1x, /i/png?125 1.25x, /i/png?2 2x" style="left:20px;top:100px;width:150px"><img id="boxed" src="/i/png?boxed" style="left:200px;top:100px;width:100px;height:40px;padding:9px;border:5px solid;box-sizing:content-box">
+<img id="contain" src="/i/png?contain" style="left:350px;top:100px;width:200px;height:67px;object-fit:contain"><img id="cover" src="/i/png?cover" style="left:570px;top:100px;width:100px;height:60px;object-fit:cover">
+<img id="turned" src="/i/png?turned" style="left:690px;top:100px;width:90px;height:60px;transform:rotate(90deg) scale(.5)">
+<a href="/x" style="left:20px;top:220px;display:block"><img id="covered" src="/i/png?covered" style="width:90px;height:60px"><i style="position:absolute;inset:0"></i></a>
+<img id="data" style="left:130px;top:220px;width:90px"><img id="blob" style="left:240px;top:220px;width:90px"><img id="huge" style="left:350px;top:220px;width:90px"><div id="shadow" style="left:460px;top:220px;width:90px;height:60px"></div>
+<div id="back" style="left:570px;top:220px;width:90px;height:60px;background:url(/i/png?back)"></div><svg id="insvg" style="left:690px;top:220px" width="90" height="60"><image href="/i/png?insvg" width="90" height="60"/></svg>
+<img id="broken" src="/i/none" style="left:20px;top:310px;width:60px;height:60px;background:#ccc"><img id="inline" style="left:130px;top:310px;width:90px" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'><rect width='20' height='10' fill='red'/></svg>"><img id="changed" src="/i/png?changed" style="left:240px;top:310px;width:90px">
+<input type="image" id="button" src="/i/png?button" style="left:20px;top:400px;width:90px;height:90px;object-fit:contain">
+<svg style="left:350px;top:400px" width="90" height="90"><image id="styled" href="/i/png?styled#part" style="width:90px;height:90px"/></svg><svg id="half" style="left:20px;top:500px" width="60" height="60"><image width="60" height="60"/></svg>
+<iframe name="cross" src="${other}one" style="left:460px;top:310px;width:200px;height:120px;border:3px solid"></iframe><iframe name="same" src="/one" style="left:690px;top:310px;width:200px;height:120px;border:3px solid"></iframe>
+<script>document.querySelector('#shadow').attachShadow({ mode: 'open' }).innerHTML = '<img src="/i/png?shadow" style="width:90px;height:60px">';
+data.src = 'data:image/png;base64,${IMAGES.png[1]}'; const bytes = Uint8Array.from(atob('${IMAGES.png[1]}'), (c) => c.charCodeAt()); blob.src = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+const long = new Uint8Array(2400000); long.set(bytes); let text = ''; for (let i = 0; i < long.length; i += 30000) text += String.fromCharCode(...long.subarray(i, i + 30000)); huge.src = 'data:image/png;base64,' + btoa(text);</script>`;
+const ONE = '<!doctype html><style>body{margin:0}</style><img id="in" src="/i/webp?in" style="margin:20px;width:120px">';
 /** Windows' live region notices from this process, as a screen reader gets them: { said, stop }. */
 async function listen() {
   const file = path.join(os.tmpdir(), `kona-dict-${process.pid}.ps1`);
@@ -172,24 +199,27 @@ function pdf() {
   const end = out.length;
   return `${out}xref\n0 6\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${end}\n%%EOF`;
 }
-let hits = 0;
+let hits = 0; const asked = []; let finish; // the addresses, in order; ends the image left halfway
 const server = http.createServer((req, res) => {
-  hits++;
+  hits++; asked.push(req.url);
   const face = FACES[req.url.slice(6)];
   res.setHeader('Cache-Control', 'no-store'); // anything the reading asked for again would reach the server
   if (req.url === '/sheet.css') { res.writeHead(200, { 'Content-Type': 'text/css' }); res.end('#sys { color: #222; }'); return; }
   if (req.url.startsWith('/font-') && face) { res.writeHead(200, { 'Content-Type': 'font/ttf' }); res.end(typeof face === 'function' ? face() : face); return; }
   if (req.url === '/a.pdf') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); res.end(pdf()); return; }
+  const image = IMAGES[req.url.match(/^\/i\/([^?]+)/)?.[1]];
+  if (req.url.startsWith('/i/')) { res.writeHead(image ? 200 : 404, { 'Content-Type': image?.[0] || 'text/plain' }); const file = image && Buffer.from(image[1], 'base64');
+    if (/half$/.test(req.url)) { res.write(file.subarray(0, 400)); finish = () => res.end(file.subarray(400)); } else res.end(file); return; }
   res.writeHead(200, { 'Content-Type': 'text/html' }); 
   const port = server.address().port, sites = [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`];
-  res.end(req.url === '/fonts' ? FONTS : req.url === '/google' ? GOOGLE : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : req.url === '/bare' ? BARE : req.url === '/contrast' ? CONTRAST(sites[1]) : req.url === '/incontrast' ? INCONTRAST : PAGE);
+  res.end(req.url === '/fonts' ? FONTS : req.url === '/google' ? GOOGLE : req.url === '/text' ? TEXT : req.url.startsWith('/nest?') ? NEST(req.url.slice(6)) : req.url === '/frames' ? FRAMES(...sites) : req.url === '/colors' ? COLORS(sites[1]) : req.url === '/inner' ? INNER : req.url === '/bare' ? BARE : req.url === '/contrast' ? CONTRAST(sites[1]) : req.url === '/incontrast' ? INCONTRAST : req.url === '/images' ? PICTURES(sites[1]) : req.url === '/one' ? ONE : PAGE);
 });
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log('R', ok ? 'PASS' : 'FAIL', name, detail === '' ? '' : `· ${JSON.stringify(detail)}`); };
 
 app.whenReady().then(async () => {
   // no part needs this long: a window left open would be in the way
-  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['font-card', 'color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
+  setTimeout(() => { console.log('R FAIL the script stopped halfway'); app.exit(1); }, ['font-card', 'image', 'real-image', 'color', 'color-card', 'keys', 'why', 'real', 'loupe', 'contrast'].includes(process.env.KONA_ONLY) ? 150000 : 900000);
   try {
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${server.address().port}/`;
@@ -252,6 +282,7 @@ app.whenReady().then(async () => {
 
     /* ───────────── Font page ───────────── */
     const win = BrowserWindow.getAllWindows()[0];
+    let blurs = 0; win.on('blur', () => blurs++);
     win.on('blur', () => console.log('R the window lost the focus: the menu closes, and the next result is not to be trusted'));
     const open = async (url) => {
       await js(`navigate(active(), ${JSON.stringify(url)}); 0`); await sleep(1500);
@@ -544,6 +575,86 @@ app.whenReady().then(async () => {
       is('iframe of another site', [await inFrame('cross', 40), await inFrame('cross', 150)], ['#FFCC00', '#663399']);
       is('selected, page and all', [await inFrame('cross', 40, true), await inFrame('cross', 150, true)], ['#FFCC00', '#663399']);
       is('iframe without scripts', [await inFrame('bare', 40), await inFrame('bare', 150)], ['#FFCC00', '#663399']);
+    }
+    /* ───────────── Image page ───────────── */
+    /** Right clicks the middle of an element, in the page or in an iframe of it. */
+    const clickImage = async (sel, frame) => {
+      const middle = (s) => `(() => { const e = document.querySelector('${s}'); e.scrollIntoViewIfNeeded(); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`;
+      let [x, y] = await guest.executeJavaScript(middle(sel));
+      if (frame) { const [fx, fy] = await guest.mainFrame.frames.find((f) => f.name === frame).executeJavaScript(middle('#in')), [l, t] = await guest.executeJavaScript(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.x + 3, r.y + 3]; })()`); x = l + fx; y = t + fy; }
+      if (frame) await sleep(300); // an iframe in another process gets its new place a little after a scroll
+      const zoom = guest.getZoomFactor();
+      if (!frame) mouse(guest, x * zoom, y * zoom, 'right');
+      else { // the protocol's mouse is the one that reaches an iframe in another process
+        guest.debugger.attach('1.3'); for (const type of ['mousePressed', 'mouseReleased']) await spy.real('Input.dispatchMouseEvent', { type, x, y, button: 'right', clickCount: 1 }); guest.debugger.detach();
+      }
+      await until(() => js('ctx.open'), 2000); await sleep(120);
+    };
+    /** What the image page says: { Real size, Size on page, File size, Format }, or the failure. */
+    const imageOf = async (sel, frame) => {
+      const before = blurs;
+      await clickImage(sel, frame); const got = await choose(4500, 'Image info'), names = await js(`[...dictEl.querySelectorAll('.cd-page.on dt')].map((x) => x.textContent)`); await esc();
+      if (!got.length && blurs > before) { console.log('R the focus was lost during this reading: once more', sel); await sleep(500); return imageOf(sel, frame); }
+      return got.length && names.length ? Object.fromEntries(names.map((n, i) => [n, got[i]])) : got;
+    };
+    const info = (real, shown, bytes, format) => ({ ...(real && { 'Real size': `${real} px` }), 'Size on page': `${shown} px`, 'File size': bytes, Format: format });
+    async function imagePart() {
+      await open(`${base}images`); await sleep(500);
+      const weigh = (n) => { const b = Buffer.from(IMAGES[n][1], 'base64').length; return b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} KB`; };
+      for (const zoom of [1.5, 1]) { guest.setZoomFactor(zoom); await sleep(500); } // the page itself asks for its other resolution
+      const before = hits, PNG = weigh('png'), REAL = '301 × 201';
+      for (const zoom of [1, 1.5]) {
+        guest.setZoomFactor(zoom); await sleep(400); const z = `at ${zoom * 100}%`;
+        for (const [id, file, format] of [['png', 'png', 'PNG'], ['jpg', 'jpg', 'JPG'], ['webp', 'webp', 'WebP'], ['gif', 'gif', 'GIF'], ['avif', 'avif', 'AVIF'], ['liar-png', 'liar.png', 'WebP']]) is(`${id} ${z}`, await imageOf(`#${id}`), info(REAL, '80 × 53', weigh(file), format));
+        is(`an SVG ${z}`, await imageOf('#svg'), info('64 × 32', '80 × 40', weigh('svg'), 'SVG'));
+        is(`several resolutions ${z}`, await imageOf('#dense'), info(REAL, '150 × 100', PNG, 'PNG'));
+        is(`in another site’s iframe ${z}`, await imageOf('[name=cross]', 'cross'), info(REAL, '120 × 80', weigh('webp'), 'WebP'));
+      }
+      guest.setZoomFactor(1); await sleep(400);
+      is('an SVG without a size has no real one', await imageOf('#sizeless-svg'), info(null, '80 × 40', weigh('sizeless.svg'), 'SVG'));
+      is('without its border and padding', await imageOf('#boxed'), info(REAL, '100 × 40', PNG, 'PNG'));
+      is('without the empty space around it', await imageOf('#contain'), info(REAL, '100 × 67', PNG, 'PNG'));
+      is('cropped', await imageOf('#cover'), info(REAL, '100 × 60', PNG, 'PNG'));
+      is('turned and scaled', await imageOf('#turned'), info(REAL, '45 × 30', PNG, 'PNG'));
+      is('under a see-through link', await imageOf('#covered'), info(REAL, '90 × 60', PNG, 'PNG'));
+      is('embedded in the address', await imageOf('#data'), info(REAL, '90 × 60', PNG, 'PNG'));
+      is('an SVG embedded in the address', await imageOf('#inline'), info('20 × 10', '90 × 45', '110 B', 'SVG'));
+      is('made by the page', await imageOf('#blob'), info(REAL, '90 × 60', PNG, 'PNG'));
+      is('embedded, with an address too long for Chromium to tell', await imageOf('#huge'), info(REAL, '90 × 60', '2.3 MB', 'PNG'));
+      is('in a component', await imageOf('#shadow'), info(REAL, '90 × 60', PNG, 'PNG'));
+      is('in an SVG drawing', await imageOf('#insvg'), info(REAL, '90 × 60', PNG, 'PNG'));
+      is('in an iframe of the same site', await imageOf('[name=same]', 'same'), info(REAL, '120 × 80', weigh('webp'), 'WebP'));
+      is('in a button', await imageOf('#button'), info(REAL, '90 × 60', PNG, 'PNG'));
+      is('in an SVG drawing, sized by the CSS', await imageOf('#styled'), info(REAL, '90 × 60', PNG, 'PNG'));
+      await clickImage('#back'); is('a background isn’t an image', (await labels()).includes('Image info'), false); await esc();
+      is('a broken image', await imageOf('#broken'), ['Couldn’t read this image']);
+      check('nothing was downloaded again', hits === before, asked.slice(before)); check('and every connection was closed', tidy(), spy);
+      await guest.executeJavaScript(`document.querySelector('#half image').setAttribute('href', '/i/jpg?half'); 0`); await sleep(400);
+      is('still arriving: no file size', await imageOf('#half'), { 'Size on page': '60 × 60 px', Format: 'JPG' });
+      finish(); await sleep(400); is('and once it arrived', await imageOf('#half'), info(REAL, '60 × 40', weigh('jpg'), 'JPG'));
+      await clickImage('#changed'); await guest.executeJavaScript(`changed.src = '/i/jpg?other'; new Promise((r) => { changed.onload = () => r(0); })`); is('an image changed meanwhile isn’t told as the clicked one', await choose(4500, 'Image info'), ['Couldn’t read this image']); await esc();
+      // the card: sounds, tabs, the screen reader's text, the keyboard and both themes
+      await js('window.__sfxLog = []; settings.sounds = true; 0'); await clickImage('#webp'); await choose(4500, 'Image info'); const s = await state(), heard = await js('settings.sounds = false; window.__sfxLog');
+      check('the tabs are Image and Color', `${s.tabs}` === 'Image,Color' && s.active === 'Image', s); check('a screen reader hears it all', /Image tab\. Real size 301 × 201 px Size on page 80 × 53 px File size .* Format WebP/.test(s.say), s.say); check('it sounds', heard.includes('select'), heard);
+      await key('Right'); await sleep(600); const color = await state(); await key('Left'); await sleep(500); const back = await state();
+      check('← and → go to the color and back', color.active === 'Color' && /#[0-9A-F]{6}/.test(color.page) && back.active === 'Image', [color, back]); await esc();
+      const theme = await js('settings.theme'); for (const t of ['light', 'dark']) { await js(`settings.theme = '${t}'; applyTheme(true); 0`); await sleep(500); await clickImage('#webp'); await choose(4500, 'Image info'); await shot(`image-${t}`); await esc(); }
+      const lang = await js('settings.lang'); await js(`settings.theme = ${JSON.stringify(theme)}; applyTheme(true); 0`); console.log('R language', lang);
+      const main = wc; wc = (await openPrivate(BrowserWindow.fromWebContents(wc))).webContents; await js(`${WATCH} settings.sounds = false; 0`); await open(`${base}images`); await sleep(600);
+      is('in a private window', await imageOf('#webp'), info(REAL, '80 × 53', weigh('webp'), 'WebP')); wc = main;
+    }
+    async function realImagePart() {
+      for (const url of ['https://en.wikipedia.org/wiki/Mauna_Kea', 'https://github.com/electron/electron', 'https://www.bbc.com/news']) {
+        await open(url); await sleep(4000);
+        // up to three images in view, and what the site's own code and a download tell of each
+        const n = await guest.executeJavaScript(`(() => { let n = 0; for (const e of document.images) { const r = e.getBoundingClientRect(); if (n < 3 && e.complete && e.naturalWidth > 20 && r.width > 15 && r.height > 15 && r.top > 0 && r.bottom < innerHeight && r.left > 0 && r.right < innerWidth && document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).slice(0, 4).includes(e)) e.id = 'kona-' + n++; } return n; })()`);
+        for (let i = 0; i < n; i++) {
+          const got = await imageOf(`#kona-${i}`), [src, w, h] = await guest.executeJavaScript(`(() => { const e = document.querySelector('#kona-${i}'); return [e.currentSrc, e.clientWidth, e.clientHeight]; })()`);
+          const file = Buffer.from(await (await guest.session.fetch(src, { headers: { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' } })).arrayBuffer()), b = file.length, bytes = b < 1024 ? `${b} B` : b / 1024 >= 100 ? `${Math.round(b / 1024)} KB` : `${(b / 1024).toFixed(1)} KB`;
+          check(`image of a real site: ${new URL(url).host}`, got['File size'] === bytes && !!got.Format, { got, bytes, box: [w, h], src: src.slice(0, 140), start: file.toString('latin1', 0, 12) });
+        }
+        check(`images found: ${new URL(url).host}`, n > 0, n);
+      }
     }
     /** Real sites: where an element paints a plain color, the card has to tell the one in its CSS. */
     async function realPart() {
@@ -891,6 +1002,8 @@ app.whenReady().then(async () => {
     }
 
     if (ONLY === 'why') await whyPart();
+    else if (ONLY === 'image') await imagePart();
+    else if (ONLY === 'real-image') await realImagePart();
     else if (ONLY === 'font-card') await fontCardPart();
     else if (ONLY === 'color') await colorPart();
     else if (ONLY === 'real') await realPart();

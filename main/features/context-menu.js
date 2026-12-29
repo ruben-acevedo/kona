@@ -8,9 +8,10 @@ const { tl } = require('../i18n');
 const { contextItems } = require('./extensions');
 const { fontAt } = require('./font-info');
 const { colorAt, stillOf } = require('./color-info');
+const { imageAt } = require('./image-info');
 
 let askNext = () => {};
-const clicked = new WeakMap(); // page → its last right click: the frame (page or iframe), and whether on selected text
+const clicked = new WeakMap(); // page → its last right click: the frame (page or iframe), whether on selected text, and the address of its image or video
 
 /** Chromium params fields the UI uses to build the menu. */
 function pick(p) {
@@ -38,7 +39,7 @@ function watchPage(contents) {
   contents.on('context-menu', async (_e, raw) => {
     const host = contents.hostWebContents;
     if (!host) return;
-    clicked.set(contents, { frame: raw.frame, selected: !!raw.selectionText }); // before any wait: Chromium only tells it during the event
+    clicked.set(contents, { frame: raw.frame, selected: !!raw.selectionText, src: raw.srcURL }); // before any wait: Chromium only tells it during the event
     // Chromium gives a webview's point in the window's coordinates: bring it into the page's (else the menu
     // opens a toolbar's height below the pointer and every "at this point" action misses)
     const [ox, oy] = await host.executeJavaScript(`(() => { const r = tabOfWebContents(${contents.id})?.wv?.getBoundingClientRect(); return r ? [r.left, r.top] : [0, 0]; })()`).catch(() => [0, 0]);
@@ -109,6 +110,10 @@ function registerContextMenu(opts) {
       case 'font': {
         const zoom = wc.getZoomFactor() || 1;
         return fontAt(wc, clicked.get(wc)?.frame, x / zoom, y / zoom);
+      }
+      case 'image': {
+        const zoom = wc.getZoomFactor() || 1;
+        return imageAt(wc, clicked.get(wc) || {}, x / zoom, y / zoom);
       }
       case 'color': return colorAt(wc, clicked.get(wc) || {}, x, y);
       case 'still': return stillOf(wc, clicked.get(wc) || {});

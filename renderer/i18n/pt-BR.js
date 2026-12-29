@@ -980,4 +980,10 @@
   "Background varies": "O fundo varia",
   "Try": "Experimente",
   "Couldn’t measure the contrast of this text": "Não foi possível medir o contraste deste texto",
+  "Image info": "Informações da imagem",
+  "Image": "Imagem",
+  "Real size": "Tamanho real",
+  "Size on page": "Tamanho na página",
+  "File size": "Tamanho do arquivo",
+  "Format": "Formato",
 });
