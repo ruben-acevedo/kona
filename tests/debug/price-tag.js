@@ -10,10 +10,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const OUT = path.join(__dirname, '..', 'output-windows', 'price-tag'); fs.mkdirSync(OUT, { recursive: true });
 
 let price = 100;
+// stores that publish no price: it's only in the text, in the format of Amazon (the cents apart, a copy for screen readers)
+const amount = (sign, whole, cents, sep) => `<span class="a-price now"><span class="sr">${sign}${whole}${sep}${cents}</span><span aria-hidden="true"><span>${sign}</span><span>${whole}<i>${sep}</i></span><span class="cents">${cents}</span></span></span>`;
+const store = (h1, box, more = '') => `<title>${h1} | Store</title><style>body{font:14px Arial}.now{font-size:28px}.cents{font-size:13px;vertical-align:super}.sr{position:absolute;width:1px;height:1px;overflow:hidden}.big{font-size:28px}.card img{width:120px;height:120px}</style>
+  <h1>${h1}</h1><div id="buy">${box}</div>${more}<p id="text">A lamp for the desk</p><div id="blank" style="height:80px"></div>`;
+const cart = '<form><input type="submit" value="Add to cart"></form>';
+const card = (n, p) => `<li class="card"><a href="/other-${n}"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><h3>Lamp ${n}</h3></a><div class="big">${p}</div><button>Add to cart</button></li>`;
+let lamp = '189', lampGone = false;
+const WRITTEN = {
+  '/real': () => store('Lamp', lampGone ? `<p>Currently unavailable</p><div class="card"><a href="/other"><img src="data:,"><h3>Another lamp</h3></a>${amount('R$', '10', '90', ',')}${cart}</div>` : `<div>De: <s>R$ 219,90</s></div>${amount('R$', lamp, '90', ',')}<div>em até 10x de R$ 18,99 sem juros</div><div>Frete: R$ 12,00</div>${cart}`),
+  '/dollar': () => store('Lamp', `${amount('$', '44', '99', '.')}<div>($0.47 / Ounce)</div><div class="big">Shipping: $12.00</div><div class="big">2-year warranty $9.99</div>${cart}`),
+  '/euro': () => store('Lámpara', '<div class="big">1.299,90 €</div><button>Añadir al carrito</button>'),
+  '/related': () => store('Lamp', `<div class="big">$20.00</div>${cart}`, `<ul>${card(1, '$10.00')}${card(2, '$15.00')}</ul>`),
+  '/named': () => `<title>Slim Jeans Original | Store</title><style>.big{font-size:28px}</style><div><h1>Slim Jeans Original</h1><div>20% OFF</div><div class="big">$80.00</div><div style="font-size:18px">Gift box $15.00</div>${cart}</div>`,
+  '/pounds': () => store('Lamp', `<div class="big">£200.00</div><div style="font-size:18px">Approx. $250.00</div>${cart}`),
+  '/pesos': () => store('Lamp', `<div class="big">$ 199.900</div>${cart}`),
+  '/tie': () => store('Lamp', `<div class="big">$20.00</div><div class="big">$25.00</div>${cart}`),
+  '/no-button': () => store('Lamp', '<div class="big">$20.00</div>'),
+  '/list': () => store('Lamps', '', `<ul>${card(1, '$10.00')}${card(2, '$15.00')}</ul>`),
+  '/search': () => store('Results for lamp', '', `<ul>${card(1, '$10.00')}</ul>`),
+  '/story': () => store('The best lamp', '<p>We found a lamp for $80 that lights the whole room and lasts for many years of daily use, by day and by night.</p><a href="https://store.example/lamp">Buy now</a>'),
+};
 const server = http.createServer((req, res) => {
   if (req.url === '/slow') return void setTimeout(() => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>Slow</title>'); }, 2500);
   if (req.url === '/file') { res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="kona-price-tag.bin"' }); return res.end('x'); }
-  res.writeHead(200, { 'Content-Type': 'text/html' });
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  if (WRITTEN[req.url]) return res.end(WRITTEN[req.url]());
   if (req.url === '/product') return res.end(`<title>Blender</title><script type="application/ld+json">{"@type":"Product","name":"Test blender","offers":{"price":"${price}","priceCurrency":"EUR"}}</script><h1>Blender</h1><p id="text">A blender for the kitchen</p>
     <p><img id="photo" width="200" height="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='120'%3E%3Crect width='200' height='120' fill='teal'/%3E%3C/svg%3E"></p><p><input id="field" value="1"></p><div id="blank" style="height:120px"></div>`);
   res.end('<title>News</title><article>A blender for € 80</article>');
@@ -115,6 +137,32 @@ app.whenReady().then(async () => {
     await page.executeJavaScript(`{ const s = document.createElement('script'); s.type = 'application/ld+json'; s.textContent = '{"@type":"Product","name":"Late","offers":{"price":"9","priceCurrency":"EUR"}}'; document.head.append(s); setTimeout(() => history.pushState(0, '', '/other'), 200); } 0`, true); await sleep(4200);
     const late = [await none(w1, 'article'), await js(w1, 'settings.priceWatch[0].price'), await js(w1, '__toasts')];
     check('nor when that data had come after the last read', late[0] && late[1] === 500 && !late[2].length, late);
+    await js(w1, 'settings.priceWatch = []; 0');
+    /* stores that publish no price */
+    const want = {
+      '/real': ['R$189.90', 'reais, not the old price, a payment or the shipping'], '/dollar': ['$44.99', 'dollars, not a unit’s price, the shipping or a warranty'], '/euro': ['€1,299.90', 'euros'],
+      '/related': ['$20.00', 'not the related products'], '/tie': [null, 'two prices the same size'],
+      '/named': ['$80.00', 'under a discount, a product with a name like an old price’s'], '/pounds': [null, 'a currency that isn’t read, with its conversion'], '/pesos': [null, 'pesos are no dollars'], '/no-button': [null, 'no buy button'], '/list': [null, 'a list of products'],
+      '/search': [null, 'a search with one result'], '/story': [null, 'an article with a price and a link to a store'],
+    };
+    const first = await js(w1, 'activeId'); // all at once, each in a tab behind this one
+    const opened = await js(w1, `${JSON.stringify(Object.keys(want))}.map((path) => { const t = makeTab('${base}' + path); ensureWebview(t); return [path, t.id]; })`); await sleep(3500);
+    for (const [path, id] of opened) {
+      const got = await js(w1, `(() => { const t = tabs.find((x) => x.id === ${id}); return [t.loading, priceMenuItems(t)[0]?.label.replace('Track price · ', '') ?? null, !tabEl(t).querySelector('.pricebtn').hidden]; })()`);
+      check(`written price: ${want[path][1]}`, !got[0] && got[1] === want[path][0] && got[2] === !!want[path][0], got);
+    }
+    await js(w1, `tabs.filter((t) => ${JSON.stringify(opened.map((x) => x[1]))}.includes(t.id)).forEach((t) => closeTab(t.id)); activate(${first}); navigate(active(), '${base}/real'); 0`); await sleep(1500); await shot(w1, 'written');
+    const onPage = await pageMenu(w1, '#text'); await shot(w1, 'written-menu'); await choose('Track price');
+    check('and in the page menu', onPage.includes('Track price · R$189.90'), onPage);
+    const lampWas = await js(w1, '[settings.priceWatch.length, settings.priceWatch[0]?.price, settings.priceWatch[0]?.title, (settings.priceWatch[0]?.written || []).length > 0]');
+    check('tracking it keeps where the price is', lampWas[0] === 1 && lampWas[1] === 189.9 && lampWas[2] === 'Lamp' && lampWas[3], lampWas);
+    await js(w1, `navigate(active(), '${base}/news'); __toasts.length = 0; 0`); await sleep(1200);
+    const recheck = async () => { await js(w1, 'settings.priceWatch[0].checked = 0; checkPrices(); 0'); await sleep(1500); const r = await js(w1, '[settings.priceWatch[0].price, settings.priceWatch[0].checked > 0, __toasts.filter((x) => x.startsWith("Price dropped")).length]'); return JSON.stringify(r); };
+    lampGone = true; const lost = await recheck();
+    check('sold out, with another product in its place: no drop', lost === '[189.9,true,0]', lost);
+    await sleep(4000); // checkPrices rests after each product
+    lampGone = false; lamp = '149'; const found = await recheck();
+    check('and one that does tells the drop', found === '[149.9,true,1]', found);
     await js(w1, 'settings.priceWatch = []; 0');
     // an address typed over a product, while it loads and when it becomes a download
     await js(w1, `navigate(active(), '${base}/product'); 0`); await sleep(1800);

@@ -1,6 +1,6 @@
 // The features that depend on the outside world, against the real services and sites (no fake servers):
 // address bar answers (Wikipedia with its picture, the weather with and without a place, flights) and the
-// price tag on a real product page. Needs internet. Screenshots go to the temp folder (kona-real-*.png).
+// price of real product pages, published or only written. Needs internet. Screenshots go to the temp folder (kona-real-*.png).
 const os = require('os'); const path = require('path');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-real-${process.pid}`);
 require('../../main/main.js');
@@ -46,18 +46,38 @@ app.whenReady().then(async () => {
     const fl = await rows();
     check('flight: "ha 11"', fl.some((x) => x.includes('Track flight HA 11')), fl.slice(0, 3));
     await js("document.querySelector('#tabs .active input').blur(); 0");
-    // the price tag on a real product page
-    await js("navigate(active(), 'https://www.ikea.com/us/en/p/billy-bookcase-white-00263850/'); 0");
-    let tag = false;
-    for (let i = 0; i < 30 && !tag; i++) { await sleep(1000); tag = await js("!!document.querySelector('#tabs .active .pricebtn:not([hidden])')"); }
-    check('price tag on a real product page (IKEA)', tag);
-    const page = webContents.fromId(await js('active().wv.getWebContentsId()'));
-    for (const type of ['mouseDown', 'mouseUp']) page.sendInputEvent({ type, x: 300, y: 300, button: 'right', clickCount: 1 });
-    await sleep(800);
-    const track = await js("[...document.querySelectorAll('#ctx-menu.show .ctx-label')].map((e) => e.textContent).find((x) => x.startsWith('Track price'))");
-    check('and “Track price” in its right-click menu', /\d/.test(track || ''), track);
-    await js('closeMenu(); 0');
-    await shot('price');
+    // the price tag on real product pages: stores that publish the price (IKEA, Adafruit) and that only write it (Amazon, Newegg)
+    const stores = {
+      IKEA: ['https://www.ikea.com/us/en/p/billy-bookcase-black-oak-effect-40477340/', false, 'USD'],
+      Adafruit: ['https://www.adafruit.com/product/4313', false, 'USD'],
+      'amazon.com.br': ['https://www.amazon.com.br/dp/B09B8VGCR8', true, 'BRL'],
+      'amazon.com': ['https://www.amazon.com/dp/B09B8V1LZ3', true], // the currency follows the place it's visited from
+      Newegg: ['https://www.newegg.com/p/N82E16819113877', true, 'USD'],
+      'an Amazon search': ['https://www.amazon.com.br/s?k=liquidificador', null],
+      'an Adafruit category': ['https://www.adafruit.com/category/105', null],
+      'an IKEA list': ['https://www.ikea.com/us/en/cat/bookcases-10382/', null],
+    };
+    const ids = await js(`Object.entries(${JSON.stringify(stores)}).map(([name, [url]]) => { const t = makeTab(url); ensureWebview(t); return [name, t.id]; })`);
+    const read = () => js('tabs.map((t) => [t.id, t.loading, t.product || null])');
+    for (let i = 0; i < 40 && (await read()).some(([id, loading, p]) => ids.some((x) => x[1] === id && (loading || (!p && stores[x[0]][1] !== null)))); i++) await sleep(1000);
+    await sleep(1500);
+    const products = new Map((await read()).map(([id, , p]) => [id, p]));
+    for (const [name, id] of ids) {
+      const [url, written, currency] = stores[name], p = products.get(id);
+      if (written === null) { check(`${name}: nothing offered`, !p, p); continue; }
+      check(`price on a real product page (${name}, ${written ? 'only written' : 'published'})`, p?.price > 0 && !!p.written === written && (!currency || p.currency === currency), p && [p.price, p.currency, p.title]);
+      const again = p && await js(`api.price.check(${JSON.stringify(url)}, ${JSON.stringify(p.written)}, ${JSON.stringify(p.title)})`);
+      check(`and the background check reads the same (${name})`, !!again && again.price === p.price && again.currency === p.currency && again.title === p.title, again && [again.price, again.currency, again.title]);
+      if (!p) continue;
+      await js(`activate(${id}); 0`); await sleep(1200);
+      const page = webContents.fromId(await js('active().wv.getWebContentsId()'));
+      for (const type of ['mouseDown', 'mouseUp']) page.sendInputEvent({ type, x: 300, y: 300, button: 'right', clickCount: 1 });
+      await sleep(600);
+      const track = await js("[...document.querySelectorAll('#ctx-menu.show .ctx-label')].map((e) => e.textContent).find((x) => x.startsWith('Track price'))");
+      check(`and “Track price” in its right-click menu (${name})`, /\d/.test(track || ''), track);
+      await js('closeMenu(); 0');
+      await shot(`price-${name.replace(/\W+/g, '-')}`);
+    }
   } catch (e) { check('script', false, e.stack); }
   const fail = results.filter((x) => !x).length;
   console.log(`R ${results.length - fail}/${results.length} passed`);
