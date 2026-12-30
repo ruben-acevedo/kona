@@ -94,7 +94,7 @@ function repaintPriceRows() {
   box.outerHTML = priceSettingsRows();
   if (at < 0) return;
   const now = $$('#st-prices button');
-  (now.find((b) => b.dataset.do === act && b.dataset.url === url) || now[at])?.focus({ preventScroll: true });
+  (now.find((b) => b.dataset.do === act && b.dataset.url === url) || now[at] || now.at(-1) || $('#st-main [data-toggle="priceAlerts"]'))?.focus({ preventScroll: true });
 }
 /** Stops tracking a product (from the sidebar). */
 function unwatchPrice(url) {

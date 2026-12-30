@@ -262,9 +262,11 @@ module.exports = [
       const row = $('.st-price-row'); save((s) => { s.priceWatch[0].checked = 1; }); const still = $('.st-price-row') === row;
       const button = () => $$('#st-prices [data-do="price-remove"]')[1]; button().focus();
       await check(null); const focus = document.activeElement === button();
-      return { failed, good, synced, still, focus };
+      save((s) => { s.priceWatch.pop(); }); const last = document.activeElement === $('#st-prices [data-do="price-remove"]');
+      save((s) => { s.priceWatch = []; }); const none = document.activeElement.dataset.toggle;
+      return { failed, good, synced, still, focus, last, none };
     } finally { defaults['price.check'] = real; settings.priceWatch = []; saveSettings(); settingsPage.refresh(); }
-  }, { failed: [true, [true, true]], good: [true, [false, false]], synced: [true, [false, true]], still: true, focus: true }],
+  }, { failed: [true, [true, true]], good: [true, [false, false]], synced: [true, [false, true]], still: true, focus: true, last: true, none: 'priceAlerts' }],
   ['The page menu tracks the price already read, anywhere but in fields, and never the price of a page that is gone', async () => {
     settings.priceWatch = []; settings.priceAlerts = true;
     const t = newTab('https://shop.test/blender?utm_source=x', false); activate(t.id);

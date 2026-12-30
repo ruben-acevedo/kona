@@ -211,7 +211,7 @@ function registerPriceWatch({ partitionFor }) {
     // no answer, or one that a Wi-Fi's sign-in page may have given in place of an http: store
     const doubt = got === undefined || (!got && /^http:/i.test(url));
     if (doubt && !(await online(ses))) return { offline: true };
-    return (got === undefined ? await read().catch(() => null) : got) || null; // the internet may have come back between the two: the store is asked once more
+    return (doubt ? await read().catch(() => null) : got) || null; // the internet may have come back between the two: the store is asked once more
   });
   /** Windows notification of a drop; clicking it opens the page in the window that asked. */
   handleUi('price:notify', (e, { title, body, url } = {}) => {
