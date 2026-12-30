@@ -623,7 +623,7 @@ registerMedia({ broadcast, winFor });
 extensionsApi.registerExtensions({ win: focusedWin, winFor, winOfPartition });
 
 // Context menu (right click): actions on pages and on UI fields
-registerContextMenu({ win: focusedWin, askNextDownload: (url) => policy.askNext(url) });
+registerContextMenu({ win: focusedWin, askNextDownload: (url) => policy.askNext(url), resultSite: policy.resultSite });
 
 // What is left of a screenshot: saving it and dragging it out
 registerScreenshot({ downloadsFor: (wc) => policy.downloadsFor(partitionFor(wc)) });
@@ -721,6 +721,7 @@ function openPrivateSession(w) {
 }
 async function wipePrivateSession(partition) {
   dropDownloads(partition);
+  policy.forgetPrivate(partition);
   const ses = session.fromPartition(partition);
   await ses.clearStorageData();
   await ses.clearCache();

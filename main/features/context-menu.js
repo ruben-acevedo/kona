@@ -15,6 +15,7 @@ const { styleGuideOf } = require('./style-guide');
 const { outlineAt, capture, endCapture } = require('./screenshot');
 
 let askNext = () => {};
+let resultSite = async () => '';
 const clicked = new WeakMap(); // page → its last right click: the frame (page or iframe), whether on selected text, and the address of its image or video; once "Image info" read it, also the picture to save
 
 /** Chromium params fields the UI uses to build the menu. */
@@ -54,8 +55,11 @@ function watchPage(contents) {
       const zoom = contents.getZoomFactor() || 1;
       await contents.executeJavaScript(`window[Symbol.for('kona.ctxMedia')] = (${FIND_MEDIA})(${Math.round(params.x / zoom)}, ${Math.round(params.y / zoom)}); 0`).catch(() => {});
     }
+    // the site of the search result clicked, by its link or its picture (which Google opens without a link), to offer hiding it
+    // (hidden-sites.js); an embedded frame has no results
+    const site = (raw.linkURL || raw.mediaType === 'image') && !raw.frame?.parent ? await resultSite(contents) : '';
     contents.off('input-event', onInput); contents.on('input-event', onInput);
-    host.send('ctx:page', { id: contents.id, params: { ...pick(params), extItems: contextItems(contents, raw) } });
+    host.send('ctx:page', { id: contents.id, params: { ...pick(params), resultSite: site, extItems: contextItems(contents, raw) } });
   });
 }
 
@@ -78,6 +82,7 @@ const MEDIA_JS = (x, y, act) => `(() => {
 
 function registerContextMenu(opts) {
   askNext = opts.askNextDownload;
+  resultSite = opts.resultSite;
   const page = (id) => {
     const wc = webContents.fromId(Number(id));
     return wc && wc.getType() === 'webview' ? wc : null;

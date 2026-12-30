@@ -8,6 +8,7 @@ const safe = require('./safe-browsing');
 const adblock = require('./adblock');
 const { createForget } = require('./forget-sites');
 const farbling = require('./farbling');
+const { createHiddenSites } = require('../features/hidden-sites');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -56,6 +57,7 @@ function sanitize(p = {}) {
   }
   return {
     siteRules: sanitizeRules(p.siteRules),
+    hiddenSites: sanitizeSites(p.hiddenSites),
     cookies: ok(p.cookies, ['allow', 'block-third-party', 'block-all'], DEFAULT_PREFS.cookies),
     gpc: p.gpc !== false,
     clearOnExit: !!p.clearOnExit,
@@ -72,11 +74,13 @@ function sanitize(p = {}) {
 }
 
 const RULE_VALUES = { js: ['allow', 'block'], popups: ['allow', 'block'], cookies: ['allow', 'block'], ads: ['allow'], forget: ['on'] };
+const SITE = /^[a-z0-9._-]{1,253}$|^\[[0-9a-f:.]+\]$/i;
+const sanitizeSites = (list) => (Array.isArray(list) ? list : []).filter((s) => typeof s === 'string' && SITE.test(s)).slice(0, 5000).map((s) => s.toLowerCase());
 function sanitizeRules(rules) {
   const out = {};
   if (!rules || typeof rules !== 'object') return out;
   for (const [site, d] of Object.entries(rules).slice(0, 5000)) {
-    if (!/^[a-z0-9._-]{1,253}$|^\[[0-9a-f:.]+\]$/i.test(site) || !d || typeof d !== 'object') continue;
+    if (!SITE.test(site) || !d || typeof d !== 'object') continue;
     const r = {};
     for (const [k, vals] of Object.entries(RULE_VALUES)) if (vals.includes(d[k])) r[k] = d[k];
     if (Object.keys(r).length) out[site.toLowerCase()] = r;
@@ -231,6 +235,19 @@ function createPolicy(ctx) {
     return partition && site && prefsFor(partition).fingerprinting && ruleFor(partition, site, 'ads') !== 'allow' ? { partition, site } : null;
   });
 
+  // sites hidden from search results: the profile's, and what a private window hid until it closes
+  const privateHidden = new Map(); // private partition → [site]
+  const hiddenSites = createHiddenSites({ siteOf, hiddenSitesFor: (wc) => {
+    const partition = partitionOfSession.get(wc.session);
+    return [...prefsFor(partition).hiddenSites, ...(privateHidden.get(partition) || [])];
+  } });
+  onUi('hiddensites:private', (_e, partition, sites) => {
+    if (!ctx.isPrivate(partition)) return;
+    privateHidden.set(partition, sanitizeSites(sites));
+    hiddenSites.changed();
+  });
+  handleUi('site:typed', (_e, text) => hiddenSites.siteFromText(text));
+
   function install(ses, partition) {
     partitionOfSession.set(ses, partition);
     // Spell checker: Windows' languages (Settings → Language), in the same order
@@ -243,6 +260,7 @@ function createPolicy(ctx) {
     } catch { /* no spell checker: carry on without */ }
     adblock.attach(ses);
     farbling.attach(ses);
+    hiddenSites.attach(ses);
     // A single interceptor per session (Electron keeps the last one): ad blocking, scam protection
     // and, then, HTTPS first. Scams and HTTPS only look at pages and frames, to keep it light.
     ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, callback) => {
@@ -386,6 +404,7 @@ function createPolicy(ctx) {
     if (isProfilePartition(partition)) {
       prefsByPartition.set(partition, sanitize(prefs));
       savePrefs();
+      hiddenSites.changed();
       ctx.onPrefs?.(partition);
     }
   });
@@ -506,7 +525,10 @@ function createPolicy(ctx) {
   /** Deleted profile: its settings leave site-prefs.json. */
   function forgetPrefs(partition) { if (prefsByPartition.delete(partition)) savePrefs(); }
 
-  return { install, prefsFor, downloadsFor, askNext, ruleForContents, keepAliveReason, forgetPrefs };
+  /** Closed private window: what was chosen only in it. */
+  function forgetPrivate(partition) { privateRules.delete(partition); privateHidden.delete(partition); }
+
+  return { install, prefsFor, downloadsFor, askNext, ruleForContents, keepAliveReason, forgetPrefs, forgetPrivate, resultSite: hiddenSites.siteAt };
 }
 
 module.exports = { createPolicy, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };

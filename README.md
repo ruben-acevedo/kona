@@ -74,6 +74,7 @@ Right click a product page and choose **Track price**, or use the price tag in t
 - **Highlights:** mark what matters in five colors and write a comment next to it. It’s all there when you come back.
 - **Dictionary:** right click a word and its meaning shows up above the menu, in the word’s own language.
 - **Hide anything:** click a banner, a cookie notice or a sticky video and it’s gone, every time you come back.
+- **Hidden sites:** right click a Google result and its whole site leaves your searches, for good. Bring it back in Settings whenever you like.
 - **Translation:** the whole page in one click, or always for a language, with Google Translate.
 
 ## See more in every picture

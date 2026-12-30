@@ -1028,4 +1028,13 @@
   "Vertical": "Vertical",
   "Style": "Estilo",
   "Format": "Formato",
+  "Hide {site} from results": "Ocultar {site} de los resultados",
+  "{site} is hidden from your search results": "{site} ya no aparece en tus resultados de búsqueda",
+  "{site} shows in your search results again": "{site} vuelve a aparecer en tus resultados de búsqueda",
+  "Sites hidden from search results": "Sitios ocultos de los resultados de búsqueda",
+  "They don’t show up when you search on Google, and you can still open them. Right-click a result to hide its site.": "No aparecen cuando buscas en Google, y todavía puedes abrirlos. Haz clic derecho en un resultado para ocultar su sitio.",
+  "Site, e.g. pinterest.com": "Sitio, p. ej., pinterest.com",
+  "Site to hide from search results": "Sitio para ocultar de los resultados de búsqueda",
+  "Type a site’s address, like pinterest.com": "Escribe la dirección de un sitio, como pinterest.com",
+  "Selectors that find the results on search engines' pages, used to hide sites from them. They come with Kona.": "Selectores que encuentran los resultados en las páginas de los buscadores, usados para ocultar sitios de ellos. Vienen con Kona.",
 });

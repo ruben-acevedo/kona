@@ -74,6 +74,7 @@ const data = [
   { name: 'Brave filter lists (adblock-lists)', license: 'MPL-2.0', url: 'https://github.com/brave/adblock-lists', note: "Filters for ads that sites serve from their own servers and fixes for sites that break, downloaded by the ad blocker, and the rules for skipping tracking redirects (debounce), which come with Kona." },
   { name: 'Regional filter lists (AdGuard, EasyList and community lists)', license: 'Each under its own (GPL-3.0 or CC BY-SA, most of them)', url: 'https://github.com/gorhill/uBlock/blob/master/assets/assets.json',
     note: "Ad filter lists for sites in the person's languages, chosen from uBlock Origin's catalogue and downloaded by the ad blocker." },
+  { name: 'uBlacklist (search result selectors)', license: 'MIT', url: 'https://github.com/ublacklist/builtin', note: "Selectors that find the results on search engines' pages, used to hide sites from them. They come with Kona.", text: MIT('2025 iorate').trim() },
 ];
 
 // Kona itself and Electron (the same license applies to castLabs' build, with Widevine)

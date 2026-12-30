@@ -53,7 +53,7 @@ async function browser(opts = {}) {
     whenReady: () => ({then: fn => { ready = fn; }}),
   });
   const asked = [];
-  const policy = {askNext: u => asked.push(u), prefsFor: () => ({}), install: noop, forgetPrefs: noop, ruleForContents:()=>null, keepAliveReason:()=>null};
+  const policy = {askNext: u => asked.push(u), prefsFor: () => ({}), install: noop, forgetPrefs: noop, forgetPrivate: noop, ruleForContents:()=>null, keepAliveReason:()=>null};
   const nativeImage = {createFromDataURL:u => ({isEmpty:() => false, url:u}), createFromPath:p => ({isEmpty:() => p.endsWith('none.png'), resize:() => ({toDataURL:() => 'data:' + p})})};
   const opened = [];
   const electron = {app, session, nativeImage, shell:{openExternal:async u => { opened.push(u); if (opts.shellFails && u.includes('registeredAppMachine')) throw new Error('no'); }}, BrowserWindow:Window, nativeTheme:{}, Menu:{setApplicationMenu:noop}, screen:{getCursorScreenPoint:() => ({x:40,y:20})},
