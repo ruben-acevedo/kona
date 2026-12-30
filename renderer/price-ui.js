@@ -1,5 +1,5 @@
 'use strict';
-// Price drop alerts (D12): on a product page with a published price, a tag shows up in the address bar;
+// Price drop alerts (D12): on a product page, a tag shows up in the address bar;
 // its "Notify me when the price drops", or "Track price" in the page's right-click menu, keeps the product
 // in settings.priceWatch. The primary window checks the tracked pages every few hours
 // (main/features/price-watch.js reads the price) and tells when one gets cheaper: a Windows notification
@@ -34,8 +34,14 @@ async function detectPrice(t) {
   paintPriceBtn(t);
   // a visit to a tracked product updates its price (and tells, if it dropped); without loading, only if the data names it
   const w = t.product && watched(url);
-  if (w && !got.kept && (!moved || got.title === w.title)) priceSeen(w, got.price, false);
+  const seen = w?.written && !got.written ? got.text : got; // read the way it's tracked
+  if (w && seen && !seen.kept && (!moved || seen.title === w.title) && sameReading(w, seen)) {
+    if (seen.written) { w.written = seen.written; w.title = seen.title || w.title; } // where it is now, for the next checks
+    priceSeen(w, seen.price, false);
+  }
 }
+/** Is it the tracked price, read the same way? The published price, the written one or another currency would look like a drop. */
+function sameReading(w, got) { return !!w.written === !!got.written && (!w.currency || !got.currency || w.currency === got.currency); }
 /** Is the page on screen the one of the tab's address? Not when the address turned into a download or was stopped. */
 function pageIs(t, url) { try { return priceKey(t.wv.getURL()) === priceKey(url); } catch { return false; } }
 /** The tab went to another page: the price read is no longer its own. `within`: without loading, so the last product's data may linger. */
@@ -64,7 +70,7 @@ function togglePriceWatch(t) {
     toast(tl('Stopped tracking the price'));
   } else {
     const now = Date.now();
-    settings.priceWatch = [...watchList(), { url: key, title: (t.product.title || t.title || hostOf(t.url)).slice(0, 200), currency: t.product.currency || '', start: t.product.price, price: t.product.price, low: t.product.price, since: now, checked: now }].slice(-PRICE_MAX);
+    settings.priceWatch = [...watchList(), { url: key, title: (t.product.title || t.title || hostOf(t.url)).slice(0, 200), currency: t.product.currency || '', start: t.product.price, price: t.product.price, low: t.product.price, since: now, checked: now, ...(t.product.written && { written: t.product.written }) }].slice(-PRICE_MAX);
     toast(tl('You’ll be notified when the price drops'));
   }
   saveSettings();
@@ -131,9 +137,9 @@ async function checkPrices() {
   try {
     for (const w of [...watchList()]) {
       if (Date.now() - (w.checked || 0) < PRICE_EVERY) continue;
-      const got = await api?.price?.check(w.url).catch?.(() => null);
+      const got = await api?.price?.check(w.url, w.written).catch?.(() => null);
       if (!watchList().includes(w)) continue; // removed meanwhile
-      if (got && Number.isFinite(got.price)) priceSeen(w, got.price, true);
+      if (got && Number.isFinite(got.price) && sameReading(w, got) && (!got.written || !got.title || got.title === w.title)) priceSeen(w, got.price, true); // another title: the address may lead to another product now
       else { w.checked = Date.now(); saveSettings(); } // couldn't read it now: next round
       await new Promise((r) => setTimeout(r, 4000));
     }

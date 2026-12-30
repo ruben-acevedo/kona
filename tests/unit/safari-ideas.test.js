@@ -187,11 +187,11 @@ function priceMain(opts = {}) {
   const page = { id: 5, isDestroyed: () => false, getType: () => 'webview', getURL: () => opts.url || 'https://shop.test/p/1',
     executeJavaScriptInIsolatedWorld: async (world) => { assert.equal(world, 1994); if (opts.pageThrows) throw new Error('gone'); return opts.pieces; } };
   class Notification { constructor(o) { this.o = o; shown.push(this); } on(ev, fn) { this.click = fn; } show() { this.shown = true; } static isSupported() { return true; } }
-  const host = { send: (...a) => (opts.sent || []).push(a) };
+  const host = { send: (...a) => (opts.sent || []).push(a), executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => { assert.equal(world, 1994); (opts.parsed || []).push(code); return opts.found; } };
   const win = { isDestroyed: () => false, isMinimized: () => true, restore() { this.restored = true; }, show() {}, focus() { this.focused = true; } };
   const electron = { webContents: { fromId: (id) => (id === 5 ? page : null) }, Notification, BrowserWindow: { fromWebContents: () => win },
     session: { fromPartition: (p) => ({ fetch: async (url, o) => { fetched.push({ p, url, o }); if (opts.fetchThrows) throw new Error('offline'); return { ok: opts.ok !== false, headers: { get: () => opts.type || 'text/html; charset=utf-8' }, text: async () => opts.html || '' }; } }) } };
-  const mod = load('main/features/price-watch.js', { electron, '../ipc': ipc }, { process: { env: {} }, AbortSignal });
+  const mod = load('main/features/price-watch.js', { electron, '../ipc': ipc, fs: { readFileSync: () => '/* page */' }, '../paths': require('../../main/paths') }, { process: { env: {} }, AbortSignal });
   mod.registerPriceWatch({ partitionFor: () => opts.partition ?? 'persist:kona' });
   return { mod, shown, fetched, win, call: (ch, ...a) => ipc.call(ch, { sender: host }, ...a) };
 }
@@ -204,6 +204,7 @@ test('Prices are read from JSON-LD products, offers lists, graphs and meta tags,
   assert.equal(P([{ '@type': 'BreadcrumbList' }, { '@type': 'Product', offers: { priceSpecification: { price: 12.5, priceCurrency: 'USD' } } }]).currency, 'USD');
   assert.equal(P({ '@type': 'Product', offers: { price: 'free' } }), null);
   assert.equal(P({ '@type': 'Article', offers: { price: 10 } }), null);
+  assert.equal(P({ '@graph': [{ '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', item: { '@type': 'Product', name: 'One of many', offers: { price: 79 } } }] }] }), null);
   assert.equal(mod.parsePrice({ ld: ['{broken', JSON.stringify({ '@type': 'Product', offers: { price: 3 } })] }).price, 3);
   assert.deepEqual({ ...mod.parsePrice({ meta: { 'product:price:amount': '1.299,90', 'product:price:currency': 'EUR', 'og:title': 'Sofa' } }) }, { price: 1299.9, currency: 'EUR', title: 'Sofa' });
   assert.equal(mod.parsePrice({ meta: { 'itemprop:price': '89.99', 'itemprop:priceCurrency': 'USD' } }).price, 89.99);
@@ -240,6 +241,41 @@ test('Data kept from before the address changed: the same page (another size) or
   assert.equal(mod.parseOpen({ ld: [], meta: {}, before: a }), null);
 });
 
+test('The written price: one value in one currency, kept with its place; a doubt offers nothing', () => {
+  const { mod } = priceMain();
+  const W = (...prices) => { const r = mod.parseWritten({ prices, title: 'Lamp', path: ['.price'] }); return r && [r.price, r.currency]; };
+  assert.deepEqual([W('R$ 189,90'), W('R$1.299,90'), W('R$ 1.299'), W('$44.99'), W('US$ 1,299.00'), W('49,90 €'), W('€ 1.299'), W('1\u00a0299,90 €')].map((v) => [...v]),
+    [[189.9, 'BRL'], [1299.9, 'BRL'], [1299, 'BRL'], [44.99, 'USD'], [1299, 'USD'], [49.9, 'EUR'], [1299, 'EUR'], [1299.9, 'EUR']]);
+  assert.deepEqual([...W('R$599,01', 'R$ 599,01')], [599.01, 'BRL']);
+  assert.deepEqual([W('$10', '$12'), W('$10', '€10'), W('$0.00'), W(), mod.parseWritten(null)], [null, null, null, null, null]);
+  assert.deepEqual({ ...mod.parseWritten({ prices: ['$5'], title: 'Lamp', path: ['.price'] }) }, { price: 5, currency: 'USD', title: 'Lamp', written: ['.price'] });
+});
+
+test('The published price comes first; the written one covers its absence and data left behind by another product', () => {
+  const { mod } = priceMain();
+  const page = (path, written, ld) => ({ ld: ld ? [JSON.stringify({ '@type': 'Product', name: ld[0], offers: { price: ld[1], priceCurrency: 'USD' } })] : [], meta: {}, title: path, path, written: written && { prices: [written[1]], title: written[0], path: ['.p'] } });
+  const open = (now, before) => { const r = mod.parseOpen({ ...now, before }); return r && [r.price, !!r.written, !!r.kept, !!r.other]; };
+  assert.deepEqual(open(page('/a', ['A', '$9'], ['A', 8])), [8, false, false, false]);
+  assert.deepEqual(open(page('/a', ['A', '$9'])), [9, true, false, false]);
+  assert.equal(open(page('/a')), null);
+  const a = page('/a', ['A', '$9']);
+  assert.deepEqual(open(page('/b', ['B', '$7']), a), [7, true, false, false]);
+  assert.deepEqual(open(page('/b', ['A', '$9']), a), [9, true, true, true]); // not redrawn yet
+  assert.deepEqual(open(page('/b', ['B', '$9']), a), [9, true, true, false]); // the title is new, the price may not be: waits before offering
+  // several products published, none of them the page's: a list. The page's own first, or a price it also shows: a product
+  const ld = (...names) => names.map((name, i) => JSON.stringify({ '@type': 'Product', name, offers: { price: 10 + i, priceCurrency: 'USD' } }));
+  const many = (o) => open({ meta: {}, path: '/x', written: null, ld: [], ...o });
+  assert.equal(many({ ld: ld('Red lamp', 'Blue chair'), title: 'Bargains' }), null);
+  assert.deepEqual(many({ ld: ld('Red lamp', 'Blue chair'), title: 'Red lamp | Store' }), [10, false, false, false]);
+  const micro = { meta: { 'itemprop:price': '35' }, amounts: ['35', '40'] };
+  assert.equal(many(micro), null);
+  assert.deepEqual(many({ ...micro, written: { prices: ['$35'], title: 'A', path: ['.p'] } }), [35, false, false, false]);
+  assert.equal(mod.parseOpen(page('/a', ['A', '$9'], ['A', 8])).text.price, 9);
+  const p = page('/a', ['A', '$9'], ['A', 9]);
+  assert.deepEqual(open(page('/b', ['B', '$7'], ['A', 9]), p), [7, true, true, false]); // the store never replaces what it published
+  assert.deepEqual(open(page('/b', ['A', '$9'], ['A', 9]), p), [9, true, true, true]);
+});
+
 test('The open page price, background checks through the profile only, and the drop notification', async () => {
   const pieces = { ld: [JSON.stringify({ '@type': 'Product', name: 'Kettle', offers: { price: 40, priceCurrency: 'EUR' } })], meta: {} };
   const a = priceMain({ pieces });
@@ -256,6 +292,12 @@ test('The open page price, background checks through the profile only, and the d
   assert.equal(await priceMain({ html, ok: false }).call('price:check', 'https://shop.test/p/1'), null);
   assert.equal(await priceMain({ html, type: 'application/pdf' }).call('price:check', 'https://shop.test/p/1'), null);
   assert.equal(await priceMain({ fetchThrows: true }).call('price:check', 'https://shop.test/p/1'), null);
+  // a price read from the text is checked in the same place, never from what the store publishes
+  const parsed = [], d = priceMain({ html: html + '</script>`${1}', found: { prices: ['€ 30'], title: 'Kettle', path: ['.now'] }, parsed });
+  assert.deepEqual({ ...(await d.call('price:check', 'https://shop.test/p/1', ['.price'])) }, { price: 30, currency: 'EUR', title: 'Kettle', written: ['.now'] });
+  assert.ok(parsed[0].includes('["https://shop.test/p/1"]'.slice(1, -1)) && parsed[0].includes('[".price"]'));
+  new vm.Script(parsed[0]); // whatever the page has in it stays a string
+  assert.equal(await priceMain({ html, found: null }).call('price:check', 'https://shop.test/p/1', ['.price']), null);
   const sent = [];
   const c = priceMain({ sent });
   assert.equal(await c.call('price:notify', { title: 'Price dropped', body: 'Kettle: 40 → 35', url: 'https://shop.test/p/1' }), true);
