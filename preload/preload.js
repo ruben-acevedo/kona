@@ -88,7 +88,7 @@ contextBridge.exposeInMainWorld('kona', {
   },
   price: {
     detect: (id) => ipcRenderer.invoke('price:detect', id),
-    check: (url, written) => ipcRenderer.invoke('price:check', url, written),
+    check: (url, written, title) => ipcRenderer.invoke('price:check', url, written, title),
     notify: (data) => ipcRenderer.invoke('price:notify', data),
   },
   hide: {

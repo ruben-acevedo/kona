@@ -66,7 +66,7 @@ app.whenReady().then(async () => {
       const [url, written, currency] = stores[name], p = products.get(id);
       if (written === null) { check(`${name}: nothing offered`, !p, p); continue; }
       check(`price on a real product page (${name}, ${written ? 'only written' : 'published'})`, p?.price > 0 && !!p.written === written && (!currency || p.currency === currency), p && [p.price, p.currency, p.title]);
-      const again = p && await js(`api.price.check(${JSON.stringify(url)}, ${JSON.stringify(p.written)})`);
+      const again = p && await js(`api.price.check(${JSON.stringify(url)}, ${JSON.stringify(p.written)}, ${JSON.stringify(p.title)})`);
       check(`and the background check reads the same (${name})`, !!again && again.price === p.price && again.currency === p.currency && again.title === p.title, again && [again.price, again.currency, again.title]);
       if (!p) continue;
       await js(`activate(${id}); 0`); await sleep(1200);

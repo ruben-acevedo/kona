@@ -18,10 +18,13 @@ const cart = '<form><input type="submit" value="Add to cart"></form>';
 const card = (n, p) => `<li class="card"><a href="/other-${n}"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><h3>Lamp ${n}</h3></a><div class="big">${p}</div><button>Add to cart</button></li>`;
 let lamp = '189', lampGone = false;
 const WRITTEN = {
-  '/real': () => store('Lamp', lampGone ? '<p>Currently unavailable</p>' : `<div>De: <s>R$ 219,90</s></div>${amount('R$', lamp, '90', ',')}<div>em até 10x de R$ 18,99 sem juros</div><div>Frete: R$ 12,00</div>${cart}`),
+  '/real': () => store('Lamp', lampGone ? `<p>Currently unavailable</p><div class="card"><a href="/other"><img src="data:,"><h3>Another lamp</h3></a>${amount('R$', '10', '90', ',')}${cart}</div>` : `<div>De: <s>R$ 219,90</s></div>${amount('R$', lamp, '90', ',')}<div>em até 10x de R$ 18,99 sem juros</div><div>Frete: R$ 12,00</div>${cart}`),
   '/dollar': () => store('Lamp', `${amount('$', '44', '99', '.')}<div>($0.47 / Ounce)</div><div class="big">Shipping: $12.00</div><div class="big">2-year warranty $9.99</div>${cart}`),
   '/euro': () => store('Lámpara', '<div class="big">1.299,90 €</div><button>Añadir al carrito</button>'),
   '/related': () => store('Lamp', `<div class="big">$20.00</div>${cart}`, `<ul>${card(1, '$10.00')}${card(2, '$15.00')}</ul>`),
+  '/named': () => `<title>Slim Jeans Original | Store</title><style>.big{font-size:28px}</style><div><h1>Slim Jeans Original</h1><div>20% OFF</div><div class="big">$80.00</div><div style="font-size:18px">Gift box $15.00</div>${cart}</div>`,
+  '/pounds': () => store('Lamp', `<div class="big">£200.00</div><div style="font-size:18px">Approx. $250.00</div>${cart}`),
+  '/pesos': () => store('Lamp', `<div class="big">$ 199.900</div>${cart}`),
   '/tie': () => store('Lamp', `<div class="big">$20.00</div><div class="big">$25.00</div>${cart}`),
   '/no-button': () => store('Lamp', '<div class="big">$20.00</div>'),
   '/list': () => store('Lamps', '', `<ul>${card(1, '$10.00')}${card(2, '$15.00')}</ul>`),
@@ -138,7 +141,8 @@ app.whenReady().then(async () => {
     /* stores that publish no price */
     const want = {
       '/real': ['R$189.90', 'reais, not the old price, a payment or the shipping'], '/dollar': ['$44.99', 'dollars, not a unit’s price, the shipping or a warranty'], '/euro': ['€1,299.90', 'euros'],
-      '/related': ['$20.00', 'not the related products'], '/tie': [null, 'two prices the same size'], '/no-button': [null, 'no buy button'], '/list': [null, 'a list of products'],
+      '/related': ['$20.00', 'not the related products'], '/tie': [null, 'two prices the same size'],
+      '/named': ['$80.00', 'under a discount, a product with a name like an old price’s'], '/pounds': [null, 'a currency that isn’t read, with its conversion'], '/pesos': [null, 'pesos are no dollars'], '/no-button': [null, 'no buy button'], '/list': [null, 'a list of products'],
       '/search': [null, 'a search with one result'], '/story': [null, 'an article with a price and a link to a store'],
     };
     const first = await js(w1, 'activeId'); // all at once, each in a tab behind this one
@@ -155,7 +159,7 @@ app.whenReady().then(async () => {
     await js(w1, `navigate(active(), '${base}/news'); __toasts.length = 0; 0`); await sleep(1200);
     const recheck = async () => { await js(w1, 'settings.priceWatch[0].checked = 0; checkPrices(); 0'); await sleep(1500); const r = await js(w1, '[settings.priceWatch[0].price, settings.priceWatch[0].checked > 0, __toasts.filter((x) => x.startsWith("Price dropped")).length]'); return JSON.stringify(r); };
     lampGone = true; const lost = await recheck();
-    check('a background check that doesn’t find it is no drop', lost === '[189.9,true,0]', lost);
+    check('sold out, with another product in its place: no drop', lost === '[189.9,true,0]', lost);
     await sleep(4000); // checkPrices rests after each product
     lampGone = false; lamp = '149'; const found = await recheck();
     check('and one that does tells the drop', found === '[149.9,true,1]', found);

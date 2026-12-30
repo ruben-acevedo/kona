@@ -190,8 +190,8 @@ function priceMain(opts = {}) {
   const host = { send: (...a) => (opts.sent || []).push(a), executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => { assert.equal(world, 1994); (opts.parsed || []).push(code); return opts.found; } };
   const win = { isDestroyed: () => false, isMinimized: () => true, restore() { this.restored = true; }, show() {}, focus() { this.focused = true; } };
   const electron = { webContents: { fromId: (id) => (id === 5 ? page : null) }, Notification, BrowserWindow: { fromWebContents: () => win },
-    session: { fromPartition: (p) => ({ fetch: async (url, o) => { fetched.push({ p, url, o }); if (opts.fetchThrows) throw new Error('offline'); return { ok: opts.ok !== false, headers: { get: () => opts.type || 'text/html; charset=utf-8' }, text: async () => opts.html || '' }; } }) } };
-  const mod = load('main/features/price-watch.js', { electron, '../ipc': ipc, fs: { readFileSync: () => '/* page */' }, '../paths': require('../../main/paths') }, { process: { env: {} }, AbortSignal });
+    session: { fromPartition: (p) => ({ fetch: async (url, o) => { fetched.push({ p, url, o }); if (opts.fetchThrows) throw new Error('offline'); return { ok: opts.ok !== false, headers: { get: () => opts.type || 'text/html; charset=utf-8' }, arrayBuffer: async () => { const b = Buffer.isBuffer(opts.html) ? opts.html : Buffer.from(opts.html || ''); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; } }) } };
+  const mod = load('main/features/price-watch.js', { electron, '../ipc': ipc, fs: { readFileSync: () => '/* page */' }, '../paths': require('../../main/paths') }, { process: { env: {} }, AbortSignal, TextDecoder });
   mod.registerPriceWatch({ partitionFor: () => opts.partition ?? 'persist:kona' });
   return { mod, shown, fetched, win, call: (ch, ...a) => ipc.call(ch, { sender: host }, ...a) };
 }
@@ -225,7 +225,7 @@ test('Prices are read from a fetched page HTML, entities and odd attribute quote
   assert.equal(pieces.meta['itemprop:price'], '99');
   assert.deepEqual({ ...mod.parsePrice(pieces) }, { price: 310, currency: 'GBP', title: 'Desk' });
   assert.equal(mod.parsePrice(mod.piecesFromHtml(html.replace(/<script[\s\S]*<\/script>/, ''))).price, 75);
-  assert.deepEqual(mod.piecesFromHtml(null), { ld: [], meta: {} });
+  assert.deepEqual(mod.piecesFromHtml(null), { ld: [], meta: {}, title: '', heading: '' });
 });
 
 test('Data kept from before the address changed: the same page (another size) or another one', () => {
@@ -267,7 +267,18 @@ test('The published price comes first; the written one covers its absence and da
   const many = (o) => open({ meta: {}, path: '/x', written: null, ld: [], ...o });
   assert.equal(many({ ld: ld('Red lamp', 'Blue chair'), title: 'Bargains' }), null);
   assert.deepEqual(many({ ld: ld('Red lamp', 'Blue chair'), title: 'Red lamp | Store' }), [10, false, false, false]);
-  const micro = { meta: { 'itemprop:price': '35' }, amounts: ['35', '40'] };
+  const same = [['Red lamp', 10], ['Blue chair', 10]].map(([name, price]) => JSON.stringify({ '@type': 'Product', name, offers: { price, priceCurrency: 'USD' } }));
+  assert.equal(many({ ld: same, title: 'Everything at $10' }), null);
+  assert.deepEqual(many({ ld: ld('Men&#39;s Runner', 'Sock'), title: "Men's Runner" }), [10, false, false, false]);
+  assert.equal(many({ ld: ld('Raspberry Pi 4 Model B', 'Raspberry Pi 5'), title: 'Raspberry Pi Products', heading: 'Raspberry Pi' }), null);
+  assert.deepEqual(many({ ld: ld('BILLY Bookcase - black oak, 31 inches', 'BILLY shelf'), title: 'BILLY Bookcase - black' }), [10, false, false, false]);
+  assert.deepEqual(many({ ld: ld('T-Shirt - S', 'T-Shirt - M'), title: 'T-Shirt | Store', heading: 'T-Shirt' }), [10, false, false, false]);
+  assert.deepEqual(many({ ld: ld('Samsung Galaxy Watch 6', 'USB charger'), title: 'Galaxy Watch 6' }), [10, false, false, false]);
+  const item = (price, title = '') => ({ price, title });
+  assert.equal(many({ meta: { 'itemprop:price': '35' }, items: [item('35', 'Cap'), item('35', 'Mug')], title: 'Bargains' }), null);
+  assert.deepEqual(many({ meta: { 'itemprop:price': '99' }, items: [item('99', 'Lampa'), item('49', 'Krzesło')], title: 'Lampa | Sklep' }), [99, false, false, false]);
+  assert.deepEqual(many({ meta: { 'itemprop:price': '35' }, items: [item('35'), item('35')] }), [35, false, false, false]);
+  const micro = { meta: { 'itemprop:price': '35' }, items: [item('35'), item('40')] };
   assert.equal(many(micro), null);
   assert.deepEqual(many({ ...micro, written: { prices: ['$35'], title: 'A', path: ['.p'] } }), [35, false, false, false]);
   assert.equal(mod.parseOpen(page('/a', ['A', '$9'], ['A', 8])).text.price, 9);
@@ -292,6 +303,12 @@ test('The open page price, background checks through the profile only, and the d
   assert.equal(await priceMain({ html, ok: false }).call('price:check', 'https://shop.test/p/1'), null);
   assert.equal(await priceMain({ html, type: 'application/pdf' }).call('price:check', 'https://shop.test/p/1'), null);
   assert.equal(await priceMain({ fetchThrows: true }).call('price:check', 'https://shop.test/p/1'), null);
+  const list = ['Red lamp', 'Blue chair'].map((name, i) => `<script type="application/ld+json">{"@type":"Product","name":"${name}","offers":{"price":${10 + i}}}</script>`).join('');
+  assert.equal(await priceMain({ html: `<title>Bargains</title><h1>Bargains</h1>${list}` }).call('price:check', 'https://shop.test/p/1'), null);
+  assert.equal((await priceMain({ html: `<title>Shop</title><h1 class="t"><b>Red</b> lamp</h1>${list}` }).call('price:check', 'https://shop.test/p/1')).price, 10);
+  const latin = Buffer.from('<meta charset="iso-8859-1"><script type="application/ld+json">{"@type":"Product","name":"Ventilação","offers":{"price":5}}</script>', 'latin1');
+  assert.equal((await priceMain({ html: latin, type: 'text/html' }).call('price:check', 'https://shop.test/p/1')).title, 'Ventilação');
+  assert.equal((await priceMain({ html: latin, type: 'text/html; charset=ISO-8859-1' }).call('price:check', 'https://shop.test/p/1')).title, 'Ventilação');
   // a price read from the text is checked in the same place, never from what the store publishes
   const parsed = [], d = priceMain({ html: html + '</script>`${1}', found: { prices: ['€ 30'], title: 'Kettle', path: ['.now'] }, parsed });
   assert.deepEqual({ ...(await d.call('price:check', 'https://shop.test/p/1', ['.price'])) }, { price: 30, currency: 'EUR', title: 'Kettle', written: ['.now'] });

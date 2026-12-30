@@ -85,15 +85,29 @@ function parsePrice({ ld = [], meta = {} } = {}) {
 }
 
 /** Does the page publish the prices of several products, none of them the one it's about? `found`: the price written on it, if any. */
-function isList({ ld, meta, amounts = [], title = '', heading = '' }, found) {
+function isList({ ld, meta, items = [], title = '', heading = '' }, found) {
+  const clean = (v) => decode(String(v || '')).toLowerCase().replace(/\s+/g, ' ').trim();
   const products = productsOf(ld);
-  if (products.length) {
-    if (new Set(products.map((p) => p.price)).size < 2) return false;
-    const name = products[0].title.toLowerCase().trim(), page = [title, heading].map((s) => String(s).toLowerCase().trim()).filter(Boolean);
-    return !!name && !page.some((s) => s.includes(name.slice(0, 12)) || name.includes(s.slice(0, 12)));
-  }
-  if (meta?.['product:price:amount'] || meta?.['og:price:amount']) return false; // of the page itself
-  return new Set(amounts.map(toNumber)).size > 1 && found?.price !== toNumber(amounts[0]);
+  if (!products.length && (meta?.['product:price:amount'] || meta?.['og:price:amount'])) return false; // of the page itself
+  const all = products.length ? products : items.map((i) => ({ price: toNumber(i.price), title: i.title })).filter((i) => i.price);
+  if (new Set(all.map((p) => `${clean(p.title)}|${p.price}`)).size < 2) return false;
+  if (!products.length && found?.price === all[0].price) return false;
+  const [name, ...others] = [...new Set(all.map((p) => clean(p.title)))], page = [title, heading].map(clean);
+  if (!name) return !products.length;
+  if (page.some((s) => s.includes(name))) return false;
+  // the page's name in the product's: "T-Shirt" and its "T-Shirt - S" and "T-Shirt - M", or "Watch 6" and a "Samsung Watch 6" with its accessories
+  const sizeOf = (s) => (n) => n.startsWith(s) && /^\s*[-–—,(/|:]/.test(n.slice(s.length));
+  if (page.some((s) => s && ([name, ...others].every(sizeOf(s)) || (products.length && name.includes(s) && !others.some((n) => n.includes(s)))))) return false;
+  // a shortened name: it must fit the page better than the others do ("Raspberry Pi 4" and "Raspberry Pi 5" in "Raspberry Pi" are a list)
+  const fit = (n) => { let k = 0; while (k < n.length && page.some((s) => s.includes(n.slice(0, k + 1)))) k++; return k; };
+  const own = fit(name);
+  return own < 12 || others.some((n) => fit(n) >= own);
+}
+
+/** A page's text in the encoding it says it's in (its headers, then its first lines). */
+function textOf(bytes, type) {
+  const said = /charset\s*=\s*["']?([\w-]+)/i, head = new TextDecoder('latin1').decode(bytes.slice(0, 2048));
+  try { return new TextDecoder((said.exec(type || '') || said.exec(head))?.[1] || 'utf-8').decode(bytes); } catch { return new TextDecoder().decode(bytes); } // an unknown name
 }
 
 /** The same pieces from a page's HTML (the background check has no DOM). */
@@ -110,7 +124,8 @@ function piecesFromHtml(html) {
     const ip = attr(tag, 'itemprop');
     if (ip && !(`itemprop:${ip}` in meta)) meta[`itemprop:${ip}`] = decode(content);
   }
-  return { ld, meta }; // JSON-LD inside <script> isn't HTML-escaped
+  const text = (re) => decode((re.exec(s)?.[1] || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return { ld, meta, title: text(/<title[^>]*>([^<]*)/i), heading: text(/<h1\b[^>]*>([\s\S]{0,2000}?)<\/h1>/i) }; // JSON-LD inside <script> isn't HTML-escaped
 }
 const decode = (v) => v.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
@@ -130,19 +145,24 @@ const READ = `${PAGE}
     }
     let written = null;
     try { written = __konaWrittenPrice(document); } catch { /* a page that can't be read: nothing to offer */ }
-    const amounts = [...document.querySelectorAll('[itemprop="price"][content]')].slice(0, 200).map((el) => el.getAttribute('content'));
-    return { ld, meta, amounts, written, heading: document.querySelector('h1')?.textContent, title: document.title, path: location.pathname };
+    const items = [...document.querySelectorAll('[itemprop="price"][content]')].slice(0, 200).map((el) => {
+      const name = el.closest('[itemtype*="Product"]')?.querySelector('[itemprop="name"]');
+      return { price: el.getAttribute('content'), title: name?.getAttribute('content') || name?.textContent || '' };
+    });
+    return { ld, meta, items, written, heading: document.querySelector('h1')?.textContent, title: document.title, path: location.pathname };
   };
   const data = (p) => JSON.stringify([p.ld, ['og:title', 'product:price:amount', 'og:price:amount', 'itemprop:price'].map((k) => p.meta[k]), p.written && [p.written.prices, p.written.title]]);
   if (!globalThis.konaPrice) {
     const kept = globalThis.konaPrice = {};
     globalThis.navigation?.addEventListener('navigate', (e) => { // before the address changes
-      const now = read();
+      if (e.hashChange) return;
+      // a store tidying its address while the page scrolls: what was read last is enough
+      const now = e.navigationType === 'replace' && new URL(e.destination.url).pathname === location.pathname && kept.last?.path === location.pathname ? kept.last : read();
       if (!kept.page || data(kept.page) !== data(now)) kept.page = now;
       if (e.navigationType === 'replace' && now.path === kept.page.path) kept.page.path = new URL(e.destination.url).pathname; // the same page tidying its address
     });
   }
-  return { ...read(), before: globalThis.konaPrice.page };
+  return { ...(globalThis.konaPrice.last = read()), before: globalThis.konaPrice.page };
 })()`;
 
 /** The price of the open page: the published one first. `kept`: the same as before the address changed; `other`: and the page isn't the one it came from. */
@@ -167,8 +187,8 @@ function registerPriceWatch({ partitionFor }) {
     if (!wc || !/^https?:/i.test(wc.getURL())) return null;
     try { return parseOpen(await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: READ }])); } catch { return null; }
   });
-  /** Background check of a tracked page: a normal visit through the profile's session, HTML only. `written`: the price was read from the text, in that place. */
-  handleUi('price:check', async (e, url, written) => {
+  /** Background check of a tracked page: a normal visit through the profile's session, HTML only. `written`: the price was read from the text, in that place; `title`: the product's. */
+  handleUi('price:check', async (e, url, written, title) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || url.length > 2000) return null;
     const p = partitionFor(e.sender);
     if (!p || !/^persist:/.test(p)) return null; // never from private windows
@@ -177,11 +197,11 @@ function registerPriceWatch({ partitionFor }) {
         signal: AbortSignal.timeout(15000), headers: { Accept: 'text/html,application/xhtml+xml' },
       });
       if (!res.ok || !/html/i.test(res.headers.get('content-type') || 'text/html')) return null;
-      const html = await res.text();
-      if (!Array.isArray(written)) return parsePrice(piecesFromHtml(html));
+      const html = textOf(await res.arrayBuffer(), res.headers.get('content-type'));
+      if (!Array.isArray(written)) { const page = piecesFromHtml(html); return isList(page) ? null : parsePrice(page); }
       // the UI has a DOM to parse it with (no scripts, nothing loads), out of its own code's reach
-      const args = [html.slice(0, 5_000_000), written, url].map((v) => JSON.stringify(v));
-      return parseWritten(await e.sender.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${PAGE}\n__konaWrittenPrice(new DOMParser().parseFromString(${args[0]}, 'text/html'), ${args[1]}, ${args[2]})` }]));
+      const args = [html.slice(0, 5_000_000), written, url, String(title || '')].map((v) => JSON.stringify(v));
+      return parseWritten(await e.sender.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${PAGE}\n__konaWrittenPrice(new DOMParser().parseFromString(${args[0]}, 'text/html'), ${args[1]}, ${args[2]}, ${args[3]})` }]));
     } catch { return null; }
   });
   /** Windows notification of a drop; clicking it opens the page in the window that asked. */

@@ -186,16 +186,20 @@ module.exports = [
     let w;
     try {
       defaults['price.detect'] = { price: 100, currency: 'BRL', title: 'Lamp', written: ['.a'] }; await detectPrice(t); togglePriceWatch(t); w = settings.priceWatch[0];
+      const early = await check({ price: 70, currency: 'BRL', title: 'Lamp', written: ['.a'] }); // the page as it comes shows another size's price
+      await check({ price: 100, currency: 'BRL', title: 'Lamp', written: ['.a'] });
       const saved = [w.price, w.written.join()];
       const published = await visit({ price: 50, currency: 'BRL', title: 'Lamp' }), dollars = await visit({ price: 20, currency: 'USD', title: 'Lamp', written: ['.a'] });
       const moved = await visit({ price: 90, currency: 'BRL', title: 'Lamp', written: ['.b'] });
+      const reused = [...await visit({ price: 30, currency: 'BRL', title: 'Chair', written: ['.b'] }), w.title];
+      t.loading = true; const loading = await visit({ price: 30, currency: 'BRL', title: 'Lamp', written: ['.b'] }); t.loading = false;
       const another = await check({ price: 5, currency: 'BRL', title: 'Chair', written: ['.b'] }), both = await visit({ price: 50, currency: 'BRL', title: 'Lamp', text: { price: 88, currency: 'BRL', title: 'Lamp', written: ['.b'] } });
       const lost = await check(null), foreign = await check({ price: 20, currency: 'USD', written: ['.b'] }), cheaper = await check({ price: 80, currency: 'BRL', written: ['.b'] });
       const asked = fixture.calls.filter((c) => c[0] === 'price.check').map((c) => [c[1], c[2]?.join()]).at(-1);
       delete w.written; const old = [await visit({ price: 10, currency: 'BRL', title: 'Lamp', written: ['.b'] }), await visit({ price: 70, currency: 'BRL', title: 'Lamp' })];
-      return { saved, published, dollars, moved, another, both, lost, foreign, cheaper, asked, old };
+      return { early, reused, loading, saved, published, dollars, moved, another, both, lost, foreign, cheaper, asked, old };
     } finally { [defaults['price.detect'], defaults['price.check']] = real; settings.priceWatch = []; }
-  }, { saved: [100, '.a'], published: [100, '.a'], dollars: [100, '.a'], moved: [90, '.b'], another: [90, true], both: [88, '.b'], lost: [88, true], foreign: [88, true], cheaper: [80, true], asked: ['https://shop.test/lamp', '.b'], old: [[80, null], [70, null]] }],
+  }, { early: [100, true], reused: [90, '.b', 'Lamp'], loading: [90, '.b'], saved: [100, '.a'], published: [100, '.a'], dollars: [100, '.a'], moved: [90, '.b'], another: [90, true], both: [88, '.b'], lost: [88, true], foreign: [88, true], cheaper: [80, true], asked: ['https://shop.test/lamp', '.b'], old: [[80, null], [70, null]] }],
   ['The page menu tracks the price already read, anywhere but in fields, and never the price of a page that is gone', async () => {
     settings.priceWatch = []; settings.priceAlerts = true;
     const t = newTab('https://shop.test/blender?utm_source=x', false); activate(t.id);
@@ -341,16 +345,29 @@ module.exports = [
       bar: read(`<h1>Lamp</h1>${big('$20')}<div style="height:3000px"></div><div style="position:fixed;top:2500px"><button>Buy now</button></div>`),
       cards: read(['Red', 'Blue'].map((n) => `<div><h3>${n} lamp</h3>${big('$20')}<button>Add to cart</button></div>`).join('')),
       review: read(`<script type="application/ld+json">{"@type":"NewsArticle"}</script>${page(big('$80'))}`),
+      wholes: ['<sup>$</sup>1,299<sup>00</sup>', '<span>$1,299</span><span>99</span>', '$1,299<sup>.99</sup>', '19<sup>€99</sup>', '1 299<span>€99</span>', '<span>19</span><span>€<sup>99</sup></span>', '<span>20 €</span><span>15 Stück</span>'].map((p) => read(page(big(p)))),
+      times: [read(page(big('R$ 10,00 em 12x') + '<div style="font-size:18px">R$ 120,00</div>')), read(page(big('R$ 1.200,00 em 12x sem juros')))],
+      feet: (() => { document.body.innerHTML = `<h1 style="font-size:32px">7.5 Ft Tree</h1><div>${big('$199.00')}<button>Add to cart</button></div>`; return __konaWrittenPrice(document)?.prices.join(); })(),
+      names: ['Slim Jeans Regular', 'Levi’s 501 Original', 'Total War', 'Sun Protection Cream', 'Binoculars 10x'].map((n) => { document.title = n; document.body.innerHTML = `<div><h1>${n}</h1>${big('$20.00')}${small('Gift box $15.00')}<button>Add to cart</button></div>`; return __konaWrittenPrice(document)?.prices.join(); }),
+      around: [read(page('<div>20% OFF</div>' + big('$80.00'))), read(page('<span>20% OFF</span>' + '<span style="font-size:28px">$80.00</span>')), read(page('<div>2 year warranty</div>' + big('$80.00'))), read(page('<div>Free shipping</div>' + big('$80.00'))), read(page('<div>Entrega amanhã</div>' + big('R$ 80,00'))), read(page(big('R$ 80,00') + '<div>Por favor, escolha o tamanho</div>')), read(page(big('$80.00') + '<div>Each lamp is handmade</div>')), read(page(big('$2.00') + '<div>per ounce</div>'))],
+      smaller: [read(page('<div>Price before</div>' + big('$80.00') + '<div style="font-size:18px">Gift box $15.00</div>')), read(page(big('£200.00') + '<div style="font-size:18px">$250.00</div>')), read(page(big('CHF 200.00') + '<div style="font-size:18px">€210.00</div>')), read(page(big('$200.00') + '<div style="font-size:14px">£150.00</div>'))],
+      counts: [read(page(big('<span>$20</span><svg width="9" height="9"></svg><span>24</span>'))), read(page(big('R$ 89 500 ml'))), read(page(big('$12 200 reviews'))), read(page(big('1 299,90 €'))), read(page(big('€12 200 reviews')))],
+      pesos: [read(page(big('$ 1.299.900'))), read(page(big('$ 199.900'))), read(page(big('$20')), { lang: 'es' }), read(page(big('$20')), { lang: 'en_CA' }), read(page(big('$20')), { lang: 'es-US' })],
+      colors: read(page(`${big('$20')}${['red', 'blue'].map((c) => `<a href="/${c}"><img style="width:100px;height:100px"></a>`).join('')}`)),
+      cell: read(`<table><tr><td><h1>Lamp</h1><p>${'A long description of the lamp. '.repeat(5)}</p>${big('$20')}<button>Add 1 to cart</button></td></tr></table>`),
       titles: (() => { // more than one heading
         document.documentElement.lang = ''; document.title = 'Red lamp | Store'; document.body.innerHTML = `<h1>Follow the maker</h1>${page(big('$20')).replace('>Lamp<', '>Red lamp<')}`; return __konaWrittenPrice(document).title; })(),
     };
   }, {
-    money: ['R$ 189,90', 'R$1.299,90', '$44.99', 'US$ 1,299.00', '49,90 €', '€ 49.90', 'EUR 49,90', null, null, null],
+    money: ['R$ 189,90', 'R$1.299,90', '$44.99', 'US$ 1,299.00', '49,90 €', '€ 49.90', 'EUR 49,90', null, '49,99€', null],
     split: ['R$ 599,01', 'R$ 189,90', 'R$ 1.189,90', '49,99€'], reader: '$44.99', struck: ['R$ 200,00', 'R$ 200,00', 'R$ 200,00'], payments: ['R$ 200,00', '$200.00', 'R$ 200,00'],
     unit: ['R$ 200,00', '$200.00'], extras: ['$200.00', 'R$ 200,00', '$200.00', '$200.00'], related: '$200.00', doubt: ['$200.00 | $210.00', '$20.00 | $40.00', '$200.00 | $200'], print: null,
     noButton: null, noPrice: null, unnamed: null, soldOut: null, buttons: [true, true, true, true, true, true, true, true, true, true, true, false, false, false, false], field: '$20',
     list: [null, null, null], news: [null, null, null], dollar: ['$20', null, 'US$20'],
     cents: [null, null, null, null, 'R$ 200', '$20'], mixed: ['R$ 1.299,00', '$20.00', '$20.00'], notIt: Array(16).fill(null), drawn: '$20.00', labels: Array(6).fill(true), bar: '$20', cards: null, review: null, titles: 'Red lamp',
+    wholes: ['$ 1,299.00', '$1,299.99', '$1,299.99', '19,99€', '1 299,99€', '19,99€', '20 €'], times: ['R$ 120,00', 'R$ 1.200,00'], feet: '$199.00',
+    names: Array(5).fill('$20.00'), around: ['$80.00', '$80.00', '$80.00', '$80.00', 'R$ 80,00', 'R$ 80,00', '$80.00', null], smaller: [null, null, null, '$200.00'],
+    counts: ['$20', 'R$ 89', '$12', '1 299,90 €', null], pesos: [null, null, null, null, '$20'], colors: '$20', cell: '$20',
   }, 'written-price-page.js'],
   ['A fetched page is read in the place where the open page had the price', () => {
     document.body.style.width = '1000px';
@@ -362,12 +379,21 @@ module.exports = [
     // other prices in that same place: the one it was, while they are as many
     const extra = '<span class="amount now" style="font-size:14px">$10.00 gift box</span>'; document.body.innerHTML = `<style>.now{font-size:28px}</style>${html(price('$50.00') + extra)}`;
     const shared = __konaWrittenPrice(document).path, readShared = (body) => __konaWrittenPrice(new DOMParser().parseFromString(body, 'text/html'), shared, 'https://fixture.test/lamp')?.prices.join(' | ') ?? null;
+    const card = (p) => `<div class="card"><a href="/other"><img><h3>Other</h3></a><div id="buy" class="box">${price(p)}<button>Add to cart</button></div></div>`;
+    const hostile = [`<div>${'$<br>'.repeat(16000)}</div>`, `<div>${'<b>$5.00</b><br>'.repeat(400)}${'x<br>'.repeat(40000)}</div>`].map((more) => { const at = performance.now(); try { read(html(price('$50.00')) + more); } catch { /* out of time */ } return performance.now() - at < 2000; });
+    const hidden = (name) => __konaWrittenPrice(new DOMParser().parseFromString(`<title>Lamp | Store</title><h1 class="sr">Store</h1>${html(price('$40.00'))}`, 'text/html'), path, 'https://fixture.test/lamp', name)?.title;
+    const brand = (p) => `<h1>Lamp</h1><div class="buy2"><a href="/brand"><img style="width:60px;height:30px"></a>${price(p)}<button>Add to cart</button></div>`;
+    document.body.innerHTML = `<style>.now{font-size:28px}</style>${brand('$50.00')}`; const branded = __konaWrittenPrice(document).path;
     return {
+      brand: [branded.includes('linked'), __konaWrittenPrice(new DOMParser().parseFromString(brand('$40.00'), 'text/html'), branded, 'https://fixture.test/lamp')?.prices.join()],
+      soldOut: [read(`<h1>Lamp</h1><div>Sold out</div>${card('$10.00')}`), readShared(`<h1>Lamp</h1><div>Sold out</div>${card('$10.00')}${card('$12.00')}`)], hostile, hidden: [hidden('Lamp'), hidden('Lamp | Store')],
+      swatches: read(html(`${price('$50.00')}<a href="/red"><img></a><a href="/blue"><img></a>`)),
+      oldBox: read(html(`<div class="price-old">${price('$50.00')}</div>${price('$40.00')}`)), onSale: read(html(price('$50.00') + price('$40.00', 'now sale'))),
       shared: [readShared(html(price('$45.00') + extra)), readShared(html(extra))],
       sale: read(html(price('$50.00', 'now was') + price('$40.00'))), item: read('<h1>Lamp</h1><ul id="buy" class="box"><li><a href="/other"><img></a><span class="amount now">$9.00</span><button>Add to cart</button></li></ul>'),
       same: read(html(price('$50.00'))), cheaper: read(html(`<em>-20%</em>${price('$50.00', 'was')}${price('$40.00')}`)), old: read(html(price('$50.00', 'was'))),
       gone: read(html('Currently unavailable', '')), other: read(html('<p class="ship">Shipping $5.00</p>')), redone: read(`<h1>Lamp</h1><section class="new"><b>$3.00</b><button>Add to cart</button></section>`),
       doubt: read(html(price('$50.00') + price('$45.00'))), robot: read('<h1>Are you a robot?</h1>'), link: read(html(price('$50.00'), '<a href="https://www.fixture.test/cart">Add to cart</a>')),
     };
-  }, { shared: ['$45.00', null], sale: '$40.00', item: null, same: '$50.00', cheaper: '$40.00', old: null, gone: null, other: null, redone: null, doubt: '$50.00 | $45.00', robot: null, link: '$50.00' }, 'written-price-page.js'],
+  }, { brand: [true, '$40.00'], soldOut: [null, null], hostile: [true, true], hidden: ['Lamp', 'Lamp | Store'], swatches: '$50.00', oldBox: '$40.00', onSale: '$50.00 | $40.00', shared: ['$45.00', null], sale: '$40.00', item: null, same: '$50.00', cheaper: '$40.00', old: null, gone: null, other: null, redone: null, doubt: '$50.00 | $45.00', robot: null, link: '$50.00' }, 'written-price-page.js'],
 ];
