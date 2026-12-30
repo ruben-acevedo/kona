@@ -190,7 +190,7 @@ function priceMain(opts = {}) {
   const host = { send: (...a) => (opts.sent || []).push(a), executeJavaScriptInIsolatedWorld: async (world, [{ code }]) => { assert.equal(world, 1994); (opts.parsed || []).push(code); return opts.found; } };
   const win = { isDestroyed: () => false, isMinimized: () => true, restore() { this.restored = true; }, show() {}, focus() { this.focused = true; } };
   const electron = { webContents: { fromId: (id) => (id === 5 ? page : null) }, Notification, BrowserWindow: { fromWebContents: () => win },
-    session: { fromPartition: (p) => ({ fetch: async (url, o) => { fetched.push({ p, url, o }); if (opts.fetchThrows) throw new Error('offline'); return { ok: opts.ok !== false, headers: { get: () => opts.type || 'text/html; charset=utf-8' }, arrayBuffer: async () => { const b = Buffer.isBuffer(opts.html) ? opts.html : Buffer.from(opts.html || ''); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; } }) } };
+    session: { fromPartition: (p) => ({ fetch: async (url, o) => { fetched.push({ p, url, o }); if (opts.headThrows && o.method === 'HEAD') throw new Error('offline'); if (opts.fetchThrows && !(opts.online && o.method === 'HEAD')) throw new Error('offline'); return { ok: opts.ok !== false, headers: { get: () => opts.type || 'text/html; charset=utf-8' }, arrayBuffer: async () => { const b = Buffer.isBuffer(opts.html) ? opts.html : Buffer.from(opts.html || ''); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; } }) } };
   const mod = load('main/features/price-watch.js', { electron, '../ipc': ipc, fs: { readFileSync: () => '/* page */' }, '../paths': require('../../main/paths') }, { process: { env: {} }, AbortSignal, TextDecoder });
   mod.registerPriceWatch({ partitionFor: () => opts.partition ?? 'persist:kona' });
   return { mod, shown, fetched, win, call: (ch, ...a) => ipc.call(ch, { sender: host }, ...a) };
@@ -302,7 +302,15 @@ test('The open page price, background checks through the profile only, and the d
   assert.equal(await priceMain({ html, partition: 'kona-private-abcdef123456' }).call('price:check', 'https://shop.test/p/1'), null);
   assert.equal(await priceMain({ html, ok: false }).call('price:check', 'https://shop.test/p/1'), null);
   assert.equal(await priceMain({ html, type: 'application/pdf' }).call('price:check', 'https://shop.test/p/1'), null);
-  assert.equal(await priceMain({ fetchThrows: true }).call('price:check', 'https://shop.test/p/1'), null);
+  // a store that doesn't answer couldn't be checked; without internet, that says nothing of the store
+  assert.equal(await priceMain({ fetchThrows: true, online: true }).call('price:check', 'https://shop.test/p/1'), null);
+  const cut = priceMain({ fetchThrows: true });
+  assert.deepEqual({ ...(await cut.call('price:check', 'https://shop.test/p/1')) }, { offline: true });
+  // a hotel's sign-in page takes the place of an http: store, and the internet isn't there yet
+  assert.deepEqual({ ...(await priceMain({ html: '<h1>Sign in to the Wi-Fi</h1>', headThrows: true }).call('price:check', 'http://shop.test/p/1')) }, { offline: true });
+  assert.equal(await priceMain({ html: '<h1>Sold out</h1>' }).call('price:check', 'http://shop.test/p/1'), null);
+  assert.equal(cut.fetched[1].o.credentials, 'omit');
+  assert.ok(!cut.fetched[1].url.includes('shop.test')); // nothing of the product leaves
   const list = ['Red lamp', 'Blue chair'].map((name, i) => `<script type="application/ld+json">{"@type":"Product","name":"${name}","offers":{"price":${10 + i}}}</script>`).join('');
   assert.equal(await priceMain({ html: `<title>Bargains</title><h1>Bargains</h1>${list}` }).call('price:check', 'https://shop.test/p/1'), null);
   assert.equal((await priceMain({ html: `<title>Shop</title><h1 class="t"><b>Red</b> lamp</h1>${list}` }).call('price:check', 'https://shop.test/p/1')).price, 10);

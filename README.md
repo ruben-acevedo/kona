@@ -66,7 +66,7 @@ The name comes from the Kona pineapple, a sweet variety grown on the Kona coast 
 
 ## Buy at the right time
 
-Right click a product page and choose **Track price**, or use the price tag in the address bar. Kona checks the page now and then and lets you know when it gets cheaper. Your tracked prices live in the sidebar.
+Right click a product page and choose **Track price**, or use the price tag in the address bar. Kona checks the page now and then and lets you know when it gets cheaper. Your tracked prices live in the sidebar, which also tells you when a price couldn’t be checked, and since when.
 
 ## The best way to read the web
 
@@ -196,7 +196,7 @@ Besides the sites you open, Kona only connects to:
 - Wiktionary, when you look up a word;
 - the pages of products you track, to check their price;
 - the sites in your favorites, once, to show their icons (without cookies; the icon is then kept on your computer);
-- Kona’s website, for the list of curated new tab photos;
+- Kona’s website, for the list of curated new tab photos and, when a store you track a price in doesn’t answer as expected, to see whether the internet is down;
 - Quad9’s secure DNS, which you can turn off in Settings;
 - the public scam and malware lists, downloaded every few hours (the sites you visit are checked on your computer and never sent);
 - the public ad and tracker blocking lists, and Kona’s own list of which ones to use, downloaded once a day (pages are filtered on your computer and nothing about them is sent);

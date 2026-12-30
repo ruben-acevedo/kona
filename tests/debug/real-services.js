@@ -57,6 +57,9 @@ app.whenReady().then(async () => {
       'an Adafruit category': ['https://www.adafruit.com/category/105', null],
       'an IKEA list': ['https://www.ikea.com/us/en/cat/bookcases-10382/', null],
     };
+    // a store that doesn't answer, with the internet working: couldn't be checked, which isn't being offline
+    const silent = await js("api.price.check('https://kona-no-such-store.example/lamp')");
+    check('a store that doesn’t answer isn’t taken for being offline', silent === null, silent);
     const ids = await js(`Object.entries(${JSON.stringify(stores)}).map(([name, [url]]) => { const t = makeTab(url); ensureWebview(t); return [name, t.id]; })`);
     const read = () => js('tabs.map((t) => [t.id, t.loading, t.product || null])');
     for (let i = 0; i < 40 && (await read()).some(([id, loading, p]) => ids.some((x) => x[1] === id && (loading || (!p && stores[x[0]][1] !== null)))); i++) await sleep(1000);

@@ -911,6 +911,7 @@
   "Tracked prices…": "Preços acompanhados…",
   "Price dropped · {body}": "O preço caiu · {body}",
   "Tracked prices": "Preços acompanhados",
+  "Couldn’t check since {date}": "Não deu para conferir desde {date}",
   "No tracked prices": "Nenhum preço acompanhado",
   "On a product page, right-click and choose Track price, or click the tag in the address bar, to be notified when the price drops.": "Na página de um produto, clique com o botão direito e escolha Acompanhar preço, ou clique na etiqueta da barra de endereço, para ser avisado quando o preço cair.",
   "Stop tracking": "Parar de acompanhar",

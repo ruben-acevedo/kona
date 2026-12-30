@@ -3,7 +3,7 @@
 // its "Notify me when the price drops", or "Track price" in the page's right-click menu, keeps the product
 // in settings.priceWatch. The primary window checks the tracked pages every few hours
 // (main/features/price-watch.js reads the price) and tells when one gets cheaper: a Windows notification
-// and a toast. Visiting the page also updates its price.
+// and a toast. Visiting the page also updates its price. When a check fails, the lists tell since when.
 
 const PRICE_MAX = 50; // tracked products
 const PRICE_EVERY = 6 * 3600e3; // each product is checked at most every 6 h
@@ -121,6 +121,7 @@ function priceSeen(w, price, background) {
   const before = w.price;
   w.price = price;
   w.checked = Date.now();
+  delete w.goodAt; delete w.failed;
   w.low = Math.min(w.low ?? price, price);
   saveSettings();
   priceListsChanged();
@@ -132,12 +133,43 @@ function priceSeen(w, price, background) {
   }
 }
 
+/** A check that read no price: the product keeps its last one, and the date it was read (`goodAt`). Offline, the store has no part in it. */
+function priceMissed(w, offline) {
+  w.goodAt ??= w.checked || w.since;
+  w.checked = Date.now(); // next round
+  const first = !offline && !w.failed;
+  if (first) w.failed = true;
+  saveSettings();
+  if (!first) return;
+  priceListsChanged();
+  sayMissed(w);
+}
+/** For screen readers, when the warning shows up in a list on screen. */
+function sayMissed(w) {
+  if ((sidebarOpen() && sb.view === 'prices') || active()?.url === SETTINGS) priceSay.textContent = `${w.title}: ${priceWarning(w)}`;
+}
+/** Another window saved the settings: what its checks found shows here too. `before`: the list until then. */
+function pricesSynced(before) {
+  if (JSON.stringify(before) === JSON.stringify(watchList())) return;
+  settingsPage.refresh(); // the sidebar repaints on its own
+  watchList().filter((w) => w.failed && !before.find((x) => x.url === w.url)?.failed).forEach(sayMissed);
+}
+/** "Couldn't check since…", for a product whose last check failed; '' for the others. */
+function priceWarning(w) {
+  return w.failed ? tl('Couldn’t check since {date}', { date: new Date(w.goodAt).toLocaleDateString(i18n.locale, { dateStyle: 'medium' }) }) : '';
+}
+const priceSay = document.createElement('div');
+priceSay.id = 'price-say'; priceSay.className = 'sr-only'; priceSay.setAttribute('aria-live', 'polite');
+document.body.append(priceSay);
+
 /**
  * The background check of a written price → what it read, or null. The page as it comes may show another price than the open one
  * (of another size, until its scripts run): it counts only once the two have agreed (`agreed`).
  */
 async function checkWritten(w) {
   const got = await api?.price?.check(w.url, w.written, w.title).catch?.(() => null);
+  if (got?.offline) return got;
+  w = watched(w.url) || w; // saving in another window replaces the list
   if (!got || !Number.isFinite(got.price) || !sameReading(w, got) || (got.title && got.title !== w.title)) return null; // another title: the address may lead to another product now
   if (got.price === w.price && !w.agreed) { w.agreed = true; saveSettings(); }
   return w.agreed ? got : null;
@@ -149,12 +181,15 @@ async function checkPrices() {
   if (priceChecking || !library.primary || library.isPrivate() || settings.priceAlerts === false) return;
   priceChecking = true;
   try {
-    for (const w of [...watchList()]) {
-      if (Date.now() - (w.checked || 0) < PRICE_EVERY) continue;
+    for (const { url } of [...watchList()]) {
+      let w = watched(url);
+      if (!w || Date.now() - (w.checked || 0) < PRICE_EVERY) continue;
+      const last = w.checked;
       const got = w.written ? await checkWritten(w) : await api?.price?.check(w.url).catch?.(() => null);
-      if (!watchList().includes(w)) continue; // removed meanwhile
-      if (got && Number.isFinite(got.price) && sameReading(w, got)) priceSeen(w, got.price, true);
-      else { w.checked = Date.now(); saveSettings(); } // couldn't read it now: next round
+      w = watched(url); // saving in another window replaces the list
+      if (!w || w.checked !== last) { /* removed, or read by a visit, meanwhile */ }
+      else if (got && Number.isFinite(got.price) && sameReading(w, got)) priceSeen(w, got.price, true);
+      else priceMissed(w, got?.offline);
       await new Promise((r) => setTimeout(r, 4000));
     }
   } finally { priceChecking = false; }
@@ -167,7 +202,7 @@ api?.on('price:open', (url) => { if (typeof url === 'string' && /^https?:/.test(
 function priceSettingsRows() {
   const list = watchList();
   const rows = list.length
-    ? list.map((w) => `<div class="st-keep-row st-price-row"><span class="st-keep-host"><b>${escapeHtml(w.title)}</b><small>${escapeHtml(hostOf(w.url))} · ${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` <em>↓ ${escapeHtml(fmtPrice(w.start, w.currency))}</em>` : ''}</small></span>
+    ? list.map((w) => `<div class="st-keep-row st-price-row"><span class="st-keep-host"><b>${escapeHtml(w.title)}</b><small>${escapeHtml(hostOf(w.url))} · ${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` <em>↓ ${escapeHtml(fmtPrice(w.start, w.currency))}</em>` : ''}</small>${w.failed ? `<small>${escapeHtml(priceWarning(w))}</small>` : ''}</span>
         <button class="sb-act" data-do="price-open" data-url="${escapeHtml(w.url)}" title="${tl('Open')}">${icon('external')}</button>
         <button class="sb-act" data-do="price-remove" data-url="${escapeHtml(w.url)}" title="${tl('Remove')}" aria-label="${tl('Remove')} ${escapeHtml(w.title)}">${icon('x')}</button></div>`).join('')
     : `<p class="st-empty">${tl('No products yet. On a product page, right-click and choose Track price, or click the tag in the address bar.')}</p>`;

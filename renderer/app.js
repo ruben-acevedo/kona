@@ -1912,11 +1912,13 @@ addEventListener('pagehide', () => library.flush());
 addEventListener('storage', (e) => { if (e.key) library.syncFromStorage(e.key); });
 library.onChange((what) => {
   if (what === 'settings') {
+    const prices = typeof watchList === 'function' ? watchList() : [];
     reloadSettings();
     applyTheme();
     applyWallpaper();
     applySections();
     render();
+    if (typeof pricesSynced === 'function') pricesSynced(prices);
     if (active()?.url === SETTINGS && typeof settingsPage !== 'undefined') settingsPage.render();
   } else if (what === 'profiles' && typeof renderProfileUI === 'function') renderProfileUI();
   else if (what === 'language') {

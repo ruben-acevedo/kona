@@ -200,6 +200,51 @@ module.exports = [
       return { early, reused, loading, saved, published, dollars, moved, another, both, lost, foreign, cheaper, asked, old };
     } finally { [defaults['price.detect'], defaults['price.check']] = real; settings.priceWatch = []; }
   }, { early: [100, true], reused: [90, '.b', 'Lamp'], loading: [90, '.b'], saved: [100, '.a'], published: [100, '.a'], dollars: [100, '.a'], moved: [90, '.b'], another: [90, true], both: [88, '.b'], lost: [88, true], foreign: [88, true], cheaper: [80, true], asked: ['https://shop.test/lamp', '.b'], old: [[80, null], [70, null]] }],
+  ['A price that couldn’t be checked is told in both lists since the last good check, until one works; being offline is no failure', async () => {
+    const DAY = 864e5, url = 'https://shop.test/kettle', now = Date.now(), good = now - 3 * DAY;
+    const real = [defaults['price.detect'], defaults['price.check']], prim = library.primary, realTimeout = window.setTimeout;
+    const w = { url, title: 'Kettle', currency: 'BRL', start: 100, price: 100, low: 100, since: good, checked: good };
+    settings.priceWatch = [w]; settings.priceAlerts = true; openSidebarView('prices');
+    const date = (t) => new Date(t).toLocaleDateString('en', { dateStyle: 'medium' });
+    const say = () => $('#price-say').textContent;
+    const lists = () => { renderSub(); const box = document.createElement('div'); box.innerHTML = priceSettingsRows(); return [$('#sb-list [data-price]'), $('.st-price-row', box)].map((r) => [r.textContent.includes('R$100.00'), r.textContent.match(/Couldn’t check since (\w+ \d+, \d+)/)?.[1] ?? null]); };
+    const check = async (got) => { defaults['price.check'] = got; w.checked = Math.min(w.checked, now - DAY); library.primary = true; window.setTimeout = (fn) => realTimeout(fn, 0); await checkPrices(); window.setTimeout = realTimeout; library.primary = prim; return lists(); };
+    const told = () => fixture.calls.filter((c) => c[0] === 'price.notify').length;
+    try {
+      const n = told(), fresh = lists(), offline = await check({ offline: true }), quiet = say();
+      const first = await check(null), heard = say() === `Kettle: Couldn’t check since ${date(good)}`, waits = Date.now() - w.checked < 6e4, asked = fixture.calls.length;
+      await checkPrices(); const early = fixture.calls.length - asked;
+      const second = await check(null), still = await check({ offline: true });
+      const back = await check({ price: 100, currency: 'BRL' });
+      await check(null); const again = lists()[0][1] === date(now - DAY);
+      defaults['price.detect'] = { price: 100, currency: 'BRL', title: 'Kettle' };
+      const t = newTab(url, false); activate(t.id); await detectPrice(t); const visited = lists();
+      const since = [[true, date(good)], [true, date(good)]], same = (x) => JSON.stringify(x) === JSON.stringify(since);
+      return { fresh, offline, quiet, first: same(first), heard, waits, early, second: same(second), still: same(still), back, again, visited, told: told() - n };
+    } finally { [defaults['price.detect'], defaults['price.check']] = real; settings.priceWatch = []; closeSidebarView(); toggleSidebar(false); }
+  }, { fresh: [[true, null], [true, null]], offline: [[true, null], [true, null]], quiet: '', first: true, heard: true, waits: true, early: 0, second: true, still: true, back: [[true, null], [true, null]], again: true, visited: [[true, null], [true, null]], told: 0 }],
+  ['A check under way minds what happened meanwhile: a visit, a product removed, settings saved in another window, which also tells its failures', async () => {
+    const url = 'https://shop.test/kettle', other = 'https://shop.test/pan', old = Date.now() - 3 * 864e5;
+    const real = defaults['price.check'], prim = library.primary, realTimeout = window.setTimeout;
+    const item = (url, more) => ({ url, title: 'Kettle', currency: 'BRL', start: 100, price: 100, low: 100, since: old, checked: old, ...more });
+    const during = async (list, act) => { // act() runs while the first check waits for the store, which then fails
+      settings.priceWatch = list; saveSettings();
+      let fail; defaults['price.check'] = new Promise((r) => { fail = r; });
+      library.primary = true; window.setTimeout = (fn) => realTimeout(fn, 0);
+      const done = checkPrices(); act(); fail(null); await done;
+      window.setTimeout = realTimeout; library.primary = prim;
+      return settings.priceWatch.map((w) => [w.price, !!w.failed]);
+    };
+    const save = (change) => { const s = JSON.parse(localStorage.getItem(profileKey('settings'))); change(s); localStorage.setItem(profileKey('settings'), JSON.stringify(s)); library.changed('settings'); };
+    try {
+      const visited = await during([item(url)], () => priceSeen(settings.priceWatch[0], 95, false));
+      const saved = await during([item(url), item(other)], () => save((s) => { s.sounds = false; }));
+      const removed = await during([item(url), item(other)], () => { settings.priceWatch = settings.priceWatch.slice(1); });
+      settings.priceWatch = [item(url)]; saveSettings(); openSidebarView('prices'); $('#price-say').textContent = '';
+      save((s) => { Object.assign(s.priceWatch[0], { failed: true, goodAt: new Date(2026, 11, 3, 12).getTime() }); });
+      return { visited, saved, removed, heard: $('#price-say').textContent };
+    } finally { defaults['price.check'] = real; settings.priceWatch = []; saveSettings(); closeSidebarView(); toggleSidebar(false); }
+  }, { visited: [[95, false]], saved: [[100, true], [100, true]], removed: [[100, true]], heard: 'Kettle: Couldn’t check since Dec 3, 2026' }],
   ['The page menu tracks the price already read, anywhere but in fields, and never the price of a page that is gone', async () => {
     settings.priceWatch = []; settings.priceAlerts = true;
     const t = newTab('https://shop.test/blender?utm_source=x', false); activate(t.id);

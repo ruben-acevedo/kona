@@ -178,7 +178,7 @@ function renderSubNow() {
     list.innerHTML = items.length ? items.map((w) => `
       <div class="sb-row" data-price="${escapeHtml(w.url)}" data-url="${escapeHtml(w.url)}" title="${escapeHtml(w.url)}">
         ${siteRowIcon(w.url)}
-        <div class="sb-row-text"><b>${escapeHtml(w.title)}</b><span>${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` · ↓ ${escapeHtml(fmtPrice(w.start, w.currency))}` : ''} · ${escapeHtml(hostOf(w.url))}</span></div>
+        <div class="sb-row-text"><b>${escapeHtml(w.title)}</b><span>${escapeHtml(fmtPrice(w.price, w.currency))}${w.price < w.start ? ` · ↓ ${escapeHtml(fmtPrice(w.start, w.currency))}` : ''} · ${escapeHtml(hostOf(w.url))}</span>${w.failed ? `<span class="sb-price-warn">${escapeHtml(priceWarning(w))}</span>` : ''}</div>
         <span class="sb-acts"><button class="sb-act" data-act="remove-price" title="${tl('Stop tracking')}">${icon('x')}</button></span>
       </div>`).join('')
       : empty('tag', tl('No tracked prices'), tl('On a product page, right-click and choose Track price, or click the tag in the address bar, to be notified when the price drops.'));
