@@ -245,6 +245,26 @@ module.exports = [
       return { visited, saved, removed, heard: $('#price-say').textContent };
     } finally { defaults['price.check'] = real; settings.priceWatch = []; saveSettings(); closeSidebarView(); toggleSidebar(false); }
   }, { visited: [[95, false]], saved: [[100, true], [100, true]], removed: [[100, true]], heard: 'Kettle: Couldn’t check since Dec 3, 2026' }],
+  ['The checks repaint only the list in Settings: what is typed in a field stays, and so does the focus', async () => {
+    const real = defaults['price.check'], prim = library.primary, realTimeout = window.setTimeout, old = Date.now() - 3 * 864e5;
+    const item = (n) => ({ url: `https://shop.test/${n}`, title: `Kettle ${n}`, currency: 'BRL', start: 100, price: 100, low: 100, since: old, checked: old });
+    const check = async (got) => { defaults['price.check'] = got; settings.priceWatch.forEach((w) => { w.checked = old; }); library.primary = true; window.setTimeout = (fn) => realTimeout(fn, 0); await checkPrices(); window.setTimeout = realTimeout; library.primary = prim; };
+    const save = (change) => { const s = JSON.parse(localStorage.getItem(profileKey('settings'))); change(s); localStorage.setItem(profileKey('settings'), JSON.stringify(s)); library.changed('settings'); };
+    const warned = () => $$('#st-prices .st-price-row').map((r) => r.textContent.includes('Couldn’t check since'));
+    try {
+      settings.priceWatch = [item(1), item(2)]; settings.priceAlerts = true; saveSettings(); openSettings('geral');
+      await new Promise((r) => realTimeout(r, 100)); // opening it repaints the page
+      const field = $('#keep-host'); field.value = 'web.whats';
+      const kept = () => $('#keep-host') === field && field.value === 'web.whats';
+      await check(null); const failed = [kept(), warned()];
+      await check({ price: 100, currency: 'BRL' }); const good = [kept(), warned()];
+      save((s) => { s.priceWatch[1].failed = true; s.priceWatch[1].goodAt = old; }); const synced = [kept(), warned()];
+      const row = $('.st-price-row'); save((s) => { s.priceWatch[0].checked = 1; }); const still = $('.st-price-row') === row;
+      const button = () => $$('#st-prices [data-do="price-remove"]')[1]; button().focus();
+      await check(null); const focus = document.activeElement === button();
+      return { failed, good, synced, still, focus };
+    } finally { defaults['price.check'] = real; settings.priceWatch = []; saveSettings(); settingsPage.refresh(); }
+  }, { failed: [true, [true, true]], good: [true, [false, false]], synced: [true, [false, true]], still: true, focus: true }],
   ['The page menu tracks the price already read, anywhere but in fields, and never the price of a page that is gone', async () => {
     settings.priceWatch = []; settings.priceAlerts = true;
     const t = newTab('https://shop.test/blender?utm_source=x', false); activate(t.id);

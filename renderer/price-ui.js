@@ -84,7 +84,17 @@ function togglePriceWatch(t) {
 /** The lists that show tracked products: the sidebar (and its count) and Settings. */
 function priceListsChanged() {
   if (typeof renderSidebar === 'function') renderSidebar();
-  if (typeof settingsPage !== 'undefined') settingsPage.refresh(); // no-op until Settings is built
+  repaintPriceRows();
+}
+/** Settings' list alone: repainting the whole page would erase what is being typed in its fields. Nothing to do until Settings is built. */
+function repaintPriceRows() {
+  const box = $('#st-prices');
+  if (!box) return;
+  const at = $$('button', box).indexOf(document.activeElement), { do: act, url } = document.activeElement.dataset;
+  box.outerHTML = priceSettingsRows();
+  if (at < 0) return;
+  const now = $$('#st-prices button');
+  (now.find((b) => b.dataset.do === act && b.dataset.url === url) || now[at])?.focus({ preventScroll: true });
 }
 /** Stops tracking a product (from the sidebar). */
 function unwatchPrice(url) {
@@ -150,8 +160,8 @@ function sayMissed(w) {
 }
 /** Another window saved the settings: what its checks found shows here too. `before`: the list until then. */
 function pricesSynced(before) {
-  if (JSON.stringify(before) === JSON.stringify(watchList())) return;
-  settingsPage.refresh(); // the sidebar repaints on its own
+  const shown = (list) => JSON.stringify(list, (k, v) => (k === 'checked' ? undefined : v)); // the time of the last try isn't
+  if (shown(before) !== shown(watchList())) repaintPriceRows(); // the sidebar repaints on its own
   watchList().filter((w) => w.failed && !before.find((x) => x.url === w.url)?.failed).forEach(sayMissed);
 }
 /** "Couldn't check since…", for a product whose last check failed; '' for the others. */
@@ -206,5 +216,5 @@ function priceSettingsRows() {
         <button class="sb-act" data-do="price-open" data-url="${escapeHtml(w.url)}" title="${tl('Open')}">${icon('external')}</button>
         <button class="sb-act" data-do="price-remove" data-url="${escapeHtml(w.url)}" title="${tl('Remove')}" aria-label="${tl('Remove')} ${escapeHtml(w.title)}">${icon('x')}</button></div>`).join('')
     : `<p class="st-empty">${tl('No products yet. On a product page, right-click and choose Track price, or click the tag in the address bar.')}</p>`;
-  return `<div class="st-keep-list">${rows}</div>`;
+  return `<div class="st-keep-list" id="st-prices">${rows}</div>`;
 }

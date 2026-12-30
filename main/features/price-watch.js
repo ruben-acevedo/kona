@@ -10,6 +10,7 @@ const { handleUi } = require('../ipc');
 
 const WORLD = 1994; // isolated world (notes 1996, Live Text 1997, translation 1998, reader mode 1999, hiding 1995)
 const REACH = 'https://ruben-acevedo.github.io/kona/'; // Kona's own website, asked only when a store doesn't answer, or an http: one has no price: is there internet?
+// shortcut: where github.io is blocked, a store that doesn't answer is taken for being offline; ask a second address if that is reported
 const PAGE = fs.readFileSync(require('../paths').preload('written-price-page.js'), 'utf8');
 
 /** "1.299,90", "1,299.90", "1299.9", "R$ 49,90" → number (null when it isn't a price). */
@@ -209,7 +210,8 @@ function registerPriceWatch({ partitionFor }) {
     const got = await read().catch(() => undefined);
     // no answer, or one that a Wi-Fi's sign-in page may have given in place of an http: store
     const doubt = got === undefined || (!got && /^http:/i.test(url));
-    return doubt && !(await online(ses)) ? { offline: true } : got || null;
+    if (doubt && !(await online(ses))) return { offline: true };
+    return (got === undefined ? await read().catch(() => null) : got) || null; // the internet may have come back between the two: the store is asked once more
   });
   /** Windows notification of a drop; clicking it opens the page in the window that asked. */
   handleUi('price:notify', (e, { title, body, url } = {}) => {
