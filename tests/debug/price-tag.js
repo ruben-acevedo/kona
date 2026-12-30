@@ -1,5 +1,5 @@
 // The price of a product page, on Windows: the tag in the address bar, "Track price" in the page's right-click menu,
-// the drop found by a background check, and where none of it is offered.
+// the drop found by a background check, the warning when a check fails, and where none of it is offered.
 // Run: node scripts/windows.js --run=tests/debug/price-tag.js
 const os = require('os'); const path = require('path'); const fs = require('fs'); const http = require('http');
 process.env.KONA_USER_DATA = path.join(os.tmpdir(), `kona-price-tag-${process.pid}`);
@@ -16,7 +16,7 @@ const store = (h1, box, more = '') => `<title>${h1} | Store</title><style>body{f
   <h1>${h1}</h1><div id="buy">${box}</div>${more}<p id="text">A lamp for the desk</p><div id="blank" style="height:80px"></div>`;
 const cart = '<form><input type="submit" value="Add to cart"></form>';
 const card = (n, p) => `<li class="card"><a href="/other-${n}"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><h3>Lamp ${n}</h3></a><div class="big">${p}</div><button>Add to cart</button></li>`;
-let lamp = '189', lampGone = false;
+let lamp = '189', lampGone = false, robot = false;
 const WRITTEN = {
   '/real': () => store('Lamp', lampGone ? `<p>Currently unavailable</p><div class="card"><a href="/other"><img src="data:,"><h3>Another lamp</h3></a>${amount('R$', '10', '90', ',')}${cart}</div>` : `<div>De: <s>R$ 219,90</s></div>${amount('R$', lamp, '90', ',')}<div>em até 10x de R$ 18,99 sem juros</div><div>Frete: R$ 12,00</div>${cart}`),
   '/dollar': () => store('Lamp', `${amount('$', '44', '99', '.')}<div>($0.47 / Ounce)</div><div class="big">Shipping: $12.00</div><div class="big">2-year warranty $9.99</div>${cart}`),
@@ -35,6 +35,7 @@ const server = http.createServer((req, res) => {
   if (req.url === '/slow') return void setTimeout(() => { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<title>Slow</title>'); }, 2500);
   if (req.url === '/file') { res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="kona-price-tag.bin"' }); return res.end('x'); }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  if (robot && req.url === '/real') return res.end('<title>Store</title><h1>Type the characters you see</h1>');
   if (WRITTEN[req.url]) return res.end(WRITTEN[req.url]());
   if (req.url === '/product') return res.end(`<title>Blender</title><script type="application/ld+json">{"@type":"Product","name":"Test blender","offers":{"price":"${price}","priceCurrency":"EUR"}}</script><h1>Blender</h1><p id="text">A blender for the kitchen</p>
     <p><img id="photo" width="200" height="120" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='120'%3E%3Crect width='200' height='120' fill='teal'/%3E%3C/svg%3E"></p><p><input id="field" value="1"></p><div id="blank" style="height:120px"></div>`);
@@ -158,11 +159,42 @@ app.whenReady().then(async () => {
     check('tracking it keeps where the price is', lampWas[0] === 1 && lampWas[1] === 189.9 && lampWas[2] === 'Lamp' && lampWas[3], lampWas);
     await js(w1, `navigate(active(), '${base}/news'); __toasts.length = 0; 0`); await sleep(1200);
     const recheck = async () => { await js(w1, 'settings.priceWatch[0].checked = 0; checkPrices(); 0'); await sleep(1500); const r = await js(w1, '[settings.priceWatch[0].price, settings.priceWatch[0].checked > 0, __toasts.filter((x) => x.startsWith("Price dropped")).length]'); return JSON.stringify(r); };
+    // what each list on screen shows of the product: the open sidebar, then Settings
+    const row = (sel) => js(w1, `document.querySelector('${sel}')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`);
+    const good = new Date(2026, 11, 3, 12).getTime(); // the last good check
+    await js(w1, `settings.priceWatch[0].since = ${good}; openSidebarView('prices'); 0`); await sleep(900);
     lampGone = true; const lost = await recheck();
     check('sold out, with another product in its place: no drop', lost === '[189.9,true,0]', lost);
-    await sleep(4000); // checkPrices rests after each product
+    const warned = await row('#sb-list [data-price]'), said = await js(w1, "$('#price-say').textContent");
+    check('the open list tells since when it couldn’t check, with the last price', warned?.includes('R$189.90') && warned.includes('Couldn’t check since Dec 3, 2026'), warned);
+    check('and a screen reader hears it', said === 'Lamp: Couldn’t check since Dec 3, 2026', said); await shot(w1, 'failed-sidebar');
+    for (const [lang, text] of [['pt-BR', 'Não deu para conferir desde 3 de dez. de 2026'], ['es', 'No se pudo comprobar desde el 3 dic 2026']]) {
+      await js(w1, `setLanguage('${lang}'); 0`); await sleep(500);
+      const got = await row('#sb-list [data-price]'); await shot(w1, `failed-sidebar-${lang}`);
+      const whole = await js(w1, "(() => { const el = $('#sb-list .sb-price-warn'); return el.scrollWidth <= el.clientWidth; })()");
+      check(`in ${lang}, not cut`, got?.includes(text) && whole, got);
+    }
+    await js(w1, "setLanguage('en'); toggleSidebar(false); openSettings('geral'); 0"); await sleep(1200);
+    const inSettings = await row('.st-price-row');
+    await js(w1, "document.querySelector('.st-price-row').scrollIntoView({ block: 'center' }); 0"); await sleep(400); await shot(w1, 'failed-settings');
+    check('and so does Settings', inSettings?.includes('R$189.90') && inSettings.includes('Couldn’t check since Dec 3, 2026'), inSettings);
+    await sleep(2000); // checkPrices rests after each product
     lampGone = false; lamp = '149'; const found = await recheck();
     check('and one that does tells the drop', found === '[149.9,true,1]', found);
+    const cleared = await row('.st-price-row');
+    check('and takes the warning away, in Settings still open', cleared?.includes('R$149.90') && !cleared.includes('Couldn’t check'), cleared);
+    const profile = require('electron').session.fromPartition('persist:kona');
+    await sleep(3000); await profile.setProxy({ proxyRules: 'http://127.0.0.1:1', proxyBypassRules: '<-loopback>' }); // nothing gets out (enableNetworkEmulation doesn't reach the background check)
+    const cut = await js(w1, `api.price.check('${base}/real')`);
+    const offline = await recheck(), calm = await row('.st-price-row'); await profile.setProxy({ mode: 'direct' });
+    check('without internet the product isn’t marked', cut?.offline && offline === '[149.9,true,1]' && calm && !calm.includes('Couldn’t check'), [cut, offline, calm]);
+    await sleep(3000); robot = true; await recheck(); robot = false;
+    const robotRow = await row('.st-price-row');
+    await js(w1, `navigate(newTab(), '${base}/real'); 0`); await sleep(1800);
+    await js(w1, "openSidebarView('prices'); 0"); await sleep(900);
+    const visited = await row('#sb-list [data-price]');
+    check('a robot check marks it, and a visit to the page clears it', robotRow?.includes('Couldn’t check since') && visited?.includes('R$149.90') && !visited.includes('Couldn’t check'), [robotRow, visited]);
+    await js(w1, 'toggleSidebar(false); 0'); await sleep(500);
     await js(w1, 'settings.priceWatch = []; 0');
     // an address typed over a product, while it loads and when it becomes a download
     await js(w1, `navigate(active(), '${base}/product'); 0`); await sleep(1800);

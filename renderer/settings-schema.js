@@ -38,7 +38,7 @@
     quoteCard: { style: 'neutral', format: 'square' }, // the last ones chosen for a quote card (renderer/quote-card.js)
     readerAuto: {}, // sites where reader mode opens on its own
     hiddenItems: {}, // hidden distracting items (D10): { "site.com": [CSS selector] }
-    priceAlerts: true, priceWatch: [], // price drop alerts (D12): [{ url, title, currency, start, price, low, since, checked, written?, agreed? }] (written: where on the page the price is, when the store publishes none; agreed: the background check has read that same price)
+    priceAlerts: true, priceWatch: [], // price drop alerts (D12): [{ url, title, currency, start, price, low, since, checked, goodAt?, failed?, written?, agreed? }] (checked: the last try; goodAt: the last good one, kept while the checks fail; failed: the last one did; written: where on the page the price is, when the store publishes none; agreed: the background check has read that same price)
     translate: { target: null, always: {}, never: {} }, // target language (null = the UI's), languages always translated, sites never translated
     popupsAllowed: [], // (old) sites with pop-ups always allowed: moved to siteRules
     // Per-site settings (N17), for the whole site (registrable domain, with subdomains):

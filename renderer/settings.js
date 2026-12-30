@@ -89,10 +89,17 @@ const settingsPage = {
       const list = $$('button, input, select, textarea, [tabindex]', main);
       (list.find((el) => sig(el) === focusSig) || list[focusIdx])?.focus({ preventScroll: true });
     });
+    const typed = $$('#keep-host, #st-rules-q', main).filter((el) => el.value).map((el) => [el.id, el.value, el.selectionStart, el.selectionEnd]);
     main.innerHTML = [
       this.general(), this.appearance(), this.performance(), this.passwords(), typeof afSettingsSection === 'function' ? afSettingsSection() : '', this.privacy(), this.permissions(),
       this.downloads(), this.profiles(), this.extensions(), typeof appsSettingsSection === 'function' ? appsSettingsSection() : '', this.about(),
     ].join('');
+    for (const [id, value, from, to] of typed) { // nor what is being typed
+      const el = $(`#${id}`);
+      if (!el) continue;
+      el.value = value; el.setSelectionRange(from, to);
+      el.dispatchEvent(new Event('input', { bubbles: true })); // the search filters again
+    }
     // only if it moved: setting it, even to the same place, stops a smooth scroll on its way to a section
     if ($('#st-scroll').scrollTop !== scroll) $('#st-scroll').scrollTop = scroll;
   },
@@ -357,6 +364,7 @@ $('#st-main').addEventListener('click', async (e) => {
       const h = keepHostOf($('#keep-host').value);
       if (!h) { $('#keep-host').focus(); break; }
       settings.keepActive = [...new Set([...(settings.keepActive || []), h])];
+      $('#keep-host').value = '';
       afterSetting('keepActive');
       requestAnimationFrame(() => $('#keep-host')?.focus());
       break;

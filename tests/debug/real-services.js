@@ -16,7 +16,8 @@ app.whenReady().then(async () => {
   const js = (c) => w.webContents.executeJavaScript(c);
   const shot = async (name) => { const img = await w.webContents.capturePage(); require('fs').writeFileSync(path.join(os.tmpdir(), `kona-real-${name}.png`), img.toPNG()); };
   const type = async (text) => {
-    await js("(() => { const i = document.querySelector('#tabs .active input'); i.focus(); i.select(); return 0; })()");
+    if (!w.isFocused()) { w.focus(); await sleep(300); } // another window came to the front: the list closed, and stays closed until the field is focused again
+    await js("(() => { const i = document.querySelector('#tabs .active input'); i.blur(); i.focus(); return 0; })()"); await sleep(100); // it selects its text a frame after the focus
     for (const ch of text) { w.webContents.sendInputEvent({ type: 'char', keyCode: ch }); await sleep(30); }
   };
   const rows = () => js("[...document.querySelectorAll('#omnibox .om-row')].map((r) => r.className.replace('om-row', '').trim() + ': ' + r.textContent.replace(/\\s+/g, ' ').trim())");
@@ -51,12 +52,15 @@ app.whenReady().then(async () => {
       IKEA: ['https://www.ikea.com/us/en/p/billy-bookcase-black-oak-effect-40477340/', false, 'USD'],
       Adafruit: ['https://www.adafruit.com/product/4313', false, 'USD'],
       'amazon.com.br': ['https://www.amazon.com.br/dp/B09B8VGCR8', true, 'BRL'],
-      'amazon.com': ['https://www.amazon.com/dp/B09B8V1LZ3', true], // the currency follows the place it's visited from
+      'amazon.com': ['https://www.amazon.com/dp/B00004OCNS', true], // one offer only: with several at different prices, none is offered; the currency follows the place it's visited from
       Newegg: ['https://www.newegg.com/p/N82E16819113877', true, 'USD'],
       'an Amazon search': ['https://www.amazon.com.br/s?k=liquidificador', null],
       'an Adafruit category': ['https://www.adafruit.com/category/105', null],
       'an IKEA list': ['https://www.ikea.com/us/en/cat/bookcases-10382/', null],
     };
+    // a store that doesn't answer, with the internet working: couldn't be checked, which isn't being offline
+    const silent = await js("api.price.check('https://kona-no-such-store.example/lamp')");
+    check('a store that doesn’t answer isn’t taken for being offline', silent === null, silent);
     const ids = await js(`Object.entries(${JSON.stringify(stores)}).map(([name, [url]]) => { const t = makeTab(url); ensureWebview(t); return [name, t.id]; })`);
     const read = () => js('tabs.map((t) => [t.id, t.loading, t.product || null])');
     for (let i = 0; i < 40 && (await read()).some(([id, loading, p]) => ids.some((x) => x[1] === id && (loading || (!p && stores[x[0]][1] !== null)))); i++) await sleep(1000);

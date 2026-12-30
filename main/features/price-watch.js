@@ -9,6 +9,8 @@ const fs = require('fs');
 const { handleUi } = require('../ipc');
 
 const WORLD = 1994; // isolated world (notes 1996, Live Text 1997, translation 1998, reader mode 1999, hiding 1995)
+const REACH = 'https://ruben-acevedo.github.io/kona/'; // Kona's own website, asked only when a store doesn't answer, or an http: one has no price: is there internet?
+// shortcut: where github.io is blocked, a store that doesn't answer is taken for being offline; ask a second address if that is reported
 const PAGE = fs.readFileSync(require('../paths').preload('written-price-page.js'), 'utf8');
 
 /** "1.299,90", "1,299.90", "1299.9", "R$ 49,90" → number (null when it isn't a price). */
@@ -187,13 +189,15 @@ function registerPriceWatch({ partitionFor }) {
     if (!wc || !/^https?:/i.test(wc.getURL())) return null;
     try { return parseOpen(await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: READ }])); } catch { return null; }
   });
-  /** Background check of a tracked page: a normal visit through the profile's session, HTML only. `written`: the price was read from the text, in that place; `title`: the product's. */
+  const online = (ses) => ses.fetch(REACH, { method: 'HEAD', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(() => true, () => false);
+  /** Background check of a tracked page: a normal visit through the profile's session, HTML only → the price, null (couldn't check) or { offline: true }. `written`: the price was read from the text, in that place; `title`: the product's. */
   handleUi('price:check', async (e, url, written, title) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || url.length > 2000) return null;
     const p = partitionFor(e.sender);
     if (!p || !/^persist:/.test(p)) return null; // never from private windows
-    try {
-      const res = await session.fromPartition(p).fetch(process.env.KONA_PRICE_URL ? process.env.KONA_PRICE_URL + encodeURIComponent(url) : url, {
+    const ses = session.fromPartition(p);
+    const read = async () => {
+      const res = await ses.fetch(process.env.KONA_PRICE_URL ? process.env.KONA_PRICE_URL + encodeURIComponent(url) : url, {
         signal: AbortSignal.timeout(15000), headers: { Accept: 'text/html,application/xhtml+xml' },
       });
       if (!res.ok || !/html/i.test(res.headers.get('content-type') || 'text/html')) return null;
@@ -202,7 +206,12 @@ function registerPriceWatch({ partitionFor }) {
       // the UI has a DOM to parse it with (no scripts, nothing loads), out of its own code's reach
       const args = [html.slice(0, 5_000_000), written, url, String(title || '')].map((v) => JSON.stringify(v));
       return parseWritten(await e.sender.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${PAGE}\n__konaWrittenPrice(new DOMParser().parseFromString(${args[0]}, 'text/html'), ${args[1]}, ${args[2]}, ${args[3]})` }]));
-    } catch { return null; }
+    };
+    const got = await read().catch(() => undefined);
+    // no answer, or one that a Wi-Fi's sign-in page may have given in place of an http: store
+    const doubt = got === undefined || (!got && /^http:/i.test(url));
+    if (doubt && !(await online(ses))) return { offline: true };
+    return (doubt ? await read().catch(() => null) : got) || null; // the internet may have come back between the two: the store is asked once more
   });
   /** Windows notification of a drop; clicking it opens the page in the window that asked. */
   handleUi('price:notify', (e, { title, body, url } = {}) => {
