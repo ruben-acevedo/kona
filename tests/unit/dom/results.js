@@ -27,7 +27,7 @@ module.exports = [
       <div class="res" id="none"></div>`;
     fixture.hidden = ['pin.test', 'xn--pn-nja.test']; fixture.receive('results:changed');
     await 0;
-    return [...document.querySelectorAll('.res')].filter(e => e.checkVisibility()).map(e => e.id);
+    return [...document.querySelectorAll('.res, .thumb')].filter(e => e.checkVisibility()).map(e => e.id);
   }, ['name', 'none'], 'page-results.js'],
   ['A hidden result goes whole, and what only holds results goes when all of them do', async () => {
     const thumb = (id, host) => `<div class="thumb" id="${id}"><a href="https://${host}/">x</a></div>`;

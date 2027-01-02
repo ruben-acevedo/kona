@@ -28,6 +28,8 @@ const ENDINGS = new Set(('com ad ae com.af com.ag al am co.ao com.ar as at com.a
   + 'com.ph com.pk pl pn com.pr ps pt com.py com.qa ro ru rw com.sa com.sb sc se com.sg sh si sk com.sl sn so sm sr st com.sv td tg co.th com.tj tl tm tn '
   + 'to com.tr tt com.tw co.tz com.ua co.ug co.uk com.uy co.uz com.vc co.ve co.vi com.vn vu ws rs co.za co.zm co.zw cat').split(' '));
 
+const HOST = /^(?=.{1,253}$)[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*$/; // no empty part (a..com), nor one too long
+
 /** deps: { siteOf(host) → site, hiddenSitesFor(wc) → the sites hidden for that tab } */
 function createHiddenSites({ siteOf, hiddenSitesFor, catalog = require('./search-engines.json') }) {
   const engines = checkedCatalog(catalog) || [];
@@ -84,8 +86,8 @@ function createHiddenSites({ siteOf, hiddenSitesFor, catalog = require('./search
       const t = String(text ?? '').trim();
       let u;
       try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`); } catch { return ''; }
-      if (!/^https?:$/.test(u.protocol) || !/^[a-z0-9._-]+$/.test(u.hostname)) return '';
-      if (/^[\d.]+$/.test(u.hostname)) return t.includes('.') ? u.hostname : ''; // a bare number reads as an IP address
+      if (!/^https?:$/.test(u.protocol) || u.username || !HOST.test(u.hostname)) return ''; // (with a user: an e-mail address)
+      if (/^[\d.]+$/.test(u.hostname)) return t.includes(u.hostname) ? u.hostname : ''; // a number, or 192.168, reads as an IP address
       const site = siteOf(u.hostname);
       return site.includes('.') && siteOf(`x.${site}`) === site ? site : ''; // not a word, nor an ending alone (co.uk)
     },

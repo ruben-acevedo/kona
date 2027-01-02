@@ -42,7 +42,7 @@ test('The address typed in Settings is kept as its site', () => {
     ['pinterest.com', 'pinterest.com'], ['  https://br.pinterest.com/ideas?x=1 ', 'pinterest.com'], ['WWW.Pinterest.com', 'pinterest.com'],
     ['http://a.b.co.uk:8080/x', 'b.co.uk'], ['ana.github.io', 'ana.github.io'], ['http://93.184.216.34/', '93.184.216.34'],
   ]) assert.equal(siteFromText(text), site, text);
-  for (const text of ['', '   ', 'pinterest', 'my favorite site.com', 'localhost', 'co.uk', 'github.io', 'ftp://a.com', 'javascript:alert(1)', 'a@b', 'http://', 'pinterest.com,quora.com', 'pinterest.com;', 'pinterest.*', '"pinterest.com"', null, 7]) assert.equal(siteFromText(text), '', String(text));
+  for (const text of ['', '   ', 'pinterest', 'my favorite site.com', 'localhost', 'co.uk', 'github.io', 'ftp://a.com', 'javascript:alert(1)', 'a@b', 'http://', 'pinterest.com,quora.com', 'pinterest.com;', 'pinterest.*', 'pinterest..com', '.com', '.co.uk', '-.com', `${'a'.repeat(64)}.com`, `${'a.'.repeat(130)}com`, '192.168', '7', 'ana@example.com', 'mailto:a@b.com', '"pinterest.com"', null, 7]) assert.equal(siteFromText(text), '', String(text));
 });
 
 test('Only a page of results gets the catalogue, in any country', () => {
