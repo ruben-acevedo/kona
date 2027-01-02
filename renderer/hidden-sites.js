@@ -6,25 +6,28 @@
 let privateHiddenSites = []; // of this private window
 const hiddenSites = () => [...new Set([...(settings.hiddenSites || []), ...privateHiddenSites])].sort();
 
+/** → whether it was saved (saveSettings tells when it wasn't). */
 function setHiddenSites(profile, own) {
+  const before = settings.hiddenSites;
+  if (profile !== before) { settings.hiddenSites = profile; if (!saveSettings()) { settings.hiddenSites = before; return false; } }
   if (own !== privateHiddenSites) { privateHiddenSites = own; api?.setPrivateHiddenSites(library.partition(), own); }
-  if (profile !== settings.hiddenSites) { settings.hiddenSites = profile; saveSettings(); }
   settingsPage.refresh();
+  return true;
 }
 function addHiddenSite(site) {
-  if (hiddenSites().includes(site)) return;
-  if (library.isPrivate()) setHiddenSites(settings.hiddenSites, [...privateHiddenSites, site]);
-  else setHiddenSites([...(settings.hiddenSites || []), site], privateHiddenSites);
+  if (hiddenSites().includes(site)) return true;
+  if (library.isPrivate()) return setHiddenSites(settings.hiddenSites, [...privateHiddenSites, site]);
+  return setHiddenSites([...(settings.hiddenSites || []), site], privateHiddenSites);
 }
 /** The site shows in the results again. */
 function showSite(site) {
   const without = (list) => (list?.includes(site) ? list.filter((s) => s !== site) : list);
-  setHiddenSites(without(settings.hiddenSites), without(privateHiddenSites));
+  if (!setHiddenSites(without(settings.hiddenSites), without(privateHiddenSites))) return;
   queueMicrotask(() => toast(tl('{site} shows in your search results again', { site }))); // after the click on "Undo", which closes its notice
 }
 /** From the menu of a result. */
 function hideSite(site) {
-  addHiddenSite(site);
+  if (!addHiddenSite(site)) return;
   sfx.play('close');
   toast(tl('{site} is hidden from your search results', { site }), { label: tl('Undo'), run: () => { showSite(site); sfx.play('select'); } });
 }
@@ -39,9 +42,10 @@ function hiddenSitesRows() {
 async function submitHiddenSite() {
   const site = await api?.siteFromText($('#hidden-site').value);
   if (site) {
-    $('#hidden-site').value = '';
-    addHiddenSite(site);
-    toast(tl('{site} is hidden from your search results', { site }));
+    const typed = $('#hidden-site').value;
+    $('#hidden-site').value = ''; // before the list repaints, which keeps what is in the field
+    if (addHiddenSite(site)) toast(tl('{site} is hidden from your search results', { site }));
+    else $('#hidden-site').value = typed;
   } else toast(tl('Type a site’s address, like pinterest.com'));
   requestAnimationFrame(() => $('#hidden-site')?.focus());
 }

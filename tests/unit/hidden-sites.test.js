@@ -31,11 +31,6 @@ test('Each site of a hosting service is a site of its own', () => {
   assert.deepEqual(hiddenOf(['ana.github.io', 'blog.ana.github.io', 'bob.github.io', 'github.io']), ['ana.github.io', 'blog.ana.github.io']);
 });
 
-test('A result known only by its name is matched with the name in the address', () => {
-  const { hiddenOf } = setup({ hidden: ['pinterest.com', 'b.co.uk'] });
-  assert.deepEqual(hiddenOf(['pinterest', 'b', 'com', 'pinterestideas', '']), ['pinterest', 'b']);
-});
-
 test('What a page asks is answered only about the hosts it names, whatever it sends', () => {
   const { hiddenOf } = setup({ hidden: ['pinterest.com'] });
   for (const odd of [null, 'pinterest.com', {}, [null, 3, {}]]) assert.deepEqual(hiddenOf(odd), []);
@@ -53,25 +48,27 @@ test('The address typed in Settings is kept as its site', () => {
 test('Only a page of results gets the catalogue, in any country', () => {
   const { start } = setup();
   for (const url of ['https://www.google.com/search?q=a', 'https://www.google.com.br/search?q=a', 'https://www.google.co.uk/search?q=a', 'https://www.google.de/search?q=a', 'https://www.google.cat/search?q=a']) assert.ok(start(url)?.length, url);
-  for (const url of ['https://www.google.evil.com/search?q=a', 'https://www.google.com.evil.net/search?q=a', 'https://www.google.us.com/search?q=a', 'https://www.google.eu.org/search?q=a', 'https://www.google.co.com/search?q=a', 'https://mail.google.com/search?q=a', 'http://www.google.com/search?q=a', 'https://example.com/', 'about:blank', 'nonsense', null]) assert.equal(start(url), null, String(url));
+  for (const url of ['https://www.google.evil.com/search?q=a', 'https://www.google.com.evil.net/search?q=a', 'https://www.google.us.com/search?q=a', 'https://www.google.eu.org/search?q=a', 'https://www.google.co.com/search?q=a', 'https://www.google.com.de/search?q=a', 'https://www.google.xx/search?q=a', 'https://mail.google.com/search?q=a', 'http://www.google.com/search?q=a', 'https://example.com/', 'about:blank', 'nonsense', null]) assert.equal(start(url), null, String(url));
 });
 
-test('The site a menu offers to hide is the result’s, never the search engine’s own', async () => {
-  const { start, siteAt, wc } = setup();
-  const at = (link, result) => { wc.executeJavaScriptInIsolatedWorld = async () => ({ link, result }); return siteAt(wc); };
-  assert.equal(await at('br.pinterest.com', 'br.pinterest.com'), '', 'not a page of results');
+test('The site a menu offers to hide is the result’s, never the search engine’s own', () => {
+  const { start, siteAt, wc, ask } = setup();
+  const click = (c) => { assert.equal(ask('results:clicked', c), null); return siteAt(wc); }, at = (link, ...hosts) => click({ link, hosts });
+  assert.equal(at('br.pinterest.com', 'br.pinterest.com'), '', 'not a page of results');
   start('https://www.google.com.br/search?q=a');
-  assert.equal(await at('br.pinterest.com', 'br.pinterest.com'), 'pinterest.com');
-  assert.equal(await at('translate.google.com', 'pinterest.com'), '', 'a link of the engine');
-  assert.equal(await at('support.google.com', 'support.google.com'), '');
-  wc.executeJavaScriptInIsolatedWorld = async () => null;
-  assert.equal(await siteAt(wc), '', 'no result there');
-  wc.executeJavaScriptInIsolatedWorld = async () => { throw new Error('gone'); };
-  assert.equal(await siteAt(wc), '');
-  assert.equal(await at('pinterest', 'pinterest'), '', 'only a name: no site to say');
-  await at('x.com', 'x.com');
+  assert.equal(siteAt(wc), '', 'no click yet');
+  assert.equal(at('br.pinterest.com', 'br.pinterest.com'), 'pinterest.com');
+  assert.equal(at('', 'br.pinterest.com', 'www.pinterest.com'), 'pinterest.com', 'a masked link, and a name of one site');
+  assert.equal(at('', 'pinterest.com', 'pinterest.co.uk'), '', 'a name of two sites');
+  assert.equal(at('google.github.io', 'google.github.io'), 'google.github.io', 'not the engine’s: a site of its own');
+  assert.equal(at('translate.google.com', 'pinterest.com'), '', 'a link of the engine');
+  assert.equal(at('support.google.com', 'support.google.com'), '');
+  assert.equal(click(null), '', 'no result there');
+  assert.equal(at(''), '', 'only a name: no site to say');
+  for (const odd of [3, 'x', {}, { hosts: 'x.com' }, { link: '', hosts: [{}] }, { hosts: ['x.com'] }]) assert.equal(click(odd), '', JSON.stringify(odd));
+  at('x.com', 'x.com');
   start('https://example.com/');
-  assert.equal(await siteAt(wc), '', 'left the results');
+  assert.equal(siteAt(wc), '', 'left the results');
 });
 
 test('Open pages of results are told of a change, the others are not', () => {

@@ -3,7 +3,7 @@ const fixture = {
   // a page of results for page-results.js, and the hosts hidden from it
   hidden: ['pin.test'], sync: {
     'results:start': () => [{ path: '/', query: { udm: ['', '14'] }, results: [{ item: '.res', link: '.title a', cite: 'cite', name: '.name' }, { item: '.thumb', link: 'a', icon: 'img', name: '.name' }], groups: '.group' }],
-    'results:hidden': hosts => hosts.filter(h => fixture.hidden.some(s => h === s || h.endsWith('.' + s) || h === s.split('.')[0])),
+    'results:hidden': hosts => hosts.filter(h => fixture.hidden.some(s => h === s || h.endsWith('.' + s))),
   },
   receive(key, value) { this.handlers.get(key)({}, value); },
 };

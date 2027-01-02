@@ -1919,7 +1919,7 @@ library.onChange((what) => {
     applySections();
     render();
     if (typeof pricesSynced === 'function') pricesSynced(prices);
-    if (active()?.url === SETTINGS && typeof settingsPage !== 'undefined') settingsPage.refresh();
+    if (typeof settingsPage !== 'undefined') settingsPage.refresh(); // also when its tab isn't in front: coming back to it doesn't repaint
   } else if (what === 'profiles' && typeof renderProfileUI === 'function') renderProfileUI();
   else if (what === 'language') {
     // everything the scripts drew is redone in the new language (the static HTML was already translated)
