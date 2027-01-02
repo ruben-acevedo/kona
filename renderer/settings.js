@@ -89,7 +89,7 @@ const settingsPage = {
       const list = $$('button, input, select, textarea, [tabindex]', main);
       (list.find((el) => sig(el) === focusSig) || list[focusIdx])?.focus({ preventScroll: true });
     });
-    const typed = $$('#keep-host, #st-rules-q', main).filter((el) => el.value).map((el) => [el.id, el.value, el.selectionStart, el.selectionEnd]);
+    const typed = $$('#keep-host, #hidden-site, #st-rules-q', main).filter((el) => el.value).map((el) => [el.id, el.value, el.selectionStart, el.selectionEnd]);
     main.innerHTML = [
       this.general(), this.appearance(), this.performance(), this.passwords(), typeof afSettingsSection === 'function' ? afSettingsSection() : '', this.privacy(), this.permissions(),
       this.downloads(), this.profiles(), this.extensions(), typeof appsSettingsSection === 'function' ? appsSettingsSection() : '', this.about(),
@@ -120,6 +120,7 @@ const settingsPage = {
         stButton(tl('Manage…'), 'site-search')) +
       stRow(tl('Search suggestions'), tl('As you type in the address bar, your text is sent to {engine} to suggest searches.', { engine: escapeHtml(engine().name) }),
         stSwitch('suggestions')) +
+      hiddenSitesRows() +
       stRow(tl('Price drop alerts'), tl('On a product page, “Track price” in the right-click menu or the tag in the address bar tracks its price. Kona checks the tracked pages every few hours while it’s open and tells you when one gets cheaper.'),
         stSwitch('priceAlerts', settings.priceAlerts !== false)) +
       (settings.priceAlerts !== false && typeof priceSettingsRows === 'function' ? priceSettingsRows() : '') +
@@ -324,7 +325,8 @@ function keepHostOf(text) {
   try { return new URL(/^[a-z]+:\/\//.test(t) ? t : `https://${t}`).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
 $('#st-main').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.id === 'keep-host') { e.preventDefault(); $('#st-main [data-do="keep-add"]').click(); }
+  const add = { 'keep-host': 'keep-add', 'hidden-site': 'hidden-add' }[e.target.id];
+  if (e.key === 'Enter' && add) { e.preventDefault(); $(`#st-main [data-do="${add}"]`).click(); }
 });
 $('#st-main').addEventListener('change', (e) => {
   const el = e.target;
@@ -373,6 +375,8 @@ $('#st-main').addEventListener('click', async (e) => {
       settings.keepActive = (settings.keepActive || []).filter((x) => x !== b.dataset.host);
       afterSetting('keepActive');
       break;
+    case 'hidden-add': submitHiddenSite(); break;
+    case 'hidden-remove': showSite(b.dataset.site); break;
     case 'price-remove':
       settings.priceWatch = (settings.priceWatch || []).filter((w) => w.url !== b.dataset.url);
       afterSetting('priceWatch');

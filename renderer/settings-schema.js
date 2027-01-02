@@ -44,9 +44,10 @@
     // Per-site settings (N17), for the whole site (registrable domain, with subdomains):
     // { "site.com": { js: 'block', popups: 'allow' | 'block', cookies: 'allow' | 'block' } } (see site-info.js)
     siteRules: {},
+    hiddenSites: [], // sites left out of search results, with their subdomains (renderer/hidden-sites.js)
     // Downloads
     downloadDir: null, downloadAsk: false,
   },
   // The settings the main process applies, per profile (sent over prefs:set)
-  MAIN_KEYS: ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'adblock', 'fingerprinting', 'permissions', 'sites', 'siteRules', 'downloadDir', 'downloadAsk'],
+  MAIN_KEYS: ['cookies', 'gpc', 'clearOnExit', 'httpsFirst', 'secureDns', 'safeBrowsing', 'adblock', 'fingerprinting', 'permissions', 'sites', 'siteRules', 'hiddenSites', 'downloadDir', 'downloadAsk'],
 });

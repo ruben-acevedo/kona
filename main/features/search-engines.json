@@ -1,0 +1,23 @@
+{
+ "about": "What a page of results is, and what a result is in it, for hiding sites (hidden-sites.js reads this file and says what it may hold). host: the engine's address; a final .* stands for any country's ending. pages: path, and the values each query parameter may have (an empty one: absent). results: item is the whole result. The rest says its site, in this order: link, the link that opens it; cite, the address written on it; icon, the site's icon, asked for with its address; name, the site's name, for when the engine masks the link and shows nothing else. groups: blocks with a title of their own, hidden when every result in them is. Most selectors come from uBlacklist (https://github.com/ublacklist/builtin, MIT).",
+ "engines": [
+  {
+   "host": "www.google.*",
+   "pages": [
+    {
+     "path": "/search",
+     "query": { "udm": ["", "14", "web"], "tbm": [""] },
+     "results": [
+      { "item": ".vt6azd:not(.g-blk), .Ww4FFb", "link": ":is(.yuRUbf, .xe8e1b) a", "cite": "cite", "name": ".VuuXrf" },
+      { "item": ".vCUuC", "link": "a", "icon": "img.XNo5Ab", "name": ".R8BTeb" },
+      { "item": ".sHEJob", "link": "a", "name": ".Sg4azc" },
+      { "item": ".XRVJtc", "link": "a", "name": ".E51IV" },
+      { "item": "[data-news-cluster-id]", "link": "a" },
+      { "item": ".eejeod", "link": "a" }
+     ],
+     "groups": ".ULSxyf"
+    }
+   ]
+  }
+ ]
+}

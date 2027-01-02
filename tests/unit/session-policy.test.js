@@ -27,12 +27,13 @@ function setup({ threat = null, files = {}, priv = false, platform = 'linux', re
     block: (d) => (d.url.includes('ads.') ? { cancel: true } : d.url.includes('track=') ? { redirectURL: d.url.replace(/\?track=.*/, '') } : null),
     csp: (d) => (d.url.includes('csp') ? "script-src 'none'" : undefined) };
   const farbling = { attach(x) { farbling.attached = x; }, init(fn) { farbling.gate = fn; } };
+  const hiddenSites = { createHiddenSites: (deps) => Object.assign(hiddenSites, deps, { attach(x) { hiddenSites.attached = x; }, changed() { hiddenSites.told = (hiddenSites.told || 0) + 1; }, siteAt() {}, siteFromText: (t) => t }) };
   const timerGlobals = { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {} };
   const forgetSites = load('main/security/forget-sites.js', {}, timerGlobals);
   const { createPolicy, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS } = load('main/security/session-policy.js', {
     fs, electron, os: { type: () => 'Linux', release: () => (platform === 'win32' ? '10.0.22631' : '1') }, child_process: { execFile: (_c, _a, _o, done) => done(regOut === 'error' ? new Error('x') : null, regOut) },
     '../features/downloads': downloads, './safe-browsing': safe, './adblock': adblock, '../ipc': ipc, '../paths': { asset: (n) => n },
-    '../../package.json': { version: '9' }, './forget-sites': forgetSites, './farbling': farbling,
+    '../../package.json': { version: '9' }, './forget-sites': forgetSites, './farbling': farbling, '../features/hidden-sites': hiddenSites,
   }, { ...timerGlobals, process: { ...process, platform, versions: {} } });
   const policy = createPolicy({ isPrivate: () => priv, parentOf: () => 'persist:kona', winFor: () => win,
     uaHints: () => ({ 'Sec-CH-UA': 'x' }), win: () => ({}), onPrefs() {} });
@@ -43,7 +44,7 @@ function setup({ threat = null, files = {}, priv = false, platform = 'linux', re
     setSpellCheckerLanguages: (l) => { handlers.spell = l; }, setPermissionRequestHandler: (fn) => { handlers.request = fn; }, setPermissionCheckHandler: (fn) => { handlers.check = fn; } });
   policy.install(s, 'persist:kona');
   const run = (name, details) => new Promise((r) => hooks[name](details, r));
-  return { farbling, adblock, dialogResult, policy, ipc, fs, hooks, run, s, timers, app, downloads, removed, cleared, wcs, handlers, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };
+  return { hiddenSites, farbling, adblock, dialogResult, policy, ipc, fs, hooks, run, s, timers, app, downloads, removed, cleared, wcs, handlers, siteOf, siteKeyOf, isThirdParty, DEFAULT_PREFS };
 }
 
 test('Site helpers map hosts to registrable domains and flag third parties', () => {
@@ -390,4 +391,23 @@ test('Fingerprinting protection: on by default, off with the setting or where th
   assert.deepEqual(t.farbling.gate(tab, 'https://other.com/'), { partition: 'persist:kona', site: 'other.com' });
   t.ipc.call('prefs:set', {}, 'persist:kona', { fingerprinting: false });
   assert.equal(t.farbling.gate(tab, 'https://other.com/'), null);
+});
+
+test('Hidden sites are the profile’s, a private window adds its own, and they go when it closes', () => {
+  const site = (h, priv) => { const { hiddenSites, ipc, policy, s } = setup({ priv }); h({ hidden: () => [...hiddenSites.hiddenSitesFor({ session: s })], hiddenSites, ipc, policy }); };
+  site(({ hidden, hiddenSites, ipc }) => {
+    ipc.call('prefs:set', {}, 'persist:kona', { hiddenSites: ['Pinterest.com', 'a/b', 7, 'x y', 'quora.com'] });
+    assert.deepEqual(hidden(), ['pinterest.com', 'quora.com']);
+    assert.equal(hiddenSites.told, 1);
+    ipc.call('hiddensites:private', {}, 'persist:kona', ['x.com']);
+    assert.deepEqual(hidden(), ['pinterest.com', 'quora.com'], 'only a private window has its own');
+    ipc.call('prefs:set', {}, 'persist:kona', { hiddenSites: 'pinterest.com' });
+    assert.deepEqual(hidden(), []);
+  }, false);
+  site(({ hidden, ipc, policy }) => {
+    ipc.call('hiddensites:private', {}, 'persist:kona', ['x.com']);
+    assert.deepEqual(hidden(), ['x.com']);
+    policy.forgetPrivate('persist:kona');
+    assert.deepEqual(hidden(), []);
+  }, true);
 });

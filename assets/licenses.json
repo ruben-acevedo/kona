@@ -341,6 +341,13 @@
    "license": "Each under its own (GPL-3.0 or CC BY-SA, most of them)",
    "url": "https://github.com/gorhill/uBlock/blob/master/assets/assets.json",
    "note": "Ad filter lists for sites in the person's languages, chosen from uBlock Origin's catalogue and downloaded by the ad blocker."
+  },
+  {
+   "name": "uBlacklist (search result selectors)",
+   "license": "MIT",
+   "url": "https://github.com/ublacklist/builtin",
+   "note": "Selectors that find the results on search engines' pages, used to hide sites from them. They come with Kona.",
+   "text": "MIT License\n\nCopyright (c) 2025 iorate\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
   }
  ]
 }

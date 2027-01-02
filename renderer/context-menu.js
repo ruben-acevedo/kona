@@ -489,6 +489,7 @@ api?.on('ctx:page', async ({ id, params: p }) => {
       imageInfo,
     ]);
   } else if (image) sections.push([imageInfo]); // an address too long for Chromium to tell
+  if (p.resultSite) sections.push([{ label: tl('Hide {site} from results', { site: p.resultSite }), run: () => hideSite(p.resultSite) }]);
   if ((p.mediaType === 'video' || p.mediaType === 'audio') && p.srcURL !== undefined) {
     const f = p.mediaFlags || {};
     const kind = p.mediaType === 'video' ? 'video' : 'audio';

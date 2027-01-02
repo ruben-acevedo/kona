@@ -76,6 +76,8 @@ contextBridge.exposeInMainWorld('kona', {
   siteInfo: (partition, url) => ipcRenderer.invoke('site:info', partition, url),
   siteKey: (url) => ipcRenderer.invoke('site:key', url),
   setPrivateSiteRules: (partition, rules) => ipcRenderer.send('siterules:private', partition, rules),
+  setPrivateHiddenSites: (partition, sites) => ipcRenderer.send('hiddensites:private', partition, sites),
+  siteFromText: (text) => ipcRenderer.invoke('site:typed', text),
   shareChoice: (id, choice) => ipcRenderer.send('share:choice', id, choice),
   shareStop: (id) => ipcRenderer.send('share:stop', id),
   liveText: (id, x, y, mode, lang) => ipcRenderer.invoke('livetext:run', id, x, y, mode, lang),
