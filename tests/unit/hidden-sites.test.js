@@ -15,9 +15,9 @@ function setup({ hidden = [], catalog } = {}) {
   });
   const list = [...hidden];
   const h = createHiddenSites({ siteOf, hiddenSitesFor: () => list, ...(catalog === undefined ? {} : { catalog }) });
-  const wc = { sent: [], send(c) { this.sent.push(c); }, isDestroyed: () => false };
+  const wc = { sent: [], url: '', getURL() { return this.url; }, send(c) { this.sent.push(c); }, isDestroyed: () => false };
   const ask = (channel, ...args) => { const e = { sender: wc }; on[channel](e, ...args); return e.returnValue; };
-  return { ...h, checkedCatalog, list, wc, ask, start: (url) => ask('results:start', url), hiddenOf: (hosts) => ask('results:hidden', hosts) };
+  return { ...h, checkedCatalog, list, wc, ask, start: (url) => { wc.url = url; return ask('results:start', url); }, hiddenOf: (hosts) => ask('results:hidden', hosts) };
 }
 
 test('A hidden site takes its subdomains with it, and no look-alike', () => {
@@ -66,7 +66,9 @@ test('The site a menu offers to hide is the resultâ€™s, never the search engineâ
   assert.equal(click(null), '', 'no result there');
   assert.equal(at(''), '', 'only a name: no site to say');
   for (const odd of [3, 'x', {}, { hosts: 'x.com' }, { link: '', hosts: [{}] }, { hosts: ['x.com'] }]) assert.equal(click(odd), '', JSON.stringify(odd));
-  at('x.com', 'x.com');
+  assert.equal(at('x.com', 'x.com'), 'x.com');
+  wc.url = 'http://example.com/';
+  assert.equal(siteAt(wc), '', 'a page that says nothing took its place');
   start('https://example.com/');
   assert.equal(siteAt(wc), '', 'left the results');
 });

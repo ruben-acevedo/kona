@@ -67,8 +67,11 @@ app.whenReady().then(async () => {
     const where = { pin: await offered(w1, '#pin h3'), uk: await offered(w1, '#pinuk h3'), photo: await offered(w1, '#pin .photo'), text: await offered(w1, '#pin .text'), translate: await offered(w1, '#pin .tr'), own: await offered(w1, '#own') };
     check('offered on the link and the picture of a result, with its site; not on text nor on Google’s own links', same(where, { pin: 'Hide pinterest.com from results', uk: 'Hide pinterest.co.uk from results', photo: 'Hide pinterest.com from results', text: '', translate: '', own: '' }), where);
     page = await go(w1, 'https://www.google.com/search?q=slow');
-    const early = await page.isLoadingMainFrame() && await offered(w1, '#pin h3');
-    check('the menu opens while the page is still loading', early === 'Hide pinterest.com from results' && page.isLoadingMainFrame(), early);
+    for (const type of ['mouseDown', 'mouseUp']) page.sendInputEvent({ type, x: 170, y: 50, button: 'right', clickCount: 1 }); // the first result; asking the page where it is would wait for it to load
+    await sleep(450);
+    const early = await js(w1, "[...document.querySelectorAll('#ctx-menu.show .ctx-label')].map((e) => e.textContent)");
+    check('the menu opens while the page is still loading', page.isLoadingMainFrame() && early.includes('Hide pinterest.com from results'), early.length);
+    await js(w1, 'closeMenu(); 0'); await sleep(5000);
     page = await go(w1, SEARCH);
     await menu(w1, '#pin h3'); await shot(w1, 'menu'); await js(w1, 'closeMenu(); 0');
     const top = (id) => page.executeJavaScript(`Math.round(document.querySelector('#${id}').getBoundingClientRect().top + scrollY)`);

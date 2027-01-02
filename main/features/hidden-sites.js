@@ -74,6 +74,7 @@ function createHiddenSites({ siteOf, hiddenSitesFor, catalog = require('./search
     /** The site of the result just right-clicked, or '' (no result, or a link of the engine's own). */
     siteAt(wc) {
       const { engine, click } = open.get(wc) || {};
+      if (!engine || engineOf(wc.getURL()) !== engine) return ''; // a page with no https address doesn't say that it took the place of the results
       if (!Array.isArray(click?.hosts) || ![click.link, ...click.hosts].every((h) => typeof h === 'string')) return '';
       const sites = [...new Set(click.hosts.map(siteOf))]; // more than one: sites of the same name, and no telling which
       return sites.length === 1 && !isOwn(engine, click.link) && !isOwn(engine, sites[0]) ? sites[0] : '';
